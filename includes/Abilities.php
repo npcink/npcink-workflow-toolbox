@@ -10,6 +10,13 @@ namespace Npcink_Toolbox;
 defined( 'ABSPATH' ) || exit;
 
 final class Abilities {
+	private const GENERAL_CATALOG_IDS = array(
+		'npcink-toolbox/answer-site-content',
+		'npcink-toolbox/cloud-web-search',
+		'npcink-toolbox/get-content-discoverability-context',
+		'npcink-toolbox/search-image-source',
+	);
+
 	private Settings $settings;
 	private Provider_Client $client;
 	private bool $registered_with_helpers = false;
@@ -40,6 +47,8 @@ final class Abilities {
 			if ( Settings::is_discoverability_paused() && 'npcink-toolbox/build-content-discoverability-brief' === $ability_id ) {
 				continue;
 			}
+			// Keep Core's addressed plans registered without offering them as general tools.
+			$definition['project_to_npcink_catalog'] = in_array( $ability_id, self::GENERAL_CATALOG_IDS, true );
 			npcink_abilities_toolkit_register_readonly( $ability_id, $definition );
 		}
 
@@ -100,7 +109,7 @@ final class Abilities {
 
 	private function definitions(): array {
 		return array(
-			'npcink-toolbox/search-image-source'         => $this->definition(
+			'npcink-toolbox/search-image-source'       => $this->definition(
 				__( 'Search Image Source', 'npcink-workflow-toolbox' ),
 				__( 'Search configured image source candidates without importing media.', 'npcink-workflow-toolbox' ),
 				array( 'query' ),
@@ -110,19 +119,7 @@ final class Abilities {
 					'composition_role' => 'image_source_candidates',
 				)
 			),
-			'npcink-toolbox/generate-image'              => $this->definition(
-				__( 'Request Hosted Image Candidate', 'npcink-workflow-toolbox' ),
-				__( 'Request a Cloud-hosted generated image candidate after operator prompt review, without importing media or owning the generation runtime.', 'npcink-workflow-toolbox' ),
-				array( 'prompt' ),
-				array( $this, 'generate_image_candidate' ),
-				'cap.toolbox.image_source',
-				array(
-					'composition_role'   => 'image_source_candidates',
-					'provider_execution' => 'cloud_runtime_via_addon',
-					'write_posture'      => 'candidate_only_core_approval_required',
-				)
-			),
-			'npcink-toolbox/answer-site-content'         => $this->definition(
+			'npcink-toolbox/answer-site-content'       => $this->definition(
 				__( 'Answer from site content', 'npcink-workflow-toolbox' ),
 				__( 'Answer one question using indexed public posts and pages, with verified source references and no WordPress writes.', 'npcink-workflow-toolbox' ),
 				array( 'question' ),
@@ -149,7 +146,7 @@ final class Abilities {
 				Site_Content_Answer::output_schema(),
 				false
 			),
-			'npcink-toolbox/search-site-knowledge'       => $this->definition(
+			'npcink-toolbox/search-site-knowledge'     => $this->definition(
 				__( 'Search Site Knowledge', 'npcink-workflow-toolbox' ),
 				__( 'Search Cloud-managed site knowledge for semantic search, related content, writing context, internal links, or refresh suggestions without writing WordPress content.', 'npcink-workflow-toolbox' ),
 				array( 'query' ),
@@ -162,7 +159,7 @@ final class Abilities {
 					'cloud_contract'      => 'site_knowledge_search.v1',
 				)
 			),
-			'npcink-toolbox/cloud-web-search'            => $this->definition(
+			'npcink-toolbox/cloud-web-search'          => $this->definition(
 				__( 'Cloud Web Search', 'npcink-workflow-toolbox' ),
 				__( 'Run Cloud-managed web search or Zhihu hot-topic atoms for external evidence and topic selection without exposing local provider keys or writing WordPress content.', 'npcink-workflow-toolbox' ),
 				array( 'query' ),
@@ -203,7 +200,7 @@ final class Abilities {
 					),
 				)
 			),
-			'npcink-toolbox/get-site-knowledge-status'   => $this->definition(
+			'npcink-toolbox/get-site-knowledge-status' => $this->definition(
 				__( 'Get Site Knowledge Status', 'npcink-workflow-toolbox' ),
 				__( 'Read Cloud-managed site knowledge coverage and sync status without writing WordPress content.', 'npcink-workflow-toolbox' ),
 				array(),
@@ -216,20 +213,7 @@ final class Abilities {
 					'cloud_contract'      => 'site_knowledge_status.v1',
 				)
 			),
-			'npcink-toolbox/request-site-knowledge-sync' => $this->definition(
-				__( 'Request Site Knowledge Sync', 'npcink-workflow-toolbox' ),
-				__( 'Request a Cloud-managed public Site Knowledge refresh from bounded public WordPress content without writing WordPress content or managing index lifecycle.', 'npcink-workflow-toolbox' ),
-				array(),
-				array( $this, 'request_site_knowledge_sync' ),
-				'cap.toolbox.knowledge.sync',
-				array(
-					'data_classification' => 'public_site_content',
-					'composition_role'    => 'site_knowledge_sync_request',
-					'provider_execution'  => 'cloud_runtime_via_addon',
-					'cloud_contract'      => 'site_knowledge_sync.v1',
-				)
-			),
-			'npcink-toolbox/build-article-write-plan'    => $this->definition(
+			'npcink-toolbox/build-article-write-plan'  => $this->definition(
 				__( 'Build Article Write Plan', 'npcink-workflow-toolbox' ),
 				__( 'Build a Core-ready article_write_plan for a reviewed draft without writing WordPress content.', 'npcink-workflow-toolbox' ),
 				array( 'title', 'content_markdown' ),
@@ -257,7 +241,8 @@ final class Abilities {
 					'ability_recipe_ref'  => 'npcink-toolbox/recipes/article-batch-draft',
 					'provider_execution'  => 'none',
 					'write_posture'       => 'core_proposal_handoff',
-				)
+				),
+				array( 'articles' => self::plan_items_schema( 2 ) )
 			),
 			'npcink-toolbox/build-article-media-batch-write-plan' => $this->definition(
 				__( 'Build Article Media Batch Write Plan', 'npcink-workflow-toolbox' ),
@@ -272,7 +257,8 @@ final class Abilities {
 					'ability_recipe_ref'  => 'npcink-toolbox/recipes/article-media-batch-draft',
 					'provider_execution'  => 'optional_image_source_lookup',
 					'write_posture'       => 'core_proposal_handoff',
-				)
+				),
+				array( 'articles' => self::plan_items_schema( 1 ) )
 			),
 			'npcink-toolbox/build-site-knowledge-review-plan' => $this->definition(
 				__( 'Build Site Knowledge Review Plan', 'npcink-workflow-toolbox' ),
@@ -287,7 +273,8 @@ final class Abilities {
 					'ability_recipe_ref'  => 'workflow/site_knowledge_review',
 					'provider_execution'  => 'none',
 					'write_posture'       => 'core_proposal_handoff',
-				)
+				),
+				array( 'proposal_input' => array( 'type' => 'object' ) )
 			),
 			'npcink-toolbox/build-nightly-inspection-review-plan' => $this->definition(
 				__( 'Build Nightly Inspection Review Plan', 'npcink-workflow-toolbox' ),
@@ -302,7 +289,8 @@ final class Abilities {
 					'ability_recipe_ref'  => 'workflow/nightly_site_inspection_review',
 					'provider_execution'  => 'none',
 					'write_posture'       => 'core_proposal_handoff',
-				)
+				),
+				array( 'selected_items' => self::plan_items_schema( 1 ) )
 			),
 			'npcink-toolbox/build-media-derivative-handoff' => $this->definition(
 				__( 'Build Media Derivative Handoff', 'npcink-workflow-toolbox' ),
@@ -346,6 +334,15 @@ final class Abilities {
 		);
 	}
 
+	private static function plan_items_schema( int $minimum ): array {
+		return array(
+			'type'     => 'array',
+			'items'    => array( 'type' => 'object' ),
+			'minItems' => $minimum,
+			'maxItems' => 5,
+		);
+	}
+
 	private function definition( string $label, string $description, array $required, callable $callback, string $required_scope, array $meta = array(), array $input_properties = array(), array $output_schema = array(), bool $allow_extra_input = true ): array {
 		$default_meta = array(
 			'show_in_rest'             => true,
@@ -367,24 +364,23 @@ final class Abilities {
 		$properties = array_merge( $properties, $input_properties );
 
 		return array(
-			'label'                     => $label,
-			'description'               => $description,
-			'category'                  => 'npcink-toolbox',
-			'capability'                => 'manage_options',
-			'required_scope'            => $required_scope,
-			'input_schema'              => array(
+			'label'            => $label,
+			'description'      => $description,
+			'category'         => 'npcink-toolbox',
+			'capability'       => 'manage_options',
+			'required_scope'   => $required_scope,
+			'input_schema'     => array(
 				'type'                 => 'object',
 				'properties'           => $properties,
 				'required'             => $required,
 				'additionalProperties' => $allow_extra_input,
 			),
-			'output_schema'             => $output_schema ?: array(
+			'output_schema'    => $output_schema ?: array(
 				'type'                 => 'object',
 				'additionalProperties' => true,
 			),
-			'execute_callback'          => $callback,
-			'meta'                      => array_merge( $default_meta, $meta ),
-			'project_to_npcink_catalog' => true,
+			'execute_callback' => $callback,
+			'meta'             => array_merge( $default_meta, $meta ),
 		);
 	}
 
@@ -393,20 +389,12 @@ final class Abilities {
 		return $this->client->image_candidates(
 			sanitize_textarea_field( (string) ( $input['query'] ?? '' ) ),
 			array(
-				'orientation'          => sanitize_key( (string) ( $input['orientation'] ?? '' ) ),
-				'color'                => sanitize_key( (string) ( $input['color'] ?? '' ) ),
-				'provider'             => sanitize_key( (string) ( $input['provider'] ?? '' ) ),
-				'per_page'             => (int) ( $input['per_page'] ?? 8 ),
-				'include_ai_generated' => ! empty( $input['include_ai_generated'] ),
-				'generation_prompt'    => sanitize_textarea_field( (string) ( $input['generation_prompt'] ?? '' ) ),
-				'generated_image_url'  => esc_url_raw( (string) ( $input['generated_image_url'] ?? '' ) ),
-				'model'                => sanitize_text_field( (string) ( $input['model'] ?? '' ) ),
+				'orientation' => sanitize_key( (string) ( $input['orientation'] ?? '' ) ),
+				'color'       => sanitize_key( (string) ( $input['color'] ?? '' ) ),
+				'provider'    => sanitize_key( (string) ( $input['provider'] ?? '' ) ),
+				'per_page'    => (int) ( $input['per_page'] ?? 8 ),
 			)
 		);
-	}
-
-	public function generate_image_candidate( $input = array() ) {
-		return $this->client->run_ai_image_generation( is_array( $input ) ? $input : array() );
 	}
 
 	public function answer_site_content( $input = array() ) {
@@ -432,10 +420,6 @@ final class Abilities {
 
 	public function get_site_knowledge_status( $input = array() ) {
 		return $this->client->get_site_knowledge_status( is_array( $input ) ? $input : array() );
-	}
-
-	public function request_site_knowledge_sync( $input = array() ) {
-		return $this->client->request_site_knowledge_sync( is_array( $input ) ? $input : array() );
 	}
 
 	public function build_article_write_plan( $input = array() ) {

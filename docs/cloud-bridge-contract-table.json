@@ -86,7 +86,7 @@
     },
     {
       "bridge_id": "hosted-image-generation-request",
-      "local_entrypoints": ["/ai/image-generation", "npcink-toolbox/generate-image"],
+      "local_entrypoints": ["/ai/image-generation"],
       "source_owner": "hosted_image_candidate_bridge",
       "cloud_owner": "cloud_runtime_or_host_generated_image_connector",
       "execution_path": "execute_runtime",
@@ -191,7 +191,7 @@
     },
     {
       "bridge_id": "site-knowledge-sync-request",
-      "local_entrypoints": ["/site-knowledge/sync", "npcink-toolbox/request-site-knowledge-sync"],
+      "local_entrypoints": ["/site-knowledge/sync"],
       "source_owner": "cloud_site_knowledge_bridge",
       "cloud_owner": "cloud_site_knowledge",
       "execution_path": "execute_runtime",

@@ -280,26 +280,24 @@ human-readable catalog and must stay aligned with that table and
 `Abilities::definitions()`.
 
 - `npcink-toolbox/search-image-source`
-- `npcink-toolbox/generate-image` - legacy id for hosted/generated image
-  candidate normalization only; Cloud/host owns generation runtime, model
-  routing, prompt/runtime management, provider credentials, billing, quota, and
-  media import remains outside Toolbox.
+- `npcink-toolbox/answer-site-content`
 - `npcink-toolbox/search-site-knowledge`
 - `npcink-toolbox/cloud-web-search` - Cloud-owned bridge only; no local web
   search provider execution, provider-key storage, request log, quota/billing,
   or Toolbox-owned web-search route/runtime.
 - `npcink-toolbox/get-site-knowledge-status`
-- `npcink-toolbox/request-site-knowledge-sync`
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-toolbox/build-article-batch-write-plan`
 - `npcink-toolbox/build-article-media-batch-write-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
 - `npcink-toolbox/build-nightly-inspection-review-plan`
-- `npcink-toolbox/build-media-derivative-handoff`
 - `npcink-toolbox/get-content-discoverability-context`
 
-The validator, specialist brief, and writing pack are not registered during the
-pause. See [current availability](content-discoverability-context.md).
+The advanced-media handoff, validator, specialist brief, and writing pack are
+not registered during their pauses. The general catalog is a smaller opt-in
+subset of this inventory. See [Connector Ability Exposure](connector-ability-exposure.md).
+Reviewed image generation and manual knowledge sync use explicit routes, not
+registered abilities.
 
 Toolkit planner targets referenced by Toolbox, but not registered as Toolbox
 wrapper abilities:
@@ -409,7 +407,7 @@ with `npcink_toolbox_site_knowledge_runtime_payload`. Without a host or
 Cloud Addon runtime client, these abilities fail closed. Toolbox does not store
 Cloud credentials and does not own the Cloud index lifecycle.
 
-`request-site-knowledge-sync` collects only public WordPress manifests before
+`/site-knowledge/sync` collects only public WordPress manifests before
 calling Cloud: published posts and pages, plus bounded approved comments for
 the selected public entries. The sync payload is constrained by post count,
 content excerpt length, comment count, and an aggregate JSON byte budget before

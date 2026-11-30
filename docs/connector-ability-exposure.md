@@ -32,24 +32,23 @@ Toolbox is not:
 
 ## Call Model
 
-External AI callers should discover and call Toolbox-registered wrapper
-abilities such as:
+The general Npcink AI catalog includes only these Toolbox-registered wrapper
+abilities:
 
 - `npcink-toolbox/search-image-source`
-- `npcink-toolbox/generate-image`
-- `npcink-toolbox/search-site-knowledge`
+- `npcink-toolbox/answer-site-content`
 - `npcink-toolbox/cloud-web-search` - Cloud-owned bridge metadata only; no
   local provider execution, no local web-search route/runtime, no provider
   keys, no request logs, and no quota or billing ownership.
-- `npcink-toolbox/get-site-knowledge-status`
-- `npcink-toolbox/request-site-knowledge-sync`
-- `npcink-toolbox/build-article-write-plan`
-- `npcink-toolbox/build-article-batch-write-plan`
-- `npcink-toolbox/build-article-media-batch-write-plan`
-- `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
-- `npcink-toolbox/build-media-derivative-handoff`
 - `npcink-toolbox/get-content-discoverability-context`
+
+Site Knowledge retrieval and status, and the active reviewed plan builders,
+remain addressable by ID through WordPress Abilities REST and visible in the
+authenticated Core/Adapter capability inventory. That inventory supports
+authorized integration and plan intake; it is not the general AI tool catalog.
+This change grants no default MCP exposure or new execution permissions.
+The operator actions `/site-knowledge/sync` and `/ai/image-generation` are not
+registered abilities. The paused advanced-media handoff is not offered.
 
 External Toolkit target abilities may appear in Toolbox handoff artifacts, but
 they are not registered or owned by Toolbox. For example,
@@ -99,11 +98,9 @@ only article drafting. These providers are not AI image generation. Payloads
 must preserve provider name, source URL, photographer attribution, and Unsplash
 `download_location` when present.
 
-The same ability also accepts an explicit `ai_generated` candidate mode. In
-that mode a caller may provide a reviewed generated image URL, or a host may
-handle `npcink_toolbox_ai_image_generation_request` and return host-generated
-image candidates. The route and ability ids keep legacy "image-generation"
-names for compatibility only. Toolbox normalizes those candidates with
+Generated candidates use the separate `/ai/image-generation` operator action
+after prompt review. Source search does not dispatch generation. Toolbox
+normalizes reviewed generated candidates with
 `source_type=ai_generated`, prompt/model evidence, and human license review
 status. Toolbox does not own model routing, prompt management, provider
 credentials, billing, media import, or featured-image writes.
@@ -133,15 +130,16 @@ Vector provider configuration is not exposed locally. Embedding providers,
 embedding dimensions, vector database endpoints, collection names, rerank, and
 detailed index health are managed in Npcink Cloud.
 
-Cloud-managed site knowledge is exposed through three high-level abilities:
+Cloud-managed site knowledge has two addressable read abilities:
 
 - `search-site-knowledge` for semantic site search, related content, writing
   context, internal links, refresh suggestions, image context, FAQ candidates,
   content gap analysis, and publish preflight duplicate checks;
-- `get-site-knowledge-status` for Cloud index coverage and freshness status;
-- `request-site-knowledge-sync` for bounded Cloud refresh requests from
-  public WordPress content, including published posts/pages and bounded
-  approved comments attached to those public entries.
+- `get-site-knowledge-status` for Cloud index coverage and freshness status.
+
+Manual `/site-knowledge/sync` requests a bounded Cloud refresh from published
+posts/pages and approved comments attached to those entries. The operation
+changes the Cloud index; it is not a read. Addon automatic delivery is unchanged.
 
 Toolbox and Cloud Addon must reject `rebuild`, `delete`, collection lifecycle,
 embedding-provider, and stale-index policy operations. Those operations belong
@@ -204,7 +202,10 @@ set a featured image, or mutate any WordPress record, the write-like outcome
 must go through reusable WordPress abilities and Core proposal governance.
 
 `build-article-batch-write-plan` and `build-article-media-batch-write-plan`
-return Core handoff artifacts only. They may describe write action candidates
+accept `articles` as arrays of 2 to 5 and 1 to 5 article objects, respectively.
+The scheduled review plan accepts 1 to 5 `selected_items` objects. The Site
+Knowledge review plan accepts a `proposal_input` object. These APIs return
+Core handoff artifacts only. Article batch plans may describe write action candidates
 such as `npcink-abilities-toolkit/create-draft`, `npcink-abilities-toolkit/upload-media-from-url`,
 `npcink-abilities-toolkit/update-media-details`, or `npcink-abilities-toolkit/set-post-featured-image`, but
 Toolbox does not approve, execute, upload media, or set featured images.

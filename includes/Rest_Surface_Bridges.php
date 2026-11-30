@@ -102,18 +102,14 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 		}
 
 		$args = array(
-			'orientation'          => sanitize_key( (string) $request->get_param( 'orientation' ) ),
-			'color'                => sanitize_key( (string) $request->get_param( 'color' ) ),
-			'provider'             => sanitize_key( (string) $request->get_param( 'provider' ) ),
-			'per_page'             => (int) ( $request->get_param( 'per_page' ) ?: 8 ),
-			'latency_mode'         => sanitize_key( (string) $request->get_param( 'latency_mode' ) ),
-			'include_ai_generated' => ! empty( $request->get_param( 'include_ai_generated' ) ),
-			'generation_prompt'    => sanitize_textarea_field( (string) $request->get_param( 'generation_prompt' ) ),
-			'generated_image_url'  => esc_url_raw( (string) $request->get_param( 'generated_image_url' ) ),
-			'model'                => sanitize_text_field( (string) $request->get_param( 'model' ) ),
-			'manual_query'         => $query,
-			'refresh_variant'      => sanitize_text_field( (string) $request->get_param( 'refresh_variant' ) ),
-			'visual_context'       => $this->image_visual_context_from_request( $request, $query ),
+			'orientation'     => sanitize_key( (string) $request->get_param( 'orientation' ) ),
+			'color'           => sanitize_key( (string) $request->get_param( 'color' ) ),
+			'provider'        => sanitize_key( (string) $request->get_param( 'provider' ) ),
+			'per_page'        => (int) ( $request->get_param( 'per_page' ) ?: 8 ),
+			'latency_mode'    => sanitize_key( (string) $request->get_param( 'latency_mode' ) ),
+			'manual_query'    => $query,
+			'refresh_variant' => sanitize_text_field( (string) $request->get_param( 'refresh_variant' ) ),
+			'visual_context'  => $this->image_visual_context_from_request( $request, $query ),
 		);
 
 		// Identical author/contributor searches coalesce behind a short

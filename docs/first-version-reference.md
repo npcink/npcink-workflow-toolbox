@@ -39,7 +39,7 @@ Current runtime providers:
 | Image source candidates | Unsplash | Active provider; preserve attribution and `download_location`. |
 | Image source candidates | Pixabay | Active provider when configured; preserve attribution and source URL. |
 | Image source candidates | Pexels | Active provider when configured; preserve attribution and source URL. |
-| Host-generated image candidates | Caller URL or host filter | Explicit `ai_generated` mode; preserve prompt/model evidence and human license review status. |
+| Host-generated image candidates | Cloud Addon | Explicit `/ai/image-generation` action after prompt review; preserve prompt/model evidence and human license review status. |
 | Site knowledge vector infrastructure | Npcink Cloud | Cloud-managed embedding, vector storage, indexing, rerank, status, and search. |
 
 ## Cloud-Managed Vector
@@ -47,7 +47,7 @@ Current runtime providers:
 Toolbox no longer configures vector providers locally. The legacy
 `vector-search` REST route returns a Cloud-managed site knowledge compatibility
 pointer. New Ability callers should use `search-site-knowledge`,
-`get-site-knowledge-status`, and `request-site-knowledge-sync`.
+`get-site-knowledge-status`, and the explicit `/site-knowledge/sync` route.
 
 Toolbox must not store vector provider keys, embedding models, dimensions,
 provider endpoints, collection names, rerank settings, or vector lifecycle
@@ -193,20 +193,18 @@ direct_wordpress_write: false
 Toolbox ability ids stay under `npcink-toolbox/*`:
 
 - `npcink-toolbox/search-image-source`
-- `npcink-toolbox/generate-image`
+- `npcink-toolbox/answer-site-content`
 - `npcink-toolbox/search-site-knowledge`
 - `npcink-toolbox/cloud-web-search`
 - `npcink-toolbox/get-site-knowledge-status`
-- `npcink-toolbox/request-site-knowledge-sync`
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
 - `npcink-toolbox/build-nightly-inspection-review-plan`
-- `npcink-toolbox/build-media-derivative-handoff`
 - `npcink-toolbox/get-content-discoverability-context`
-- `npcink-toolbox/validate-content-discoverability-context`
-- `npcink-toolbox/build-content-discoverability-brief`
-- `npcink-toolbox/build-ai-article-writing-pack`
+
+See [Connector Ability Exposure](connector-ability-exposure.md) for the general
+catalog subset and the distinction from the authenticated capability inventory.
 
 General-purpose provider abilities:
 
@@ -217,9 +215,9 @@ General-purpose provider abilities:
   register a local search ability.
 - `npcink-toolbox/search-image-source` is the image-candidate ability for
   any workflow that needs sourced images. It returns `image_candidate.v1`
-  candidates for stock, AI-generated, owned, or external image sources.
-- `npcink-toolbox/generate-image` is the reviewed-prompt AI image candidate
-  ability exposed when Cloud image-source results include an
+  candidates for existing stock, owned, or external image sources.
+- `/ai/image-generation` is the reviewed-prompt operator action offered when
+  Cloud image-source results include an
   `ai_generation_handoff`. It calls hosted image generation through Cloud
   Addon, returns candidates only, and does not import media or write
   WordPress.
@@ -242,17 +240,15 @@ General-purpose provider abilities:
   `npcink-abilities-toolkit/create-draft` review action, requires human
   `title` and `content` input, and does not generate or write WordPress
   content.
-- `/vector-search` is a Cloud-managed site knowledge compatibility REST route
-  for older clients. It is no longer registered as a public Toolbox ability.
+- `/vector-search` has been removed. Use `/site-knowledge/search` or the
+  addressable Site Knowledge search ability.
 
 Site knowledge status and sync:
 
 - `npcink-toolbox/get-site-knowledge-status` reads Cloud-managed coverage
   and freshness state.
-- `npcink-toolbox/request-site-knowledge-sync` remains a compatibility contract
-  for existing callers. Operator-facing refresh and detailed delivery status
-  live in Cloud Addon; the ability does not write WordPress content and does
-  not create a local indexing queue.
+- `/site-knowledge/sync` is an explicit refresh request, not an ability. Cloud
+  owns the index update; Addon owns automatic delivery and detailed status.
 
 Site Knowledge Agent handoff acceptance:
 
@@ -326,23 +322,10 @@ Post editor content support:
   index content, own taxonomy governance, store acceptance/audit truth, or own a
   RAG lifecycle.
 
-For content-support AI callers, the canonical composition sequence is:
-
-1. `npcink-toolbox/build-content-discoverability-brief`
-2. `npcink-toolbox/search-site-knowledge`
-3. `npcink-toolbox/search-image-source`
-4. `npcink-abilities-toolkit/build-image-candidate-adoption-plan` after operator
-   review
-5. `/flows/media-brief` only as a compatibility REST route for saved-post
-   media planning.
-6. `npcink-toolbox/build-ai-article-writing-pack` only as a broad
-   writing-support fallback
-7. `npcink-toolbox/build-article-write-plan` only after a reviewed human
-   draft exists
-
-The sequence is a recommendation for composing tool inputs, not a workflow
-runtime contract. Toolbox does not schedule, retry, index, import media, publish
-posts, write article bodies, or mutate SEO fields.
+Use the [current composition guide](ai-content-composition-abilities.md) to
+select an entrypoint for the task. Search and plan builders are not a mandatory
+sequence. Toolbox does not schedule, retry, index, import media, publish posts,
+write article bodies, or mutate SEO fields.
 
 Stable first-version scopes:
 
@@ -354,12 +337,8 @@ Stable first-version scopes:
 - `cap.toolbox.workflow_suggest`
 - `cap.toolbox.context.read`
 
-Content context consumers should call
-`npcink-toolbox/validate-content-discoverability-context` before using the
-context for third-party AI workflows. For one post or topic, call
-`npcink-toolbox/build-content-discoverability-brief` to get the
-suggestion-only SEO/AEO/GEO instruction pack, proposal template, conservative
-candidate values, and Core handoff reminders.
+The basic site context read is available without a precheck. Specialist
+guidance and the writing pack remain paused and are not callable entrypoints.
 
 Do not rename these scopes unless Npcink Governance Core explicitly changes the app-key
 scope contract.

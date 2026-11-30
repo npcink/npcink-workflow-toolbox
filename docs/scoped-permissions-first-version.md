@@ -46,11 +46,11 @@ ownership, and runtime/write posture, use the machine-readable
 | Scope | REST routes | Ability examples | Notes |
 | --- | --- | --- | --- |
 | `cap.toolbox.status.read` | `/status` | none | Readiness only; no provider secrets or execution. |
-| `cap.toolbox.image_source` | `/image-candidates`, `/ai/image-generation` | `npcink-toolbox/search-image-source`, `npcink-toolbox/generate-image` | Candidate generation only; no media import or featured-image write. Default `edit_posts` under ADR-018 because the editor image-source modal calls these routes for its suggestion flow; ability execution keeps the `manage_options` default. |
+| `cap.toolbox.image_source` | `/image-candidates`, `/ai/image-generation` | `npcink-toolbox/search-image-source` | Search and reviewed-prompt generation use separate routes; neither imports media or sets featured images. Default `edit_posts` under ADR-018 for the editor routes; ability execution keeps the `manage_options` default. |
 | `cap.toolbox.vector_search` | `/vector-search` | none | REST compatibility pointer for Cloud-managed Site Knowledge; new Ability clients should use `npcink-toolbox/search-site-knowledge`. |
 | `cap.toolbox.knowledge.read` | `/site-knowledge/status` | `npcink-toolbox/get-site-knowledge-status` | Read-only Cloud status projection. |
 | `cap.toolbox.knowledge.search` | `/knowledge-search`, `/site-knowledge/search` | `npcink-toolbox/search-site-knowledge` | Semantic context candidates only. |
-| `cap.toolbox.knowledge.sync` | `/site-knowledge/sync` | `npcink-toolbox/request-site-knowledge-sync` | Bounded public manifest submission; no indexing lifecycle ownership. |
+| `cap.toolbox.knowledge.sync` | `/site-knowledge/sync` | none | Explicit Cloud refresh request with a bounded public manifest; no local indexing lifecycle ownership. |
 | `cap.toolbox.web_search` | `/web-search/test`, `/web-search/diagnostics` | `npcink-toolbox/cloud-web-search` | Cloud-owned search execution; source candidates only. |
 | `cap.toolbox.editor_suggest` | `/editor/content-support` | none | ADR-018 scoped default `edit_posts` for the editor suggestion-only sidebar intents; adoption and `/flows/*` handoffs stay `manage_options`. |
 | `cap.toolbox.feedback.write` | `/agent-feedback` | none | Cloud eval metadata only, default `edit_posts` under ADR-018 so editor-role sidebar actions keep reporting; no approval or audit truth. |

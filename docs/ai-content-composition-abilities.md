@@ -2,10 +2,9 @@
 
 Status: active first-version contract.
 
-**Availability:** Examples below that call the content validator, specialist
-discoverability brief, or article writing pack are historical. These abilities
-are not registered while paused; the basic site-guidance read and reviewed
-write-plan handoffs are separate. See [current availability](content-discoverability-context.md).
+**Availability:** Content guidance checks, the specialist discoverability brief,
+and the article writing pack remain paused. The basic site-guidance read and
+reviewed write-plan handoffs are separate. See [current availability](content-discoverability-context.md).
 
 This document defines how other AI callers should compose Toolbox abilities
 when they need external research, image candidates, vector context, content
@@ -13,15 +12,10 @@ guidance, or article planning.
 
 ## Product Rule
 
-Toolbox provides a bounded tool layer for AI composition. It exposes
-image-source, vector, content-context, and planning abilities that other AI
-systems can call. Cloud-managed web search, image-source, and vector surfaces
-are general tool inputs; article drafting is only one consumer.
-Default composition should support the editorial work around the article body:
-taxonomy/tag choices, internal-link candidates, image candidates, SEO/AEO/GEO
-guidance, media metadata, and publish/readiness checks. Article writing packs
-are fallback packaging for broad writing-support prompts, not the main product
-contract.
+Toolbox supplies bounded context, evidence, and planning interfaces. Cloud-managed
+web search and image-source search are general tool inputs; article drafting is only one consumer.
+The Toolbox editor UI composes actions for the current article. It is not a
+workflow runtime or a second registry of Toolkit abilities.
 
 Toolbox does not become the article-writing brain, workflow runtime, knowledge
 indexer, media importer, SEO writer, publisher, approval store, or audit truth.
@@ -52,94 +46,28 @@ one kind of evidence:
   content, writing context, internal-link candidates, refresh suggestions,
   image-context lookup, FAQ candidates, content gap analysis, or publish
   preflight duplicate checks from Cloud-managed site knowledge;
-- the legacy `/vector-search` REST route only as a Cloud-managed site knowledge
-  compatibility pointer for older clients. It is not a public Ability catalog
-  entry.
+- `npcink-toolbox/answer-site-content` for one factual question with verifiable
+  public site references. Use this instead of composing a retrieval pipeline
+  for ordinary site Q&A. The removed `/vector-search` route is not an entrypoint.
 
 Do not call article-specific planning abilities unless the workflow is actually
 building or handing off an article.
 
 ## Content Support First
 
-For SEO, AEO, and GEO guidance, the primary contract is the lightweight brief:
+Choose an entrypoint for the task instead of calling a fixed chain:
 
-```text
-npcink-toolbox/build-content-discoverability-brief
-```
-
-It returns per-section `seo`, `aeo`, and `geo` blocks plus
-`exceptions`/`special_cases`, proposal fields, and conservative candidates.
-
-For normal WordPress editorial support, compose abilities in this order:
-
-1. `npcink-toolbox/build-content-discoverability-brief`
-   - Build suggestion-only SEO/AEO/GEO guidance, taxonomy/tag candidates,
-     internal-link hints, and proposal fields for one topic or post.
-2. `npcink-toolbox/search-site-knowledge`
-   - Retrieve related content, internal-link candidates, duplicate-risk
-     signals, refresh suggestions, or image context from Cloud-managed site
-     knowledge.
-3. `npcink-toolbox/search-image-source`
-   - Retrieve featured, inline, layout, reference, or media-planning image
-     candidates and preserve attribution.
-4. `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
-   - After operator review, build a Core-ready media adoption plan when the
-     operator wants to import a selected image candidate.
-5. `npcink-toolbox/build-site-knowledge-review-plan`
-   - After operator review, build a blocked Core review proposal plan from
-     Cloud Site Knowledge evidence without generating or writing content.
-6. `/flows/media-brief`
-   - Compatibility REST route for saved-post image planning when the editor
-     sidebar is not available. It is not a public Ability catalog entry.
-
-For OpenClaw or another external caller that only receives a broad
-natural-language request such as "write an article about AI", use the high-level
-fallback entrypoint:
-
-```text
-npcink-toolbox/build-ai-article-writing-pack
-```
-
-That ability internally composes the local content context, context validation,
-and content discoverability brief into one writing pack. The caller can then
-draft from the returned instructions without manually chaining each lower-level
-ability. It is not the primary SEO/AEO/GEO contract.
-
-For one reviewed article draft or article-planning fallback run, an AI caller
-should use this sequence:
-
-1. `npcink-toolbox/get-content-discoverability-context`
-   - Read site positioning, target audience, brand voice, keywords, forbidden
-     claims, and proposal fields.
-2. `npcink-toolbox/validate-content-discoverability-context`
-   - Stop for operator input if required context is missing.
-3. Cloud-managed web search
-   - Gather external source candidates for the topic through Npcink Cloud.
-4. `npcink-toolbox/search-site-knowledge`
-   - Retrieve local style, historical content, internal-link, or image-context
-     references from Cloud-managed site knowledge.
-5. `npcink-toolbox/search-image-source`
-   - Retrieve external image-source candidates and preserve attribution and
-     `download_location`.
-6. `npcink-toolbox/build-content-discoverability-brief`
-   - Build suggestion-only SEO, AEO, and GEO instructions and proposal fields
-     for one supplied topic or post.
-7. `npcink-toolbox/build-ai-article-writing-pack`
-   - Build a single OpenClaw-friendly writing context pack for natural-language
-     article requests.
-8. `/flows/article-brief`
-   - Compatibility REST route for a compact planning bundle. It is not a
-     public Ability catalog entry.
-9. `npcink-toolbox/build-article-write-plan`
-   - Convert a reviewed draft into a Core-ready `article_write_plan` handoff.
-10. `npcink-toolbox/build-article-media-batch-write-plan`
-   - Convert reviewed drafts and selected image-source candidates into a
-     Core-ready `article_media_batch_write_plan` handoff. Reviewed media
-     imports may include an optional `file_name` value supplied by the article
-     row or selected image candidate.
-
-The AI caller may skip unavailable optional steps, but it must preserve the
-write posture from the abilities it calls.
+- Use `npcink-toolbox/get-content-discoverability-context` for non-secret
+  site-level guidance. This read is not a content check or specialist brief.
+- Use `npcink-toolbox/search-site-knowledge` by ID for an integration that
+  needs candidate evidence, related content, or internal-link hints. It is not
+  offered beside the public-site answer in the general catalog.
+- Use `npcink-toolbox/search-image-source` for existing image candidates.
+  Request a new image only from the separate reviewed-prompt operator action.
+- After human review, build the applicable Core plan. For example, use
+  `npcink-toolbox/build-article-write-plan` for a supplied reviewed draft, or
+  Toolkit's `build-image-candidate-adoption-plan` for a reviewed candidate.
+  These are planning steps, not draft generation, approval, or execution.
 
 ## Fixed Button Mapping
 
@@ -153,10 +81,8 @@ same ability contracts. The channel changes, but the write boundary does not.
 | Research Zhihu audience questions and viewpoints | Cloud web search evidence recipe | Zhihu research | No direct write; source candidates only, with manual citation and human drafting |
 | Review daily Zhihu hot topics | Cloud cached hot-list evidence recipe | Zhihu hot topics | No direct write; trend signals only, then manual topic selection and focused research |
 | Find image candidates | Adapter image-source support recipe | Image candidates | No direct write until a candidate adoption plan is reviewed |
-| Suggest SEO/AEO/GEO fields | Adapter content discoverability recipe | Content Discoverability brief | Core proposal for allowed fields only |
 | Run publish/readiness preflight | Adapter site-knowledge/support recipe | Publish preflight | No direct write; returns warnings and operator tasks |
 | Adopt one reviewed image candidate | Adapter `image_candidate_adoption_plan` recipe | Editor image adoption | Core proposal for media upload, metadata, and optional featured image |
-| Optimize existing media | Toolbox exact-manifest projection over Cloud Addon media derivative transport | Media Library Optimization | Present administrator confirms the frozen SHA-256 manifest once; Toolkit owns each replacement, backup, lineage record, and restore under ADR-015. External Agent and open-ended paths remain Core-governed. |
 | Repair hard-coded media URLs | Adapter read ability plus Core from-plan | URL repair proposal button | Core proposal for exact-match patch actions |
 | Draft one reviewed article | Adapter `article_draft_plan` recipe | Article Write Plan fallback | Core proposal for `npcink-abilities-toolkit/create-draft` |
 | Build article plus featured images | Adapter `article_media_batch_plan` recipe | Article/media batch fallback | Core proposal for draft, media upload, metadata, and featured-image abilities |
@@ -164,23 +90,17 @@ same ability contracts. The channel changes, but the write boundary does not.
 Toolbox may make these flows easier to click through, but it must not create a
 separate workflow runtime, direct write path, or approval store for them.
 
-The high-frequency WordPress entrypoint for these fixed flows is the Toolbox
-post editor **Npcink Content Support** panel. The admin **Content Support**
-tab remains the management, testing, and cross-article surface.
+The high-frequency WordPress entrypoint is the **Npcink Content Support**
+panel in the post editor.
 
 ## Ability Roles
 
 | Ability | Composition role | Output use |
 | --- | --- | --- |
 | `npcink-toolbox/get-content-discoverability-context` | `site_context` | Site-level content rules. |
-| `npcink-toolbox/validate-content-discoverability-context` | `context_preflight` | Readiness checks before drafting. |
 | `npcink-toolbox/search-site-knowledge` | `site_knowledge_context` | Cloud-managed site search, related content, writing context, internal links, refresh suggestions, or image context. |
 | `npcink-toolbox/get-site-knowledge-status` | `site_knowledge_status` | Cloud-managed site knowledge coverage and freshness status. |
-| `npcink-toolbox/request-site-knowledge-sync` | `site_knowledge_sync_request` | Bounded public-content refresh request for Cloud-managed site knowledge. |
 | `npcink-toolbox/search-image-source` | `image_source_candidates` | External image-source candidates with attribution metadata. |
-| `npcink-toolbox/generate-image` | `image_source_candidates` | Reviewed-prompt Cloud AI image candidates from an image-source handoff. |
-| `npcink-toolbox/build-content-discoverability-brief` | `seo_aeo_geo_brief` | Suggestion-only SEO/AEO/GEO instructions and proposal template. |
-| `npcink-toolbox/build-ai-article-writing-pack` | `ai_article_writing_pack` | Convenience fallback for OpenClaw-style natural-language article requests. |
 | `npcink-toolbox/build-article-write-plan` | `core_article_write_plan` | Reviewed draft plan for Core proposal intake. |
 | `npcink-toolbox/build-article-batch-write-plan` | `core_article_batch_write_plan` | Reviewed draft batch plan for one Core batch proposal. |
 | `npcink-toolbox/build-article-media-batch-write-plan` | `core_article_media_batch_write_plan` | Reviewed article plus image-source plan for Core-governed draft, media upload, metadata, and featured-image actions. |
@@ -283,14 +203,10 @@ path.
 
 ## Image Usage
 
-`search-image-source` provides image candidates. For public photo/source
-providers it returns external image-source candidates. In explicit
-`ai_generated` mode it may normalize a reviewed generated image URL supplied by
-the caller, or call a host-provided `npcink_toolbox_ai_image_generation_request`
-runtime seam and return generated-image candidates. This ability is
-general-purpose: article writing, media planning, page layout, product
-presentation, reference selection, and any other image-dependent AI workflow
-should call the same ability instead of integrating provider APIs directly.
+`search-image-source` returns existing public-source or media-library
+candidates. It never starts image generation. The separate operator action
+`/ai/image-generation` starts reviewed-prompt Cloud generation without
+importing media.
 
 Every image candidate should be treated as `image_candidate.v1`. The contract
 keeps `source_type`, `provider`, `provider_origin`, `download_url`,
@@ -335,9 +251,8 @@ Prefer `search-site-knowledge` when the workflow needs current site context:
 - old article refresh context;
 - image recommendation context.
 
-`vector-search` remains only as a Cloud-managed site knowledge compatibility
-pointer for older clients. New workflows should call `search-site-knowledge`
-directly. Toolbox must not own embedding provider configuration, vector
+The `/vector-search` route has been removed; integrations use
+`search-site-knowledge` instead. Toolbox must not own embedding provider configuration, vector
 database settings, content indexing, re-indexing, stale-index detection,
 collection lifecycle, or full RAG behavior.
 
@@ -349,7 +264,7 @@ review action visible, but that packet is still not a Core submission, approval,
 preflight, or WordPress write plan.
 
 If Cloud returns `ai_generation_handoff` for image-source candidates, Toolbox
-may show a reviewed prompt action for `npcink-toolbox/generate-image`. The
+may show a reviewed prompt action for `/ai/image-generation`. The
 operator must review or edit the prompt before dispatch. The result remains
 `image_candidate.v1` evidence for local adoption planning; it is not media
 import, featured-image mutation, approval, preflight, or a WordPress write.
@@ -360,7 +275,6 @@ The final AI output should be one of:
 
 - a draft candidate for human review;
 - source/image/vector evidence packs;
-- SEO/AEO/GEO suggestion payloads;
 - an `article_write_plan` for Core proposal intake.
 
 Final WordPress writes still require Core proposal approval and reusable

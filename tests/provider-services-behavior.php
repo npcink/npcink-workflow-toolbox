@@ -935,17 +935,53 @@ npcink_toolbox_progressive_assert( is_array( $pause_pack ) && ! isset( $pause_pa
 
 require_once dirname( __DIR__ ) . '/includes/Site_Content_Answer.php';
 require_once dirname( __DIR__ ) . '/includes/Abilities.php';
-function wp_register_ability( $id, $definition ) { $GLOBALS['pause_native_abilities'][] = $id; }
-function npcink_abilities_toolkit_register_readonly( $id, $definition ) { $GLOBALS['pause_helper_abilities'][] = $id; }
+function wp_register_ability( $id, $definition ) {
+	$GLOBALS['pause_native_abilities'][]            = $id;
+	$GLOBALS['toolbox_native_definitions'][ $id ] = $definition;
+}
+function npcink_abilities_toolkit_register_readonly( $id, $definition ) {
+	$GLOBALS['pause_helper_abilities'][]            = $id;
+	$GLOBALS['toolbox_helper_definitions'][ $id ] = $definition;
+}
 $pause_abilities = new Npcink_Toolbox\Abilities( $pause_settings, $pause_client );
 $pause_abilities->register_native_abilities();
 $pause_abilities->register_with_npcink_abilities_toolkit();
 foreach ( array( 'pause_native_abilities', 'pause_helper_abilities' ) as $registration_lane ) {
 	npcink_toolbox_progressive_assert( in_array( 'npcink-toolbox/get-content-discoverability-context', $GLOBALS[ $registration_lane ], true ), 'Generic context remains available in ' . $registration_lane . '.' );
-	foreach ( array( 'npcink-toolbox/build-content-discoverability-brief', 'npcink-toolbox/validate-content-discoverability-context', 'npcink-toolbox/build-ai-article-writing-pack' ) as $paused_id ) {
-		npcink_toolbox_progressive_assert( ! in_array( $paused_id, $GLOBALS[ $registration_lane ], true ), $paused_id . ' is not registered in ' . $registration_lane . '.' );
+	foreach ( array( 'build-content-discoverability-brief', 'validate-content-discoverability-context', 'build-ai-article-writing-pack', 'request-site-knowledge-sync', 'generate-image' ) as $slug ) {
+		npcink_toolbox_progressive_assert( ! in_array( 'npcink-toolbox/' . $slug, $GLOBALS[ $registration_lane ], true ), $slug . ' is not registered in ' . $registration_lane . '.' );
 	}
 }
+
+$general_catalog = array_keys( array_filter( $GLOBALS['toolbox_helper_definitions'], static fn( $definition ) => $definition['project_to_npcink_catalog'] ) );
+sort( $general_catalog );
+npcink_toolbox_progressive_assert( array( 'npcink-toolbox/answer-site-content', 'npcink-toolbox/cloud-web-search', 'npcink-toolbox/get-content-discoverability-context', 'npcink-toolbox/search-image-source' ) === $general_catalog, 'The general catalog omits plan builders, specialist reads, and operator actions.' );
+
+foreach ( array(
+	'build-article-batch-write-plan'       => array( 'articles', 'array', 2 ),
+	'build-article-media-batch-write-plan' => array( 'articles', 'array', 1 ),
+	'build-site-knowledge-review-plan'    => array( 'proposal_input', 'object', null ),
+	'build-nightly-inspection-review-plan' => array( 'selected_items', 'array', 1 ),
+) as $slug => list( $field, $type, $minimum ) ) {
+	$id           = 'npcink-toolbox/' . $slug;
+	$native       = $GLOBALS['toolbox_native_definitions'][ $id ];
+	$helper       = $GLOBALS['toolbox_helper_definitions'][ $id ];
+	$field_schema = $native['input_schema']['properties'][ $field ];
+	npcink_toolbox_progressive_assert( $native['input_schema'] === $helper['input_schema'] && true === $native['meta']['show_in_rest'] && true === $helper['meta']['show_in_rest'], $slug . ' remains addressable over Abilities REST with the same schema through both registration paths.' );
+	npcink_toolbox_progressive_assert( $type === $field_schema['type'] && in_array( $field, $native['input_schema']['required'], true ), $slug . ' declares its required structured input.' );
+	if ( 'array' === $type ) {
+		npcink_toolbox_progressive_assert( 'object' === $field_schema['items']['type'] && $minimum === $field_schema['minItems'] && 5 === $field_schema['maxItems'], $slug . ' declares bounded object items.' );
+	}
+}
+
+$search_ability = $pause_abilities->search_image_source( array( 'query' => 'diagram', 'provider' => 'ai_generated' ) );
+npcink_toolbox_progressive_assert( is_wp_error( $search_ability ) && 'npcink_toolbox_image_generation_not_a_source' === $search_ability->get_error_code(), 'The search ability refuses the retired generation provider.' );
+$search_rest = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'diagram', 'provider' => 'ai_generated' ) ) );
+npcink_toolbox_progressive_assert( is_wp_error( $search_rest ) && 'npcink_toolbox_image_generation_not_a_source' === $search_rest->get_error_code(), 'The image-source REST route refuses the retired generation provider.' );
+$GLOBALS['npcink_toolbox_image_source_error'] = new WP_Error( 'fixture_source_dispatch', 'Image-source provider was called.', array( 'status' => 503 ) );
+$search_stock = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'diagram', 'provider' => 'unsplash', 'include_ai_generated' => true, 'generated_image_url' => 'https://example.test/generated.png' ) ) );
+npcink_toolbox_progressive_assert( is_wp_error( $search_stock ) && 'fixture_source_dispatch' === $search_stock->get_error_code(), 'Retired generation fields cannot reroute provider search into generation.' );
+unset( $GLOBALS['npcink_toolbox_image_source_error'] );
 
 npcink_toolbox_progressive_assert( ! isset( $pause_pack['handoff']['brief_ability_id'] ) && false === strpos( implode( ' ', $pause_pack['handoff']['next_steps'] ), 'SEO/AEO/GEO' ), 'Retained writing packs do not send clients to a paused specialist ability or next step.' );
 npcink_toolbox_progressive_assert( ! array_key_exists( 'pack_ability_id', $pause_pack['handoff'] ) && ! array_key_exists( 'validation_ability_id', $pause_pack['discoverability_brief']['handoff'] ) && 'npcink-toolbox/build-article-write-plan' === $pause_pack['handoff']['write_plan_ability_id'], 'Retained artifacts do not advertise either unregistered entrypoint and preserve the governed write-plan handoff.' );
