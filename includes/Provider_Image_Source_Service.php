@@ -22,35 +22,19 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 
 	public function image_candidates( string $query, array $options = array() ) {
 		$provider = sanitize_key( (string) ( $options['provider'] ?? 'auto' ) );
-		if ( ! in_array( $provider, array( 'auto', 'cloud', 'unsplash', 'pixabay', 'pexels', 'ai_generated', 'site_media' ), true ) ) {
+		if ( 'ai_generated' === $provider ) {
+			return new WP_Error(
+				'npcink_toolbox_image_generation_not_a_source',
+				__( 'Use the image generation action to request a generated image.', 'npcink-workflow-toolbox' ),
+				array( 'status' => 400 )
+			);
+		}
+		if ( ! in_array( $provider, array( 'auto', 'cloud', 'unsplash', 'pixabay', 'pexels', 'site_media' ), true ) ) {
 			$provider = 'auto';
 		}
 
 		if ( 'site_media' === $provider ) {
 			return $this->search_site_media_library( $query, $options );
-		}
-
-		if ( 'ai_generated' === $provider || $this->client->should_include_ai_generated_images( $options ) ) {
-			$result = $this->client->search_ai_generated_images( $query, $options );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
-			return $this->normalize_image_source_candidates_response(
-				array(
-					'provider'       => 'ai_generated',
-					'provider_mode'  => 'ai_generated',
-					'active_sources' => array(
-						array(
-							'provider' => 'ai_generated',
-							'count'    => count( (array) ( $result['images'] ?? array() ) ),
-						),
-					),
-					'images'         => is_array( $result['images'] ?? null ) ? $result['images'] : array(),
-					'raw'            => is_array( $result['raw'] ?? null ) ? $result['raw'] : array(),
-				),
-				$query,
-				'ai_generated'
-			);
 		}
 
 		return $this->execute_image_source_cloud_request( $query, $options, $provider );

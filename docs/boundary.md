@@ -754,14 +754,12 @@ plane. In the post editor, the image-candidate modal may expose a secondary
 	suggestion-only and must not become a separate write surface, media import
 	path, or featured-image setter.
 
-Host-generated images are a separate explicit candidate mode, not a relabeling
-of Unsplash, Pixabay, or Pexels. Toolbox may normalize a caller-supplied
-generated image URL, call a host-provided
-`npcink_toolbox_ai_image_generation_request` runtime seam, or dispatch a
-reviewed `ai_generation_handoff` through the Cloud Addon runtime client to
+Host-generated images are a separate explicit operator action, not a provider
+mode for source search. Through `/ai/image-generation`, Toolbox may dispatch a
+reviewed `ai_generation_handoff` through the Cloud Addon runtime client and
 return suggestion-only candidates with `source_type=ai_generated`, prompt/model
-evidence, and human license review status. The compatibility route and ability
-names may still contain "image-generation"; Toolbox must not own AI image model
+evidence, and human license review status. This is not a registered local
+ability or a search fallback. Toolbox must not own AI image model
 routing, prompt management, provider credentials, billing, media import,
 featured-image setting, or approval truth.
 
@@ -771,8 +769,10 @@ Npcink Cloud owns vector storage, embedding provider configuration,
 embedding dimensions, indexing, rerank, quotas, and detailed run health.
 
 Toolbox may collect bounded public WordPress manifests, request Cloud sync,
-show Cloud-returned status, and search Cloud-managed site knowledge. Toolbox
-must not store vector provider keys, provider endpoints, collection names,
+show Cloud-returned status, and search Cloud-managed site knowledge. Manual
+sync stays on the explicit, permission-gated `/site-knowledge/sync` route,
+not in the read-only ability catalog. Addon automatic delivery is unchanged.
+Toolbox must not store vector provider keys, provider endpoints, collection names,
 embedding model settings, or vector database lifecycle controls.
 
 Toolbox may also render Cloud/Add-on returned `site_knowledge_cloud_boundary`

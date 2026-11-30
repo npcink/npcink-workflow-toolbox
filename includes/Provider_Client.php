@@ -85,20 +85,6 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the ai_image service for image-source composition.
 	 */
-	public function should_include_ai_generated_images( array $options ): bool {
-		return $this->ai_image->should_include_ai_generated_images( $options );
-	}
-
-	/**
-	 * Delegates to the ai_image service for image-source composition.
-	 */
-	public function search_ai_generated_images( string $query, array $options = array() ) {
-		return $this->ai_image->search_ai_generated_images( $query, $options );
-	}
-
-	/**
-	 * Delegates to the ai_image service for image-source composition.
-	 */
 	public function normalize_image_candidate_contract( array $image ): array {
 		return $this->ai_image->normalize_image_candidate_contract( $image );
 	}
