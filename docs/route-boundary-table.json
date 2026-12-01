@@ -694,7 +694,7 @@
       "owner": "toolbox_smart_ask_surface",
       "write_posture": "suggestion_only",
       "direct_wordpress_write": false,
-      "boundary_note": "Operator-approved single question: one no-store question-only evidence decision and at most one existing read-only answer, or clarification/general guidance. No new pack, arbitrary endpoint, retry, queue, Core proposal or WordPress write. Administrator capability retained."
+      "boundary_note": "Administrator-only single question or local Toolkit setting preview. At most one existing read-only answer path. Preview creates no Core proposal or WordPress write; an explicit, separate browser action uses existing Adapter/Core governance."
     }
   ]
 }

@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const source = readFileSync(new URL('../assets/admin.js', import.meta.url), 'utf8');
-const start = source.indexOf('\tfunction initSmartAsk(');
-const end = source.indexOf('\n\tfunction ', start + 10);
+const start = source.indexOf('\tfunction renderSmartAskSetting(');
+const end = source.indexOf('\n\tfunction initSiteCheckTabs(', start);
 const code = source.slice(start, end);
 class Node {
  constructor(tag = 'div') { this.tag = tag; this.textContent = ''; this.children = []; this.attrs = {}; this.handlers = {}; this.style = {}; this.hidden = true; this.classList = {add(){},remove(){},toggle(){}}; }

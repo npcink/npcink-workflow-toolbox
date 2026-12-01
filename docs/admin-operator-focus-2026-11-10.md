@@ -52,7 +52,7 @@ JSON body 只接受：
 
 返回沿用已选接口的回答、引用和验证边界，增加 `answer_basis`：
 `site_summary` / `public_content` / `clarification` / `general_guidance` /
-`upload_limit` / `local_environment`。界面明确区分摘要、原文引用、澄清、未检查本站的一般建议，以及仅
+`upload_limit` / `local_environment` / `local_settings`。界面明确区分摘要、原文引用、澄清、未检查本站的一般建议，以及仅
 与 WordPress 当前报告的上传上限比较的本地结论。`upload_limit` 不是环境清单摘要，
 也不表示已做环境检查或故障确诊。
 
@@ -85,8 +85,26 @@ Toolbox 不重新发起请求、不猜测来源、不轮询。浏览器源码中
 等待（这是实现中的等待上限，不是本次实测）；停止不表示取消已经发出的 Cloud 请求。
 
 所有结果 `suggestion_only`、`direct_wordpress_write=false`、
-`proposal_created=false`，HTTP `Cache-Control: no-store`。不会提交/批准 Core、
-写入文章/媒体或新增后台任务。
+`proposal_created=false`，HTTP `Cache-Control: no-store`。问答请求不会提交或批准 Core、
+写入 WordPress 或新增后台任务。
+
+## WordPress 设置预览与保存
+
+「哪些站点设置可以修改？」按当前权限展示 Toolkit 设置目录。明确的单项请求直接在本站
+准备预览；没有指定值时，若 Toolkit 提供输入规格，显示对应控件。控件调用原 `/smart-ask`，
+请求仅包含 `setting_preview: { setting, value }`，不能与 `question` 或其他字段混用。
+返回 `local_settings` 和可选的 `setting_picker` / `setting_review`，不调用 Cloud。
+
+预览列出当前值与拟修改值。用户可打开 WordPress 设置自行编辑，或点击「应用此修改」，
+通过 Adapter 的管理员入口提交。预览校验值、当前站点和本次修改；Adapter 再次核对当前值，
+由 Core 审批、Toolkit 执行。只有回读与拟修改值一致时才显示保存成功。状态不明确时须
+重新询问当前值，不自动重试；预览不写入、不会在刷新后恢复。当前只支持 Toolkit 提供
+的通用设置目录，时区专用动作、批量设置和插件设置不在本次交付范围内。
+
+2026-12-01 本地桌面验收：`magick-ai.local` 验证了设置列表、每页文章数选择、只读
+预览、无有效授权请求与篡改请求拒绝（403）、过期与顺序重放拒绝（409）、授权保存及
+WordPress 回读。已恢复测试前的每页文章数；首页仅验证选页和预览，站点图标仅验证媒体库
+选择入口。这个回执只对应本地安装，不代表 WordPress.org 发布。
 
 ## 验证范围
 

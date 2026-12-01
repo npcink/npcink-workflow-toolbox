@@ -11,6 +11,7 @@ parameters:
 		- modules/local-automation-runtime/src
 	scanFiles:
 		- npcink-workflow-toolbox.php
+		- phpstan/site-settings.php
 	bootstrapFiles:
 		- phpstan/stubs.php
 		- vendor/php-stubs/wordpress-stubs/wordpress-stubs.php

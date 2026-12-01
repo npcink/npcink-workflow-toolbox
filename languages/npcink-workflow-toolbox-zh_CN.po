@@ -11622,3 +11622,147 @@ msgstr "发现疑似密码或令牌赋值。建议发送前核对，此提醒不
 #: includes/Editor_Code_Format.php assets/editor-content-format.js
 msgid "The code preview is unavailable. The original code is unchanged."
 msgstr "暂时无法预览整理结果，原代码未改动。"
+
+#: includes/Smart_Ask_Settings.php:22
+msgid "Which site settings can I change?"
+msgstr "哪些站点设置可以修改？"
+
+#: includes/Smart_Ask_Settings.php:33 includes/Smart_Ask_Settings.php:110 includes/Smart_Ask_Settings.php:187
+msgid "Changing settings in the conversation is unavailable. Use WordPress Settings."
+msgstr "当前无法在对话中修改设置。请使用 WordPress 设置。"
+
+#: includes/Smart_Ask_Settings.php:42
+msgid "General"
+msgstr "常规"
+
+#: includes/Smart_Ask_Settings.php:43
+msgid "Writing"
+msgstr "撰写"
+
+#: includes/Smart_Ask_Settings.php:44
+msgid "Reading"
+msgstr "阅读"
+
+#: includes/Smart_Ask_Settings.php:45
+msgid "Discussion"
+msgstr "讨论"
+
+#: includes/Smart_Ask_Settings.php:48
+msgid "One setting per request. Review its current and proposed values before applying."
+msgstr "每次可修改一项设置。应用前请核对当前值和拟修改值。"
+
+#: includes/Smart_Ask_Settings.php:170
+msgid "Enter the desired value in your question, or use WordPress Settings."
+msgstr "请在问题中指定要修改成什么值，也可以打开 WordPress 设置。"
+
+#: includes/Smart_Ask_Settings.php:174
+msgid "Choose a square image at least 512 × 512 pixels."
+msgstr "请选择一张至少 512 × 512 像素的正方形图片。"
+
+#: includes/Smart_Ask_Settings.php:174
+msgid "Choose a value to preview the change."
+msgstr "请选择一个值以预览修改。"
+
+#: includes/Smart_Ask_Settings.php:196
+msgid "That setting or value cannot be applied. Review it in WordPress Settings or enter a supported value."
+msgstr "该设置或所填的值无法应用，请在 WordPress 设置中检查，或输入受支持的值。"
+
+#: includes/Smart_Ask_Settings.php:199
+msgid "This setting already has the requested value."
+msgstr "这项设置已经是你要求的值。"
+
+#: includes/Smart_Ask_Settings.php:208
+msgid "Review this setting before applying the change."
+msgstr "请核对这项设置的修改。"
+
+#: includes/Admin_Page.php:663
+msgid "Changes require your approval."
+msgstr "修改需要你确认。"
+
+#: assets/admin.js:8046 assets/admin.js:8116
+msgid "On"
+msgstr "开启"
+
+#: assets/admin.js:8046 assets/admin.js:8116
+msgid "Off"
+msgstr "关闭"
+
+#: assets/admin.js:8052 assets/admin.js:8116
+msgid "Current value"
+msgstr "当前值"
+
+#: assets/admin.js:8052
+msgid "Proposed value"
+msgstr "拟修改值"
+
+#: assets/admin.js:8070
+msgid "Open WordPress Settings"
+msgstr "打开 WordPress 设置"
+
+#: assets/admin.js:8072
+msgid "Apply this change"
+msgstr "应用此修改"
+
+#: assets/admin.js:8076
+msgid "Saving the setting…"
+msgstr "正在保存设置…"
+
+#: assets/admin.js:8086
+msgid "Setting saved and verified."
+msgstr "已保存，并核对了当前值。"
+
+#: assets/admin.js:8088
+msgid "The change could not be verified. Ask again to review the current value."
+msgstr "无法确认修改结果。请重新提问并核对当前值。"
+
+#: assets/admin.js:8099
+msgid "Preparing the preview…"
+msgstr "正在生成预览…"
+
+#: assets/admin.js:8106 assets/admin.js:8108
+msgid "Unable to load the preview."
+msgstr "无法加载预览。"
+
+#: assets/admin.js:8119
+msgid "Choose site icon"
+msgstr "选择站点图标"
+
+#: assets/admin.js:8127
+msgid "Remove site icon"
+msgstr "移除站点图标"
+
+#: assets/admin.js:8133
+msgid "Your latest posts"
+msgstr "最新文章"
+
+#: assets/admin.js:8134
+msgid "A static page"
+msgstr "静态页面"
+
+#: assets/admin.js:8136
+msgid "Your homepage displays"
+msgstr "首页显示"
+
+#: assets/admin.js:8143
+msgid "Select"
+msgstr "请选择"
+
+#: assets/admin.js:8148
+msgid "Search Pages"
+msgstr "搜索页面"
+
+#: assets/admin.js:8149
+msgid "Homepage"
+msgstr "首页"
+
+#: assets/admin.js:8150
+msgid "Posts page"
+msgstr "文章页"
+
+#: assets/admin.js:8151 assets/admin.js:8203
+msgid "Preview changes"
+msgstr "预览修改"
+
+#: assets/admin.js:8183
+msgid "Unable to load pages."
+msgstr "无法加载页面列表。"

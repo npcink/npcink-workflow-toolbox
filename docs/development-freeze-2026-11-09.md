@@ -278,6 +278,13 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-11-30, approved Smart Ask site-settings exception:** Allow one reviewed
+change from the Toolkit's bounded list of core settings, including the site icon
+and one homepage configuration. Toolkit validates and writes; Adapter handles
+the current administrator's click; Core owns approval. Verify read-only preview,
+stale and tampered input rejection, and readback after saving. This exception
+does not reopen any other frozen feature.
+
 **2026-11-27, approved article credential-check exception:** the operator
 requested both the current editor check and the site-wide article scan. Toolbox
 may provide both using shared local rules and no Cloud execution. Only a reviewed
