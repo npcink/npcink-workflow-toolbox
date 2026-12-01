@@ -184,6 +184,21 @@ final class Insight_Pack_Answer_Guidance {
 		return $answer;
 	}
 
+	/** @param mixed $observed UTC observation timestamp supplied by Toolkit. */
+	public static function sample_time_line( $observed ): string {
+		if ( ! is_string( $observed ) || ! preg_match( '/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00\z/', $observed ) ) {
+			return '';
+		}
+		$time = \DateTimeImmutable::createFromFormat( DATE_ATOM, $observed );
+		if ( false === $time || $time->format( DATE_ATOM ) !== $observed ) {
+			return '';
+		}
+		$format = get_option( 'date_format', 'Y-m-d' ) . ' ' . get_option( 'time_format', 'H:i' );
+		$local  = wp_date( $format . ' (\U\T\CP)', $time->getTimestamp() );
+		/* translators: %s: Observation time in the WordPress site timezone. */
+		return is_string( $local ) && '' !== $local ? sprintf( __( 'Sampled at %s.', 'npcink-workflow-toolbox' ), $local ) : '';
+	}
+
 	public static function user_message( string $question, string $pack_label_en, string $pack_json, string $sample_note ): string {
 		$parts = array( '站长的问题：' . $question );
 		if ( '' !== $sample_note ) {

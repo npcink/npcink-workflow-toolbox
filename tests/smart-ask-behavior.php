@@ -37,13 +37,21 @@ namespace {
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
 	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
+	function get_option( $key, $default = false ) { return $default; }
+	function wp_date( $format, $timestamp ) { return ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( new DateTimeZone( '+05:45' ) )->format( $format ); }
+	function number_format_i18n( $number, $decimals ) { return number_format( $number, $decimals ); }
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }
 	function rest_ensure_response( $value ) { return $value instanceof WP_REST_Response || is_wp_error( $value ) ? $value : new WP_REST_Response( $value ); }
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['routes'][$route] = $args; }
 	function apply_filters( $filter, $value, ...$args ) { return $value; }
-	function wp_get_ability( $name ) { return new class {
-		public function execute( $input ) { return dispatch_answer( 'site_content', $input ); }
-	}; }
+	function wp_get_ability( $name ) {
+		if ( 'npcink-abilities-toolkit/get-environment-snapshot' === $name ) {
+			return $GLOBALS['environment_ability'];
+		}
+		return new class {
+			public function execute( $input ) { return dispatch_answer( 'site_content', $input ); }
+		};
+	}
 	function dispatch_answer( $source, $input ) {
 		$GLOBALS['dispatch'][] = array( $source, $input );
 		if ( $GLOBALS['answer_error'] ) return $GLOBALS['answer_error'];
@@ -72,6 +80,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Cloud_Error_Plain_Messages.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller_Support.php';
 	require dirname( __DIR__ ) . '/includes/Site_Content_Answer.php';
+	require dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -80,6 +89,7 @@ namespace {
 	function reset_case( $action = 'route', $source = 'site_ops', $message = '' ) {
 		$GLOBALS['admin'] = true; $GLOBALS['configured'] = true; $GLOBALS['calls'] = array(); $GLOBALS['dispatch'] = array(); $GLOBALS['answer_error'] = null;
 		$GLOBALS['limit_reads'] = 0; $GLOBALS['upload_limit'] = 8 * MB_IN_BYTES;
+		$GLOBALS['environment_ability'] = null;
 		$GLOBALS['reply'] = array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_decision', 'result' => array( 'output_text' => json_encode( compact( 'action', 'source', 'message' ) ) ) ) );
 	}
 	$GLOBALS['uuid'] = 0;
@@ -96,6 +106,47 @@ namespace {
 	check( ! $controller->permission( $request ) && is_wp_error( $controller->smart_ask( $request ) ), 'Authors and unauthenticated callers are denied, including direct callbacks.' );
 	check( ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Denial precedes data assembly and Cloud.' );
 	reset_case(); check( $controller->permission( $request ), 'Existing manage_options permission is retained.' );
+	$probe = new class {
+		public array $calls = array();
+		public bool $allow = true;
+		public array $runtime = array( 'php_version' => '8.5.12' );
+		public function check_permissions( $args ) { return $this->allow; }
+		public function execute( $args ) {
+			$this->calls[] = $args;
+			return array(
+				'observed_at' => '2026-11-28T20:55:28+00:00',
+				'runtime' => $this->runtime,
+				'load' => array( 'available' => true, '1m' => 3.768, '5m' => 2.2, '15m' => 1.3 ),
+				'opcache' => array( 'available' => true, 'enabled' => false ),
+			);
+		}
+	};
+	$GLOBALS['configured'] = false;
+	$GLOBALS['environment_ability'] = $probe;
+	foreach ( array(
+		array( '当前 PHP 版本是多少？', 'runtime', '8.5.12' ),
+		array( '当前系统负载是多少？', 'load', '1 minute **3.77**' ),
+		array( 'Is PHP OPcache enabled?', 'opcache', 'OPcache is disabled' ),
+	) as list( $question, $section, $expected ) ) {
+		$request->input = array( 'question' => $question );
+		$response = $controller->smart_ask( $request );
+		$data = $response->get_data();
+		check( 'local_environment' === $data['answer_basis'] && str_contains( $data['answer'], $expected ), 'Explicit fact queries use the matching Toolkit section.' );
+		check( array( 'sections' => array( $section ) ) === end( $probe->calls ) && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Local facts read only the requested section and never use Cloud.' );
+		check( str_contains( $data['answer'], '2026-11-29 02:40 (UTC+05:45)' ), 'Sampling time reflects the WordPress timezone and local date rollover.' );
+		check( '' === $data['run_id'] && ! $data['direct_wordpress_write'] && 'no-store' === $response->headers['Cache-Control'], 'The local answer preserves no-store and read-only status.' );
+	}
+	$probe->runtime['php_version'] = '8.5.13';
+	$request->input = array( 'question' => '当前 PHP 版本是多少？', 'recheck' => true );
+	check( str_contains( $controller->smart_ask( $request )->get_data()['answer'], '8.5.13' ), 'Recheck reads the new value.' );
+	$probe->allow = false;
+	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code() && 4 === count( $probe->calls ), 'Toolkit permission denial precedes execution.' );
+	$GLOBALS['environment_ability'] = null;
+	check( 'npcink_toolbox_ask_toolkit' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'Missing Toolkit does not send the question to Cloud.' );
+	reset_case();
+	$request->input = array( 'question' => 'Is OPcache enabled and why is my site slow?' );
+	check( ! is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ), 'Compound questions retain the existing Cloud decision.' );
+	reset_case();
 	foreach ( array( null, array(), array('question'=>array()), array('question'=>' '), array('question'=>str_repeat('a',2001)), array('question'=>'q','source_hint'=>array()), array('question'=>'q','source_hint'=>'publish'), array('question'=>'q','recheck'=>'yes') ) as $input ) {
 		$request->input = $input;
 		check( is_wp_error( $controller->smart_ask( $request ) ), 'Invalid known fields fail before selection.' );

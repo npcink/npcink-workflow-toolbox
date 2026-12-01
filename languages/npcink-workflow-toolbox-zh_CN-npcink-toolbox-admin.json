@@ -4,6 +4,7 @@
   "domain": "messages",
   "locale_data": {
     "messages": {
+      "Read directly from this site. No AI was used.": ["直接读取本站数据，未使用 AI。"],
       "After approval, replace this image and retain the original files for 7 days, then clean up files with no detected site references. Other uses are affected. External references cannot be checked; review them before replacement.": ["审批通过后替换此图片，原图及旧缩略图保留 7 天，到期清理未检测到站内引用的文件。其他使用位置也会受影响；无法检查站外引用，请先核对。"],
       "Reading original image recovery status...": ["正在读取原图恢复状态…"],
       "Original image recovery status is unavailable.": ["暂时无法读取原图恢复状态。"],

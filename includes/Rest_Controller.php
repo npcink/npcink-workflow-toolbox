@@ -420,9 +420,10 @@ final class Rest_Controller extends Rest_Controller_Support {
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
-				'clarify'     => 'clarification',
-				'local_limit' => 'upload_limit',
-				'guidance'    => 'general_guidance',
+				'clarify'           => 'clarification',
+				'local_limit'       => 'upload_limit',
+				'local_environment' => 'local_environment',
+				'guidance'          => 'general_guidance',
 			);
 			$result = array(
 				'ok'           => true,
