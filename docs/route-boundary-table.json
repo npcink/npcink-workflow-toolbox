@@ -694,7 +694,7 @@
       "owner": "toolbox_smart_ask_surface",
       "write_posture": "suggestion_only",
       "direct_wordpress_write": false,
-      "boundary_note": "Administrator-only single question or local Toolkit setting preview. At most one existing read-only answer path. Preview creates no Core proposal or WordPress write; an explicit, separate browser action uses existing Adapter/Core governance."
+      "boundary_note": "Administrator-only single question or local setting preview. A supplied image ID must identify an editable image and requires upload_files; the ID is not sent to Cloud. Preview creates no Core proposal or WordPress write; an explicit, separate browser action uses existing Adapter/Core governance."
     }
   ]
 }

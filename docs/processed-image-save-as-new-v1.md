@@ -10,6 +10,11 @@ by default. Automatic adoption, batch operations, broad orphan scans and a stora
 manager are out of scope. The 2026-11-13 amendment below authorizes only recorded
 seven-day replacement-file cleanup.
 
+The Smart Ask desktop form, approved December 1, 2026, supports only a single
+editable image and save-as-new. Its explicit save click sends the reviewed
+artifact to Adapter for Core approval and Toolkit execution, then checks the
+new attachment. Chat history keeps only the resulting text receipt.
+
 ## Legacy backup settings removed — 2026-11-13
 
 Operator-approved: remove the entire Image Processing backup-settings disclosure,

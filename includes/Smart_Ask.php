@@ -16,6 +16,10 @@ final class Smart_Ask {
 	public const SOURCES     = array( 'site_ops', 'content_structure', 'page_quality', 'environment_performance', 'site_content' );
 	public const MAX_DETAILS = 2;
 
+	public static function can_use_image_context( int $id ): bool {
+		return current_user_can( 'manage_options' ) && current_user_can( 'upload_files' ) && current_user_can( 'edit_post', $id ) && wp_attachment_is_image( $id ) && 'trash' !== get_post_status( $id );
+	}
+
 	/**
 	 * Select one existing read-only answer path, or ask for clarification.
 	 *
@@ -33,7 +37,7 @@ final class Smart_Ask {
 			}
 			return Smart_Ask_Settings::preview( $preview['setting'], $preview['value'] );
 		}
-		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck' );
+		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck', 'image_context_id' );
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), $allowed_keys ) || ! is_string( $input['question'] ?? null ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_input', __( 'Enter a question in the question field.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
@@ -61,11 +65,19 @@ final class Smart_Ask {
 		if ( '' === $question || strlen( $answer_question ) > 8000 || false === $length || $length > 2000 ) {
 			return new WP_Error( 'npcink_toolbox_ask_question', __( 'Enter a question of up to 2000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
+		$image_id = $input['image_context_id'] ?? 0;
+		if ( array_key_exists( 'image_context_id', $input ) && ( ! is_int( $image_id ) || $image_id < 1 || ! self::can_use_image_context( $image_id ) ) ) {
+			return self::invalid_context();
+		}
 		$upload = self::image_upload_decision( $question, $answer_question );
 		if ( null !== $upload ) {
 			return $upload;
 		}
 		if ( ! $details ) {
+			$timezone = $recheck ? '' : self::requested_timezone( $question );
+			if ( '' !== $timezone ) {
+				return self::timezone_review( $timezone );
+			}
 			$setting = Smart_Ask_Settings::resolve( $question );
 			if ( null !== $setting ) {
 				return $setting;
@@ -74,6 +86,23 @@ final class Smart_Ask {
 			if ( null !== $local ) {
 				return $local;
 			}
+		}
+		$media = ! $recheck && current_user_can( 'upload_files' ) ? self::requested_image_processing( (string) end( $parts ), $image_id > 0 ) : null;
+		if ( null !== $media ) {
+			if ( $image_id && $media['attachment_id'] && $image_id !== $media['attachment_id'] ) {
+				return self::invalid_context();
+			}
+			$media['attachment_id'] = $image_id ?: $media['attachment_id'];
+			$media['context_bound'] = $image_id > 0;
+			if ( $media['attachment_id'] && ! self::can_use_image_context( $media['attachment_id'] ) ) {
+				return self::invalid_context();
+			}
+			return array(
+				'action'       => 'local_media_action',
+				'message'      => __( 'Image compression and conversion', 'npcink-workflow-toolbox' ),
+				'media_review' => $media,
+				'run_id'       => '',
+			);
 		}
 		$prompt_input = array(
 			'question'    => $question,
@@ -143,6 +172,68 @@ final class Smart_Ask {
 		$value['question'] = $answer_question;
 		$value['run_id']   = $run_id;
 		return $value;
+	}
+
+	/** Match explicit processing requests and bounded size questions about one image. */
+	private static function requested_image_processing( string $question, bool $has_image_context = false ): ?array {
+		if ( strlen( $question ) > 600 || preg_match( '/批量|所有图片|水印|裁剪|尺寸|batch|all images|watermark|crop|resize/iu', $question ) ) {
+			return null;
+		}
+		$command       = '/\A(?:请\s*)?(?:帮我\s*)?(?:压缩|转换|(?:把|将).{1,160}?(?:压缩|转为|转成|转换成|转换为)|(?:(?:please\s+)?(?:compress|convert)\s+)|(?:能|可以)(?:把)?这张(?:图(?:片)?|封面)(?:压小一点|压缩一下))/iu';
+		$inspection    = preg_match( '/\A(?:请\s*)?(?:帮我\s*)?(?:(?:看看|检查|查看)\s*)?(?:这张(?:图片?|封面)|(?:图片|图像|封面|附件)\s*#[1-9][0-9]{0,9})\s*(?:是不是太大了?|是否太大|太大了吗|文件有多大|有多大|的文件大小|的体积|的大小)[？?。.!！]?\z/u', $question )
+			|| preg_match( '/\A(?:is|how (?:large|big) is)\s+(?:this image|(?:image|attachment)\s*#[1-9][0-9]{0,9})(?:\s+too (?:large|big))?[?!.]?\z/iu', $question );
+		$short_request = $has_image_context && preg_match( '/\A(?:能|可以)?(?:压小一点|压缩一下)(?:吗)?[？?。.!！]?\z/u', $question );
+		if ( ! $inspection && ! $short_request && ( ! preg_match( $command, $question ) || ! preg_match( '/图片|图像|这张图|单图|封面|媒体|\b(?:image|attachment|webp|avif|jpe?g|png)\b|#[1-9]/iu', $question ) ) ) {
+			return null;
+		}
+		$format = $inspection ? 'webp' : 'original';
+		if ( preg_match( '/(?:转成|转为|转换成|转换为|转换格式为|\b(?:to|as)\s+)\s*\.?\s*(webp|avif|jpe?g|png)(?![a-z0-9])/iu', $question, $target ) ) {
+			$format = strtolower( $target[1] );
+		}
+		$id = preg_match( '/(?:#|\bID\s*[:：=]?\s*)\s*([1-9][0-9]{0,9})(?![0-9])/iu', $question, $selected ) ? (int) $selected[1] : 0;
+		return array(
+			'format'        => 'jpg' === $format ? 'jpeg' : $format,
+			'attachment_id' => $id,
+		);
+	}
+
+	/** Match one explicit named time zone, never a diagnosis or a model-generated value. */
+	private static function requested_timezone( string $question ): string {
+		$target = '(上海|UTC|[A-Za-z_]+(?:/[A-Za-z0-9_+\-]+)+)';
+		$zh     = '~\A(?:请(?:帮我)?\s*)?(?:把|将)?\s*(?:(?:本站|站点|网站|WordPress)\s*(?:的\s*)?)?时区\s*(?:改为|改成|设置为|设为|调成|切换到)\s*' . $target . '[。.!！]?\z~iu';
+		$en     = '~\A(?:please\s+)?(?:set|change)\s+(?:(?:the|site|WordPress)\s+)*time\s*zone\s+to\s+' . $target . '[.!]?\z~iu';
+		if ( 1 !== preg_match( $zh, $question, $match ) && 1 !== preg_match( $en, $question, $match ) ) {
+			return '';
+		}
+		$zone = '上海' === $match[1] ? 'Asia/Shanghai' : $match[1];
+		return in_array( $zone, \DateTimeZone::listIdentifiers(), true ) ? $zone : '';
+	}
+
+	/** @return array<string,mixed> */
+	private static function timezone_review( string $target ): array {
+		$adapter = \Npcink\OpenClawAdapter\Admin\Site_Timezone_Action::class;
+		$result  = array(
+			'action'      => 'local_settings',
+			'message'     => __( 'Review this setting before applying the change.', 'npcink-workflow-toolbox' ),
+			'run_id'      => '',
+			'setting_url' => admin_url( 'options-general.php#timezone_string' ),
+		);
+		if ( wp_timezone_string() === $target ) {
+			$result['message'] = __( 'This setting already has the requested value.', 'npcink-workflow-toolbox' );
+		} elseif ( ! class_exists( $adapter ) || ! $adapter::available() ) {
+			$result['message'] = __( 'Changing settings in the conversation is unavailable. Use WordPress Settings.', 'npcink-workflow-toolbox' );
+		} else {
+			$result['setting_review'] = array(
+				'setting' => 'timezone_string',
+				'kind'    => 'timezone',
+				'label'   => __( 'Time zone', 'npcink-workflow-toolbox' ),
+				'before'  => wp_timezone_string(),
+				'after'   => $target,
+				'url'     => $result['setting_url'],
+				'nonce'   => wp_create_nonce( $adapter::ACTION ),
+			);
+		}
+		return $result;
 	}
 
 	/**

@@ -21,3 +21,8 @@ final class Site_Setting_Action {
 	public static function available(): bool {}
 	public static function nonce_action( string $setting, string $expected, string $value ): string {}
 }
+
+final class Site_Timezone_Action {
+	public const ACTION = 'npcink_adapter_change_site_timezone';
+	public static function available(): bool {}
+}

@@ -278,6 +278,11 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-12-01, approved Smart Ask action exception:** Restore the dedicated site
+time zone action and single-image preview and save-as-new in the conversation.
+Continue to use the existing Adapter, Core, and Toolkit execution checks. No
+image replacement, batch, new write authority, or new Cloud endpoint.
+
 **2026-12-01, approved Smart Ask desktop conversation exception:** Preserve
 the last twenty successful conversations in the current browser, scoped by
 site and account. Resume the existing bounded follow-up and recheck behavior

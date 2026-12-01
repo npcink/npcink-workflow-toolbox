@@ -29,7 +29,10 @@ namespace {
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
 	function __( $text, $domain = '' ) { return $text; }
-	function current_user_can( $cap ) { return 'manage_options' === $cap && $GLOBALS['admin']; }
+	function current_user_can( $cap, $id = 0 ) { return $GLOBALS['admin'] && ( 'manage_options' === $cap || ( $GLOBALS['allow_images'] && ( 'upload_files' === $cap || ( 'edit_post' === $cap && 42 === $id ) ) ) ); }
+	function wp_attachment_is_image( $id ) { return 42 === $id; }
+	function get_post_status( $id ) { return 42 === $id ? 'inherit' : false; }
+	function wp_timezone_string() { return 'Asia/Shanghai'; }
 	function is_wp_error( $value ) { return $value instanceof WP_Error; }
 	function sanitize_textarea_field( $value ) { return trim( strip_tags( $value ) ); }
 	function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
@@ -83,6 +86,10 @@ namespace Npcink_Abilities_Toolkit\Support {
 	}
 }
 namespace Npcink\OpenClawAdapter\Admin {
+	class Site_Timezone_Action {
+		public const ACTION = 'npcink_adapter_change_site_timezone';
+		public static function available() { return $GLOBALS['settings_available']; }
+	}
 	class Site_Setting_Action {
 		public static function available() { return $GLOBALS['settings_available']; }
 		public static function nonce_action( ...$values ) { return implode( ':', $values ); }
@@ -112,6 +119,7 @@ namespace {
 	function check( $ok, $message ) { if ( ! $ok ) { fwrite( STDERR, "FAIL: $message\n" ); exit(1); } }
 	function reset_case( $action = 'route', $source = 'site_ops', $message = '' ) {
 		$GLOBALS['admin'] = true; $GLOBALS['configured'] = true; $GLOBALS['calls'] = array(); $GLOBALS['dispatch'] = array(); $GLOBALS['answer_error'] = null;
+		$GLOBALS['allow_images'] = true;
 		$GLOBALS['limit_reads'] = 0; $GLOBALS['upload_limit'] = 8 * MB_IN_BYTES;
 		$GLOBALS['environment_ability'] = null;
 		$GLOBALS['reply'] = array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_decision', 'result' => array( 'output_text' => json_encode( compact( 'action', 'source', 'message' ) ) ) ) );
@@ -128,6 +136,20 @@ namespace {
 	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
 	reset_case();
 	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
+	$request->input = array( 'question' => '将时区改为 Europe/London' );
+	$timezone = $controller->smart_ask( $request )->get_data();
+	check( 'Asia/Shanghai' === $timezone['setting_review']['before'] && 'Europe/London' === $timezone['setting_review']['after'] && ! $timezone['proposal_created'] && ! $GLOBALS['calls'], 'Explicit time zone requests preview both values locally.' );
+	$request->input = array( 'question' => '将时区改为上海' );
+	$timezone = $controller->smart_ask( $request )->get_data();
+	check( ! isset( $timezone['setting_review'] ) && str_ends_with( $timezone['setting_url'], '#timezone_string' ), 'An unchanged time zone only offers the settings link.' );
+	$request->input = array( 'question' => '把这张图片转成 WebP', 'image_context_id' => 42 );
+	$media = $controller->smart_ask( $request )->get_data();
+	check( 'local_media_action' === $media['answer_basis'] && array( 'format' => 'webp', 'attachment_id' => 42, 'context_bound' => true ) === $media['media_review'] && ! $media['direct_wordpress_write'] && ! $GLOBALS['calls'], 'Selected image opens a local action without a proposal or Cloud call.' );
+	$request->input['question'] = '将图片 #43 转成 WebP';
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Different typed and attached image IDs fail before dispatch.' );
+	$GLOBALS['allow_images'] = false;
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Image context requires uploader and object permissions.' );
+	$GLOBALS['allow_images'] = true;
 	foreach ( array( '每页文章数改成15', '设置每页文章数', '哪些站点设置可以修改？' ) as $question ) {
 		$request->input = array( 'question' => $question );
 		$response = $controller->smart_ask( $request );
