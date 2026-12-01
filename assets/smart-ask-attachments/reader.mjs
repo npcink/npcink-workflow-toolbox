@@ -5,20 +5,9 @@ const maxPdfPages = 40;
 
 const decode = (data) => new TextDecoder('utf-8', { fatal: true }).decode(data);
 
-async function readDocx(file) {
-	const { unzipSync } = await import('./lib/fflate.mjs');
-	const bytes = new Uint8Array(await file.arrayBuffer());
-	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4) throw new Error('invalid');
-	const part = 'word/document.xml';
-	let found = false;
-	const files = unzipSync(bytes, { filter: ({ name, size, originalSize }) => {
-		if (name !== part) return false;
-		if (found || size > 1024 * 1024 || originalSize > 1024 * 1024) throw new Error('large');
-		found = true;
-		return true;
-	} });
-	if (!files[part]) throw new Error('invalid');
-	const xml = decode(files[part]);
+async function readDocx(file, signal) {
+	const xml = await readInWorker('docx', await file.arrayBuffer(), signal);
+	signal.throwIfAborted();
 	if (/<!DOCTYPE/i.test(xml)) throw new Error('invalid');
 	const document = new DOMParser().parseFromString(xml, 'application/xml');
 	const root = document.documentElement;
@@ -137,19 +126,24 @@ async function readScreenshot(file, signal, ext) {
 	if (!reduced) throw new Error('invalid');
 	const bytes = await reduced.arrayBuffer();
 	signal.throwIfAborted();
-	// Own the worker before Tesseract starts its asynchronous initialization.
-	const worker = new Worker(new URL('./ocr.mjs', base), { type: 'module' });
+	const text = await readInWorker('ocr', bytes, signal);
+	return text.replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, '$1');
+}
+
+async function readInWorker(kind, bytes, signal) {
+	signal.throwIfAborted();
+	// The parent owns cancellation before any library initialization starts.
+	const worker = new Worker(new URL('./extract-worker.mjs', base), { type: 'module' });
 	let abort;
 	try {
 		signal.throwIfAborted();
-		const text = await new Promise((resolve, reject) => {
+		return await new Promise((resolve, reject) => {
 			abort = () => reject(signal.reason);
 			signal.addEventListener('abort', abort, { once: true });
 			worker.onmessage = ({ data }) => typeof data === 'string' ? resolve(data) : reject(new Error('invalid'));
 			worker.onerror = () => reject(new Error('invalid'));
-			worker.postMessage(bytes, [bytes]);
+			worker.postMessage({ kind, bytes }, [bytes]);
 		});
-		return text.replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, '$1');
 	} finally {
 		if (abort) signal.removeEventListener('abort', abort);
 		worker.terminate();
@@ -170,7 +164,7 @@ export async function readAttachment(file) {
 		signal.addEventListener('abort', onAbort, { once: true });
 	});
 	try {
-		const result = await Promise.race([timeout, textFile ? file.arrayBuffer().then(decode) : screenshot ? readScreenshot(file, signal, ext) : ext === 'pdf' ? readPdf(file, signal) : readDocx(file)]);
+		const result = await Promise.race([timeout, textFile ? file.arrayBuffer().then(decode) : screenshot ? readScreenshot(file, signal, ext) : ext === 'pdf' ? readPdf(file, signal) : readDocx(file, signal)]);
 		const text = typeof result === 'string' ? result : result.units.map(unit => unit.text).join('\n\n');
 		if (!text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) throw new Error('invalid');
 		if (new TextEncoder().encode(text).length > maxTextBytes) throw new Error('large');

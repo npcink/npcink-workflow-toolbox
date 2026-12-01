@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
     for name in package.ATTACHMENT_FILES | pdf_files:
         path = source / package.ATTACHMENTS / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('attachment runtime fixture')
+        path.write_bytes((ROOT / package.ATTACHMENTS / name).read_bytes())
     for name in ['output/playwright/article.txt', 'artifacts/trace.json', '.local-evidence/receipt.json',
                  'includes/debug.log', '.env', '.env.production', 'assets/browser.zip']:
         path = source / name
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         assert 'Missing Smart Ask attachment runtime files' in str(error)
     else:
         raise AssertionError('Accepted incomplete attachment runtime')
-    model.write_text('attachment runtime fixture')
+    model.write_bytes((ROOT / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz').read_bytes())
     pdf_asset = target / package.ATTACHMENTS / min(pdf_files)
     pdf_asset.unlink()
     try:
@@ -59,7 +59,14 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         assert 'Smart Ask PDF inventory' in str(error)
     else:
         raise AssertionError('Accepted incomplete PDF runtime')
-    pdf_asset.write_text('attachment runtime fixture')
+    pdf_asset.write_text('changed asset with the correct filename')
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'vendor content differs' in str(error)
+    else:
+        raise AssertionError('Accepted modified PDF runtime')
+    pdf_asset.write_bytes((ROOT / package.ATTACHMENTS / min(pdf_files)).read_bytes())
     for name in ['output/article.png', 'assets/debug.log', 'includes/secret.json',
                  'assets/unrelated.mjs', package.ATTACHMENTS + 'lib/unknown.gz',
                  'modules/local-automation-runtime/tests/fixture.php', 'unexpected.php']:
