@@ -18,6 +18,10 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         (source / name).write_text('fixture')
     (source / 'assets').mkdir()
     (source / 'assets/editor.js').write_text('/* runtime */')
+    for name in package.ATTACHMENT_FILES:
+        path = source / package.ATTACHMENTS / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('attachment runtime fixture')
     for name in ['output/playwright/article.txt', 'artifacts/trace.json', '.local-evidence/receipt.json',
                  'includes/debug.log', '.env', '.env.production', 'assets/browser.zip']:
         path = source / name
@@ -25,14 +29,25 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         path.write_text('development fixture must not ship')
     subprocess.run(['rsync', '-a', '--exclude-from=' + str(ROOT / '.distignore'),
                     str(source) + '/', str(target) + '/'], check=True)
-    assert package.verify(target) == 4
+    expected_count = 4 + len(package.ATTACHMENT_FILES)
+    assert package.verify(target) == expected_count
     archive = Path(temp) / 'plugin.zip'
     with zipfile.ZipFile(archive, 'w') as output:
         for path in target.rglob('*'):
             if path.is_file():
                 output.write(path, package.SLUG + '/' + path.relative_to(target).as_posix())
-    assert package.verify(archive) == 4
+    assert package.verify(archive) == expected_count
+    model = target / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz'
+    model.unlink()
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Missing Smart Ask attachment runtime files' in str(error)
+    else:
+        raise AssertionError('Accepted incomplete attachment runtime')
+    model.write_text('attachment runtime fixture')
     for name in ['output/article.png', 'assets/debug.log', 'includes/secret.json',
+                 'assets/unrelated.mjs', package.ATTACHMENTS + 'lib/unknown.gz',
                  'modules/local-automation-runtime/tests/fixture.php', 'unexpected.php']:
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)

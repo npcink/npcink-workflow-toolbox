@@ -9,6 +9,16 @@ SLUG = 'npcink-workflow-toolbox'
 ROOT_FILES = {SLUG + '.php', 'readme.txt', 'uninstall.php'}
 SUFFIXES = {'assets': {'.js', '.css'}, 'includes': {'.php'},
             'languages': {'.json', '.po', '.mo', '.pot'}, 'modules': {'.php'}}
+ATTACHMENTS = 'assets/smart-ask-attachments/'
+ATTACHMENT_FILES = {
+    'reader.mjs', 'select.mjs', 'lib/fflate.mjs', 'lib/fflate-LICENSE.txt',
+    'lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/pdfjs-LICENSE.txt',
+    'lib/tesseract.mjs', 'lib/tesseract-LICENSE.txt', 'lib/tesseract-NOTICES.txt',
+    'lib/ocr/worker.min.js', 'lib/ocr/worker.min.js.LICENSE.txt',
+    'lib/ocr/tesseract-core-lstm.wasm.js', 'lib/ocr/CORE-LICENSE.txt',
+    'lib/ocr/eng.traineddata.gz', 'lib/ocr/chi_sim.traineddata.gz',
+    'lib/cmaps/LICENSE', 'lib/standard_fonts/LICENSE_FOXIT', 'lib/standard_fonts/LICENSE_LIBERATION',
+}
 
 
 def check_entry(name, is_directory=False, is_symlink=False):
@@ -20,6 +30,13 @@ def check_entry(name, is_directory=False, is_symlink=False):
     parts = path.parts
     if len(parts) == 1 and name in ROOT_FILES and not is_directory:
         return
+    if not is_directory and name.startswith(ATTACHMENTS):
+        relative = name.removeprefix(ATTACHMENTS)
+        parent = PurePosixPath(relative).parent.as_posix()
+        if (relative in ATTACHMENT_FILES
+                or (parent == 'lib/cmaps' and path.suffix == '.bcmap')
+                or (parent == 'lib/standard_fonts' and path.suffix in {'.pfb', '.ttf'})):
+            return
     allowed = parts[0] in SUFFIXES
     if parts[0] == 'modules':
         allowed = parts == ('modules', 'local-automation-runtime', 'module.php') or parts[:3] == ('modules', 'local-automation-runtime', 'src') or (
@@ -55,6 +72,9 @@ def verify(target):
                 raise ValueError('Corrupt ZIP member')
     if not ROOT_FILES.issubset(names):
         raise ValueError('Missing required plugin root files')
+    if any(name.startswith(ATTACHMENTS) for name in names) and not all(
+            ATTACHMENTS + path in names for path in ATTACHMENT_FILES):
+        raise ValueError('Missing Smart Ask attachment runtime files')
     return len(names)
 
 

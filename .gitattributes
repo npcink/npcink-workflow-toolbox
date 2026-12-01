@@ -1,0 +1,8 @@
+# Exact upstream browser builds and binary data; see the attachment dependency inventory.
+assets/smart-ask-attachments/lib/** -whitespace
+assets/smart-ask-attachments/lib/**/*.mjs binary
+assets/smart-ask-attachments/lib/**/*.js binary
+assets/smart-ask-attachments/lib/**/*.bcmap binary
+assets/smart-ask-attachments/lib/**/*.gz binary
+assets/smart-ask-attachments/lib/**/*.pfb binary
+assets/smart-ask-attachments/lib/**/*.ttf binary

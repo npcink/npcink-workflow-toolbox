@@ -1,0 +1,51 @@
+# Smart Ask attachment readers
+
+This change supplies the reader assets and package checks. The Smart Ask
+attachment control and Cloud request described below require the follow-up
+integration change; packaging the readers alone does not activate them.
+
+Smart Ask reads up to five files in the desktop browser: UTF-8 text, logs,
+Markdown, CSV and JSON up to 256 KiB each; `.docx`, PDFs with a text layer, and
+PNG, JPEG or WebP screenshots up to 5 MiB each. Word reading covers body text.
+PDF reading covers up to 40 pages and 256 KiB of extracted text. Screenshot OCR
+extracts Chinese and English text and is always marked as partial evidence. It
+does not interpret visual layout.
+
+The existing administrator-only `POST /smart-ask` accepts optional
+`attachment_context`, a list of one to five entries containing only `text` and
+`coverage` (`complete`, `selected`, `partial_source`, or `local_count`). The
+browser preserves page, paragraph or line positions and selects relevant excerpts
+for the latest question. The combined limit is 12,000 characters; the serialized
+Cloud request is bounded to 32 KiB. Further trimming downgrades completeness.
+Detected credentials block sending; recognized IPs and WordPress admin paths are
+redacted. Only excerpts and questions go through the existing no-store text
+runtime; file names, originals and extraction data stay in the browser. The
+normal local history may include quoted text in an answer; it does not store
+the extraction data. Reopening a conversation requires reattaching the files
+before another attachment question. The attachment path cannot run live site
+reads or writes. Original-image analysis is a separate Cloud pilot.
+
+Runtime files in `assets/smart-ask-attachments/lib/` are unmodified copies from
+the following pinned npm tarballs, except for the indicated local filenames:
+
+| Package | Files copied |
+| --- | --- |
+| `fflate@0.8.3` | `esm/browser.js` as `fflate.mjs`, license |
+| `pdfjs-dist@6.5.438` | `build/pdf.min.mjs`, `build/pdf.worker.min.mjs`, `cmaps/`, `standard_fonts/`, license |
+| `tesseract.js@7.0.0` | `dist/tesseract.esm.min.js` as `tesseract.mjs`, `dist/worker.min.js`, bundled notices and license |
+| `tesseract.js-core@7.0.0` | `tesseract-core-lstm.wasm.js`, license |
+| `@tesseract.js-data/chi_sim@1.0.0`, `@tesseract.js-data/eng@1.0.0` | `4.0.0_best_int/*.traineddata.gz` |
+
+The 198 copied files were byte-compared to these six npm archives on December 1,
+2026. The extra `tesseract-NOTICES.txt` preserves the regenerator-runtime notice
+from the ESM bundle. Compiled builds, fonts, CMaps and language data are treated
+as binary in Git review; the review receipt still binds their full blob content.
+The first-party readers and selector remain normal text in the review.
+
+For source, use the upstream `mozilla/pdf.js`, `101arrowz/fflate`,
+`naptha/tesseract.js`, `naptha/tesseract.js-core` and `naptha/tessdata`
+repositories at the corresponding versions. To update, inspect the release and
+license, install the exact versions in a temporary directory with `--ignore-scripts`,
+copy the same distribution files, run the release package checks and exercise a
+Chinese/English screenshot, a text PDF and a `.docx` in a real browser. Keep model
+and worker paths same origin. Include the upstream notices in the release ZIP.
