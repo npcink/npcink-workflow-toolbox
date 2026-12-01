@@ -69,6 +69,8 @@
 
 ## 2. 非目标
 
+2026-12-01 附件例外：桌面智能提问可在浏览器读取并选取文件文本，经现有只读文本接口作答。格式、限制和数据边界见[附件合同](smart-ask-attachment-dependencies.md)。
+
 - 不做固定功能按钮替代品，也不为对话单独开「万能按钮」准入（ADR-008 / `fixed-button-contract-table.json`）。
 - 不做第二套 Site Check / Nightly / 巡检 UI；不复活已暂停的 Cloud inspection 提交/重试默认入口。
 - 不在 Toolbox / Addon / Cloud 任一侧建立：本地队列、自定义 run 表、审批真相、provider/model 路由真相、计费真相、WP 直写执行器。

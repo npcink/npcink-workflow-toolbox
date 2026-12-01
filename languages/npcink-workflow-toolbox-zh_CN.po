@@ -11372,6 +11372,18 @@ msgstr "复制选中的问答"
 msgid "Continue with more detail"
 msgstr "继续补充"
 
+msgid "Add attachments"
+msgstr "添加附件"
+
+msgid "Possible credential detected in the question or attachments. Nothing was sent to Cloud."
+msgstr "问题或附件中发现疑似凭据，本次内容未发送到云端。"
+
+msgid "Ask about the attachment and about live site data separately."
+msgstr "请分别询问附件内容和实时站点数据。"
+
+msgid "The attachments did not fit in one request. Try asking about fewer files."
+msgstr "这些附件无法在一次请求内处理，请减少文件数量后重试。"
+
 msgid "Recheck now"
 msgstr "重新检查"
 

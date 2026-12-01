@@ -2174,6 +2174,8 @@
 .npcink-toolbox__ask-history-actions strong { margin-inline-end: auto; }
 .npcink-toolbox__ask .npcink-toolbox__ask-icon {
 	position: relative;
+	display: inline-grid;
+	place-items: center;
 	width: 32px;
 	height: 32px;
 	min-height: 32px;
@@ -2181,11 +2183,10 @@
 	line-height: 1;
 }
 
-.npcink-toolbox__ask-icon .dashicons {
-	position: absolute;
-	inset: 0;
+.npcink-toolbox__ask .npcink-toolbox__ask-icon .dashicons {
+	position: static;
 	display: block;
-	margin: auto;
+	margin: 0;
 	width: 18px;
 	height: 18px;
 	font-size: 18px;
@@ -2193,6 +2194,39 @@
 }
 
 .npcink-toolbox__ask-icon .dashicons::before { display: block; }
+
+.npcink-toolbox__ask-files:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 8px 0 0;
+}
+
+.npcink-toolbox__ask-files li {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	min-width: 0;
+	gap: 4px;
+	padding-inline-start: 8px;
+	margin: 0;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.npcink-toolbox__ask-files li > span {
+	max-width: 16rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.npcink-toolbox__ask .npcink-toolbox__ask-files .npcink-toolbox__ask-icon {
+	width: 28px;
+	height: 28px;
+	min-height: 28px;
+	border: 0;
+}
 
 .npcink-toolbox__ask-history-list {
 	flex: 1;

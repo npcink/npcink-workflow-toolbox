@@ -111,6 +111,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Rest_Controller_Support.php';
 	require dirname( __DIR__ ) . '/includes/Site_Content_Answer.php';
 	require dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
+	require dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Settings.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
@@ -180,6 +181,23 @@ namespace {
 	reset_case(); $GLOBALS['admin'] = false;
 	check( ! $controller->permission( $request ) && is_wp_error( $controller->smart_ask( $request ) ), 'Authors and unauthenticated callers are denied, including direct callbacks.' );
 	check( ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Denial precedes data assembly and Cloud.' );
+	reset_case( 'guidance', '', 'See attachment 1, line 8.' );
+	$request->input = array( 'question' => 'What happened?', 'attachment_context' => array( array( 'coverage' => 'selected', 'text' => '[line 8] Browser failed on https://example.test/wp-admin/options.php from 192.0.2.81 or 2001:db8::1.' ) ) );
+	$attached = $controller->smart_ask( $request )->get_data();
+	$payload = $GLOBALS['calls'][0][0];
+	$sent = json_decode( $payload['input']['messages'][1]['content'], true )['attachment_context'][0];
+	check( 'attachment_guidance' === $attached['answer_basis'] && ! $attached['direct_wordpress_write'] && ! $GLOBALS['dispatch'] && 'no_store' === $payload['storage_mode'], 'Attachment analysis uses the existing no-store runtime and never dispatches a site read or write.' );
+	check( 'selected' === $sent['coverage'] && 1 === $sent['attachment'] && str_contains( $sent['text'], '[line 8]' ) && str_contains( $sent['text'], '[management URL redacted]' ) && 2 === substr_count( $sent['text'], '[IP redacted]' ) && ! str_contains( $sent['text'], 'db8' ), 'Attachment excerpts preserve citations and redact management URLs and IP addresses.' );
+	reset_case();
+	$request->input['attachment_context'][0]['text'] = 'password=FixtureValue00000';
+	check( 'npcink_toolbox_ask_attachment_credential' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'A suspected credential blocks dispatch.' );
+	$request->input['attachment_context'][0]['text'] = 'Attachment fixture.';
+	check( is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'An attachment cannot select a live site source.' );
+	reset_case( 'guidance', '', 'An excerpt was available.' );
+	$request->input['attachment_context'][0] = array( 'coverage' => 'complete', 'text' => str_repeat( '测试内容', 3000 ) );
+	$controller->smart_ask( $request );
+	$payload = $GLOBALS['calls'][0][0];
+	check( strlen( wp_json_encode( $payload ) ) <= 32768 && 'selected' === json_decode( $payload['input']['messages'][1]['content'], true )['attachment_context'][0]['coverage'], 'Large multilingual input fits the full transport and downgrades coverage.' );
 	reset_case(); check( $controller->permission( $request ), 'Existing manage_options permission is retained.' );
 	$probe = new class {
 		public array $calls = array();

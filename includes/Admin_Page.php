@@ -706,12 +706,18 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<label for="npcink-toolbox-smart-ask-question" class="screen-reader-text" data-toolbox-smart-ask-label><?php esc_html_e( 'Question', 'npcink-workflow-toolbox' ); ?></label>
 					<textarea id="npcink-toolbox-smart-ask-question" class="large-text" rows="3" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
 					<div class="npcink-toolbox__ask-actions">
+						<?php if ( ! $image_id ) : ?>
+							<input type="file" multiple accept=".txt,.log,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.pdf,.docx" data-toolbox-smart-ask-files hidden>
+							<button type="button" class="button npcink-toolbox__ask-icon" title="<?php esc_attr_e( 'Add attachments', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'Add attachments', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-attach="<?php echo esc_url( NPCINK_TOOLBOX_URL . 'assets/smart-ask-attachments/' ); ?>" hidden><span class="dashicons dashicons-paperclip" aria-hidden="true"></span></button>
+						<?php endif; ?>
 						<button type="button" class="button button-primary" data-toolbox-smart-ask-submit><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></button>
 						<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
 						<button type="button" class="button" data-toolbox-smart-ask-recheck hidden><?php esc_html_e( 'Recheck now', 'npcink-workflow-toolbox' ); ?></button>
 						<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
 						<span class="description" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
 					</div>
+					<ul class="npcink-toolbox__ask-files" data-toolbox-smart-ask-file-list hidden></ul>
+					<p class="description" data-toolbox-smart-ask-file-note role="status" hidden></p>
 					<p class="description npcink-toolbox__ask-stop-note" id="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop-note hidden><?php esc_html_e( 'Stopping the wait does not cancel Cloud processing.', 'npcink-workflow-toolbox' ); ?></p>
 					<div class="npcink-toolbox__result-notice" data-toolbox-smart-ask-status aria-live="polite" hidden></div>
 				</div>
