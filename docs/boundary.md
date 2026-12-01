@@ -244,7 +244,9 @@ first scoped version; those actions stay administrator-facing.
 
 - `/status`
 - `/smart-ask` — administrator-only question-to-evidence selection; one no-store
-  question decision and at most one existing read-only answer path. No new
+  question decision and at most one existing read-only answer path, or one
+  local Toolkit setting preview. A separate explicit click calls the existing
+  Adapter admin action; Core approves, Toolkit validates and executes. No new
   evidence pack, agent runtime or write authority. See
   [the approved admin scope](admin-operator-focus-2026-11-10.md).
 - `/image-candidates`

@@ -2193,6 +2193,21 @@
 	border-radius: 0;
 }
 
+.npcink-toolbox__ask-setting-values {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--npcink-ui-space-2) var(--npcink-ui-space-4);
+}
+
+.npcink-toolbox__ask-setting-values dt {
+	font-weight: 600;
+}
+
+.npcink-toolbox__ask-setting-values dd {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
 .npcink-toolbox__settings-form {
 	max-width: var(--npcink-ui-column);
 }

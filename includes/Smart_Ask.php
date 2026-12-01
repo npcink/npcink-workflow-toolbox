@@ -26,6 +26,13 @@ final class Smart_Ask {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
+		if ( is_array( $input ) && array_key_exists( 'setting_preview', $input ) ) {
+			$preview = $input['setting_preview'];
+			if ( 1 !== count( $input ) || ! is_array( $preview ) || 2 !== count( $preview ) || ! is_string( $preview['setting'] ?? null ) || ! preg_match( '/\A[a-z_]{1,64}\z/', $preview['setting'] ) || ! is_string( $preview['value'] ?? null ) || strlen( $preview['value'] ) > 512 ) {
+				return self::invalid_context();
+			}
+			return Smart_Ask_Settings::preview( $preview['setting'], $preview['value'] );
+		}
 		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck' );
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), $allowed_keys ) || ! is_string( $input['question'] ?? null ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_input', __( 'Enter a question in the question field.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
@@ -59,6 +66,10 @@ final class Smart_Ask {
 			return $upload;
 		}
 		if ( ! $details ) {
+			$setting = Smart_Ask_Settings::resolve( $question );
+			if ( null !== $setting ) {
+				return $setting;
+			}
 			$local = self::local_environment_answer( $question );
 			if ( null !== $local ) {
 				return $local;

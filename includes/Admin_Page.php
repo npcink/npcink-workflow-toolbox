@@ -184,7 +184,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		wp_enqueue_script(
 			'npcink-toolbox-admin',
 			NPCINK_TOOLBOX_URL . $script_path,
-			array( 'wp-i18n' ),
+			array( 'wp-i18n', 'wp-html-entities' ),
 			$this->asset_version( $script_path ),
 			true
 		);
@@ -638,8 +638,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	}
 
 	private function render_smart_ask_panel(): void {
-		$hint = $this->requested_smart_ask_hint();
-		$seed = $this->requested_smart_ask_seed();
+		$hint               = $this->requested_smart_ask_hint();
+		$seed               = $this->requested_smart_ask_seed();
+		$settings_available = Smart_Ask_Settings::available();
 		?>
 		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-label="<?php esc_attr_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?>">
 			<h2><?php esc_html_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?></h2>
@@ -650,13 +651,16 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			<p data-toolbox-smart-ask-original hidden></p>
 			<label for="npcink-toolbox-smart-ask-question" class="screen-reader-text" data-toolbox-smart-ask-label><?php esc_html_e( 'Question', 'npcink-workflow-toolbox' ); ?></label>
 			<textarea id="npcink-toolbox-smart-ask-question" class="large-text" rows="3" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
+			<?php if ( $settings_available ) : ?>
+				<p><button type="button" class="button" data-toolbox-smart-ask-settings-shortcut><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button></p>
+			<?php endif; ?>
 			<div class="npcink-toolbox__ask-actions">
 				<button type="button" class="button button-primary" data-toolbox-smart-ask-submit><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></button>
 				<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
 				<button type="button" class="button" data-toolbox-smart-ask-recheck hidden><?php esc_html_e( 'Recheck now', 'npcink-workflow-toolbox' ); ?></button>
 				<button type="button" class="button" data-toolbox-smart-ask-new hidden><?php esc_html_e( 'Start new question', 'npcink-workflow-toolbox' ); ?></button>
 				<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
-				<span class="description" data-toolbox-smart-ask-notice><?php esc_html_e( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
+				<span class="description" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
 			</div>
 			<p class="description npcink-toolbox__ask-stop-note" id="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop-note hidden><?php esc_html_e( 'Stopping the wait does not cancel Cloud processing.', 'npcink-workflow-toolbox' ); ?></p>
 			<div class="npcink-toolbox__result-notice" data-toolbox-smart-ask-status aria-live="polite" hidden></div>
@@ -665,6 +669,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				<div class="npcink-toolbox__markdown" data-toolbox-smart-ask-answer></div>
 				<p class="description" data-toolbox-smart-ask-basis hidden></p>
 				<p data-toolbox-smart-ask-completeness hidden></p>
+				<?php if ( $settings_available ) : ?>
+					<div data-toolbox-smart-ask-settings data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-pages-url="<?php echo esc_url( rest_url( 'wp/v2/pages' ) ); ?>" data-action="<?php echo esc_attr( \Npcink\OpenClawAdapter\Admin\Site_Setting_Action::ACTION ); ?>" hidden></div>
+				<?php endif; ?>
 				<section data-toolbox-smart-ask-sources hidden><h3><?php esc_html_e( 'Source references', 'npcink-workflow-toolbox' ); ?></h3><ol></ol></section>
 				<details class="npcink-toolbox__support-meta"><summary><?php esc_html_e( 'Details for support', 'npcink-workflow-toolbox' ); ?></summary>
 					<p class="description">run_id: <code data-toolbox-smart-ask-run-id></code> · <span data-toolbox-smart-ask-meta></span></p>

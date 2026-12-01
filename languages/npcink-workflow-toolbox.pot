@@ -11131,3 +11131,147 @@ msgstr ""
 #: includes/Editor_Code_Format.php assets/editor-content-format.js
 msgid "The code preview is unavailable. The original code is unchanged."
 msgstr ""
+
+#: includes/Smart_Ask_Settings.php:22
+msgid "Which site settings can I change?"
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:33 includes/Smart_Ask_Settings.php:110 includes/Smart_Ask_Settings.php:187
+msgid "Changing settings in the conversation is unavailable. Use WordPress Settings."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:42
+msgid "General"
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:43
+msgid "Writing"
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:44
+msgid "Reading"
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:45
+msgid "Discussion"
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:48
+msgid "One setting per request. Review its current and proposed values before applying."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:170
+msgid "Enter the desired value in your question, or use WordPress Settings."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:174
+msgid "Choose a square image at least 512 × 512 pixels."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:174
+msgid "Choose a value to preview the change."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:196
+msgid "That setting or value cannot be applied. Review it in WordPress Settings or enter a supported value."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:199
+msgid "This setting already has the requested value."
+msgstr ""
+
+#: includes/Smart_Ask_Settings.php:208
+msgid "Review this setting before applying the change."
+msgstr ""
+
+#: includes/Admin_Page.php:663
+msgid "Changes require your approval."
+msgstr ""
+
+#: assets/admin.js:8046 assets/admin.js:8116
+msgid "On"
+msgstr ""
+
+#: assets/admin.js:8046 assets/admin.js:8116
+msgid "Off"
+msgstr ""
+
+#: assets/admin.js:8052 assets/admin.js:8116
+msgid "Current value"
+msgstr ""
+
+#: assets/admin.js:8052
+msgid "Proposed value"
+msgstr ""
+
+#: assets/admin.js:8070
+msgid "Open WordPress Settings"
+msgstr ""
+
+#: assets/admin.js:8072
+msgid "Apply this change"
+msgstr ""
+
+#: assets/admin.js:8076
+msgid "Saving the setting…"
+msgstr ""
+
+#: assets/admin.js:8086
+msgid "Setting saved and verified."
+msgstr ""
+
+#: assets/admin.js:8088
+msgid "The change could not be verified. Ask again to review the current value."
+msgstr ""
+
+#: assets/admin.js:8099
+msgid "Preparing the preview…"
+msgstr ""
+
+#: assets/admin.js:8106 assets/admin.js:8108
+msgid "Unable to load the preview."
+msgstr ""
+
+#: assets/admin.js:8119
+msgid "Choose site icon"
+msgstr ""
+
+#: assets/admin.js:8127
+msgid "Remove site icon"
+msgstr ""
+
+#: assets/admin.js:8133
+msgid "Your latest posts"
+msgstr ""
+
+#: assets/admin.js:8134
+msgid "A static page"
+msgstr ""
+
+#: assets/admin.js:8136
+msgid "Your homepage displays"
+msgstr ""
+
+#: assets/admin.js:6846 assets/admin.js:8144
+msgid "None"
+msgstr ""
+
+#: assets/admin.js:8148
+msgid "Search Pages"
+msgstr ""
+
+#: assets/admin.js:8149
+msgid "Homepage"
+msgstr ""
+
+#: assets/admin.js:8150
+msgid "Posts page"
+msgstr ""
+
+#: assets/admin.js:8151 assets/admin.js:8203
+msgid "Preview changes"
+msgstr ""
+
+#: assets/admin.js:8183
+msgid "Unable to load pages."
+msgstr ""

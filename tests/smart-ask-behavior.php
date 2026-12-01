@@ -38,6 +38,9 @@ namespace {
 	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
 	function get_option( $key, $default = false ) { return $default; }
+	function determine_locale() { return 'en_US'; }
+	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
+	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
 	function wp_date( $format, $timestamp ) { return ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( new DateTimeZone( '+05:45' ) )->format( $format ); }
 	function number_format_i18n( $number, $decimals ) { return number_format( $number, $decimals ); }
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }
@@ -65,6 +68,26 @@ namespace {
 		} : null; }
 	}
 }
+namespace Npcink_Abilities_Toolkit\Support {
+	class Site_Settings {
+		public static function catalog() { return array( 'posts_per_page' => array( 'Posts per page', '每页文章数', 'reading', array( 1, 100 ) ) ); }
+		public static function can_review( $key, $section ) { return $GLOBALS['allow_settings']; }
+		public static function current( $key ) { return '10'; }
+		public static function describe( $key, $value ) { return array( 'label' => $value ); }
+		public static function input_spec( $key, $definition ) { return array( 'kind' => 'number', 'min' => 1, 'max' => 100 ); }
+		public static function parse_value( $raw, $mode, $key, $definition ) { return $raw; }
+		public static function review( $input ) {
+			if ( ! $GLOBALS['allow_settings'] || ! ctype_digit( $input['value'] ) || (int) $input['value'] > 100 ) return new \WP_Error( 'invalid' );
+			return array( 'setting' => $input['setting'], 'before' => '10', 'after' => $input['value'], 'page' => 'options-reading.php' );
+		}
+	}
+}
+namespace Npcink\OpenClawAdapter\Admin {
+	class Site_Setting_Action {
+		public static function available() { return $GLOBALS['settings_available']; }
+		public static function nonce_action( ...$values ) { return implode( ':', $values ); }
+	}
+}
 namespace Npcink_Toolbox {
 	class Plugin { public const REST_NAMESPACE = 'npcink-toolbox/v1'; }
 	class Bridge {
@@ -81,6 +104,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Rest_Controller_Support.php';
 	require dirname( __DIR__ ) . '/includes/Site_Content_Answer.php';
 	require dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Settings.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -101,7 +125,36 @@ namespace {
 	$request = new WP_REST_Request(); $request->input = array( 'question' => 'How can I improve this site?' );
 	$controller->register_routes();
 	$route = $GLOBALS['routes']['/smart-ask'];
-	check( 'POST' === $route['methods'] && $route['args']['question']['required'], 'One authenticated POST accepts a required question.' );
+	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
+	reset_case();
+	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
+	foreach ( array( '每页文章数改成15', '设置每页文章数', '哪些站点设置可以修改？' ) as $question ) {
+		$request->input = array( 'question' => $question );
+		$response = $controller->smart_ask( $request );
+		$value = $response->get_data();
+		check( 'local_settings' === $value['answer_basis'] && ! $value['direct_wordpress_write'] && ! $value['proposal_created'] && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'] && 'no-store' === $response->headers['Cache-Control'], 'Setting questions return local no-store previews or help without Cloud or writes.' );
+	}
+	$request->input = array( 'question' => '设置每页文章数' );
+	check( 'number' === $controller->smart_ask( $request )->get_data()['setting_picker']['input']['kind'], 'Missing values use the input spec supplied by Toolkit.' );
+	$request->input = array( 'setting_preview' => array( 'setting' => 'posts_per_page', 'value' => '15' ) );
+	$review = $controller->smart_ask( $request )->get_data()['setting_review'];
+	check( '10' === $review['before'] && '15' === $review['after'] && 'nonce:posts_per_page:10:15' === $review['nonce'], 'A picker preview binds the current and requested values in the Adapter nonce.' );
+	foreach ( array( '10', '101' ) as $value ) {
+		$request->input['setting_preview']['value'] = $value;
+		check( ! isset( $controller->smart_ask( $request )->get_data()['setting_review'] ), 'Unchanged or invalid settings cannot get an apply action.' );
+	}
+	$request->input['setting_preview']['value'] = '15';
+	$GLOBALS['allow_settings'] = false;
+	check( ! isset( $controller->smart_ask( $request )->get_data()['setting_review'] ), 'Toolkit permission denial prevents an apply action.' );
+	$GLOBALS['settings_available'] = false;
+	check( ! isset( $controller->smart_ask( $request )->get_data()['setting_review'] ), 'Missing Adapter support disables setting previews.' );
+	foreach ( array( null, array( 'setting' => 'posts_per_page' ), array( 'setting' => 'posts_per_page', 'value' => 15 ), array( 'setting' => 'posts_per_page', 'value' => '15', 'expected' => '10' ) ) as $preview ) {
+		$request->input = array( 'setting_preview' => $preview );
+		check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Malformed previews are rejected before any Cloud call.' );
+	}
+	$request->input = array( 'setting_preview' => array( 'setting' => 'posts_per_page', 'value' => '15' ), 'question' => 'Mixed request' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Question and setting previews cannot be mixed.' );
+	$request->input = array( 'question' => 'Question' );
 	reset_case(); $GLOBALS['admin'] = false;
 	check( ! $controller->permission( $request ) && is_wp_error( $controller->smart_ask( $request ) ), 'Authors and unauthenticated callers are denied, including direct callbacks.' );
 	check( ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Denial precedes data assembly and Cloud.' );

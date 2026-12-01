@@ -109,17 +109,16 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/smart-ask',
 			'smart_ask',
 			array(
-				'question'    => array(
+				'question'        => array(
 					'type'      => 'string',
-					'required'  => true,
 					'minLength' => 1,
 					'maxLength' => 2000,
 				),
-				'source_hint' => array(
+				'source_hint'     => array(
 					'type' => 'string',
 					'enum' => array_merge( array( '' ), Smart_Ask::SOURCES ),
 				),
-				'details'     => array(
+				'details'         => array(
 					'type'     => 'array',
 					'maxItems' => Smart_Ask::MAX_DETAILS,
 					'items'    => array(
@@ -128,7 +127,22 @@ final class Rest_Controller extends Rest_Controller_Support {
 						'maxLength' => 2000,
 					),
 				),
-				'recheck'     => array( 'type' => 'boolean' ),
+				'recheck'         => array( 'type' => 'boolean' ),
+				'setting_preview' => array(
+					'type'                 => 'object',
+					'required'             => array( 'setting', 'value' ),
+					'properties'           => array(
+						'setting' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-z_]{1,64}$',
+						),
+						'value'   => array(
+							'type'      => 'string',
+							'maxLength' => 512,
+						),
+					),
+					'additionalProperties' => false,
+				),
 			)
 		);
 		$this->post( '/site-knowledge/sync', 'site_knowledge_sync' );
@@ -423,6 +437,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'clarify'           => 'clarification',
 				'local_limit'       => 'upload_limit',
 				'local_environment' => 'local_environment',
+				'local_settings'    => 'local_settings',
 				'guidance'          => 'general_guidance',
 			);
 			$result = array(
@@ -431,6 +446,11 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
+			foreach ( array( 'setting_review', 'setting_picker' ) as $key ) {
+				if ( isset( $decision[ $key ] ) ) {
+					$result[ $key ] = $decision[ $key ];
+				}
+			}
 		} else {
 			$delegate = new WP_REST_Request( 'POST' );
 			$delegate->set_header( 'Content-Type', 'application/json' );

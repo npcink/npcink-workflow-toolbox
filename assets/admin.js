@@ -8014,6 +8014,198 @@
 		});
 	}
 
+	function renderSmartAskSetting(panel, body, lock) {
+		if (!panel) return;
+		panel.replaceChildren();
+		const review = body.setting_review;
+		const picker = body.setting_picker;
+		panel.hidden = !review && !picker;
+		if (panel.hidden) return;
+		const status = document.createElement('p');
+		status.setAttribute('role', 'status');
+		const controls = document.createElement('div');
+		panel.append(controls, status);
+		const command = (label, onClick, primary = false, parent = controls) => {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = primary ? 'button button-primary' : 'button';
+			button.textContent = label;
+			button.addEventListener('click', onClick);
+			parent.append(button);
+			return button;
+		};
+		const fieldLabel = (label, field, parent = controls) => {
+			const row = document.createElement('p');
+			const wrapper = document.createElement('label');
+			wrapper.append(label + ' ', field);
+			row.append(wrapper);
+			parent.append(row);
+		};
+		const display = (value, description, kind) => {
+			if (description?.label !== undefined) value = description.label;
+			if (kind === 'switch' || kind === 'status') return ['1', 'open'].includes(value) ? t('On') : t('Off');
+			return value === '' ? t('Empty') : window.wp?.htmlEntities?.decodeEntities(String(value)) ?? String(value);
+		};
+		if (review) {
+			const comparison = document.createElement('dl');
+			comparison.className = 'npcink-toolbox__ask-setting-values';
+			for (const [label, value, description] of [[t('Current value'), review.before, review.display_before], [t('Proposed value'), review.after, review.display_after]]) {
+				const name = document.createElement('dt');
+				const detail = document.createElement('dd');
+				name.textContent = label;
+				detail.textContent = display(value, description, review.kind);
+				comparison.append(name, detail);
+			}
+			const heading = document.createElement('h3');
+			heading.textContent = review.label;
+			controls.append(heading, comparison);
+			const actions = document.createElement('div');
+			actions.className = 'npcink-toolbox__ask-actions';
+			controls.append(actions);
+			const link = document.createElement('a');
+			link.href = review.url;
+			link.className = 'button';
+			link.target = '_blank';
+			link.rel = 'noopener noreferrer';
+			link.textContent = t('Open WordPress Settings');
+			actions.append(link);
+			command(t('Apply this change'), async (event) => {
+				const apply = event.currentTarget;
+				apply.disabled = true;
+				lock(true);
+				status.textContent = t('Saving the setting…');
+				try {
+					const response = await fetch(panel.dataset.ajaxUrl, {
+						method: 'POST',
+						body: new URLSearchParams({ action: panel.dataset.action, _ajax_nonce: review.nonce, setting: review.setting, expected: review.before, value: review.after }),
+						signal: AbortSignal.timeout(15000),
+					});
+					const result = await response.json();
+					if (!response.ok || result?.success !== true || result.data.setting !== review.setting || result.data.value !== review.after) throw new Error('setting');
+					comparison.querySelector('dd').textContent = display(result.data.value, review.display_after, review.kind);
+					status.textContent = t('Setting saved and verified.');
+				} catch (_) {
+					status.textContent = t('The change could not be verified. Ask again to review the current value.');
+				} finally {
+					lock(false);
+				}
+			}, true, actions);
+			return;
+		}
+
+		const preview = async (value) => {
+			controls.inert = true;
+			lock(true);
+			status.textContent = t('Preparing the preview…');
+			try {
+				const result = await postJson(config.restUrl, 'smart-ask', { setting_preview: { setting: picker.setting, value } }, AbortSignal.timeout(12000));
+			if (result.setting_review?.setting === picker.setting) {
+				renderSmartAskSetting(panel, result, lock);
+				panel.querySelector('button.button-primary')?.focus();
+			}
+				else status.textContent = result.answer || t('Unable to load the preview.');
+			} catch (_) {
+				status.textContent = t('Unable to load the preview.');
+			} finally {
+				controls.inert = false;
+				lock(false);
+			}
+		};
+		const spec = picker.input;
+		const current = document.createElement('p');
+		current.textContent = `${picker.label} · ${t('Current value')}: ${display(picker.current, spec.kind === 'toggle' ? { label: picker.current === spec.on ? t('On') : t('Off') } : picker.display)}`;
+		controls.append(current);
+		if (spec.kind === 'icon' && window.wp?.media) {
+			command(t('Choose site icon'), (event) => {
+				const frame = window.wp.media({ title: event.currentTarget.textContent, library: { type: 'image' }, multiple: false });
+				frame.on('select', () => {
+					const id = frame.state().get('selection').first()?.id;
+					if (panel.contains(controls) && Number.isSafeInteger(id) && id > 0) preview(String(id));
+				});
+				frame.open();
+			});
+			if (picker.current !== '0') command(t('Remove site icon'), () => preview('0'));
+		} else if (spec.kind === 'homepage' && spec.choices?.length) {
+			for (const choice of spec.choices) command(`${choice.label} (${choice.path})`, () => preview(choice.value));
+		} else if (spec.kind === 'homepage') {
+			const [currentMode, currentFront, currentPosts] = picker.current.split(':');
+			const mode = document.createElement('select');
+			mode.add(new Option(t('Your latest posts'), 'posts'));
+			mode.add(new Option(t('A static page'), 'page'));
+			mode.value = currentMode;
+			fieldLabel(t('Your homepage displays'), mode);
+			const fields = document.createElement('div');
+			controls.append(fields);
+			const search = document.createElement('input');
+			search.type = 'search';
+			const front = document.createElement('select');
+			const posts = document.createElement('select');
+			front.add(new Option(t('Select'), '0'));
+			posts.add(new Option(t('None'), '0'));
+			for (const [select, id] of [[front, currentFront], [posts, currentPosts]]) {
+				if (Number(id) > 0) select.add(new Option('#' + id, id, true, true));
+			}
+			fieldLabel(t('Search Pages'), search, fields);
+			fieldLabel(t('Homepage'), front, fields);
+			fieldLabel(t('Posts page'), posts, fields);
+			const submit = command(t('Preview changes'), () => preview((mode.value === 'posts' ? ['posts', currentFront, currentPosts] : ['page', front.value, posts.value]).join(':')));
+			const refresh = () => {
+				fields.hidden = mode.value !== 'page';
+				submit.disabled = !fields.hidden && (front.value === '0' || front.value === posts.value);
+			};
+			let query;
+			let debounce;
+			const load = async () => {
+				query?.abort();
+				query = new AbortController();
+				const signal = query.signal;
+				try {
+					const url = new URL(panel.dataset.pagesUrl);
+					for (const [key, value] of Object.entries({ status: 'publish', per_page: '50', orderby: 'title', order: 'asc', _fields: 'id,title,content.protected', search: search.value.trim() })) url.searchParams.set(key, value);
+					const response = await fetch(url, { headers: { 'X-WP-Nonce': config.nonce }, signal });
+					if (!response.ok) throw new Error('pages');
+					const pages = await response.json();
+					if (signal.aborted || !panel.contains(controls)) return;
+					for (const select of [front, posts]) {
+						const selected = select.value;
+						const kept = select.selectedOptions[0]?.textContent;
+						select.length = 1;
+						for (const page of pages) {
+							if (page.content?.protected === false) {
+								const raw = (page.title?.rendered || '').replace(/<[^>]*>/g, '');
+								const title = window.wp?.htmlEntities?.decodeEntities(raw) ?? raw;
+								select.add(new Option(`${title} #${page.id}`.trim(), String(page.id)));
+							}
+						}
+						if (selected !== '0' && !Array.from(select.options).some((option) => option.value === selected)) select.add(new Option(kept, selected));
+						select.value = selected;
+					}
+				} catch (_) { if (!signal.aborted && panel.contains(controls)) status.textContent = t('Unable to load pages.'); }
+			};
+			for (const select of [mode, front, posts]) select.addEventListener('change', refresh);
+			search.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(load, 250); });
+			refresh();
+			load();
+		} else if (['toggle', 'select', 'number', 'text'].includes(spec.kind)) {
+			const field = document.createElement(spec.kind === 'select' ? 'select' : 'input');
+			if (spec.kind === 'select') {
+				for (const option of spec.options) field.add(new Option(option.label, option.value));
+			} else if (spec.kind === 'toggle') {
+				field.type = 'checkbox';
+				field.checked = picker.current === spec.on;
+			} else {
+				field.type = spec.kind;
+				if (spec.kind === 'number') Object.assign(field, { min: spec.min, max: spec.max, required: true });
+				else field.maxLength = spec.max_length;
+			}
+			if (spec.kind !== 'toggle') field.value = spec.kind === 'text' ? (window.wp?.htmlEntities?.decodeEntities(picker.current) ?? picker.current) : picker.current;
+			fieldLabel(picker.label, field);
+			command(t('Preview changes'), () => {
+				if (field.reportValidity()) preview(spec.kind === 'toggle' ? (field.checked ? spec.on : spec.off) : field.value);
+			});
+		}
+	}
+
 	function initSmartAsk() {
 		document.querySelectorAll('[data-toolbox-smart-ask]').forEach((root) => {
 			const button = root.querySelector('[data-toolbox-smart-ask-submit]');
@@ -8034,6 +8226,8 @@
 			const originalEl = root.querySelector('[data-toolbox-smart-ask-original]');
 			const labelEl = root.querySelector('[data-toolbox-smart-ask-label]');
 			const previousEl = root.querySelector('[data-toolbox-smart-ask-previous]');
+			const settingsPanel = root.querySelector('[data-toolbox-smart-ask-settings]');
+			const settingsShortcut = root.querySelector('[data-toolbox-smart-ask-settings-shortcut]');
 			if (!button || !questionField || !statusEl || !resultEl || !answerEl || !runIdEl) {
 				return;
 			}
@@ -8089,6 +8283,7 @@
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
 			const canContinue = () => rounds > 0 && rounds < 3;
 			const updateControls = () => {
+				if (settingsShortcut) settingsShortcut.hidden = rounds > 0;
 				button.hidden = questionField.hidden = rounds > 0 && !addingDetail;
 				if (labelEl) {
 					labelEl.hidden = questionField.hidden;
@@ -8113,22 +8308,22 @@
 				}
 			};
 
-			const setBusy = (busy) => {
+			const setBusy = (busy, cloudWait = true) => {
 				inFlight = busy;
 				root.classList.toggle('is-ask-busy', busy);
 				root.setAttribute('aria-busy', busy ? 'true' : 'false');
 				button.disabled = busy;
 				button.setAttribute('aria-busy', busy ? 'true' : 'false');
 				questionField.disabled = busy;
-				[continueButton, recheckButton, newButton].forEach((control) => {
+				[continueButton, recheckButton, newButton, settingsShortcut].forEach((control) => {
 					if (control) control.disabled = busy;
 				});
 				button.textContent = busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel;
 				if (stopButton) {
-					stopButton.hidden = !busy;
+					stopButton.hidden = !busy || !cloudWait;
 				}
 				if (stopNote) {
-					stopNote.hidden = !busy;
+					stopNote.hidden = !busy || !cloudWait;
 				}
 			};
 			if (stopButton) {
@@ -8207,6 +8402,7 @@
 					const fromCheck = root.querySelector('[data-toolbox-smart-ask-from-check]');
 					if (fromCheck) fromCheck.hidden = true;
 					resetSources();
+					renderSmartAskSetting(settingsPanel, {}, () => {});
 					setStatus('', '');
 					updateControls();
 					questionField.focus();
@@ -8238,6 +8434,7 @@
 				}
 
 				setBusy(true);
+				renderSmartAskSetting(settingsPanel, {}, () => {});
 				setStatus(t('Understanding your question and preparing relevant site context as needed…'), 'is-pending');
 				resultEl.hidden = !rounds;
 				if (previousEl) previousEl.hidden = !rounds;
@@ -8276,6 +8473,7 @@
 							clarification: t('This site has not been checked for this response.'),
 							upload_limit: t('Compared with the upload limit WordPress currently reports. This is not an environment summary or a diagnosis.'),
 							local_environment: t('Read directly from this site. No AI was used.'),
+							local_settings: t('Read directly from this site. No AI was used.'),
 						};
 						basisEl.textContent = labels[body && body.answer_basis] || '';
 						basisEl.hidden = !basisEl.textContent;
@@ -8284,6 +8482,7 @@
 						metaEl.textContent = [body.decision_run_id ? ('decision_run_id ' + String(body.decision_run_id)) : '', packRunId ? ('pack_run_id ' + packRunId) : '', elapsed].filter(Boolean).join(' · '); // inside support <details>
 					}
 					resultEl.hidden = false;
+					renderSmartAskSetting(settingsPanel, body, (busy) => setBusy(busy, false));
 					if (previousEl) previousEl.hidden = true;
 					question = nextQuestion;
 					details = nextDetails;
@@ -8325,6 +8524,10 @@
 				}
 			};
 			button.addEventListener('click', () => ask(false));
+			settingsShortcut?.addEventListener('click', () => {
+				questionField.value = settingsShortcut.textContent.trim();
+				ask(false);
+			});
 			if (recheckButton) recheckButton.addEventListener('click', () => ask(true));
 		});
 	}
