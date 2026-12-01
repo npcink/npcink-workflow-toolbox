@@ -661,19 +661,23 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		$image_id           = absint( $this->query_text_param( 'ask_image' ) );
 		$image_id           = $image_id && Smart_Ask::can_use_image_context( $image_id ) ? $image_id : 0;
 		?>
-		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-history-scope="<?php echo esc_attr( $scope ); ?>" data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-label="<?php esc_attr_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?>">
-			<aside class="npcink-toolbox__ask-history" aria-label="<?php esc_attr_e( 'Conversation history', 'npcink-workflow-toolbox' ); ?>">
-				<div class="npcink-toolbox__ask-history-actions">
-					<strong><?php esc_html_e( 'History', 'npcink-workflow-toolbox' ); ?></strong>
-					<button type="button" class="button npcink-toolbox__ask-icon" data-toolbox-smart-ask-new title="<?php esc_attr_e( 'New conversation', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'New conversation', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></button>
-					<button type="button" class="button npcink-toolbox__ask-icon" data-toolbox-smart-ask-history-clear disabled title="<?php esc_attr_e( 'Clear history', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'Clear history', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
-				</div>
+		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-history-scope="<?php echo esc_attr( $scope ); ?>" data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-labelledby="npcink-toolbox-smart-ask-title">
+			<header class="npcink-toolbox__ask-header">
+				<a class="button npcink-toolbox__ask-icon" data-toolbox-smart-ask-back href="<?php echo esc_url( $this->toolbox_admin_url( array( 'toolbox_tab' => 'start' ) ) ); ?>" title="<?php esc_attr_e( 'Back to Toolbox', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-arrow-left-alt" aria-hidden="true"></span><span class="screen-reader-text"><?php esc_html_e( 'Back to Toolbox', 'npcink-workflow-toolbox' ); ?></span></a>
+				<h2 id="npcink-toolbox-smart-ask-title"><?php esc_html_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?></h2>
+				<span class="description npcink-toolbox__ask-notice" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
+				<button type="button" class="button npcink-toolbox__ask-history-toggle" data-toolbox-smart-ask-history-toggle aria-controls="npcink-toolbox-smart-ask-history" aria-expanded="false" hidden><?php esc_html_e( 'History', 'npcink-workflow-toolbox' ); ?></button>
+			</header>
+			<aside id="npcink-toolbox-smart-ask-history" class="npcink-toolbox__ask-history" aria-label="<?php esc_attr_e( 'Conversation history', 'npcink-workflow-toolbox' ); ?>">
+				<button type="button" class="button npcink-toolbox__ask-new" data-toolbox-smart-ask-new><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><?php esc_html_e( 'New conversation', 'npcink-workflow-toolbox' ); ?></button>
 				<ul class="npcink-toolbox__ask-history-list" data-toolbox-smart-ask-history-list></ul>
-				<span class="description" data-toolbox-smart-ask-history-note><?php esc_html_e( 'Saved in this browser', 'npcink-workflow-toolbox' ); ?></span>
+				<div class="npcink-toolbox__ask-history-footer">
+					<span class="description" data-toolbox-smart-ask-history-note><?php esc_html_e( 'Saved in this browser', 'npcink-workflow-toolbox' ); ?></span>
+					<button type="button" class="button-link" data-toolbox-smart-ask-history-clear disabled><?php esc_html_e( 'Clear history', 'npcink-workflow-toolbox' ); ?></button>
+				</div>
 			</aside>
 			<div class="npcink-toolbox__ask-conversation">
-				<h2><?php esc_html_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?></h2>
-				<p class="description" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>
+				<p class="screen-reader-text" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>
 				<?php if ( '' !== $seed && 'site_ops' === $hint ) : ?>
 					<p class="description" data-toolbox-smart-ask-from-check><?php esc_html_e( 'Question drafted from your current Site Check summary. Edit it, then ask.', 'npcink-workflow-toolbox' ); ?></p>
 				<?php endif; ?>
@@ -694,27 +698,41 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						<details class="npcink-toolbox__support-meta"><summary><?php esc_html_e( 'Details for support', 'npcink-workflow-toolbox' ); ?></summary>
 							<p class="description">run_id: <code data-toolbox-smart-ask-run-id></code> · <span data-toolbox-smart-ask-meta></span></p>
 						</details>
+						<div data-toolbox-smart-ask-answer-actions></div>
 					</div>
 				</div>
 				<div class="npcink-toolbox__ask-composer">
 					<?php if ( $image_id ) : ?>
-						<p data-toolbox-smart-ask-image-context="<?php echo esc_attr( (string) $image_id ); ?>"><?php echo esc_html( get_the_title( $image_id ) . ' #' . $image_id ); ?></p>
+						<p class="description npcink-toolbox__ask-image-context" data-toolbox-smart-ask-image-context="<?php echo esc_attr( (string) $image_id ); ?>">
+							<span><?php echo esc_html( get_the_title( $image_id ) . ' #' . $image_id ); ?></span>
+							<button type="button" class="button-link" data-toolbox-smart-ask-remove-image hidden><?php esc_html_e( 'Remove current image', 'npcink-workflow-toolbox' ); ?></button>
+						</p>
 					<?php endif; ?>
-					<?php if ( $settings_available ) : ?>
-						<button type="button" class="button" data-toolbox-smart-ask-settings-shortcut><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button>
-					<?php endif; ?>
+					<div class="npcink-toolbox__ask-shortcuts" role="group" aria-label="<?php esc_attr_e( 'Quick queries', 'npcink-workflow-toolbox' ); ?>">
+						<?php
+						$shortcuts = array( __( 'What is the current PHP version?', 'npcink-workflow-toolbox' ), __( 'What is the current system load?', 'npcink-workflow-toolbox' ), __( 'OPcache status', 'npcink-workflow-toolbox' ) );
+						if ( Smart_Ask_Diagnostics::available() ) {
+							$shortcuts[] = __( 'View full site diagnostics', 'npcink-workflow-toolbox' );
+						}
+						foreach ( $shortcuts as $shortcut ) :
+							?>
+							<button type="button" class="button" data-toolbox-smart-ask-local-shortcut="<?php echo esc_attr( $shortcut ); ?>" hidden><?php echo esc_html( $shortcut ); ?></button>
+						<?php endforeach; ?>
+						<?php if ( $settings_available ) : ?>
+							<button type="button" class="button" data-toolbox-smart-ask-settings-shortcut hidden><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button>
+						<?php endif; ?>
+					</div>
 					<label for="npcink-toolbox-smart-ask-question" class="screen-reader-text" data-toolbox-smart-ask-label><?php esc_html_e( 'Question', 'npcink-workflow-toolbox' ); ?></label>
-					<textarea id="npcink-toolbox-smart-ask-question" class="large-text" rows="3" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
-					<div class="npcink-toolbox__ask-actions">
-						<?php if ( ! $image_id ) : ?>
+					<div class="npcink-toolbox__ask-input">
+						<textarea id="npcink-toolbox-smart-ask-question" rows="1" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
+						<div class="npcink-toolbox__ask-actions">
+							<button type="button" class="button" data-toolbox-smart-ask-new-after-limit hidden><?php esc_html_e( 'New conversation', 'npcink-workflow-toolbox' ); ?></button>
 							<input type="file" multiple accept=".txt,.log,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.pdf,.docx" data-toolbox-smart-ask-files hidden>
 							<button type="button" class="button npcink-toolbox__ask-icon" title="<?php esc_attr_e( 'Add attachments', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'Add attachments', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-attach="<?php echo esc_url( NPCINK_TOOLBOX_URL . 'assets/smart-ask-attachments/' ); ?>" hidden><span class="dashicons dashicons-paperclip" aria-hidden="true"></span></button>
-						<?php endif; ?>
-						<button type="button" class="button button-primary" data-toolbox-smart-ask-submit><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></button>
-						<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
-						<button type="button" class="button" data-toolbox-smart-ask-recheck hidden><?php esc_html_e( 'Recheck now', 'npcink-workflow-toolbox' ); ?></button>
-						<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
-						<span class="description" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
+							<button type="button" class="button button-primary npcink-toolbox__ask-icon npcink-toolbox__ask-send" data-toolbox-smart-ask-submit title="<?php esc_attr_e( 'Ask question', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-arrow-up-alt" aria-hidden="true"></span><span class="screen-reader-text" data-toolbox-smart-ask-submit-label><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></span></button>
+							<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
+							<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
+						</div>
 					</div>
 					<ul class="npcink-toolbox__ask-files" data-toolbox-smart-ask-file-list hidden></ul>
 					<p class="description" data-toolbox-smart-ask-file-note role="status" hidden></p>

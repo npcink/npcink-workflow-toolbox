@@ -128,6 +128,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 					),
 				),
 				'recheck'          => array( 'type' => 'boolean' ),
+				'local_only'       => array( 'type' => 'boolean' ),
 				'image_context_id' => array(
 					'type'    => 'integer',
 					'minimum' => 1,
@@ -452,7 +453,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review' ) as $key ) {
+			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}

@@ -9775,6 +9775,10 @@ msgid "Ask question"
 msgstr "提问"
 
 #: includes/Admin_Page.php
+msgid "Back to Toolbox"
+msgstr "返回工具箱"
+
+#: includes/Admin_Page.php
 msgid "Administrator permission required. May take up to about 45 seconds."
 msgstr "需要管理员权限。可能需要约 45 秒。"
 
@@ -11375,6 +11379,65 @@ msgstr "继续补充"
 msgid "Add attachments"
 msgstr "添加附件"
 
+msgid "Remove current image"
+msgstr "移除当前图片"
+
+#: assets/admin.js
+msgid "Conversation actions"
+msgstr "会话操作"
+
+#: assets/admin.js
+msgid "Conversation title"
+msgstr "会话标题"
+
+#: assets/admin.js
+msgid "Rename conversation"
+msgstr "重命名"
+
+#: assets/admin.js
+msgid "Export conversation"
+msgstr "导出会话"
+
+#: assets/admin.js
+msgid "Delete conversation"
+msgstr "删除会话"
+
+#: assets/admin.js
+msgid "Enter a conversation title."
+msgstr "请输入会话标题。"
+
+#: assets/admin.js
+msgid "Delete this conversation?"
+msgstr "删除此会话？"
+
+#: assets/admin.js
+msgid "Discard the unsent draft?"
+msgstr "丢弃尚未发送的草稿？"
+
+#: assets/admin.js
+msgid "Copy answer"
+msgstr "复制回答"
+
+#: assets/admin.js
+msgid "Copy for support"
+msgstr "复制给客服"
+
+#: assets/admin.js
+msgid "Copy failed. Copy the selected text manually."
+msgstr "复制失败，请手动复制已选中的文字。"
+
+#: assets/admin.js
+msgid "Retry answer"
+msgstr "重试回答"
+
+#: assets/admin.js
+msgid "Answer time (site time zone)"
+msgstr "回答时间（站点时区）"
+
+#: assets/admin.js
+msgid "Answer"
+msgstr "回答"
+
 msgid "Possible credential detected in the question or attachments. Nothing was sent to Cloud."
 msgstr "问题或附件中发现疑似凭据，本次内容未发送到云端。"
 
@@ -11870,3 +11933,35 @@ msgstr "压缩图片或转换格式"
 #: includes/Smart_Ask.php
 msgid "Time zone"
 msgstr "时区"
+
+#: includes/Admin_Page.php
+msgid "Quick queries"
+msgstr "快捷查询"
+
+#: includes/Admin_Page.php
+msgid "What is the current PHP version?"
+msgstr "当前 PHP 版本是多少？"
+
+#: includes/Admin_Page.php
+msgid "What is the current system load?"
+msgstr "当前系统负载是多少？"
+
+#: includes/Admin_Page.php
+msgid "OPcache status"
+msgstr "OPcache 状态"
+
+#: includes/Admin_Page.php
+msgid "View full site diagnostics"
+msgstr "查看完整站点诊断"
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "Item"
+msgstr "项目"
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "Value"
+msgstr "值"
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "The selected site information is unavailable."
+msgstr "暂时无法读取这项站点信息。"
