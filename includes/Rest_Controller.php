@@ -438,12 +438,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
-				'clarify'            => 'clarification',
-				'local_limit'        => 'upload_limit',
-				'local_environment'  => 'local_environment',
-				'local_settings'     => 'local_settings',
-				'local_media_action' => 'local_media_action',
-				'guidance'           => 'general_guidance',
+				'clarify'             => 'clarification',
+				'local_limit'         => 'upload_limit',
+				'local_environment'   => 'local_environment',
+				'local_settings'      => 'local_settings',
+				'local_media_action'  => 'local_media_action',
+				'attachment_guidance' => 'attachment_guidance',
+				'guidance'            => 'general_guidance',
 			);
 			$result = array(
 				'ok'           => true,

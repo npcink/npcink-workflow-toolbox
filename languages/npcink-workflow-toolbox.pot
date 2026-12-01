@@ -10877,6 +10877,18 @@ msgstr ""
 msgid "Continue with more detail"
 msgstr ""
 
+msgid "Add attachments"
+msgstr ""
+
+msgid "Possible credential detected in the question or attachments. Nothing was sent to Cloud."
+msgstr ""
+
+msgid "Ask about the attachment and about live site data separately."
+msgstr ""
+
+msgid "The attachments did not fit in one request. Try asking about fewer files."
+msgstr ""
+
 #: includes/Admin_Page.php:630
 msgid "Recheck now"
 msgstr ""

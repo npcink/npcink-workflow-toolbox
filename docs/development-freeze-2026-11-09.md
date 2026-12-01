@@ -289,6 +289,11 @@ site and account. Resume the existing bounded follow-up and recheck behavior
 after reload without replaying any write approval. This does not authorize
 server-side history, additional Cloud calls, or broader multi-turn context.
 
+**2026-12-01, approved Smart Ask attachment MVP:** Allow up to five browser-read
+files per message. Use the existing no-store text runtime for relevant excerpts
+after credential checks and redaction. See [the reader and data contract](smart-ask-attachment-dependencies.md).
+No original file upload, Cloud vision route, new live site source, or write action.
+
 **2026-11-30, approved Smart Ask site-settings exception:** Allow one reviewed
 change from the Toolkit's bounded list of core settings, including the site icon
 and one homepage configuration. Toolkit validates and writes; Adapter handles

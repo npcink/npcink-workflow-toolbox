@@ -8346,6 +8346,12 @@
 			const historyNote = root.querySelector('[data-toolbox-smart-ask-history-note]');
 			const transcript = root.querySelector('[data-toolbox-smart-ask-transcript]');
 			const past = root.querySelector('[data-toolbox-smart-ask-past]');
+			const attach = root.querySelector('[data-toolbox-smart-ask-attach]');
+			const files = root.querySelector('[data-toolbox-smart-ask-files]');
+			const fileList = root.querySelector('[data-toolbox-smart-ask-file-list]');
+			const fileNote = root.querySelector('[data-toolbox-smart-ask-file-note]');
+			const askNotice = root.querySelector('[data-toolbox-smart-ask-notice]');
+			const idleNotice = askNotice?.textContent || '';
 			if (!button || !questionField || !statusEl || !resultEl || !answerEl || !runIdEl) {
 				return;
 			}
@@ -8389,6 +8395,9 @@
 			};
 
 			let inFlight = false;
+			let attachments = [];
+			let hadAttachments = false;
+			let selectAttachments;
 			let activeRequest = null;
 			let question = '';
 			let details = [];
@@ -8441,8 +8450,8 @@
 						const q = text(request?.question, 4000).trim();
 						const more = Array.isArray(request?.details) ? request.details.slice(0, 2).map((detail) => text(detail, 4000).trim()).filter(Boolean) : [];
 						const accepted = Number.isInteger(request?.rounds) && request.rounds >= 1 && request.rounds <= 3 && entries.filter((entry) => entry.body).length <= request.rounds;
-						const resumable = accepted && q && !request.hadAttachments && withinBudget([q, ...more].join('\n\n'));
-						return [{ id: text(record.id, 80), title: titleFor(text(record.title, 400) || q), messages: entries, request: resumable ? { question: q, details: more, rounds: request.rounds, hint: text(request.hint, 64) } : null }];
+						const resumable = accepted && q && withinBudget([q, ...more].join('\n\n'));
+						return [{ id: text(record.id, 80), title: titleFor(text(record.title, 400) || q), messages: entries, request: resumable ? { question: q, details: more, rounds: request.rounds, hint: text(request.hint, 64), hadAttachments: request.hadAttachments === true } : null }];
 					}) : [];
 				} catch (_) { return []; }
 			};
@@ -8460,6 +8469,41 @@
 				} catch (_) { storage = null; }
 			};
 			history = readHistory();
+			const renderFiles = () => {
+				if (askNotice) askNotice.textContent = attachments.length ? t('Only relevant text is sent to Cloud when you ask.') : idleNotice;
+				if (attach) {
+					attach.hidden = rounds > 0 && !canContinue();
+					attach.disabled = inFlight;
+				}
+				if (!fileList || !fileNote) return;
+				fileList.replaceChildren();
+				fileList.hidden = attachments.length === 0;
+				fileNote.hidden = !(hadAttachments && !attachments.length && canContinue());
+				fileNote.textContent = fileNote.hidden ? '' : t('Add the files again to continue this attachment conversation.');
+				attachments.forEach((item, index) => {
+					const row = document.createElement('li');
+					const name = document.createElement('span');
+					name.textContent = `${index + 1}. ${item.name}`;
+					name.title = item.name;
+					const remove = document.createElement('button');
+					remove.type = 'button';
+					remove.className = 'button npcink-toolbox__ask-icon';
+					remove.title = t('Remove attachment');
+					remove.setAttribute('aria-label', remove.title + ': ' + item.name);
+					const icon = document.createElement('span');
+					icon.className = 'dashicons dashicons-no-alt';
+					icon.setAttribute('aria-hidden', 'true');
+					remove.append(icon);
+					remove.disabled = inFlight;
+					remove.addEventListener('click', () => {
+						attachments = attachments.filter(file => file !== item);
+						updateControls();
+						attach?.focus();
+					});
+					row.append(name, remove);
+					fileList.append(row);
+				});
+			};
 			const updateControls = () => {
 				if (settingsShortcut) settingsShortcut.hidden = rounds > 0;
 				button.hidden = questionField.hidden = rounds > 0 && !canContinue();
@@ -8469,7 +8513,8 @@
 				}
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
 				if (continueButton) continueButton.hidden = !canContinue() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
-				if (recheckButton) recheckButton.hidden = !canContinue() || !recheckable || (addingDetail && Boolean(questionField.value.trim()));
+				if (recheckButton) recheckButton.hidden = !canContinue() || !recheckable || attachments.length > 0 || hadAttachments || (addingDetail && Boolean(questionField.value.trim()));
+				renderFiles();
 				if (originalEl) {
 					const lastQuestion = messages.at(-2)?.text;
 					originalEl.hidden = !lastQuestion;
@@ -8498,6 +8543,7 @@
 				});
 				if (historyClear) historyClear.disabled = busy || !history.length;
 				if (historyList) historyList.querySelectorAll('button').forEach((row) => { row.disabled = busy; });
+				renderFiles();
 				button.textContent = busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel;
 				if (stopButton) {
 					stopButton.hidden = !busy || !cloudWait;
@@ -8573,6 +8619,7 @@
 				upload_limit: t('Compared with the upload limit WordPress currently reports. This is not an environment summary or a diagnosis.'),
 				local_environment: t('Read directly from this site. No AI was used.'),
 				local_settings: t('Read directly from this site. No AI was used.'),
+				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
 			const renderAnswer = (element, body) => {
 				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
@@ -8657,6 +8704,8 @@
 			};
 			const openConversation = (record, focus) => {
 					if (inFlight) return;
+				attachments = [];
+				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
 					conversationId = record?.id || '';
 					messages = record?.messages.slice() || [];
 					question = record?.request?.question || '';
@@ -8688,7 +8737,7 @@
 					if (focus) questionField.focus();
 			};
 			const persistConversation = () => {
-				storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
+				storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
 			};
 			const saveReceipt = (message) => {
 				const latest = messages.at(-1)?.body;
@@ -8710,6 +8759,10 @@
 				}
 
 				const typed = String(questionField.value || '').trim();
+				if (hadAttachments && !attachments.length) {
+					setStatus(t('Add the files again to continue this attachment conversation.'), 'is-warning');
+					return;
+				}
 				if (rounds && (!canContinue() || (recheck && (!recheckable || Boolean(typed))))) return;
 				if (!recheck && !typed) {
 					setStatus(addingDetail ? t('Enter an additional detail.') : t('Enter a question first.'), 'is-warning');
@@ -8745,6 +8798,7 @@
 					if (imageId && !recheck) payload.image_context_id = imageId;
 					if (nextDetails.length) payload.details = nextDetails;
 					if (recheck) payload.recheck = true;
+					if (attachments.length) payload.attachment_context = selectAttachments(attachments.map(item => item.content), nextQuestion, typed);
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
@@ -8767,6 +8821,7 @@
 					question = nextQuestion;
 					details = nextDetails;
 					rounds++;
+					hadAttachments = attachments.length > 0;
 					addingDetail = canContinue();
 					messages.push({ text: recheck ? t('Recheck now') : typed }, { body: snapshot(body) });
 					if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -8809,6 +8864,37 @@
 					setBusy(false);
 				}
 			};
+			if (attach && files && fileList && fileNote) {
+				attach.addEventListener('click', () => files.click());
+				files.addEventListener('change', async () => {
+					const selected = Array.from(files.files || []);
+					files.value = '';
+					if (inFlight || !selected.length) return;
+					if (attachments.length + selected.length > 5) {
+						setStatus(t('Add up to five attachments per message.'), 'is-warning');
+						return;
+					}
+					setBusy(true, false);
+					setStatus(t('Reading attachments…'), 'is-pending');
+					const failed = [];
+					try {
+						const base = new URL(attach.dataset.toolboxSmartAskAttach, window.location.href);
+						const [reader, selector] = await Promise.all([import(new URL('reader.mjs', base).href), import(new URL('select.mjs', base).href)]);
+						selectAttachments = selector.selectAttachments;
+						for (const file of selected) {
+							try { attachments.push({ name: file.name, content: await reader.readAttachment(file) }); }
+							catch (_) { failed.push(file.name); }
+						}
+						setStatus(failed.length ? t('Could not read these attachments:') + ' ' + failed.join(', ') : '', failed.length ? 'is-warning' : '');
+					} catch (_) {
+						setStatus(t('The attachment reader could not load.'), 'is-error');
+					} finally {
+						setBusy(false);
+						updateControls();
+					}
+				});
+				renderFiles();
+			}
 			button.addEventListener('click', () => ask(false));
 			settingsShortcut?.addEventListener('click', () => {
 				questionField.value = settingsShortcut.textContent.trim();

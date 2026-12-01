@@ -1,8 +1,9 @@
 # Smart Ask attachment readers
 
-This change supplies the reader assets and package checks. The Smart Ask
-attachment control and Cloud request described below require the follow-up
-integration change; packaging the readers alone does not activate them.
+In WordPress, open Toolbox → Site & Ask and use the paperclip next to Ask.
+The reader resources were packaged separately so asset provenance and the chat
+integration could each pass exact-diff review. The browser extracts text; the
+WordPress request handler owns validation and redaction before Cloud dispatch.
 
 Smart Ask reads up to five files in the desktop browser: UTF-8 text, logs,
 Markdown, CSV and JSON up to 256 KiB each; `.docx`, PDFs with a text layer, and
@@ -28,6 +29,18 @@ normal local history may include quoted text in an answer; it does not store
 the extraction data. Reopening a conversation requires reattaching the files
 before another attachment question. The attachment path cannot run live site
 reads or writes. Original-image analysis is a separate Cloud pilot.
+
+## MVP acceptance and handoff
+
+Browser history and follow-ups landed in Toolbox #448. Time zone and
+single-image actions landed in #449 and keep their existing authorization paths.
+Reader assets and their package checks landed in #450. Verify the attachment
+integration independently: include five file types, a late log match, CJK OCR,
+the serialized outbound request, credential rejection with zero Cloud calls,
+history restoration without files, and the desktop UI. Record intermittent
+Cloud failures with the `run_id` when available and distinguish them from
+local extraction and outbound checks. Local acceptance and source merge do not
+constitute a WordPress.org or production release.
 
 Runtime files in `assets/smart-ask-attachments/lib/` are unmodified copies from
 the following pinned npm tarballs, except for the indicated local filenames:
