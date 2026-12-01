@@ -11275,3 +11275,34 @@ msgstr ""
 #: assets/admin.js:8183
 msgid "Unable to load pages."
 msgstr ""
+#: includes/Admin_Page.php
+msgid "Conversation history"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "History"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "New conversation"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Clear history"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Saved in this browser"
+msgstr ""
+
+#: includes/Admin_Page.php assets/admin.js
+msgid "Conversation"
+msgstr ""
+
+#: assets/admin.js
+msgid "History is available until you leave this page."
+msgstr ""
+
+#: assets/admin.js
+msgid "Clear conversation history in this browser?"
+msgstr ""

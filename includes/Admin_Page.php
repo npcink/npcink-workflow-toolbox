@@ -638,44 +638,60 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	}
 
 	private function render_smart_ask_panel(): void {
+		$scope              = hash( 'sha256', get_current_blog_id() . '|' . site_url() . '|' . get_current_user_id() );
 		$hint               = $this->requested_smart_ask_hint();
 		$seed               = $this->requested_smart_ask_seed();
 		$settings_available = Smart_Ask_Settings::available();
 		?>
-		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-label="<?php esc_attr_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?>">
-			<h2><?php esc_html_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?></h2>
-			<p class="description" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>
-			<?php if ( '' !== $seed && 'site_ops' === $hint ) : ?>
-				<p class="description" data-toolbox-smart-ask-from-check><?php esc_html_e( 'Question drafted from your current Site Check summary. Edit it, then ask.', 'npcink-workflow-toolbox' ); ?></p>
-			<?php endif; ?>
-			<p data-toolbox-smart-ask-original hidden></p>
-			<label for="npcink-toolbox-smart-ask-question" class="screen-reader-text" data-toolbox-smart-ask-label><?php esc_html_e( 'Question', 'npcink-workflow-toolbox' ); ?></label>
-			<textarea id="npcink-toolbox-smart-ask-question" class="large-text" rows="3" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
-			<?php if ( $settings_available ) : ?>
-				<p><button type="button" class="button" data-toolbox-smart-ask-settings-shortcut><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button></p>
-			<?php endif; ?>
-			<div class="npcink-toolbox__ask-actions">
-				<button type="button" class="button button-primary" data-toolbox-smart-ask-submit><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button" data-toolbox-smart-ask-recheck hidden><?php esc_html_e( 'Recheck now', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button" data-toolbox-smart-ask-new hidden><?php esc_html_e( 'Start new question', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
-				<span class="description" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
-			</div>
-			<p class="description npcink-toolbox__ask-stop-note" id="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop-note hidden><?php esc_html_e( 'Stopping the wait does not cancel Cloud processing.', 'npcink-workflow-toolbox' ); ?></p>
-			<div class="npcink-toolbox__result-notice" data-toolbox-smart-ask-status aria-live="polite" hidden></div>
-			<div data-toolbox-smart-ask-result hidden>
-				<p class="description" data-toolbox-smart-ask-previous hidden><?php esc_html_e( 'Last successful response', 'npcink-workflow-toolbox' ); ?></p>
-				<div class="npcink-toolbox__markdown" data-toolbox-smart-ask-answer></div>
-				<p class="description" data-toolbox-smart-ask-basis hidden></p>
-				<p data-toolbox-smart-ask-completeness hidden></p>
-				<?php if ( $settings_available ) : ?>
-					<div data-toolbox-smart-ask-settings data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-pages-url="<?php echo esc_url( rest_url( 'wp/v2/pages' ) ); ?>" data-action="<?php echo esc_attr( \Npcink\OpenClawAdapter\Admin\Site_Setting_Action::ACTION ); ?>" hidden></div>
+		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-history-scope="<?php echo esc_attr( $scope ); ?>" data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-label="<?php esc_attr_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?>">
+			<aside class="npcink-toolbox__ask-history" aria-label="<?php esc_attr_e( 'Conversation history', 'npcink-workflow-toolbox' ); ?>">
+				<div class="npcink-toolbox__ask-history-actions">
+					<strong><?php esc_html_e( 'History', 'npcink-workflow-toolbox' ); ?></strong>
+					<button type="button" class="button npcink-toolbox__ask-icon" data-toolbox-smart-ask-new title="<?php esc_attr_e( 'New conversation', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'New conversation', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></button>
+					<button type="button" class="button npcink-toolbox__ask-icon" data-toolbox-smart-ask-history-clear disabled title="<?php esc_attr_e( 'Clear history', 'npcink-workflow-toolbox' ); ?>" aria-label="<?php esc_attr_e( 'Clear history', 'npcink-workflow-toolbox' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+				</div>
+				<ul class="npcink-toolbox__ask-history-list" data-toolbox-smart-ask-history-list></ul>
+				<span class="description" data-toolbox-smart-ask-history-note><?php esc_html_e( 'Saved in this browser', 'npcink-workflow-toolbox' ); ?></span>
+			</aside>
+			<div class="npcink-toolbox__ask-conversation">
+				<h2><?php esc_html_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?></h2>
+				<p class="description" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>
+				<?php if ( '' !== $seed && 'site_ops' === $hint ) : ?>
+					<p class="description" data-toolbox-smart-ask-from-check><?php esc_html_e( 'Question drafted from your current Site Check summary. Edit it, then ask.', 'npcink-workflow-toolbox' ); ?></p>
 				<?php endif; ?>
-				<section data-toolbox-smart-ask-sources hidden><h3><?php esc_html_e( 'Source references', 'npcink-workflow-toolbox' ); ?></h3><ol></ol></section>
-				<details class="npcink-toolbox__support-meta"><summary><?php esc_html_e( 'Details for support', 'npcink-workflow-toolbox' ); ?></summary>
-					<p class="description">run_id: <code data-toolbox-smart-ask-run-id></code> · <span data-toolbox-smart-ask-meta></span></p>
-				</details>
+				<div class="npcink-toolbox__ask-transcript" data-toolbox-smart-ask-transcript tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Conversation', 'npcink-workflow-toolbox' ); ?>">
+					<div data-toolbox-smart-ask-past></div>
+					<p class="npcink-toolbox__ask-user-turn" data-toolbox-smart-ask-original hidden></p>
+					<div data-toolbox-smart-ask-result hidden>
+						<p class="description" data-toolbox-smart-ask-previous hidden><?php esc_html_e( 'Last successful response', 'npcink-workflow-toolbox' ); ?></p>
+						<div class="npcink-toolbox__markdown" data-toolbox-smart-ask-answer></div>
+						<p class="description" data-toolbox-smart-ask-basis hidden></p>
+						<p data-toolbox-smart-ask-completeness hidden></p>
+						<?php if ( $settings_available ) : ?>
+							<div data-toolbox-smart-ask-settings data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-pages-url="<?php echo esc_url( rest_url( 'wp/v2/pages' ) ); ?>" data-action="<?php echo esc_attr( \Npcink\OpenClawAdapter\Admin\Site_Setting_Action::ACTION ); ?>" hidden></div>
+						<?php endif; ?>
+						<section data-toolbox-smart-ask-sources hidden><h3><?php esc_html_e( 'Source references', 'npcink-workflow-toolbox' ); ?></h3><ol></ol></section>
+						<details class="npcink-toolbox__support-meta"><summary><?php esc_html_e( 'Details for support', 'npcink-workflow-toolbox' ); ?></summary>
+							<p class="description">run_id: <code data-toolbox-smart-ask-run-id></code> · <span data-toolbox-smart-ask-meta></span></p>
+						</details>
+					</div>
+				</div>
+				<div class="npcink-toolbox__ask-composer">
+					<?php if ( $settings_available ) : ?>
+						<button type="button" class="button" data-toolbox-smart-ask-settings-shortcut><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button>
+					<?php endif; ?>
+					<label for="npcink-toolbox-smart-ask-question" class="screen-reader-text" data-toolbox-smart-ask-label><?php esc_html_e( 'Question', 'npcink-workflow-toolbox' ); ?></label>
+					<textarea id="npcink-toolbox-smart-ask-question" class="large-text" rows="3" aria-describedby="npcink-toolbox-smart-ask-help" placeholder="<?php esc_attr_e( 'What would you like help with?', 'npcink-workflow-toolbox' ); ?>" data-toolbox-smart-ask-question><?php echo esc_textarea( $seed ); ?></textarea>
+					<div class="npcink-toolbox__ask-actions">
+						<button type="button" class="button button-primary" data-toolbox-smart-ask-submit><?php esc_html_e( 'Ask question', 'npcink-workflow-toolbox' ); ?></button>
+						<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
+						<button type="button" class="button" data-toolbox-smart-ask-recheck hidden><?php esc_html_e( 'Recheck now', 'npcink-workflow-toolbox' ); ?></button>
+						<button type="button" class="button" aria-describedby="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop hidden><?php esc_html_e( 'Stop waiting', 'npcink-workflow-toolbox' ); ?></button>
+						<span class="description" data-toolbox-smart-ask-notice><?php echo $settings_available ? esc_html__( 'Changes require your approval.', 'npcink-workflow-toolbox' ) : esc_html__( 'Answers are for reference only and will not change your site.', 'npcink-workflow-toolbox' ); ?></span>
+					</div>
+					<p class="description npcink-toolbox__ask-stop-note" id="npcink-toolbox-smart-ask-stop-note" data-toolbox-smart-ask-stop-note hidden><?php esc_html_e( 'Stopping the wait does not cancel Cloud processing.', 'npcink-workflow-toolbox' ); ?></p>
+					<div class="npcink-toolbox__result-notice" data-toolbox-smart-ask-status aria-live="polite" hidden></div>
+				</div>
 			</div>
 		</section>
 		<?php
