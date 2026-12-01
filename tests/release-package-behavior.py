@@ -18,6 +18,15 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         (source / name).write_text('fixture')
     (source / 'assets').mkdir()
     (source / 'assets/editor.js').write_text('/* runtime */')
+    pdf_files = {
+        str(path.relative_to(ROOT / package.ATTACHMENTS))
+        for directory, (suffixes, _) in package.PDF_INVENTORY.items()
+        for path in (ROOT / package.ATTACHMENTS / directory).iterdir() if path.suffix in suffixes
+    }
+    for name in package.ATTACHMENT_FILES | pdf_files:
+        path = source / package.ATTACHMENTS / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((ROOT / package.ATTACHMENTS / name).read_bytes())
     for name in ['output/playwright/article.txt', 'artifacts/trace.json', '.local-evidence/receipt.json',
                  'includes/debug.log', '.env', '.env.production', 'assets/browser.zip']:
         path = source / name
@@ -25,14 +34,41 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         path.write_text('development fixture must not ship')
     subprocess.run(['rsync', '-a', '--exclude-from=' + str(ROOT / '.distignore'),
                     str(source) + '/', str(target) + '/'], check=True)
-    assert package.verify(target) == 4
+    expected_count = 4 + len(package.ATTACHMENT_FILES) + len(pdf_files)
+    assert package.verify(target) == expected_count
     archive = Path(temp) / 'plugin.zip'
     with zipfile.ZipFile(archive, 'w') as output:
         for path in target.rglob('*'):
             if path.is_file():
                 output.write(path, package.SLUG + '/' + path.relative_to(target).as_posix())
-    assert package.verify(archive) == 4
+    assert package.verify(archive) == expected_count
+    model = target / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz'
+    model.unlink()
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Missing Smart Ask attachment runtime files' in str(error)
+    else:
+        raise AssertionError('Accepted incomplete attachment runtime')
+    model.write_bytes((ROOT / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz').read_bytes())
+    pdf_asset = target / package.ATTACHMENTS / min(pdf_files)
+    pdf_asset.unlink()
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Smart Ask PDF inventory' in str(error)
+    else:
+        raise AssertionError('Accepted incomplete PDF runtime')
+    pdf_asset.write_text('changed asset with the correct filename')
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'vendor content differs' in str(error)
+    else:
+        raise AssertionError('Accepted modified PDF runtime')
+    pdf_asset.write_bytes((ROOT / package.ATTACHMENTS / min(pdf_files)).read_bytes())
     for name in ['output/article.png', 'assets/debug.log', 'includes/secret.json',
+                 'assets/unrelated.mjs', package.ATTACHMENTS + 'lib/unknown.gz',
                  'modules/local-automation-runtime/tests/fixture.php', 'unexpected.php']:
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)

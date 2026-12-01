@@ -4,6 +4,7 @@
 .DS_Store
 .distignore
 .gitignore
+.gitattributes
 AGENTS.md
 README.md
 composer.json
