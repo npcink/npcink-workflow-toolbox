@@ -110,6 +110,7 @@ namespace {
 		public array $calls = array();
 		public bool $allow = true;
 		public bool $throws = false;
+		public bool $available = true;
 		public array $runtime = array( 'php_version' => '8.5.12' );
 		public function check_permissions( $args ) { return $this->allow; }
 		public function execute( $args ) {
@@ -120,8 +121,8 @@ namespace {
 			return array(
 				'observed_at' => '2026-11-28T20:55:28+00:00',
 				'runtime' => $this->runtime,
-				'load' => array( 'available' => true, '1m' => 3.768, '5m' => 2.2, '15m' => 1.3 ),
-				'opcache' => array( 'available' => true, 'enabled' => false ),
+				'load' => array( 'available' => $this->available, '1m' => 3.768, '5m' => 2.2, '15m' => 1.3 ),
+				'opcache' => array( 'available' => $this->available, 'enabled' => false ),
 			);
 		}
 	};
@@ -148,6 +149,11 @@ namespace {
 	$probe->allow = true;
 	$probe->runtime = array();
 	check( 'npcink_toolbox_ask_environment_read' === $controller->smart_ask( $request )->get_error_code(), 'Incomplete Toolkit facts are not labeled as a successful local answer.' );
+	$probe->available = false;
+	foreach ( array( '当前系统负载是多少？', 'Is PHP OPcache enabled?' ) as $question ) {
+		$request->input = array( 'question' => $question );
+		check( 'npcink_toolbox_ask_environment_read' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'Explicitly unavailable sections return a local error instead of a value.' );
+	}
 	$probe->throws = true;
 	$failed = $controller->smart_ask( $request );
 	check( 'npcink_toolbox_ask_environment_read' === $failed->get_error_code() && ! str_contains( $failed->get_error_message(), 'Fixture internal error' ) && ! $GLOBALS['calls'], 'Toolkit exceptions return a sanitized error without a Cloud fallback.' );

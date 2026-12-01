@@ -193,9 +193,6 @@ final class Smart_Ask {
 
 	/** @param array<string,mixed> $facts Toolkit snapshot section. */
 	private static function format_environment_fact( string $section, array $facts ): ?string {
-		if ( 'runtime' !== $section && false === ( $facts['available'] ?? null ) ) {
-			return __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' );
-		}
 		if ( 'runtime' === $section && is_string( $facts['php_version'] ?? null ) && 1 === preg_match( '/\A\d+\.\d+(?:\.\d+)?\z/', $facts['php_version'] ) ) {
 			/* translators: %s: PHP version used by this site. */
 			return sprintf( __( 'This site is running PHP **%s**.', 'npcink-workflow-toolbox' ), $facts['php_version'] );
