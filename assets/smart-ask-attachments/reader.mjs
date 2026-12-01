@@ -75,8 +75,48 @@ async function readPdf(file, signal) {
 	}
 }
 
-async function readScreenshot(file, signal) {
-	const { default: tesseract } = await import('./lib/tesseract.mjs');
+// Read bounded container headers before the browser allocates a decoded bitmap.
+export function screenshotDimensions(buffer, ext) {
+	const view = new DataView(buffer);
+	const len = view.byteLength;
+	if (ext === 'png' && len >= 24 && view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a && view.getUint32(12) === 0x49484452) {
+		return [view.getUint32(16), view.getUint32(20)];
+	}
+	if (ext === 'webp' && len >= 30 && view.getUint32(0) === 0x52494646 && view.getUint32(8) === 0x57454250) {
+		const chunk = view.getUint32(12);
+		if (chunk === 0x56503858) {
+			if (view.getUint8(20) & 2) throw new Error('invalid'); // Animated WebP is not a screenshot.
+			const uint24 = i => view.getUint16(i, true) + (view.getUint8(i + 2) << 16);
+			return [1 + uint24(24), 1 + uint24(27)];
+		}
+		if (chunk === 0x5650384c && view.getUint8(20) === 0x2f) {
+			const bits = view.getUint32(21, true);
+			return [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)];
+		}
+		if (chunk === 0x56503820 && view.getUint8(23) === 0x9d && view.getUint16(24) === 0x012a) {
+			return [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff];
+		}
+	}
+	if ((ext === 'jpg' || ext === 'jpeg') && len >= 4 && view.getUint16(0) === 0xffd8) {
+		let i = 2;
+		while (i + 4 <= len && view.getUint8(i++) === 0xff) {
+			while (i < len && view.getUint8(i) === 0xff) i++;
+			if (i + 3 > len) break;
+			const marker = view.getUint8(i++);
+			const size = view.getUint16(i);
+			if (marker === 0xda || marker === 0xd9 || size < 2 || i + size > len) break;
+			if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker) && size >= 8) {
+				return [view.getUint16(i + 5), view.getUint16(i + 3)];
+			}
+			i += size;
+		}
+	}
+	throw new Error('invalid');
+}
+
+async function readScreenshot(file, signal, ext) {
+	const [width, height] = screenshotDimensions(await file.arrayBuffer(), ext);
+	if (!width || !height || width * height > 24000000) throw new Error('image-large');
 	signal.throwIfAborted();
 	const image = await createImageBitmap(file);
 	const canvas = document.createElement('canvas');
@@ -93,23 +133,26 @@ async function readScreenshot(file, signal) {
 	} finally {
 		image.close();
 	}
-	const worker = await tesseract.createWorker(['chi_sim', 'eng'], 1, {
-		workerPath: new URL('./lib/ocr/worker.min.js', base).href,
-		corePath: new URL('./lib/ocr/tesseract-core-lstm.wasm.js', base).href,
-		langPath: new URL('./lib/ocr', base).href,
-		workerBlobURL: false,
-		cacheMethod: 'none',
-		errorHandler: () => {},
-	});
-	const abort = () => worker.terminate();
-	signal.addEventListener('abort', abort, { once: true });
+	const reduced = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+	if (!reduced) throw new Error('invalid');
+	const bytes = await reduced.arrayBuffer();
+	signal.throwIfAborted();
+	// Own the worker before Tesseract starts its asynchronous initialization.
+	const worker = new Worker(new URL('./ocr.mjs', base), { type: 'module' });
+	let abort;
 	try {
 		signal.throwIfAborted();
-		const { data } = await worker.recognize(canvas);
-		return data.text.replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, '$1');
+		const text = await new Promise((resolve, reject) => {
+			abort = () => reject(signal.reason);
+			signal.addEventListener('abort', abort, { once: true });
+			worker.onmessage = ({ data }) => typeof data === 'string' ? resolve(data) : reject(new Error('invalid'));
+			worker.onerror = () => reject(new Error('invalid'));
+			worker.postMessage(bytes, [bytes]);
+		});
+		return text.replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, '$1');
 	} finally {
-		signal.removeEventListener('abort', abort);
-		await worker.terminate();
+		if (abort) signal.removeEventListener('abort', abort);
+		worker.terminate();
 	}
 }
 
@@ -127,7 +170,7 @@ export async function readAttachment(file) {
 		signal.addEventListener('abort', onAbort, { once: true });
 	});
 	try {
-		const result = await Promise.race([timeout, textFile ? file.arrayBuffer().then(decode) : screenshot ? readScreenshot(file, signal) : ext === 'pdf' ? readPdf(file, signal) : readDocx(file)]);
+		const result = await Promise.race([timeout, textFile ? file.arrayBuffer().then(decode) : screenshot ? readScreenshot(file, signal, ext) : ext === 'pdf' ? readPdf(file, signal) : readDocx(file)]);
 		const text = typeof result === 'string' ? result : result.units.map(unit => unit.text).join('\n\n');
 		if (!text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) throw new Error('invalid');
 		if (new TextEncoder().encode(text).length > maxTextBytes) throw new Error('large');

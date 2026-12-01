@@ -9,7 +9,9 @@ Markdown, CSV and JSON up to 256 KiB each; `.docx`, PDFs with a text layer, and
 PNG, JPEG or WebP screenshots up to 5 MiB each. Word reading covers body text.
 PDF reading covers up to 40 pages and 256 KiB of extracted text. Screenshot OCR
 extracts Chinese and English text and is always marked as partial evidence. It
-does not interpret visual layout.
+does not interpret visual layout. Screenshots over 24 million pixels are
+rejected before decoding. OCR initialization and recognition run in a dedicated
+worker that is terminated when the attachment read times out.
 
 The existing administrator-only `POST /smart-ask` accepts optional
 `attachment_context`, a list of one to five entries containing only `text` and
@@ -41,6 +43,7 @@ The 198 copied files were byte-compared to these six npm archives on December 1,
 from the ESM bundle. Compiled builds, fonts, CMaps and language data are treated
 as binary in Git review; the review receipt still binds their full blob content.
 The first-party readers and selector remain normal text in the review.
+The release check pins the exact CMap and standard-font filename inventories.
 
 For source, use the upstream `mozilla/pdf.js`, `101arrowz/fflate`,
 `naptha/tesseract.js`, `naptha/tesseract.js-core` and `naptha/tessdata`

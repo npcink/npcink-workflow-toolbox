@@ -18,7 +18,12 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         (source / name).write_text('fixture')
     (source / 'assets').mkdir()
     (source / 'assets/editor.js').write_text('/* runtime */')
-    for name in package.ATTACHMENT_FILES:
+    pdf_files = {
+        str(path.relative_to(ROOT / package.ATTACHMENTS))
+        for directory, (suffixes, _) in package.PDF_INVENTORY.items()
+        for path in (ROOT / package.ATTACHMENTS / directory).iterdir() if path.suffix in suffixes
+    }
+    for name in package.ATTACHMENT_FILES | pdf_files:
         path = source / package.ATTACHMENTS / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('attachment runtime fixture')
@@ -29,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         path.write_text('development fixture must not ship')
     subprocess.run(['rsync', '-a', '--exclude-from=' + str(ROOT / '.distignore'),
                     str(source) + '/', str(target) + '/'], check=True)
-    expected_count = 4 + len(package.ATTACHMENT_FILES)
+    expected_count = 4 + len(package.ATTACHMENT_FILES) + len(pdf_files)
     assert package.verify(target) == expected_count
     archive = Path(temp) / 'plugin.zip'
     with zipfile.ZipFile(archive, 'w') as output:
@@ -46,6 +51,15 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
     else:
         raise AssertionError('Accepted incomplete attachment runtime')
     model.write_text('attachment runtime fixture')
+    pdf_asset = target / package.ATTACHMENTS / min(pdf_files)
+    pdf_asset.unlink()
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Smart Ask PDF inventory' in str(error)
+    else:
+        raise AssertionError('Accepted incomplete PDF runtime')
+    pdf_asset.write_text('attachment runtime fixture')
     for name in ['output/article.png', 'assets/debug.log', 'includes/secret.json',
                  'assets/unrelated.mjs', package.ATTACHMENTS + 'lib/unknown.gz',
                  'modules/local-automation-runtime/tests/fixture.php', 'unexpected.php']:

@@ -35,4 +35,6 @@ const pdf = { units: [{ position: 'p.1', text: 'Fixture foreword' }, { position:
 assert.match(selectAttachments([pdf], 'What is the E_UPLOAD result?')[0].text, /\[p.25\] The decisive/);
 assert.equal(selectAttachments([pdf], 'What is the E_UPLOAD result?')[0].coverage, 'partial_source');
 await assert.rejects(readAttachment(new File(['x'.repeat(262145)], 'large.log')), /text-large/);
+const pngHeader = Buffer.from('89504e470d0a1a0a0000000d494844520000400000004000', 'hex');
+await assert.rejects(readAttachment(new File([pngHeader], 'oversize.png')), /image-large/);
 console.log('Smart Ask attachments: late log evidence, follow-up, local count, five-file budget, and PDF coverage passed.');
