@@ -109,10 +109,14 @@ namespace {
 	$probe = new class {
 		public array $calls = array();
 		public bool $allow = true;
+		public bool $throws = false;
 		public array $runtime = array( 'php_version' => '8.5.12' );
 		public function check_permissions( $args ) { return $this->allow; }
 		public function execute( $args ) {
 			$this->calls[] = $args;
+			if ( $this->throws ) {
+				throw new RuntimeException( 'Fixture internal error' );
+			}
 			return array(
 				'observed_at' => '2026-11-28T20:55:28+00:00',
 				'runtime' => $this->runtime,
@@ -141,6 +145,12 @@ namespace {
 	check( str_contains( $controller->smart_ask( $request )->get_data()['answer'], '8.5.13' ), 'Recheck reads the new value.' );
 	$probe->allow = false;
 	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code() && 4 === count( $probe->calls ), 'Toolkit permission denial precedes execution.' );
+	$probe->allow = true;
+	$probe->runtime = array();
+	check( 'npcink_toolbox_ask_environment_read' === $controller->smart_ask( $request )->get_error_code(), 'Incomplete Toolkit facts are not labeled as a successful local answer.' );
+	$probe->throws = true;
+	$failed = $controller->smart_ask( $request );
+	check( 'npcink_toolbox_ask_environment_read' === $failed->get_error_code() && ! str_contains( $failed->get_error_message(), 'Fixture internal error' ) && ! $GLOBALS['calls'], 'Toolkit exceptions return a sanitized error without a Cloud fallback.' );
 	$GLOBALS['environment_ability'] = null;
 	check( 'npcink_toolbox_ask_toolkit' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'Missing Toolkit does not send the question to Cloud.' );
 	reset_case();

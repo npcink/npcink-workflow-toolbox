@@ -154,19 +154,26 @@ final class Smart_Ask {
 			if ( 1 !== preg_match( $pattern, $normalized ) ) {
 				continue;
 			}
-			$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'npcink-abilities-toolkit/get-environment-snapshot' ) : null;
-			if ( ! $ability ) {
-				return new WP_Error( 'npcink_toolbox_ask_toolkit', __( 'Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+			try {
+				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'npcink-abilities-toolkit/get-environment-snapshot' ) : null;
+				if ( ! $ability ) {
+					return new WP_Error( 'npcink_toolbox_ask_toolkit', __( 'Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+				}
+				$args = array( 'sections' => array( $section ) );
+				if ( true !== $ability->check_permissions( $args ) ) {
+					return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+				}
+				$snapshot = $ability->execute( $args );
+			} catch ( \Throwable $e ) {
+				return self::environment_read_error();
 			}
-			$args = array( 'sections' => array( $section ) );
-			if ( true !== $ability->check_permissions( $args ) ) {
-				return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
-			}
-			$snapshot = $ability->execute( $args );
 			if ( ! is_array( $snapshot ) || ! is_array( $snapshot[ $section ] ?? null ) ) {
-				return new WP_Error( 'npcink_toolbox_ask_environment_read', __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+				return self::environment_read_error();
 			}
-			$message  = self::format_environment_fact( $section, $snapshot[ $section ] );
+			$message = self::format_environment_fact( $section, $snapshot[ $section ] );
+			if ( null === $message ) {
+				return self::environment_read_error();
+			}
 			$observed = Insight_Pack_Answer_Guidance::sample_time_line( $snapshot['observed_at'] ?? null );
 			if ( '' !== $observed ) {
 				$message .= "\n\n" . $observed;
@@ -180,8 +187,15 @@ final class Smart_Ask {
 		return null;
 	}
 
+	private static function environment_read_error(): WP_Error {
+		return new WP_Error( 'npcink_toolbox_ask_environment_read', __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+	}
+
 	/** @param array<string,mixed> $facts Toolkit snapshot section. */
-	private static function format_environment_fact( string $section, array $facts ): string {
+	private static function format_environment_fact( string $section, array $facts ): ?string {
+		if ( 'runtime' !== $section && false === ( $facts['available'] ?? null ) ) {
+			return __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' );
+		}
 		if ( 'runtime' === $section && is_string( $facts['php_version'] ?? null ) && 1 === preg_match( '/\A\d+\.\d+(?:\.\d+)?\z/', $facts['php_version'] ) ) {
 			/* translators: %s: PHP version used by this site. */
 			return sprintf( __( 'This site is running PHP **%s**.', 'npcink-workflow-toolbox' ), $facts['php_version'] );
@@ -193,7 +207,7 @@ final class Smart_Ask {
 		if ( 'opcache' === $section && true === ( $facts['available'] ?? null ) && is_bool( $facts['enabled'] ?? null ) ) {
 			return $facts['enabled'] ? __( 'OPcache is enabled for this site’s PHP web requests.', 'npcink-workflow-toolbox' ) : __( 'OPcache is disabled for this site’s PHP web requests.', 'npcink-workflow-toolbox' );
 		}
-		return __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' );
+		return null;
 	}
 
 	private static function image_upload_decision( string $question, string $context ): ?array {
