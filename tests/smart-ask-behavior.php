@@ -129,8 +129,8 @@ namespace {
 	$GLOBALS['configured'] = false;
 	$GLOBALS['environment_ability'] = $probe;
 	foreach ( array(
-		array( '当前 PHP 版本是多少？', 'runtime', '8.5.12' ),
-		array( '当前系统负载是多少？', 'load', '1 minute **3.77**' ),
+		array( '当前 PHP 的版本是多少？', 'runtime', '8.5.12' ),
+		array( '当前系统的平均负载是多少？', 'load', '1 minute **3.77**' ),
 		array( 'Is PHP OPcache enabled?', 'opcache', 'OPcache is disabled' ),
 	) as list( $question, $section, $expected ) ) {
 		$request->input = array( 'question' => $question );

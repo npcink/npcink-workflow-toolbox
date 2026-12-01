@@ -146,8 +146,8 @@ final class Smart_Ask {
 			return null;
 		}
 		$rules = array(
-			'runtime' => '/\A(?:(?:请问[，,\s]*)?(?:本站|当前|网站|服务器|使用的|现在的|的|\s)*PHP\s*版本(?:号)?\s*(?:是\s*)?(?:多少|什么)?|(?:what is (?:the )?)?(?:current )?php version)\z/iu',
-			'load'    => '/\A(?:(?:请问[，,\s]*)?(?:现在|当前|本站|服务器|的|\s)*(?:最近\s*1\s*[,，、]\s*5\s*[,，、]\s*15\s*分钟(?:的)?\s*)?(?:系统|服务器)\s*(?:平均)?负载\s*(?:是多少|多少)?|(?:what is (?:the )?)?(?:current )?(?:system|server) load)\z/iu',
+			'runtime' => '/\A(?:(?:请问[，,\s]*)?(?:本站|当前|网站|服务器|使用的|现在的|的|\s)*PHP\s*(?:的\s*)?版本(?:号)?\s*(?:是\s*)?(?:多少|什么)?|(?:what is (?:the )?)?(?:current )?php version)\z/iu',
+			'load'    => '/\A(?:(?:请问[，,\s]*)?(?:现在|当前|本站|服务器|的|\s)*(?:最近\s*1\s*[,，、]\s*5\s*[,，、]\s*15\s*分钟(?:的)?\s*)?(?:系统|服务器)\s*(?:的\s*)?(?:平均\s*)?负载\s*(?:是多少|多少)?|(?:what is (?:the )?)?(?:current )?(?:system|server) load)\z/iu',
 			'opcache' => '/\A(?:(?:请问[，,\s]*)?(?:本站|当前|现在|的|\s)*(?:PHP\s*)?OPcache\s*(?:状态|开了吗|启用了吗|开启了吗|是否启用|是否开启)?|(?:is )?(?:php )?opcache(?: enabled| status)?)\z/iu',
 		);
 		foreach ( $rules as $section => $pattern ) {
