@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readAttachment } from '../assets/smart-ask-attachments/reader.mjs';
+import { fitPageText, readAttachment } from '../assets/smart-ask-attachments/reader.mjs';
 import { maxExcerptChars, selectAttachments } from '../assets/smart-ask-attachments/select.mjs';
 
 const filler = Array.from({ length: 650 }, (_, i) => `09:05:02 INFO worker processed fixture row ${i}`).join('\n');
@@ -37,4 +37,8 @@ assert.equal(selectAttachments([pdf], 'What is the E_UPLOAD result?')[0].coverag
 await assert.rejects(readAttachment(new File(['x'.repeat(262145)], 'large.log')), /text-large/);
 const pngHeader = Buffer.from('89504e470d0a1a0a0000000d494844520000400000004000', 'hex');
 await assert.rejects(readAttachment(new File([pngHeader], 'oversize.png')), /image-large/);
+const densePage = fitPageText('中文'.repeat(50000), 256 * 1024 - 2);
+assert.equal(densePage.limited, true);
+assert.equal(densePage.bytes, Buffer.byteLength(densePage.text));
+assert.ok(densePage.bytes > 256 * 1024 - 6 && !densePage.text.includes('\ufffd'));
 console.log('Smart Ask attachments: late log evidence, follow-up, local count, five-file budget, and PDF coverage passed.');

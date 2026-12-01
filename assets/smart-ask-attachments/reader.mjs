@@ -4,6 +4,15 @@ const maxTextBytes = 256 * 1024;
 const maxPdfPages = 40;
 
 const decode = (data) => new TextDecoder('utf-8', { fatal: true }).decode(data);
+const encoder = new TextEncoder();
+
+export function fitPageText(text, budget) {
+	const bytes = encoder.encode(text);
+	if (bytes.length <= budget) return { text, bytes: bytes.length, limited: false };
+	let end = Math.max(0, budget);
+	while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--;
+	return { text: decode(bytes.subarray(0, end)).trimEnd(), bytes: end, limited: true };
+}
 
 async function readDocx(file, signal) {
 	const xml = await readInWorker('docx', await file.arrayBuffer(), signal);
@@ -43,18 +52,23 @@ async function readPdf(file, signal) {
 		const pdf = await task.promise;
 		const units = [];
 		let size = 0;
-		const encoder = new TextEncoder();
+		let partial = false;
 		let page = 1;
 		for (; page <= Math.min(pdf.numPages, maxPdfPages); page++) {
 			signal.throwIfAborted();
 			const content = await (await pdf.getPage(page)).getTextContent();
 			const pageText = content.items.map((item) => typeof item.str === 'string' ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
-			size += encoder.encode(pageText).length;
-			if (size > maxTextBytes) break;
-			if (pageText) units.push({ position: 'p.' + page, text: pageText });
+			if (!pageText) { partial = true; continue; }
+			const separator = units.length ? 2 : 0;
+			const fitted = fitPageText(pageText, maxTextBytes - size - separator);
+			if (fitted.text) {
+				units.push({ position: 'p.' + page, text: fitted.text });
+				size += separator + fitted.bytes;
+			}
+			if (fitted.limited) { partial = true; break; }
 		}
 		if (!units.length) throw new Error('pdf-no-text');
-		return { units, limited: page <= pdf.numPages || units.length < page - 1 };
+		return { units, limited: partial || page <= pdf.numPages };
 	} catch (error) {
 		if (error?.name === 'PasswordException') throw new Error('pdf-password');
 		throw error;
