@@ -8228,6 +8228,11 @@
 			const previousEl = root.querySelector('[data-toolbox-smart-ask-previous]');
 			const settingsPanel = root.querySelector('[data-toolbox-smart-ask-settings]');
 			const settingsShortcut = root.querySelector('[data-toolbox-smart-ask-settings-shortcut]');
+			const historyList = root.querySelector('[data-toolbox-smart-ask-history-list]');
+			const historyClear = root.querySelector('[data-toolbox-smart-ask-history-clear]');
+			const historyNote = root.querySelector('[data-toolbox-smart-ask-history-note]');
+			const transcript = root.querySelector('[data-toolbox-smart-ask-transcript]');
+			const past = root.querySelector('[data-toolbox-smart-ask-past]');
 			if (!button || !questionField || !statusEl || !resultEl || !answerEl || !runIdEl) {
 				return;
 			}
@@ -8281,10 +8286,69 @@
 			const idleLabel = button.textContent;
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
-			const canContinue = () => rounds > 0 && rounds < 3;
+			const canContinue = () => rounds > 0 && rounds < 3 && Boolean(question);
+			const storageScope = root.getAttribute('data-history-scope');
+			const storageKey = storageScope ? 'npcink-toolbox.smart-ask.v1.' + storageScope : '';
+			const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+			const titleFor = (value) => Array.from(value.trim().replace(/\s+/g, ' ')).slice(0, 72).join('');
+			const snapshot = (body) => {
+				const result = { answer: text(body.answer, 12000), answer_basis: text(body.answer_basis, 40) };
+				if (body.grounded_evidence) {
+					const list = (value) => Array.isArray(value) ? value.slice(0, 10).filter(Boolean) : [];
+					result.grounded_evidence = {
+						status: text(body.grounded_evidence.status, 20),
+						sources: list(body.grounded_evidence.sources).map((source) => ({ id: text(source.id, 80), title: text(source.title, 200), url: text(source.url, 800) })),
+					};
+					result.citations = list(body.citations).map((citation) => ({ id: text(citation.id, 80), quote: text(citation.quote, 600) }));
+				}
+				return result;
+			};
+			let storage;
+			try { if (storageKey) storage = window.localStorage; } catch (_) { /* Browser policy can block storage. */ }
+			let history = [];
+			let conversationId = '';
+			let messages = [];
+			const readHistory = () => {
+				if (!storage) return history;
+				let raw;
+				try { raw = storage.getItem(storageKey); } catch (_) { storage = null; return history; }
+				try {
+					const records = raw && raw.length <= 1000000 ? JSON.parse(raw) : [];
+					return Array.isArray(records) ? records.slice(0, 20).flatMap((record) => {
+						if (!record || !Array.isArray(record.messages) || !text(record.id, 80)) return [];
+						const entries = record.messages.slice(-16).flatMap((entry) => {
+							if (!entry || typeof entry !== 'object') return [];
+							if (entry.body && text(entry.body.answer, 12000)) return [{ body: snapshot(entry.body) }];
+							return typeof entry.text === 'string' ? [{ text: text(entry.text, 4000) }] : [];
+						});
+						while (entries.length && !entries.at(-1).body) entries.pop();
+						if (!entries.length) return [];
+						const request = record.request;
+						const q = text(request?.question, 4000).trim();
+						const more = Array.isArray(request?.details) ? request.details.slice(0, 2).map((detail) => text(detail, 4000).trim()).filter(Boolean) : [];
+						const accepted = Number.isInteger(request?.rounds) && request.rounds >= 1 && request.rounds <= 3 && entries.filter((entry) => entry.body).length <= request.rounds;
+						const resumable = accepted && q && !request.hadAttachments && withinBudget([q, ...more].join('\n\n'));
+						return [{ id: text(record.id, 80), title: titleFor(text(record.title, 400) || q), messages: entries, request: resumable ? { question: q, details: more, rounds: request.rounds, hint: text(request.hint, 64) } : null }];
+					}) : [];
+				} catch (_) { return []; }
+			};
+			const storeHistory = (records) => {
+				history = records.slice(0, 20);
+				if (!storage) return;
+				let encoded = JSON.stringify(history);
+				while (encoded.length > 1000000 && history.length > 1) {
+					history.pop();
+					encoded = JSON.stringify(history);
+				}
+				try {
+					if (history.length) storage.setItem(storageKey, encoded);
+					else storage.removeItem(storageKey);
+				} catch (_) { storage = null; }
+			};
+			history = readHistory();
 			const updateControls = () => {
 				if (settingsShortcut) settingsShortcut.hidden = rounds > 0;
-				button.hidden = questionField.hidden = rounds > 0 && !addingDetail;
+				button.hidden = questionField.hidden = rounds > 0 && !canContinue();
 				if (labelEl) {
 					labelEl.hidden = questionField.hidden;
 					labelEl.textContent = addingDetail ? t('Additional detail') : t('Question');
@@ -8292,17 +8356,17 @@
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
 				if (continueButton) continueButton.hidden = !canContinue() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
 				if (recheckButton) recheckButton.hidden = !canContinue() || !recheckable || (addingDetail && Boolean(questionField.value.trim()));
-				if (newButton) newButton.hidden = rounds === 0;
 				if (originalEl) {
-					originalEl.hidden = rounds === 0;
-					originalEl.textContent = [question, ...details].join('\n\n');
+					const lastQuestion = messages.at(-2)?.text;
+					originalEl.hidden = !lastQuestion;
+					originalEl.textContent = lastQuestion || '';
 				}
 			};
 
 			const setStatus = (message, kind) => {
 				statusEl.hidden = !message;
 				statusEl.textContent = message || '';
-				statusEl.classList.remove('is-ok', 'is-warning', 'is-error', 'is-pending');
+				statusEl.classList.remove('is-ok', 'is-warning', 'is-error', 'is-pending', 'screen-reader-text');
 				if (kind) {
 					statusEl.classList.add(kind);
 				}
@@ -8318,6 +8382,8 @@
 				[continueButton, recheckButton, newButton, settingsShortcut].forEach((control) => {
 					if (control) control.disabled = busy;
 				});
+				if (historyClear) historyClear.disabled = busy || !history.length;
+				if (historyList) historyList.querySelectorAll('button').forEach((row) => { row.disabled = busy; });
 				button.textContent = busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel;
 				if (stopButton) {
 					stopButton.hidden = !busy || !cloudWait;
@@ -8385,16 +8451,92 @@
 					questionField.focus();
 				});
 			}
-			if (newButton) {
-				newButton.addEventListener('click', () => {
+			const basisLabel = (basis) => ({
+				site_summary: t('Based on a bounded site summary, not a full-site audit.'),
+				public_content: t('Based on retrieved public articles; check the references below.'),
+				general_guidance: t('General guidance only. This site has not been checked for this answer.'),
+				clarification: t('This site has not been checked for this response.'),
+				upload_limit: t('Compared with the upload limit WordPress currently reports. This is not an environment summary or a diagnosis.'),
+				local_environment: t('Read directly from this site. No AI was used.'),
+				local_settings: t('Read directly from this site. No AI was used.'),
+			})[basis] || '';
+			const renderAnswer = (element, body) => {
+				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
+				if (body.grounded_evidence) element.textContent = body.answer;
+				else setMarkdownContent(element, body.answer);
+			};
+			const canRecheck = (body) => ['site_summary', 'upload_limit', 'local_environment'].includes(body.answer_basis);
+			const renderLast = (body) => {
+				renderAnswer(answerEl, body);
+				renderSources(body);
+				if (basisEl) {
+					basisEl.textContent = basisLabel(body.answer_basis);
+					basisEl.hidden = !basisEl.textContent;
+				}
+				recheckable = canRecheck(body);
+				resultEl.hidden = false;
+			};
+			const renderEarlier = () => {
+				if (!past) return;
+				past.replaceChildren();
+				messages.slice(0, -2).forEach((entry) => {
+					const turn = document.createElement(entry.body ? 'div' : 'p');
+					turn.className = entry.body ? 'npcink-toolbox__ask-earlier-answer' : 'npcink-toolbox__ask-user-turn';
+					if (entry.body) {
+						const answer = document.createElement('div');
+						answer.className = 'npcink-toolbox__markdown';
+						renderAnswer(answer, entry.body);
+						turn.append(answer);
+						const label = basisLabel(entry.body.answer_basis);
+						if (label) {
+							const note = document.createElement('p');
+							note.className = 'description';
+							note.textContent = label;
+							turn.append(note);
+						}
+					} else turn.textContent = entry.text;
+					past.append(turn);
+				});
+			};
+			const scrollToLatest = () => {
+				if (transcript) transcript.scrollTop = originalEl && !originalEl.hidden
+					? transcript.scrollTop + originalEl.getBoundingClientRect().top - transcript.getBoundingClientRect().top - 2
+					: transcript.scrollHeight;
+			};
+			const renderHistory = () => {
+				if (!historyList) return;
+				historyList.replaceChildren();
+				history.forEach((record) => {
+					const item = document.createElement('li');
+					const row = document.createElement('button');
+					row.type = 'button';
+					row.textContent = record.title || t('Conversation');
+					row.title = row.textContent;
+					row.setAttribute('aria-pressed', String(record.id === conversationId));
+					row.disabled = inFlight;
+					row.addEventListener('click', () => {
+						if (inFlight) return;
+						openConversation(record, false);
+						historyList.querySelector('[aria-pressed="true"]')?.focus();
+					});
+					item.append(row);
+					historyList.append(item);
+				});
+				if (historyClear) historyClear.disabled = inFlight || !history.length;
+				if (historyNote && !storage) historyNote.textContent = t('History is available until you leave this page.');
+			};
+			const openConversation = (record, focus) => {
 					if (inFlight) return;
-					question = '';
-					details = [];
-					rounds = 0;
-					addingDetail = recheckable = false;
-					sourceHint = '';
+					conversationId = record?.id || '';
+					messages = record?.messages.slice() || [];
+					question = record?.request?.question || '';
+					details = record?.request?.details || [];
+					rounds = record ? (record.request?.rounds || 3) : 0;
+					addingDetail = canContinue();
+					recheckable = false;
+					sourceHint = record?.request?.hint || '';
 					questionField.value = '';
-					button.textContent = idleLabel;
+					button.textContent = addingDetail ? t('Send detail') : idleLabel;
 					resultEl.hidden = true;
 					answerEl.textContent = runIdEl.textContent = '';
 					if (metaEl) metaEl.textContent = '';
@@ -8404,10 +8546,20 @@
 					resetSources();
 					renderSmartAskSetting(settingsPanel, {}, () => {});
 					setStatus('', '');
+					const last = messages.at(-1)?.body;
+					if (last) renderLast(last);
+					renderEarlier();
 					updateControls();
-					questionField.focus();
-				});
-			}
+					renderHistory();
+					scrollToLatest();
+					if (focus) questionField.focus();
+			};
+			newButton?.addEventListener('click', () => openConversation(null, true));
+			historyClear?.addEventListener('click', () => {
+				if (inFlight || !window.confirm(t('Clear conversation history in this browser?'))) return;
+				storeHistory([]);
+				openConversation(null, true);
+			});
 
 			const ask = async (recheck) => {
 				if (inFlight) {
@@ -8416,7 +8568,7 @@
 				}
 
 				const typed = String(questionField.value || '').trim();
-				if (rounds && (!canContinue() || (recheck ? !recheckable || Boolean(typed) : !addingDetail))) return;
+				if (rounds && (!canContinue() || (recheck && (!recheckable || Boolean(typed))))) return;
 				if (!recheck && !typed) {
 					setStatus(addingDetail ? t('Enter an additional detail.') : t('Enter a question first.'), 'is-warning');
 					return;
@@ -8460,24 +8612,7 @@
 					const elapsed = body && body.elapsed_ms != null ? String(body.elapsed_ms) + 'ms' : '';
 					runIdEl.textContent = runId || '—';
 					// run_id / pack_run_id live in the folded support details only.
-					const grounded = Boolean(body && body.grounded_evidence);
-					answerEl.style.whiteSpace = grounded ? 'pre-wrap' : '';
-					resetSources();
-					if (grounded) { answerEl.textContent = answer; renderSources(body); }
-					else { setMarkdownContent(answerEl, answer || t('(empty answer)')); }
-					if (basisEl) {
-						const labels = {
-							site_summary: t('Based on a bounded site summary, not a full-site audit.'),
-							public_content: t('Based on retrieved public articles; check the references below.'),
-							general_guidance: t('General guidance only. This site has not been checked for this answer.'),
-							clarification: t('This site has not been checked for this response.'),
-							upload_limit: t('Compared with the upload limit WordPress currently reports. This is not an environment summary or a diagnosis.'),
-							local_environment: t('Read directly from this site. No AI was used.'),
-							local_settings: t('Read directly from this site. No AI was used.'),
-						};
-						basisEl.textContent = labels[body && body.answer_basis] || '';
-						basisEl.hidden = !basisEl.textContent;
-					}
+					renderLast(body);
 					if (metaEl) {
 						metaEl.textContent = [body.decision_run_id ? ('decision_run_id ' + String(body.decision_run_id)) : '', packRunId ? ('pack_run_id ' + packRunId) : '', elapsed].filter(Boolean).join(' · '); // inside support <details>
 					}
@@ -8487,10 +8622,15 @@
 					question = nextQuestion;
 					details = nextDetails;
 					rounds++;
-					addingDetail = false;
-					recheckable = ['site_summary', 'upload_limit', 'local_environment'].includes(body.answer_basis);
+					addingDetail = canContinue();
+					messages.push({ text: recheck ? t('Recheck now') : typed }, { body: snapshot(body) });
+					if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+					storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
 					questionField.value = '';
+					renderEarlier();
 					updateControls();
+					renderHistory();
+					scrollToLatest();
 					const clarify = body.answer_basis === 'clarification';
 					let message = clarify ? t('Please add a little more detail.') : t('Suggestion ready (no WordPress write).');
 					if (recheck && recheckable) {
@@ -8500,6 +8640,7 @@
 					}
 					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
 					setStatus(message, clarify ? 'is-pending' : 'is-ok');
+					statusEl.classList.toggle('screen-reader-text', message === t('Suggestion ready (no WordPress write).'));
 				} catch (error) {
 					if (request.controller.signal.aborted) {
 						setStatus(request.timedOut
@@ -8529,6 +8670,7 @@
 				ask(false);
 			});
 			if (recheckButton) recheckButton.addEventListener('click', () => ask(true));
+			renderHistory();
 		});
 	}
 

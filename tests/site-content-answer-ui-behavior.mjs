@@ -14,6 +14,7 @@ class Node {
  addEventListener(k, fn) { this.handlers[k] = fn; }
  focus() { this.focused = true; }
  querySelector(s) { return this.nodes[s]; }
+ querySelectorAll(s) { return s === 'button' ? this.children.flatMap(item => item.children) : []; }
 }
 const root = new Node();
 const parts = ['submit','stop','stop-note','question','status','result','answer','run-id','meta','basis','sources','completeness','continue','recheck','new','original','previous','label'];
@@ -24,6 +25,10 @@ root.attrs['data-source-hint'] = 'site_ops';
 node('question').value = 'What is in the source?';
 node('submit').textContent = 'Ask';
 const document = { querySelectorAll: () => [root], createElement: tag => new Node(tag), createTextNode: text => ({textContent:text}) };
+const saved = new Map();
+const browser = {location:{origin:'https://site.test'}, confirm: () => true, localStorage: {
+ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key),
+}};
 let reply;
 let pending = false;
 let transportCalls = 0;
@@ -37,8 +42,9 @@ const postJson = async (_base, path, payload, signal) => {
  if (reply instanceof Error) throw reply; return reply;
 };
 const initialize = new Function('document','window','config','t','postJson','setMarkdownContent','setTimeout','clearTimeout', code + '\nreturn initSmartAsk;');
-initialize(document, {location:{origin:'https://site.test'}}, {restUrl:'/wp-json/'}, text => text, postJson, (el,text) => {el.textContent=text;},
+const boot = () => initialize(document, browser, {restUrl:'/wp-json/'}, text => text, postJson, (el,text) => {el.textContent=text;},
  (fn, delay) => { const id = ++timerId; timers.set(id, {fn,delay}); return id; }, id => timers.delete(id))();
+boot();
 function fixture(url, partial = false) {
  return {answer:'<img src=x onerror=bad()>\n[1]',run_id:'run_ui',citations:[{id:'source-1',quote:'<script>bad()</script>'}],grounded_evidence:{status:partial?'partial':'available',sources:[{id:'source-1',title:'<b>Untrusted title</b>',url}]}};
 }
@@ -163,6 +169,42 @@ newQuestion('How many published articles?');
 assert.equal(node('result').hidden, true);
 await node('submit').handlers.click();
 assert.deepEqual(lastPayload, {question:'How many published articles?', source_hint:''}, 'Starting a new question drops all prior details and entry hints.');
+
+for (const key of ['history-list', 'history-clear', 'past']) {
+ root.nodes[`[data-toolbox-smart-ask-${key}]`] = new Node();
+}
+node('history-list').nodes = {};
+root.attrs['data-history-scope'] = 'site-account-1';
+boot();
+newQuestion('Why does my upload fail?');
+reply = {ok:true, answer:'WordPress reports 8 MB', answer_basis:'upload_limit', setting_review:{nonce:'must-not-be-stored'}};
+await node('submit').handlers.click();
+const historyKey = 'npcink-toolbox.smart-ask.v1.site-account-1';
+assert.ok(saved.has(historyKey));
+assert.doesNotMatch(saved.get(historyKey), /must-not-be-stored|setting_review/);
+const openFirst = () => node('history-list').children[0].children[0].handlers.click();
+boot();
+const callsBeforeOpen = transportCalls;
+openFirst();
+assert.equal(transportCalls, callsBeforeOpen, 'Opening a saved conversation is local.');
+assert.equal(node('answer').textContent, 'WordPress reports 8 MB');
+assert.equal(node('recheck').hidden, false);
+node('question').value = '18 MB in Media Library';
+await node('submit').handlers.click();
+assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:'', details:['18 MB in Media Library']});
+assert.equal(node('past').children.length, 2);
+boot();
+openFirst();
+await node('recheck').handlers.click();
+assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:'', details:['18 MB in Media Library'], recheck:true});
+assert.equal(node('recheck').hidden, true, 'Reload does not reset the three-round budget.');
+root.attrs['data-history-scope'] = 'site-account-2';
+boot();
+assert.equal(node('history-list').children.length, 0);
+root.attrs['data-history-scope'] = 'site-account-1';
+boot();
+node('history-clear').handlers.click();
+assert.equal(saved.has(historyKey), false);
 
 const transportStart = source.indexOf('\tasync function postJson(');
 const transportEnd = source.indexOf('\n\tasync function ', transportStart + 10);

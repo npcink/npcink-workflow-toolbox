@@ -278,6 +278,12 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-12-01, approved Smart Ask desktop conversation exception:** Preserve
+the last twenty successful conversations in the current browser, scoped by
+site and account. Resume the existing bounded follow-up and recheck behavior
+after reload without replaying any write approval. This does not authorize
+server-side history, additional Cloud calls, or broader multi-turn context.
+
 **2026-11-30, approved Smart Ask site-settings exception:** Allow one reviewed
 change from the Toolkit's bounded list of core settings, including the site icon
 and one homepage configuration. Toolkit validates and writes; Adapter handles

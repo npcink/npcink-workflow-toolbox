@@ -11766,3 +11766,35 @@ msgstr "预览修改"
 #: assets/admin.js:8183
 msgid "Unable to load pages."
 msgstr "无法加载页面列表。"
+
+#: includes/Admin_Page.php
+msgid "History"
+msgstr "历史"
+
+#: includes/Admin_Page.php
+msgid "Conversation history"
+msgstr "对话历史"
+
+#: includes/Admin_Page.php
+msgid "New conversation"
+msgstr "新对话"
+
+#: includes/Admin_Page.php
+msgid "Saved in this browser"
+msgstr "仅保存在此浏览器"
+
+#: includes/Admin_Page.php
+msgid "Clear history"
+msgstr "清空历史"
+
+#: includes/Admin_Page.php assets/admin.js
+msgid "Conversation"
+msgstr "对话"
+
+#: assets/admin.js
+msgid "History is available until you leave this page."
+msgstr "浏览器无法保存历史，本页关闭后将不再保留。"
+
+#: assets/admin.js
+msgid "Clear conversation history in this browser?"
+msgstr "清空此浏览器中的对话历史？"
