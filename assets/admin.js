@@ -8275,6 +8275,7 @@
 							general_guidance: t('General guidance only. This site has not been checked for this answer.'),
 							clarification: t('This site has not been checked for this response.'),
 							upload_limit: t('Compared with the upload limit WordPress currently reports. This is not an environment summary or a diagnosis.'),
+							local_environment: t('Read directly from this site. No AI was used.'),
 						};
 						basisEl.textContent = labels[body && body.answer_basis] || '';
 						basisEl.hidden = !basisEl.textContent;
@@ -8288,7 +8289,7 @@
 					details = nextDetails;
 					rounds++;
 					addingDetail = false;
-					recheckable = body.answer_basis === 'site_summary' || body.answer_basis === 'upload_limit';
+					recheckable = ['site_summary', 'upload_limit', 'local_environment'].includes(body.answer_basis);
 					questionField.value = '';
 					updateControls();
 					const clarify = body.answer_basis === 'clarification';

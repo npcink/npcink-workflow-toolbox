@@ -14,6 +14,34 @@ msgstr ""
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-workflow-toolbox\n"
 
+
+msgid "Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit."
+msgstr ""
+
+msgid "Sampled at %s."
+msgstr ""
+
+msgid "This site is running PHP **%s**."
+msgstr ""
+
+msgid "Average system load: 1 minute **%1$s**, 5 minutes **%2$s**, 15 minutes **%3$s**."
+msgstr ""
+
+msgid "These are system load averages visible to PHP. They do not measure this site’s CPU usage."
+msgstr ""
+
+msgid "OPcache is enabled for this site’s PHP web requests."
+msgstr ""
+
+msgid "OPcache is disabled for this site’s PHP web requests."
+msgstr ""
+
+msgid "WordPress could not read this value from the current PHP environment."
+msgstr ""
+
+msgid "Read directly from this site. No AI was used."
+msgstr ""
+
 #. Plugin Name of the plugin
 #: npcink-workflow-toolbox.php
 #: includes/Abilities.php:31

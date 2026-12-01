@@ -39,6 +39,8 @@ JSON body 只接受：
 
 一次问题最多：
 
+能在本地明确回答的问题先返回；其余走以下流程。
+
 1. 一次 Cloud 资料选择判断：只送问题、位置 hint 和可选补充及复查标记，不收集/发送站点数据。
    复用 `hosted_ai_content_support.v1` / `text.ai`，15 秒、600 输出 tokens，
    `pii` + `no_store`，零 retention，不重试同一模型。不新增模型/供应商配置。
@@ -50,9 +52,14 @@ JSON body 只接受：
 
 返回沿用已选接口的回答、引用和验证边界，增加 `answer_basis`：
 `site_summary` / `public_content` / `clarification` / `general_guidance` /
-`upload_limit`。界面明确区分摘要、原文引用、澄清、未检查本站的一般建议，以及仅
+`upload_limit` / `local_environment`。界面明确区分摘要、原文引用、澄清、未检查本站的一般建议，以及仅
 与 WordPress 当前报告的上传上限比较的本地结论。`upload_limit` 不是环境清单摘要，
 也不表示已做环境检查或故障确诊。
+
+明确询问当前 PHP 版本、系统负载或 OPcache 状态时，直接读取 Toolkit 的
+`npcink-abilities-toolkit/get-environment-snapshot` 对应字段。仅处理没有补充的完整事实问句；解释、
+复合问题沿用已有问答流程。直答和复查均不调用 Cloud，采样时间以 WordPress 站点时区显示。
+缺少 Toolkit 能力或读取失败时，返回本地错误；不会把这次查询转发给 Cloud。
 同一问题在当前后台页面内最多计三次成功尝试（`rounds`，含初问、补充和复查）。
 失败、停止等待和超时不计入该次数。刷新页面或开始新问题即清零。上下文只在当前
 后台页面内存；旧回答不回传，站长补充视为自述。失败、停止等待和超时保留上一份

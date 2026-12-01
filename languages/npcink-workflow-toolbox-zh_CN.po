@@ -1,3 +1,4 @@
+
 msgid ""
 msgstr ""
 "Project-Id-Version: Npcink Workflow Toolbox 0.2.0\n"
@@ -13,6 +14,33 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Domain: npcink-workflow-toolbox\n"
 "X-Generator: Codex\n"
+
+msgid "Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit."
+msgstr "暂时无法读取站点环境信息。请安装、启用或更新 Npcink Abilities Toolkit。"
+
+msgid "Sampled at %s."
+msgstr "采样时间：%s。"
+
+msgid "This site is running PHP **%s**."
+msgstr "本站当前运行 PHP **%s**。"
+
+msgid "Average system load: 1 minute **%1$s**, 5 minutes **%2$s**, 15 minutes **%3$s**."
+msgstr "系统平均负载：1 分钟 **%1$s**，5 分钟 **%2$s**，15 分钟 **%3$s**。"
+
+msgid "These are system load averages visible to PHP. They do not measure this site’s CPU usage."
+msgstr "这些是 PHP 可见的系统平均负载，不代表本站的 CPU 使用率。"
+
+msgid "OPcache is enabled for this site’s PHP web requests."
+msgstr "本站处理网页请求的 PHP 已启用 OPcache。"
+
+msgid "OPcache is disabled for this site’s PHP web requests."
+msgstr "本站处理网页请求的 PHP 未启用 OPcache。"
+
+msgid "WordPress could not read this value from the current PHP environment."
+msgstr "WordPress 无法从当前 PHP 环境读取该值。"
+
+msgid "Read directly from this site. No AI was used."
+msgstr "直接读取本站数据，未使用 AI。"
 
 msgid "How large is the image that failed to upload? You can reply with a size such as 18 MB."
 msgstr "上传失败的图片有多大？可以回复文件大小，例如 18 MB。"

@@ -58,6 +58,12 @@ final class Smart_Ask {
 		if ( null !== $upload ) {
 			return $upload;
 		}
+		if ( ! $details ) {
+			$local = self::local_environment_answer( $question );
+			if ( null !== $local ) {
+				return $local;
+			}
+		}
 		$prompt_input = array(
 			'question'    => $question,
 			'source_hint' => $hint,
@@ -126,6 +132,79 @@ final class Smart_Ask {
 		$value['question'] = $answer_question;
 		$value['run_id']   = $run_id;
 		return $value;
+	}
+
+	/**
+	 * Match only complete fact queries; explanations and compound requests stay with Smart Ask.
+	 *
+	 * @param string $question Validated standalone question.
+	 * @return array<string,string>|WP_Error|null
+	 */
+	private static function local_environment_answer( string $question ) {
+		$normalized = preg_replace( '/[\s?？。]+$/u', '', $question );
+		if ( ! is_string( $normalized ) || strlen( $normalized ) > 160 ) {
+			return null;
+		}
+		$rules = array(
+			'runtime' => '/\A(?:(?:请问[，,\s]*)?(?:本站|当前|网站|服务器|使用的|现在的|的|\s)*PHP\s*(?:的\s*)?版本(?:号)?\s*(?:是\s*)?(?:多少|什么)?|(?:what is (?:the )?)?(?:current )?php version)\z/iu',
+			'load'    => '/\A(?:(?:请问[，,\s]*)?(?:现在|当前|本站|服务器|的|\s)*(?:最近\s*1\s*[,，、]\s*5\s*[,，、]\s*15\s*分钟(?:的)?\s*)?(?:系统|服务器)\s*(?:的\s*)?(?:平均\s*)?负载\s*(?:是多少|多少)?|(?:what is (?:the )?)?(?:current )?(?:system|server) load)\z/iu',
+			'opcache' => '/\A(?:(?:请问[，,\s]*)?(?:本站|当前|现在|的|\s)*(?:PHP\s*)?OPcache\s*(?:状态|开了吗|启用了吗|开启了吗|是否启用|是否开启)?|(?:is )?(?:php )?opcache(?: enabled| status)?)\z/iu',
+		);
+		foreach ( $rules as $section => $pattern ) {
+			if ( 1 !== preg_match( $pattern, $normalized ) ) {
+				continue;
+			}
+			try {
+				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'npcink-abilities-toolkit/get-environment-snapshot' ) : null;
+				if ( ! $ability ) {
+					return new WP_Error( 'npcink_toolbox_ask_toolkit', __( 'Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+				}
+				$args = array( 'sections' => array( $section ) );
+				if ( true !== $ability->check_permissions( $args ) ) {
+					return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+				}
+				$snapshot = $ability->execute( $args );
+			} catch ( \Throwable $e ) {
+				return self::environment_read_error();
+			}
+			if ( ! is_array( $snapshot ) || ! is_array( $snapshot[ $section ] ?? null ) ) {
+				return self::environment_read_error();
+			}
+			$message = self::format_environment_fact( $section, $snapshot[ $section ] );
+			if ( null === $message ) {
+				return self::environment_read_error();
+			}
+			$observed = Insight_Pack_Answer_Guidance::sample_time_line( $snapshot['observed_at'] ?? null );
+			if ( '' !== $observed ) {
+				$message .= "\n\n" . $observed;
+			}
+			return array(
+				'action'  => 'local_environment',
+				'message' => $message,
+				'run_id'  => '',
+			);
+		}
+		return null;
+	}
+
+	private static function environment_read_error(): WP_Error {
+		return new WP_Error( 'npcink_toolbox_ask_environment_read', __( 'WordPress could not read this value from the current PHP environment.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+	}
+
+	/** @param array<string,mixed> $facts Toolkit snapshot section. */
+	private static function format_environment_fact( string $section, array $facts ): ?string {
+		if ( 'runtime' === $section && is_string( $facts['php_version'] ?? null ) && 1 === preg_match( '/\A\d+\.\d+(?:\.\d+)?\z/', $facts['php_version'] ) ) {
+			/* translators: %s: PHP version used by this site. */
+			return sprintf( __( 'This site is running PHP **%s**.', 'npcink-workflow-toolbox' ), $facts['php_version'] );
+		}
+		if ( 'load' === $section && true === ( $facts['available'] ?? null ) && is_numeric( $facts['1m'] ?? null ) && is_numeric( $facts['5m'] ?? null ) && is_numeric( $facts['15m'] ?? null ) ) {
+			/* translators: 1: one-minute load, 2: five-minute load, 3: fifteen-minute load. */
+			return sprintf( __( 'Average system load: 1 minute **%1$s**, 5 minutes **%2$s**, 15 minutes **%3$s**.', 'npcink-workflow-toolbox' ), number_format_i18n( (float) $facts['1m'], 2 ), number_format_i18n( (float) $facts['5m'], 2 ), number_format_i18n( (float) $facts['15m'], 2 ) ) . "\n\n" . __( 'These are system load averages visible to PHP. They do not measure this site’s CPU usage.', 'npcink-workflow-toolbox' );
+		}
+		if ( 'opcache' === $section && true === ( $facts['available'] ?? null ) && is_bool( $facts['enabled'] ?? null ) ) {
+			return $facts['enabled'] ? __( 'OPcache is enabled for this site’s PHP web requests.', 'npcink-workflow-toolbox' ) : __( 'OPcache is disabled for this site’s PHP web requests.', 'npcink-workflow-toolbox' );
+		}
+		return null;
 	}
 
 	private static function image_upload_decision( string $question, string $context ): ?array {
