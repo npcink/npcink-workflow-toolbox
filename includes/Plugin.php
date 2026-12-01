@@ -65,6 +65,7 @@ final class Plugin {
 		add_action( 'admin_menu', array( $this->admin_page, 'register_navigation' ), 5 );
 		add_action( 'admin_menu', array( $this->admin_page, 'register_menu' ), 45 );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_page, 'enqueue' ) );
+		add_action( 'edit_form_after_title', array( $this->admin_page, 'render_attachment_smart_ask_link' ) );
 		add_action( 'admin_post_npcink_toolbox_download_scheduled_review_dry_run', array( $this->admin_page, 'download_scheduled_review_dry_run' ) );
 		add_filter( 'bulk_actions-upload', array( $this->admin_page, 'filter_media_library_bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-upload', array( $this->admin_page, 'handle_media_library_bulk_action' ), 10, 3 );

@@ -11798,3 +11798,63 @@ msgstr "浏览器无法保存历史，本页关闭后将不再保留。"
 #: assets/admin.js
 msgid "Clear conversation history in this browser?"
 msgstr "清空此浏览器中的对话历史？"
+
+#: includes/Admin_Page.php
+msgid "Ask about this image"
+msgstr "询问这张图片"
+
+#: includes/Admin_Page.php
+msgid "Checking the source image…"
+msgstr "正在检查原图…"
+
+#: includes/Admin_Page.php
+msgid "Unable to inspect this image. Choose a readable image from the Media Library."
+msgstr "无法检查这张图片。请从媒体库选择一张可读取的图片。"
+
+#: includes/Admin_Page.php
+msgid "At or above the review threshold:"
+msgstr "达到检查阈值："
+
+#: includes/Admin_Page.php
+msgid "Below the review threshold:"
+msgstr "低于检查阈值："
+
+#: includes/Admin_Page.php
+msgid "The source image changed. Select it again before previewing."
+msgstr "原图已变化，请重新选择后再预览。"
+
+#: includes/Admin_Page.php
+msgid "Save as a new image"
+msgstr "另存为新图片"
+
+#: includes/Admin_Page.php
+msgid "Preview ready. Review both images before saving."
+msgstr "预览已生成，请对比后再保存。"
+
+#: includes/Admin_Page.php
+msgid "New image verified. The original and existing page references are unchanged."
+msgstr "已复查新图，原图和已有页面引用未变。"
+
+#: includes/Admin_Page.php
+msgid "New image saved. Checking the saved file…"
+msgstr "新图已保存，正在复查文件…"
+
+#: includes/Admin_Page.php
+msgid "New image saved, but the file could not be verified. Open it in the Media Library."
+msgstr "新图已保存，但未能复查文件。请在媒体库中查看。"
+
+#: includes/Admin_Page.php
+msgid "Could not verify the save. Check the Media Library and review record before trying again."
+msgstr "未能确认是否保存成功。请先查看媒体库和审核记录。"
+
+#: includes/Admin_Page.php
+msgid "Open saved image"
+msgstr "打开新图片"
+
+#: includes/Smart_Ask.php
+msgid "Image compression and conversion"
+msgstr "压缩图片或转换格式"
+
+#: includes/Smart_Ask.php
+msgid "Time zone"
+msgstr "时区"

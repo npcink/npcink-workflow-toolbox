@@ -571,6 +571,22 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		return in_array( $hint, Smart_Ask::SOURCES, true ) ? $hint : '';
 	}
 
+	/** Offer a handoff only on the edit screen of an individually opened image. */
+	public function render_attachment_smart_ask_link( \WP_Post $post ): void {
+		if ( 'attachment' !== $post->post_type || ! Smart_Ask::can_use_image_context( $post->ID ) ) {
+			return;
+		}
+		$url = $this->toolbox_admin_url(
+			array(
+				'toolbox_tab' => 'site-and-ask',
+				'ask_image'   => $post->ID,
+			)
+		);
+		?>
+		<p><a class="button" href="<?php echo esc_url( $url ); ?>" data-toolbox-attachment-ask><?php esc_html_e( 'Ask about this image', 'npcink-workflow-toolbox' ); ?></a></p>
+		<?php
+	}
+
 	private function smart_ask_url( string $pack, string $seed_question = '' ): string {
 		$args = array(
 			'page'        => self::MENU_SLUG,
@@ -642,6 +658,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		$hint               = $this->requested_smart_ask_hint();
 		$seed               = $this->requested_smart_ask_seed();
 		$settings_available = Smart_Ask_Settings::available();
+		$image_id           = absint( $this->query_text_param( 'ask_image' ) );
+		$image_id           = $image_id && Smart_Ask::can_use_image_context( $image_id ) ? $image_id : 0;
 		?>
 		<section class="npcink-toolbox__card npcink-toolbox__ask" data-toolbox-smart-ask data-history-scope="<?php echo esc_attr( $scope ); ?>" data-source-hint="<?php echo esc_attr( $hint ); ?>" aria-label="<?php esc_attr_e( 'Smart Ask', 'npcink-workflow-toolbox' ); ?>">
 			<aside class="npcink-toolbox__ask-history" aria-label="<?php esc_attr_e( 'Conversation history', 'npcink-workflow-toolbox' ); ?>">
@@ -667,8 +685,10 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						<div class="npcink-toolbox__markdown" data-toolbox-smart-ask-answer></div>
 						<p class="description" data-toolbox-smart-ask-basis hidden></p>
 						<p data-toolbox-smart-ask-completeness hidden></p>
-						<?php if ( $settings_available ) : ?>
-							<div data-toolbox-smart-ask-settings data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-pages-url="<?php echo esc_url( rest_url( 'wp/v2/pages' ) ); ?>" data-action="<?php echo esc_attr( \Npcink\OpenClawAdapter\Admin\Site_Setting_Action::ACTION ); ?>" hidden></div>
+						<div data-toolbox-smart-ask-settings data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-pages-url="<?php echo esc_url( rest_url( 'wp/v2/pages' ) ); ?>" data-action="<?php echo $settings_available ? esc_attr( \Npcink\OpenClawAdapter\Admin\Site_Setting_Action::ACTION ) : ''; ?>" hidden></div>
+						<?php if ( current_user_can( 'upload_files' ) ) : ?>
+							<div data-toolbox-smart-ask-media></div>
+							<template data-toolbox-smart-ask-media-template><?php $this->render_processed_image_tool( 'compression', '', true, true ); ?></template>
 						<?php endif; ?>
 						<section data-toolbox-smart-ask-sources hidden><h3><?php esc_html_e( 'Source references', 'npcink-workflow-toolbox' ); ?></h3><ol></ol></section>
 						<details class="npcink-toolbox__support-meta"><summary><?php esc_html_e( 'Details for support', 'npcink-workflow-toolbox' ); ?></summary>
@@ -677,6 +697,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					</div>
 				</div>
 				<div class="npcink-toolbox__ask-composer">
+					<?php if ( $image_id ) : ?>
+						<p data-toolbox-smart-ask-image-context="<?php echo esc_attr( (string) $image_id ); ?>"><?php echo esc_html( get_the_title( $image_id ) . ' #' . $image_id ); ?></p>
+					<?php endif; ?>
 					<?php if ( $settings_available ) : ?>
 						<button type="button" class="button" data-toolbox-smart-ask-settings-shortcut><?php echo esc_html( Smart_Ask_Settings::shortcut() ); ?></button>
 					<?php endif; ?>
@@ -1969,12 +1992,14 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	}
 
 	/** Single-image core workflow; settings and old batch runtime stay separate. */
-	private function render_processed_image_tool( string $task, string $tool_id = '', bool $active = true ): void {
+	private function render_processed_image_tool( string $task, string $tool_id = '', bool $active = true, bool $in_chat = false ): void {
 		$watermark = 'watermark' === $task;
 		?>
-		<form class="npcink-toolbox__card npcink-toolbox__processed-image" data-toolbox-processed-image="<?php echo esc_attr( $task ); ?>" <?php echo '' !== $tool_id ? 'data-toolbox-tool-panel="' . esc_attr( $tool_id ) . '"' : ''; ?> <?php echo $active ? '' : 'hidden'; ?>>
-			<h2><?php echo esc_html( $watermark ? __( 'Add watermark', 'npcink-workflow-toolbox' ) : __( 'Image compression', 'npcink-workflow-toolbox' ) ); ?></h2>
-			<p><?php esc_html_e( 'Preview the result, then request approval to save a new image or replace the selected image.', 'npcink-workflow-toolbox' ); ?></p>
+		<form class="<?php echo $in_chat ? 'npcink-toolbox__processed-image npcink-toolbox__processed-image--chat' : 'npcink-toolbox__card npcink-toolbox__processed-image'; ?>" data-toolbox-processed-image="<?php echo esc_attr( $task ); ?>" <?php echo '' !== $tool_id ? 'data-toolbox-tool-panel="' . esc_attr( $tool_id ) . '"' : ''; ?> <?php echo $active ? '' : 'hidden'; ?>>
+			<?php if ( ! $in_chat ) : ?>
+				<h2><?php echo esc_html( $watermark ? __( 'Add watermark', 'npcink-workflow-toolbox' ) : __( 'Image compression', 'npcink-workflow-toolbox' ) ); ?></h2>
+				<p><?php esc_html_e( 'Preview the result, then request approval to save a new image or replace the selected image.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
 			<fieldset>
 				<div class="npcink-toolbox__processed-options">
 					<button type="button" class="button" data-processed-choose><?php esc_html_e( 'Choose image', 'npcink-workflow-toolbox' ); ?></button>
@@ -1989,9 +2014,13 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						</label>
 					<?php endif; ?>
 				</div>
+				<?php if ( $in_chat ) : ?>
+					<p data-processed-inspection role="status" data-threshold="524288" data-checking="<?php esc_attr_e( 'Checking the source image…', 'npcink-workflow-toolbox' ); ?>" data-unavailable="<?php esc_attr_e( 'Unable to inspect this image. Choose a readable image from the Media Library.', 'npcink-workflow-toolbox' ); ?>" data-above="<?php esc_attr_e( 'At or above the review threshold:', 'npcink-workflow-toolbox' ); ?>" data-below="<?php esc_attr_e( 'Below the review threshold:', 'npcink-workflow-toolbox' ); ?>" data-changed="<?php esc_attr_e( 'The source image changed. Select it again before previewing.', 'npcink-workflow-toolbox' ); ?>"></p>
+				<?php endif; ?>
 				<details><summary><?php esc_html_e( 'More settings', 'npcink-workflow-toolbox' ); ?></summary>
 					<label><?php esc_html_e( 'Quality', 'npcink-workflow-toolbox' ); ?> <input type="number" name="quality" min="1" max="100" value="<?php echo $watermark ? '95' : '82'; ?>" /></label>
 				</details>
+				<?php if ( ! $in_chat ) : ?>
 				<div data-processed-backup hidden>
 					<p data-processed-backup-status role="status" aria-live="polite"></p>
 					<button type="button" class="button" data-processed-restore hidden><?php esc_html_e( 'Request restore of original image', 'npcink-workflow-toolbox' ); ?></button>
@@ -1999,6 +2028,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				</div>
 				<p><label><input type="checkbox" name="replace_original" data-processed-replace /> <?php esc_html_e( 'Replace the original with the processed image', 'npcink-workflow-toolbox' ); ?></label></p>
 				<p class="description" data-processed-destination><?php esc_html_e( 'Save as a new Media Library image; keep the original and article references unchanged.', 'npcink-workflow-toolbox' ); ?></p>
+				<?php endif; ?>
 				<p><button type="submit" class="button button-primary" data-processed-preview disabled><?php esc_html_e( 'Generate preview', 'npcink-workflow-toolbox' ); ?></button></p>
 			</fieldset>
 			<div data-processed-status role="status" aria-live="polite"></div>
@@ -2007,8 +2037,12 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				<figure><figcaption><?php esc_html_e( 'Processed copy', 'npcink-workflow-toolbox' ); ?></figcaption><img data-processed-result alt="" /></figure>
 			</div>
 			<p data-processed-storage hidden></p>
-			<button type="button" class="button button-primary" data-processed-save hidden disabled><?php esc_html_e( 'Request save as new media', 'npcink-workflow-toolbox' ); ?></button>
-			<p class="description"><?php esc_html_e( 'New copies add storage. Replacement originals remain recoverable for 7 days; files that pass safety checks are cleaned up afterwards. Unsaved Cloud previews expire automatically.', 'npcink-workflow-toolbox' ); ?></p>
+			<button type="button" class="button button-primary" data-processed-save hidden disabled><?php echo esc_html( $in_chat ? __( 'Save as a new image', 'npcink-workflow-toolbox' ) : __( 'Request save as new media', 'npcink-workflow-toolbox' ) ); ?></button>
+			<?php if ( $in_chat ) : ?>
+				<div data-processed-chat-receipt role="status" aria-live="polite" data-ready="<?php esc_attr_e( 'Preview ready. Review both images before saving.', 'npcink-workflow-toolbox' ); ?>" data-success="<?php esc_attr_e( 'New image verified. The original and existing page references are unchanged.', 'npcink-workflow-toolbox' ); ?>" data-checking="<?php esc_attr_e( 'New image saved. Checking the saved file…', 'npcink-workflow-toolbox' ); ?>" data-check-failed="<?php esc_attr_e( 'New image saved, but the file could not be verified. Open it in the Media Library.', 'npcink-workflow-toolbox' ); ?>" data-unverified="<?php esc_attr_e( 'Could not verify the save. Check the Media Library and review record before trying again.', 'npcink-workflow-toolbox' ); ?>" data-edit-base="<?php echo esc_url( admin_url( 'post.php?action=edit' ) ); ?>" data-edit-label="<?php esc_attr_e( 'Open saved image', 'npcink-workflow-toolbox' ); ?>"></div>
+			<?php else : ?>
+				<p class="description"><?php esc_html_e( 'New copies add storage. Replacement originals remain recoverable for 7 days; files that pass safety checks are cleaned up afterwards. Unsaved Cloud previews expire automatically.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
 			<noscript><?php esc_html_e( 'Enable JavaScript to select an image and review the result.', 'npcink-workflow-toolbox' ); ?></noscript>
 		</form>
 		<?php

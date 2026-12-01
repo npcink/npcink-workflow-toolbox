@@ -3559,8 +3559,8 @@
 		return String(cloudRun.status || (cloudRun.data && cloudRun.data.status) || '');
 	}
 
-	function initProcessedImageTools() {
-		document.querySelectorAll('[data-toolbox-processed-image]').forEach((form) => {
+	function initProcessedImageTools(chatForm = null, intent = null, onReceipt = null, lock = null) {
+		(chatForm ? [chatForm] : document.querySelectorAll('[data-toolbox-processed-image]')).forEach((form) => {
 			const task = form.dataset.toolboxProcessedImage;
 			const fieldset = form.querySelector('fieldset');
 			const preview = form.querySelector('[data-processed-preview]');
@@ -3570,7 +3570,18 @@
 			const storage = form.querySelector('[data-processed-storage]');
 			const replace = form.querySelector('[data-processed-replace]');
 			const destination = form.querySelector('[data-processed-destination]');
+			const receipt = form.querySelector('[data-processed-chat-receipt]');
+			const inspection = form.querySelector('[data-processed-inspection]');
+			const reviewThreshold = Number(inspection?.dataset.threshold);
+			let sourceCheck = null;
+			const imageFacts = (data) => {
+				if (data?.type !== 'image' || !data.nonces?.update || typeof data.mime !== 'string' || ![data.filesizeInBytes, data.width, data.height].every(value => Number.isSafeInteger(value) && value > 0)) {
+					throw new Error(inspection.dataset.unavailable);
+				}
+				return { bytes: data.filesizeInBytes, width: data.width, height: data.height, mime: data.mime };
+			};
 			const updateDestination = () => {
+				if (!replace) return;
 				save.textContent = replace.checked ? t('Request replacement') : t('Request save as new media');
 				destination.textContent = replace.checked
 					? t('After approval, replace this image and retain the original files for 7 days, then clean up files with no detected site references. Other uses are affected. External references cannot be checked; review them before replacement.')
@@ -3636,8 +3647,8 @@
 					retryBackup.hidden = false;
 				}
 			};
-			retryBackup.addEventListener('click', refreshBackup);
-			restore.addEventListener('click', async () => {
+			retryBackup?.addEventListener('click', refreshBackup);
+			restore?.addEventListener('click', async () => {
 				if (busy || !restoreInput) return;
 				const input = Object.assign({}, restoreInput);
 				busy = true;
@@ -3665,20 +3676,46 @@
 				comparison.hidden = true;
 				storage.hidden = true;
 				status.textContent = '';
-				preview.disabled = !selected;
+				if (receipt) receipt.textContent = '';
+				preview.disabled = !selected || Boolean(inspection && !sourceCheck);
 				preview.classList.add('button-primary');
 			};
-			form.querySelector('[data-processed-choose]').addEventListener('click', () => {
+			const choose = (image) => {
+				if (!image || image.type !== 'image' || !Number.isSafeInteger(Number(image.id)) || Number(image.id) < 1) return false;
+				selected = image;
+				sourceCheck = null;
+				reset();
+				form.querySelector('[data-processed-selection]').textContent = selected.filename || selected.title || String(selected.id);
+				if (backupNode) refreshBackup();
+				if (inspection) {
+					try {
+						const data = imageFacts(image);
+						sourceCheck = data;
+						inspection.textContent = [formatMediaBytes(data.bytes), `${data.width} × ${data.height} px`, data.mime.split('/').pop().toUpperCase(), (data.bytes >= reviewThreshold ? inspection.dataset.above : inspection.dataset.below) + ' ' + formatMediaBytes(reviewThreshold)].join(' · ');
+						preview.disabled = false;
+					} catch (_) { inspection.textContent = inspection.dataset.unavailable; }
+				}
+				return true;
+			};
+			const chooseButton = form.querySelector('[data-processed-choose]');
+			if (intent?.context_bound) chooseButton.hidden = true;
+			chooseButton.addEventListener('click', () => {
 				if (busy || !window.wp || !wp.media) { return; }
 				const frame = wp.media({ title: t('Choose image'), library: { type: 'image' }, multiple: false });
 				frame.on('select', () => {
-					selected = frame.state().get('selection').first().toJSON();
-					reset();
-					form.querySelector('[data-processed-selection]').textContent = selected.filename || selected.title || String(selected.id);
-					refreshBackup();
+					if (form.isConnected) choose(frame.state().get('selection').first()?.toJSON());
 				});
 				frame.open();
 			});
+			if (chatForm && intent) {
+				if (['original', 'webp', 'avif', 'jpeg', 'png'].includes(intent.format)) form.elements.format.value = intent.format;
+				if (Number.isSafeInteger(intent.attachment_id) && intent.attachment_id > 0 && window.wp?.media) {
+					inspection.textContent = inspection.dataset.checking;
+					const item = window.wp.media.attachment(intent.attachment_id);
+					item.fetch().done(() => { if (form.isConnected && !selected && !choose(item.toJSON())) inspection.textContent = inspection.dataset.unavailable; })
+						.fail(() => { if (form.isConnected && !selected) inspection.textContent = inspection.dataset.unavailable; });
+				}
+			}
 			const optionsChanged = (event) => {
 				if (event.target === replace) { updateDestination(); return; }
 				reset();
@@ -3687,11 +3724,13 @@
 			form.addEventListener('change', optionsChanged);
 			form.addEventListener('submit', async (event) => {
 				event.preventDefault();
-				if (busy || !selected || !form.reportValidity()) { return; }
+				if (busy || !selected || (inspection && !sourceCheck) || !form.isConnected || !form.reportValidity()) { return; }
 				busy = true;
+				lock?.(true);
 				fieldset.disabled = true;
 				save.hidden = true;
 				reviewed = null;
+				if (receipt) receipt.textContent = '';
 				status.textContent = t('Generating preview. The original is unchanged.');
 				try {
 					if (!pending) {
@@ -3705,11 +3744,18 @@
 						pending = await postJson(config.restUrl, 'processed-image-preview', { task, input });
 					}
 					const result = await waitForMediaDerivativeResult(pending.run_id);
+					if (!form.isConnected) return;
 					const localReview = localReviewFromResult(result);
 					const transport = mediaDerivativeLocalReviewTransport(localReview);
 					const artifact = transport && transport.artifact;
 					if (!artifact || pending.source_attachment_id !== Number(selected.id) || artifact.transform_facts.source_checksum !== pending.source_media_fingerprint || artifact.transform_facts.watermark_applied !== (task === 'watermark') || artifact.transform_facts.crop_applied || artifact.transform_facts.resize_applied || Date.parse(artifact.expires_at) <= Date.now()) {
 						throw new Error(t('The preview is unavailable or no longer matches this image. Generate it again.'));
+					}
+					if (inspection && (sourceCheck.bytes !== artifact.transform_facts.source_filesize_bytes || sourceCheck.width !== artifact.transform_facts.source_width || sourceCheck.height !== artifact.transform_facts.source_height)) {
+						preview.disabled = true;
+						sourceCheck = null;
+						inspection.textContent = inspection.dataset.changed;
+						throw new Error(inspection.dataset.changed);
 					}
 					form.querySelector('[data-processed-original]').src = selected.url;
 					comparison.hidden = false;
@@ -3718,6 +3764,7 @@
 					}
 					reviewed = { source_attachment_id: Number(selected.id), expected_source_media_fingerprint: pending.source_media_fingerprint, derivative_artifact: artifact, dry_run: true, commit: false, idempotency_key: 'media-import-' + artifact.artifact_id };
 					storage.textContent = t('Original') + ': ' + formatMediaBytes(artifact.transform_facts.source_filesize_bytes) + ' → ' + t('Processed copy') + ': ' + formatMediaBytes(artifact.filesize_bytes);
+					if (receipt) storage.textContent += ' · ' + String(artifact.format).toUpperCase();
 					if (task === 'compression' && artifact.filesize_bytes >= artifact.transform_facts.source_filesize_bytes) {
 						storage.textContent += ' ' + t('This result is not smaller than the original. Saving it will not reduce the image file size.');
 					}
@@ -3725,7 +3772,7 @@
 					save.hidden = false;
 					save.disabled = false;
 					preview.classList.remove('button-primary');
-					status.textContent = t('Compare both images. Request saving only if the result is suitable.');
+					status.textContent = receipt ? receipt.dataset.ready : t('Compare both images. Request saving only if the result is suitable.');
 					if (artifact.processing_warnings.length) {
 						status.textContent += ' ' + artifact.processing_warnings.join(' · ');
 					}
@@ -3737,12 +3784,13 @@
 				} finally {
 					busy = false;
 					fieldset.disabled = false;
+					lock?.(false);
 				}
 			});
 			save.addEventListener('click', async () => {
-				if (busy || !reviewed) { return; }
+				if (busy || !reviewed || !form.isConnected) { return; }
 				if (Date.parse(reviewed.derivative_artifact.expires_at) <= Date.now()) { reset(); status.textContent = t('This preview expired. Generate a new preview before saving.'); return; }
-				const replacing = replace.checked;
+				const replacing = Boolean(replace?.checked);
 				const input = replacing ? {
 					attachment_id: reviewed.source_attachment_id,
 					expected_current_media_fingerprint: reviewed.expected_source_media_fingerprint,
@@ -3752,9 +3800,11 @@
 					idempotency_key: 'media-replace-' + reviewed.derivative_artifact.artifact_id,
 				} : reviewed;
 				busy = true;
+				lock?.(true);
 				fieldset.disabled = true;
 				save.disabled = true;
 				status.textContent = replacing ? t('Submitting the image replacement request...') : t('Submitting the new media save request...');
+				let submittedId = '';
 				try {
 					const bridge = await postJson(config.adapterRestUrl, 'proposals', {
 						ability_id: replacing ? 'npcink-abilities-toolkit/adopt-cloud-media-derivative' : 'npcink-abilities-toolkit/import-cloud-media-derivative',
@@ -3765,18 +3815,66 @@
 					const proposal = proposalFromPlanResponse(bridge);
 					const id = proposalIdFromResponse(proposal);
 					if (!id) { throw new Error(t('The save request did not return a review reference.')); }
+					submittedId = id;
 					clearTimeout(expiryTimer);
+					if (receipt) {
+						const execution = await postJson(config.adapterRestUrl, 'proposals/' + encodeURIComponent(id) + '/approve-and-execute', {});
+						const output = execution?.result;
+						const savedId = output?.attachment_id;
+						if (execution?.success !== true || execution.executed_count !== 1 || execution.failed_count !== 0 || output?.dry_run !== false || output.original_preserved !== true || output.source_attachment_id !== input.source_attachment_id || !Number.isSafeInteger(savedId) || savedId < 1 || savedId === input.source_attachment_id) {
+							throw new Error(receipt.dataset.unverified);
+						}
+						const editUrl = new URL(receipt.dataset.editBase);
+						editUrl.searchParams.set('post', savedId);
+						const artifact = input.derivative_artifact;
+						status.textContent = receipt.dataset.checking;
+						try {
+							const attachment = window.wp.media.attachment(savedId);
+							await attachment.fetch({ timeout: 12000 });
+							const saved = imageFacts(attachment.toJSON());
+							if (saved.bytes !== artifact.filesize_bytes || saved.width !== artifact.width || saved.height !== artifact.height || saved.mime !== artifact.mime_type) throw new Error(receipt.dataset.checkFailed);
+							receipt.textContent = receipt.dataset.success + ' ' + [formatMediaBytes(artifact.transform_facts.source_filesize_bytes) + ' → ' + formatMediaBytes(saved.bytes), saved.mime.split('/').pop().toUpperCase(), `${saved.width} × ${saved.height} px`].join(' · ') + '. ';
+							storage.hidden = true;
+						} catch (_) { receipt.textContent = receipt.dataset.checkFailed + ' '; }
+						onReceipt?.(receipt.textContent.trim() + ' #' + savedId);
+						const link = createLink(editUrl.href, receipt.dataset.editLabel);
+						link.target = '_blank';
+						link.rel = 'noopener noreferrer';
+						receipt.appendChild(link);
+						status.textContent = '';
+						pending = null;
+						reviewed = null;
+						save.hidden = true;
+						preview.disabled = true;
+						return;
+					}
 					status.textContent = replacing ? t('Replacement request submitted. The original is unchanged until approval. Continue in Core review before the preview expires.') : t('Save request submitted. The new image has not been added to the Media Library yet. Continue in Core review before the preview expires.');
 					status.appendChild(document.createTextNode(' '));
 					status.appendChild(createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), 'Open in Core review'));
 					reviewed = null;
 					save.hidden = true;
 				} catch (error) {
+					if (receipt) {
+						clearTimeout(expiryTimer);
+						reviewed = null;
+						pending = null;
+						save.hidden = true;
+						preview.disabled = true;
+						status.textContent = '';
+						receipt.textContent = receipt.dataset.unverified;
+						onReceipt?.(receipt.textContent);
+						if (submittedId) {
+							receipt.appendChild(document.createTextNode(' '));
+							receipt.appendChild(createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(submittedId), 'Open in Core review'));
+						}
+						return;
+					}
 					status.textContent = formatErrorMessage(error);
 					save.disabled = !reviewed;
 				} finally {
 					busy = false;
 					fieldset.disabled = false;
+					lock?.(false);
 				}
 			});
 		});
@@ -8014,17 +8112,21 @@
 		});
 	}
 
-	function renderSmartAskSetting(panel, body, lock) {
+	function renderSmartAskSetting(panel, body, lock, onReceipt) {
 		if (!panel) return;
 		panel.replaceChildren();
 		const review = body.setting_review;
 		const picker = body.setting_picker;
-		panel.hidden = !review && !picker;
+		panel.hidden = !review && !picker && !body.setting_url;
 		if (panel.hidden) return;
 		const status = document.createElement('p');
 		status.setAttribute('role', 'status');
 		const controls = document.createElement('div');
 		panel.append(controls, status);
+		if (!review && !picker) {
+			controls.append(createLink(body.setting_url, t('Open WordPress Settings')));
+			return;
+		}
 		const command = (label, onClick, primary = false, parent = controls) => {
 			const button = document.createElement('button');
 			button.type = 'button';
@@ -8075,15 +8177,22 @@
 				lock(true);
 				status.textContent = t('Saving the setting…');
 				try {
+					const timezone = review.kind === 'timezone';
+					const fields = timezone
+						? { action: 'npcink_adapter_change_site_timezone', expected_timezone: review.before, timezone: review.after }
+						: { action: panel.dataset.action, setting: review.setting, expected: review.before, value: review.after };
 					const response = await fetch(panel.dataset.ajaxUrl, {
 						method: 'POST',
-						body: new URLSearchParams({ action: panel.dataset.action, _ajax_nonce: review.nonce, setting: review.setting, expected: review.before, value: review.after }),
+						body: new URLSearchParams({ ...fields, _ajax_nonce: review.nonce }),
 						signal: AbortSignal.timeout(15000),
 					});
 					const result = await response.json();
-					if (!response.ok || result?.success !== true || result.data.setting !== review.setting || result.data.value !== review.after) throw new Error('setting');
-					comparison.querySelector('dd').textContent = display(result.data.value, review.display_after, review.kind);
+					const value = timezone ? result?.data?.timeZone : result?.data?.value;
+					if (!response.ok || result?.success !== true || value !== review.after || (!timezone && result.data.setting !== review.setting)) throw new Error('setting');
+					if (timezone) config.dateTime = { ...config.dateTime, timeZone: value, offsetMinutes: result.data.offsetMinutes };
+					comparison.querySelector('dd').textContent = display(value, review.display_after, review.kind);
 					status.textContent = t('Setting saved and verified.');
+					onReceipt?.(`${review.label}: ${display(value, review.display_after, review.kind)}. ${status.textContent}`);
 				} catch (_) {
 					status.textContent = t('The change could not be verified. Ask again to review the current value.');
 				} finally {
@@ -8100,7 +8209,7 @@
 			try {
 				const result = await postJson(config.restUrl, 'smart-ask', { setting_preview: { setting: picker.setting, value } }, AbortSignal.timeout(12000));
 			if (result.setting_review?.setting === picker.setting) {
-				renderSmartAskSetting(panel, result, lock);
+				renderSmartAskSetting(panel, result, lock, onReceipt);
 				panel.querySelector('button.button-primary')?.focus();
 			}
 				else status.textContent = result.answer || t('Unable to load the preview.');
@@ -8228,6 +8337,10 @@
 			const previousEl = root.querySelector('[data-toolbox-smart-ask-previous]');
 			const settingsPanel = root.querySelector('[data-toolbox-smart-ask-settings]');
 			const settingsShortcut = root.querySelector('[data-toolbox-smart-ask-settings-shortcut]');
+			const mediaPanel = root.querySelector('[data-toolbox-smart-ask-media]');
+			const mediaTemplate = root.querySelector('[data-toolbox-smart-ask-media-template]');
+			const imageContext = root.querySelector('[data-toolbox-smart-ask-image-context]');
+			let imageId = Number(imageContext?.getAttribute('data-toolbox-smart-ask-image-context') || 0);
 			const historyList = root.querySelector('[data-toolbox-smart-ask-history-list]');
 			const historyClear = root.querySelector('[data-toolbox-smart-ask-history-clear]');
 			const historyNote = root.querySelector('[data-toolbox-smart-ask-history-note]');
@@ -8301,6 +8414,7 @@
 					};
 					result.citations = list(body.citations).map((citation) => ({ id: text(citation.id, 80), quote: text(citation.quote, 600) }));
 				}
+				if (typeof body.actionReceipt === 'string') result.actionReceipt = text(body.actionReceipt, 1400);
 				return result;
 			};
 			let storage;
@@ -8464,6 +8578,12 @@
 				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
 				if (body.grounded_evidence) element.textContent = body.answer;
 				else setMarkdownContent(element, body.answer);
+				if (body.actionReceipt) {
+					const receipt = document.createElement('p');
+					receipt.className = 'description';
+					receipt.textContent = body.actionReceipt;
+					element.append(receipt);
+				}
 			};
 			const canRecheck = (body) => ['site_summary', 'upload_limit', 'local_environment'].includes(body.answer_basis);
 			const renderLast = (body) => {
@@ -8475,6 +8595,16 @@
 				}
 				recheckable = canRecheck(body);
 				resultEl.hidden = false;
+			};
+			const renderMedia = (intent) => {
+				if (!mediaPanel || !mediaTemplate) return;
+				const oldForm = mediaPanel.querySelector('[data-toolbox-processed-image]');
+				if (oldForm) revokeMediaDerivativePreviewUrls(oldForm);
+				mediaPanel.replaceChildren();
+				if (!intent) return;
+				const form = mediaTemplate.content.firstElementChild.cloneNode(true);
+				mediaPanel.append(form);
+				initProcessedImageTools(form, intent, saveReceipt, (busy) => setBusy(busy, false));
 			};
 			const renderEarlier = () => {
 				if (!past) return;
@@ -8545,6 +8675,9 @@
 					if (fromCheck) fromCheck.hidden = true;
 					resetSources();
 					renderSmartAskSetting(settingsPanel, {}, () => {});
+					renderMedia(null);
+					if (imageContext) imageContext.hidden = true;
+					imageId = 0;
 					setStatus('', '');
 					const last = messages.at(-1)?.body;
 					if (last) renderLast(last);
@@ -8553,6 +8686,15 @@
 					renderHistory();
 					scrollToLatest();
 					if (focus) questionField.focus();
+			};
+			const persistConversation = () => {
+				storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
+			};
+			const saveReceipt = (message) => {
+				const latest = messages.at(-1)?.body;
+				if (!latest) return;
+				latest.actionReceipt = text(message, 1400);
+				persistConversation();
 			};
 			newButton?.addEventListener('click', () => openConversation(null, true));
 			historyClear?.addEventListener('click', () => {
@@ -8587,6 +8729,7 @@
 
 				setBusy(true);
 				renderSmartAskSetting(settingsPanel, {}, () => {});
+				renderMedia(null);
 				setStatus(t('Understanding your question and preparing relevant site context as needed…'), 'is-pending');
 				resultEl.hidden = !rounds;
 				if (previousEl) previousEl.hidden = !rounds;
@@ -8599,6 +8742,7 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: sourceHint };
+					if (imageId && !recheck) payload.image_context_id = imageId;
 					if (nextDetails.length) payload.details = nextDetails;
 					if (recheck) payload.recheck = true;
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
@@ -8617,7 +8761,8 @@
 						metaEl.textContent = [body.decision_run_id ? ('decision_run_id ' + String(body.decision_run_id)) : '', packRunId ? ('pack_run_id ' + packRunId) : '', elapsed].filter(Boolean).join(' · '); // inside support <details>
 					}
 					resultEl.hidden = false;
-					renderSmartAskSetting(settingsPanel, body, (busy) => setBusy(busy, false));
+					renderSmartAskSetting(settingsPanel, body, (busy) => setBusy(busy, false), saveReceipt);
+					renderMedia(body.media_review);
 					if (previousEl) previousEl.hidden = true;
 					question = nextQuestion;
 					details = nextDetails;
@@ -8625,7 +8770,7 @@
 					addingDetail = canContinue();
 					messages.push({ text: recheck ? t('Recheck now') : typed }, { body: snapshot(body) });
 					if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
-					storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
+					persistConversation();
 					questionField.value = '';
 					renderEarlier();
 					updateControls();

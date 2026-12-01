@@ -109,16 +109,16 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/smart-ask',
 			'smart_ask',
 			array(
-				'question'        => array(
+				'question'         => array(
 					'type'      => 'string',
 					'minLength' => 1,
 					'maxLength' => 2000,
 				),
-				'source_hint'     => array(
+				'source_hint'      => array(
 					'type' => 'string',
 					'enum' => array_merge( array( '' ), Smart_Ask::SOURCES ),
 				),
-				'details'         => array(
+				'details'          => array(
 					'type'     => 'array',
 					'maxItems' => Smart_Ask::MAX_DETAILS,
 					'items'    => array(
@@ -127,8 +127,12 @@ final class Rest_Controller extends Rest_Controller_Support {
 						'maxLength' => 2000,
 					),
 				),
-				'recheck'         => array( 'type' => 'boolean' ),
-				'setting_preview' => array(
+				'recheck'          => array( 'type' => 'boolean' ),
+				'image_context_id' => array(
+					'type'    => 'integer',
+					'minimum' => 1,
+				),
+				'setting_preview'  => array(
 					'type'                 => 'object',
 					'required'             => array( 'setting', 'value' ),
 					'properties'           => array(
@@ -434,11 +438,12 @@ final class Rest_Controller extends Rest_Controller_Support {
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
-				'clarify'           => 'clarification',
-				'local_limit'       => 'upload_limit',
-				'local_environment' => 'local_environment',
-				'local_settings'    => 'local_settings',
-				'guidance'          => 'general_guidance',
+				'clarify'            => 'clarification',
+				'local_limit'        => 'upload_limit',
+				'local_environment'  => 'local_environment',
+				'local_settings'     => 'local_settings',
+				'local_media_action' => 'local_media_action',
+				'guidance'           => 'general_guidance',
 			);
 			$result = array(
 				'ok'           => true,
@@ -446,7 +451,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'setting_review', 'setting_picker' ) as $key ) {
+			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}

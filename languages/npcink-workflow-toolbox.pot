@@ -11306,3 +11306,63 @@ msgstr ""
 #: assets/admin.js
 msgid "Clear conversation history in this browser?"
 msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Ask about this image"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Checking the source image…"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Unable to inspect this image. Choose a readable image from the Media Library."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "At or above the review threshold:"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Below the review threshold:"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "The source image changed. Select it again before previewing."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Save as a new image"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Preview ready. Review both images before saving."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "New image verified. The original and existing page references are unchanged."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "New image saved. Checking the saved file…"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "New image saved, but the file could not be verified. Open it in the Media Library."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Could not verify the save. Check the Media Library and review record before trying again."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Open saved image"
+msgstr ""
+
+#: includes/Smart_Ask.php
+msgid "Image compression and conversion"
+msgstr ""
+
+#: includes/Smart_Ask.php
+msgid "Time zone"
+msgstr ""

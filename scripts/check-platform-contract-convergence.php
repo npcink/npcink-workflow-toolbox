@@ -109,11 +109,14 @@ foreach ( array( 'assets', 'includes' ) as $source_dir ) {
 			continue;
 		}
 		$content = file_get_contents( $file->getPathname() );
+		$relative = substr( $file->getPathname(), strlen( $root ) + 1 );
 		foreach ( $legacy_markers as $marker ) {
 			if ( false === strpos( $content, $marker ) ) {
 				continue;
 			}
-			$relative = substr( $file->getPathname(), strlen( $root ) + 1 );
+			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 1 === substr_count( $content, $marker ) && preg_match( '~if \(receipt\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content ) ) {
+				continue; // Explicit save click in the administrator's single-image chat form.
+			}
 			npcink_contract_check( false, "Legacy editor execution marker {$marker} is absent from {$relative}" );
 		}
 	}
