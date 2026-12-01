@@ -1206,7 +1206,32 @@
       "The upload limit was read again. This is not a new environment summary.": ["已再次读取当前上传上限。这不是新的环境摘要。"],
       "Conversation": ["对话"],
       "History is available until you leave this page.": ["浏览器无法保存历史，本页关闭后将不再保留。"],
-      "Clear conversation history in this browser?": ["清空此浏览器中的对话历史？"]
+      "Clear conversation history in this browser?": ["清空此浏览器中的对话历史？"],
+      "Conversation actions": ["会话操作"],
+      "Conversation title": ["会话标题"],
+      "Rename conversation": ["重命名"],
+      "Export conversation": ["导出会话"],
+      "Delete conversation": ["删除会话"],
+      "Enter a conversation title.": ["请输入会话标题。"],
+      "Delete this conversation?": ["删除此会话？"],
+      "Discard the unsent draft?": ["丢弃尚未发送的草稿？"],
+      "Copy answer": ["复制回答"],
+      "Copy for support": ["复制给客服"],
+      "Copy failed. Copy the selected text manually.": ["复制失败，请手动复制已选中的文字。"],
+      "Retry answer": ["重试回答"],
+      "Answer time (site time zone)": ["回答时间（站点时区）"],
+      "Answer summary": ["回答摘要"],
+      "Answer": ["回答"],
+      "Save": ["保存"],
+      "Cancel": ["取消"],
+      "This PDF is password protected.": ["此 PDF 受密码保护。"],
+      "This PDF has no selectable text.": ["此 PDF 没有可选取的文字。"],
+      "Save this Word document as DOCX first.": ["请先将此 Word 文档另存为 DOCX。"],
+      "This file type is not supported.": ["不支持此文件类型。"],
+      "This attachment exceeds the size limit.": ["此附件超出了大小限制。"],
+      "This screenshot is too large. Crop it and try again.": ["截图太大，请裁剪后重试。"],
+      "Reading this attachment took too long.": ["读取此附件超时。"],
+      "Could not extract text from this attachment.": ["无法从此附件提取文字。"]
     }
   }
 }

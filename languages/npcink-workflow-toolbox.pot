@@ -10884,6 +10884,65 @@ msgstr ""
 msgid "Add attachments"
 msgstr ""
 
+msgid "Remove current image"
+msgstr ""
+
+#: assets/admin.js
+msgid "Conversation actions"
+msgstr ""
+
+#: assets/admin.js
+msgid "Conversation title"
+msgstr ""
+
+#: assets/admin.js
+msgid "Rename conversation"
+msgstr ""
+
+#: assets/admin.js
+msgid "Export conversation"
+msgstr ""
+
+#: assets/admin.js
+msgid "Delete conversation"
+msgstr ""
+
+#: assets/admin.js
+msgid "Enter a conversation title."
+msgstr ""
+
+#: assets/admin.js
+msgid "Delete this conversation?"
+msgstr ""
+
+#: assets/admin.js
+msgid "Discard the unsent draft?"
+msgstr ""
+
+#: assets/admin.js
+msgid "Copy answer"
+msgstr ""
+
+#: assets/admin.js
+msgid "Copy for support"
+msgstr ""
+
+#: assets/admin.js
+msgid "Copy failed. Copy the selected text manually."
+msgstr ""
+
+#: assets/admin.js
+msgid "Retry answer"
+msgstr ""
+
+#: assets/admin.js
+msgid "Answer time (site time zone)"
+msgstr ""
+
+#: assets/admin.js
+msgid "Answer"
+msgstr ""
+
 msgid "Possible credential detected in the question or attachments. Nothing was sent to Cloud."
 msgstr ""
 
@@ -11381,4 +11440,68 @@ msgstr ""
 
 #: includes/Smart_Ask.php
 msgid "Time zone"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Quick queries"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "What is the current PHP version?"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "What is the current system load?"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "OPcache status"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "View full site diagnostics"
+msgstr ""
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "Item"
+msgstr ""
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "Value"
+msgstr ""
+
+#: includes/Smart_Ask_Diagnostics.php
+msgid "The selected site information is unavailable."
+msgstr ""
+
+#: assets/admin.js
+msgid "This PDF is password protected."
+msgstr ""
+
+#: assets/admin.js
+msgid "This PDF has no selectable text."
+msgstr ""
+
+#: assets/admin.js
+msgid "Save this Word document as DOCX first."
+msgstr ""
+
+#: assets/admin.js
+msgid "This file type is not supported."
+msgstr ""
+
+#: assets/admin.js
+msgid "This attachment exceeds the size limit."
+msgstr ""
+
+#: assets/admin.js
+msgid "This screenshot is too large. Crop it and try again."
+msgstr ""
+
+#: assets/admin.js
+msgid "Reading this attachment took too long."
+msgstr ""
+
+#: assets/admin.js
+msgid "Could not extract text from this attachment."
 msgstr ""

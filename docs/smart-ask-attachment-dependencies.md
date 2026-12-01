@@ -4,6 +4,11 @@ In WordPress, open Toolbox → Site & Ask and use the paperclip next to Ask.
 The reader resources were packaged separately so asset provenance and the chat
 integration could each pass exact-diff review. The browser extracts text; the
 WordPress request handler owns validation and redaction before Cloud dispatch.
+If you arrived from a Media Library image, remove the current image before
+sending to show the paperclip without losing your draft. After an image answer,
+use New conversation to switch. A single request cannot combine the two contexts.
+Selected screenshots have a local-only thumbnail. The composer shows a
+per-file reason when format, size, PDF text/password, or timeout prevents a read.
 
 Smart Ask reads up to five files in the desktop browser: UTF-8 text, logs,
 Markdown, CSV and JSON up to 256 KiB each; `.docx`, PDFs with a text layer, and

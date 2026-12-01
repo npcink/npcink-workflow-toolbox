@@ -50,7 +50,11 @@ namespace {
 	function rest_ensure_response( $value ) { return $value instanceof WP_REST_Response || is_wp_error( $value ) ? $value : new WP_REST_Response( $value ); }
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['routes'][$route] = $args; }
 	function apply_filters( $filter, $value, ...$args ) { return $value; }
+	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
 	function wp_get_ability( $name ) {
+		if ( 'npcink-abilities-toolkit/wp-ops-diagnostics-detail' === $name ) {
+			return $GLOBALS['diagnostic_ability'];
+		}
 		if ( 'npcink-abilities-toolkit/get-environment-snapshot' === $name ) {
 			return $GLOBALS['environment_ability'];
 		}
@@ -113,6 +117,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
 	require dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Settings.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -123,6 +128,7 @@ namespace {
 		$GLOBALS['allow_images'] = true;
 		$GLOBALS['limit_reads'] = 0; $GLOBALS['upload_limit'] = 8 * MB_IN_BYTES;
 		$GLOBALS['environment_ability'] = null;
+		$GLOBALS['diagnostic_ability'] = null;
 		$GLOBALS['reply'] = array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_decision', 'result' => array( 'output_text' => json_encode( compact( 'action', 'source', 'message' ) ) ) ) );
 	}
 	$GLOBALS['uuid'] = 0;
@@ -134,6 +140,7 @@ namespace {
 	$request = new WP_REST_Request(); $request->input = array( 'question' => 'How can I improve this site?' );
 	$controller->register_routes();
 	$route = $GLOBALS['routes']['/smart-ask'];
+	check( 'boolean' === $route['args']['local_only']['type'], 'Local-only is a boolean on the existing route.' );
 	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
 	reset_case();
 	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
@@ -233,6 +240,46 @@ namespace {
 		check( array( 'sections' => array( $section ) ) === end( $probe->calls ) && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Local facts read only the requested section and never use Cloud.' );
 		check( str_contains( $data['answer'], '2026-11-29 02:40 (UTC+05:45)' ), 'Sampling time reflects the WordPress timezone and local date rollover.' );
 		check( '' === $data['run_id'] && ! $data['direct_wordpress_write'] && 'no-store' === $response->headers['Cache-Control'], 'The local answer preserves no-store and read-only status.' );
+	}
+	$diagnostic = new class {
+		public $allowed = true;
+		public $readonly = true;
+		public $calls = array();
+		public function get_input_schema() { return 'arguments'; }
+		public function get_output_schema() { return 'result'; }
+		public function check_permissions( $args ) { return $this->allowed; }
+		public function get_meta() {
+			return array( 'annotations' => array( 'readonly' => $this->readonly ), 'npcink' => array( 'risk_level' => 'read' ), 'npcink_smart_ask' => array( 'local' => array(
+				'format' => 'report_v1', 'title' => 'Full site diagnostics', 'arguments' => array( 'include_plugins' => true ),
+				'sections' => array( 'plugins' => array( 'title' => 'Active plugins', 'fields' => array( 'count' => 'Count' ), 'rows' => 'active', 'columns' => array( 'slug' => 'Plugin' ) ) ),
+			) ) );
+		}
+		public function execute( $args ) {
+			$this->calls[] = $args;
+			return array( 'generated_at' => '2026-11-28T20:55:28Z', 'plugins' => array( 'count' => 1, 'active' => array( array( 'slug' => 'example-plugin', 'private' => 'do-not-render' ) ) ) );
+		}
+	};
+	$GLOBALS['diagnostic_ability'] = $diagnostic;
+	check( Npcink_Toolbox\Smart_Ask_Diagnostics::available() && ! $diagnostic->calls, 'Rendering shortcuts checks permission without collecting report data.' );
+	$request->input = array( 'question' => '查看完整站点诊断', 'local_only' => true );
+	$response = $controller->smart_ask( $request );
+	$data = $response->get_data();
+	check( 'local_environment' === $data['answer_basis'] && str_contains( $data['local_report']['sections'][0]['answer'], 'example-plugin' ) && ! str_contains( json_encode( $data ), 'do-not-render' ) && ! str_contains( $data['answer'], 'example-plugin' ), 'Report details expose only declared columns; copyable answer is a summary.' );
+	check( 'no-store' === $response->headers['Cache-Control'] && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'] && array( array( 'include_plugins' => true ) ) === $diagnostic->calls, 'Report is local, bounded and no-store.' );
+	$request->input['recheck'] = true;
+	check( isset( $controller->smart_ask( $request )->get_data()['local_report'] ) && 2 === count( $diagnostic->calls ), 'Explicit recheck reads a fresh local report.' );
+	$diagnostic->allowed = false;
+	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code(), 'Report permission denial does not execute.' );
+	$diagnostic->allowed = true;
+	$diagnostic->readonly = false;
+	check( 'npcink_toolbox_ask_read_unavailable' === $controller->smart_ask( $request )->get_error_code() && 2 === count( $diagnostic->calls ), 'Undeclared read-only contracts fail closed.' );
+	$GLOBALS['diagnostic_ability'] = null;
+	unset( $request->input['local_only'] );
+	check( 'npcink_toolbox_ask_read_unavailable' === $controller->smart_ask( $request )->get_error_code(), 'A missing report ability never falls back to Cloud.' );
+	$request->input = array( 'question' => 'Unrecognized local query', 'local_only' => true );
+	check( 'npcink_toolbox_ask_read_unavailable' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Unrecognized local shortcuts never fall back to Cloud.' );
+	foreach ( array( 'details' => array( 'extra' ), 'image_context_id' => 42, 'attachment_context' => array(), 'local_only' => 'true' ) as $key => $value ) {
+		check( is_wp_error( Smart_Ask::resolve( array_merge( $request->input, array( $key => $value ) ) ) ), 'Local-only rejects mixed context and non-boolean inputs.' );
 	}
 	$probe->runtime['php_version'] = '8.5.13';
 	$request->input = array( 'question' => '当前 PHP 版本是多少？', 'recheck' => true );

@@ -8319,8 +8319,10 @@
 		document.querySelectorAll('[data-toolbox-smart-ask]').forEach((root) => {
 			const button = root.querySelector('[data-toolbox-smart-ask-submit]');
 			const continueButton = root.querySelector('[data-toolbox-smart-ask-continue]');
-			const recheckButton = root.querySelector('[data-toolbox-smart-ask-recheck]');
+			const answerActions = root.querySelector('[data-toolbox-smart-ask-answer-actions]');
+			let recheckButton;
 			const newButton = root.querySelector('[data-toolbox-smart-ask-new]');
+			const newAfterLimit = root.querySelector('[data-toolbox-smart-ask-new-after-limit]');
 			const stopButton = root.querySelector('[data-toolbox-smart-ask-stop]');
 			const stopNote = root.querySelector('[data-toolbox-smart-ask-stop-note]');
 			const questionField = root.querySelector('[data-toolbox-smart-ask-question]');
@@ -8337,10 +8339,14 @@
 			const previousEl = root.querySelector('[data-toolbox-smart-ask-previous]');
 			const settingsPanel = root.querySelector('[data-toolbox-smart-ask-settings]');
 			const settingsShortcut = root.querySelector('[data-toolbox-smart-ask-settings-shortcut]');
+			const localShortcuts = Array.from(root.querySelectorAll('[data-toolbox-smart-ask-local-shortcut]'));
+			const historyToggle = root.querySelector('[data-toolbox-smart-ask-history-toggle]');
+			const narrowHistory = () => window.matchMedia?.('(max-width: 782px)').matches === true;
 			const mediaPanel = root.querySelector('[data-toolbox-smart-ask-media]');
 			const mediaTemplate = root.querySelector('[data-toolbox-smart-ask-media-template]');
 			const imageContext = root.querySelector('[data-toolbox-smart-ask-image-context]');
 			let imageId = Number(imageContext?.getAttribute('data-toolbox-smart-ask-image-context') || 0);
+			const removeImage = root.querySelector('[data-toolbox-smart-ask-remove-image]');
 			const historyList = root.querySelector('[data-toolbox-smart-ask-history-list]');
 			const historyClear = root.querySelector('[data-toolbox-smart-ask-history-clear]');
 			const historyNote = root.querySelector('[data-toolbox-smart-ask-history-note]');
@@ -8403,7 +8409,7 @@
 			let details = [];
 			let rounds = 0;
 			let addingDetail = false;
-			let recheckable = false;
+			let retryKind = '';
 			let sourceHint = root.getAttribute('data-source-hint') || '';
 			const submitLabel = root.querySelector('[data-toolbox-smart-ask-submit-label]') || button;
 			const idleLabel = submitLabel.textContent;
@@ -8418,9 +8424,26 @@
 			const storageKey = storageScope ? 'npcink-toolbox.smart-ask.v1.' + storageScope : '';
 			const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
 			const titleFor = (value) => Array.from(value.trim().replace(/\s+/g, ' ')).slice(0, 72).join('');
-			const snapshot = (body) => {
-				const result = { answer: text(body.answer, 12000), answer_basis: text(body.answer_basis, 40) };
-				if (body.grounded_evidence) {
+			const reportSnapshot = (report, includeDetails = false) => {
+				const title = text(report?.title, 160);
+				const sections = Array.isArray(report?.sections) ? report.sections.slice(0, 8).flatMap(part => {
+					const heading = text(part?.title, 160);
+					return heading ? [{ title: heading, summary: text(part.summary, 320), ...(includeDetails ? { answer: text(part.answer, 30000) } : {}) }] : [];
+				}) : [];
+				return title && sections.length ? { title, sample_time: text(report.sample_time, 160), sections } : null;
+			};
+			const reportText = (report) => [report.title, report.sample_time, ...report.sections.map(part => [part.title, part.summary].filter(Boolean).join(': '))].filter(Boolean).join('\n');
+			const snapshot = (body, legacyReceipt, live = false) => {
+				const result = { answer: live ? String(body.answer ?? '') : text(body.answer, 12000), answer_basis: text(body.answer_basis, 40) };
+				const report = reportSnapshot(body.local_report, live);
+				if (report) {
+					result.local_report = report;
+					result.answer = reportText(report);
+				}
+				if (live) {
+					result.grounded_evidence = body.grounded_evidence;
+					result.citations = body.citations;
+				} else if (body.grounded_evidence) {
 					const list = (value) => Array.isArray(value) ? value.slice(0, 10).filter(Boolean) : [];
 					result.grounded_evidence = {
 						status: text(body.grounded_evidence.status, 20),
@@ -8428,14 +8451,18 @@
 					};
 					result.citations = list(body.citations).map((citation) => ({ id: text(citation.id, 80), quote: text(citation.quote, 600) }));
 				}
-				if (typeof body.actionReceipt === 'string') result.actionReceipt = text(body.actionReceipt, 1400);
+				const receipt = body.actionReceipt || legacyReceipt;
+				const receiptText = text(typeof receipt === 'string' ? receipt : receipt?.text, 1400);
+				if (receiptText) result.actionReceipt = { text: receiptText, at: answerTime(receipt?.at) };
 				return result;
 			};
 			let storage;
 			try { if (storageKey) storage = window.localStorage; } catch (_) { /* Browser policy can block storage. */ }
 			let history = [];
 			let conversationId = '';
+			let conversationTitle = '';
 			let messages = [];
+			const answerTime = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) ? value : '';
 			const readHistory = () => {
 				if (!storage) return history;
 				let raw;
@@ -8446,7 +8473,10 @@
 						if (!record || !Array.isArray(record.messages) || !text(record.id, 80)) return [];
 						const entries = record.messages.slice(-16).flatMap((entry) => {
 							if (!entry || typeof entry !== 'object') return [];
-							if (entry.body && text(entry.body.answer, 12000)) return [{ body: snapshot(entry.body) }];
+							if (entry.body && typeof entry.body === 'object') {
+								const body = snapshot(entry.body, entry.actionReceipt);
+								if (body.answer.trim()) return [{ body, answeredAt: answerTime(entry.answeredAt) }];
+							}
 							return typeof entry.text === 'string' ? [{ text: text(entry.text, 4000) }] : [];
 						});
 						while (entries.length && !entries.at(-1).body) entries.pop();
@@ -8474,10 +8504,53 @@
 				} catch (_) { storage = null; }
 			};
 			history = readHistory();
+			const setHistoryOpen = (open) => {
+				root.classList.toggle('is-history-open', open);
+				historyToggle?.setAttribute('aria-expanded', String(open));
+			};
+			if (historyToggle) {
+				historyToggle.hidden = false;
+				root.classList.add('has-history-toggle');
+				historyToggle.addEventListener('click', () => setHistoryOpen(historyToggle.getAttribute('aria-expanded') !== 'true'));
+				root.addEventListener('keydown', (event) => {
+					if (event.key === 'Escape' && narrowHistory() && historyToggle.getAttribute('aria-expanded') === 'true') {
+						event.preventDefault();
+						setHistoryOpen(false);
+						historyToggle.focus();
+					}
+				});
+			}
+			const resizeComposer = () => {
+				if (questionField.hidden || !Number.isFinite(questionField.scrollHeight)) return;
+				questionField.style.height = 'auto';
+				questionField.style.height = Math.min(125, questionField.scrollHeight + 2) + 'px';
+			};
+			const fitShortcuts = () => {
+				const hasContext = Boolean(imageId || attachments.length || questionField.value.trim());
+				for (const shortcut of [settingsShortcut, ...localShortcuts]) {
+					if (!shortcut) continue;
+					shortcut.hidden = rounds > 0;
+					shortcut.disabled = inFlight || hasContext;
+				}
+			};
+			const clearFiles = () => {
+				for (const item of attachments) if (item.preview) window.URL.revokeObjectURL(item.preview);
+				attachments = [];
+			};
+			const clearImageContext = () => {
+				if (!imageId) return;
+				imageId = 0;
+				imageContext.hidden = true;
+				updateToolboxUrl({ ask_image: null });
+			};
 			const renderFiles = () => {
 				if (askNotice) askNotice.textContent = attachments.length ? t('Only relevant text is sent to Cloud when you ask.') : idleNotice;
+				if (removeImage) {
+					removeImage.hidden = !imageId || rounds > 0;
+					removeImage.disabled = inFlight;
+				}
 				if (attach) {
-					attach.hidden = rounds > 0 && !canContinue();
+					attach.hidden = Boolean(imageId) || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -8501,24 +8574,36 @@
 					remove.append(icon);
 					remove.disabled = inFlight;
 					remove.addEventListener('click', () => {
+						if (item.preview) window.URL.revokeObjectURL(item.preview);
 						attachments = attachments.filter(file => file !== item);
 						updateControls();
 						attach?.focus();
 					});
+					if (item.preview) {
+						const preview = el('img', 'npcink-toolbox__ask-file-preview');
+						preview.src = item.preview;
+						preview.alt = '';
+						row.append(preview);
+					}
 					row.append(name, remove);
 					fileList.append(row);
 				});
 			};
 			const updateControls = () => {
-				if (settingsShortcut) settingsShortcut.hidden = rounds > 0;
 				button.hidden = questionField.hidden = rounds > 0 && !canContinue();
+				resizeComposer();
+				fitShortcuts();
+				if (newAfterLimit) newAfterLimit.hidden = !button.hidden;
 				if (labelEl) {
 					labelEl.hidden = questionField.hidden;
 					labelEl.textContent = addingDetail ? t('Additional detail') : t('Question');
 				}
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
 				if (continueButton) continueButton.hidden = !canContinue() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
-				if (recheckButton) recheckButton.hidden = !canContinue() || !recheckable || attachments.length > 0 || hadAttachments || (addingDetail && Boolean(questionField.value.trim()));
+				if (recheckButton) {
+					recheckButton.hidden = !canContinue() || !retryKind || Boolean(imageId) || attachments.length > 0 || hadAttachments;
+					recheckButton.disabled = inFlight || Boolean(questionField.value.trim());
+				}
 				renderFiles();
 				if (originalEl) {
 					const lastQuestion = messages.at(-2)?.text;
@@ -8543,11 +8628,13 @@
 				button.disabled = busy;
 				button.setAttribute('aria-busy', busy ? 'true' : 'false');
 				questionField.disabled = busy;
-				[continueButton, recheckButton, newButton, settingsShortcut].forEach((control) => {
+				[continueButton, newButton, newAfterLimit].forEach((control) => {
 					if (control) control.disabled = busy;
 				});
 				if (historyClear) historyClear.disabled = busy || !history.length;
 				if (historyList) historyList.querySelectorAll('button').forEach((row) => { row.disabled = busy; });
+				if (recheckButton) recheckButton.disabled = busy || Boolean(questionField.value.trim());
+				fitShortcuts();
 				renderFiles();
 				setSubmitLabel(busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel);
 				if (stopButton) {
@@ -8607,6 +8694,11 @@
 				if (!rounds) resultEl.hidden = true;
 				updateControls();
 			});
+			questionField.addEventListener('keydown', (event) => {
+				if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || button.disabled || button.hidden) return;
+				event.preventDefault();
+				return ask(false);
+			});
 			if (continueButton) {
 				continueButton.addEventListener('click', () => {
 					if (inFlight || !canContinue()) return;
@@ -8628,24 +8720,102 @@
 			})[basis] || '';
 			const renderAnswer = (element, body) => {
 				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
-				if (body.grounded_evidence) element.textContent = body.answer;
+				const report = reportSnapshot(body.local_report, true);
+				if (report) {
+					const heading = el('h3');
+					heading.textContent = report.title;
+					element.replaceChildren(heading);
+					if (report.sample_time) element.append(el('p', 'description', report.sample_time));
+					for (const part of report.sections) {
+						const details = el('details');
+						const summary = el('summary');
+						summary.textContent = [part.title, part.summary].filter(Boolean).join(' · ');
+						const content = el('div');
+						details.append(summary, content);
+						if (part.answer) setMarkdownContent(content, part.answer);
+						else content.textContent = part.summary;
+						element.append(details);
+					}
+				} else if (body.grounded_evidence) element.textContent = body.answer;
 				else setMarkdownContent(element, body.answer);
 				if (body.actionReceipt) {
 					const receipt = document.createElement('p');
 					receipt.className = 'description';
-					receipt.textContent = body.actionReceipt;
+					receipt.textContent = body.actionReceipt.text;
+					if (body.actionReceipt.at) receipt.append(document.createTextNode(' · ' + formatDateTime(body.actionReceipt.at)));
 					element.append(receipt);
 				}
 			};
-			const canRecheck = (body) => ['site_summary', 'upload_limit', 'local_environment'].includes(body.answer_basis);
-			const renderLast = (body) => {
+			const answerRetryKind = (basis) => {
+				if (['site_summary', 'upload_limit', 'local_environment'].includes(basis)) return 'recheck';
+				return ['local_settings', 'public_content', 'general_guidance', 'clarification'].includes(basis) ? 'retry' : '';
+			};
+			const iconAction = (label, glyph) => {
+				const control = el('button', 'button npcink-toolbox__ask-icon');
+				control.type = 'button';
+				control.title = label;
+				control.setAttribute('aria-label', label);
+				const icon = el('span', 'dashicons dashicons-' + glyph);
+				icon.setAttribute('aria-hidden', 'true');
+				control.append(icon);
+				return control;
+			};
+			const buildAnswerActions = (entry, latest = false, support = '') => {
+				const toolbar = el('div', 'npcink-toolbox__ask-answer-actions');
+				const status = el('span');
+				status.setAttribute('role', 'status');
+				const fallback = el('textarea', 'large-text npcink-toolbox__ask-copy-fallback');
+				fallback.hidden = true;
+				fallback.readOnly = true;
+				fallback.rows = 3;
+				const copy = (label, glyph, value) => {
+					const control = iconAction(label, glyph);
+					control.addEventListener('click', async () => {
+						try {
+							await window.navigator.clipboard.writeText(value);
+							fallback.hidden = true;
+							fallback.value = '';
+							status.textContent = t('Copied');
+						} catch (_) {
+							fallback.value = value;
+							fallback.setAttribute('aria-label', label);
+							fallback.hidden = false;
+							fallback.focus();
+							fallback.select();
+							status.textContent = t('Copy failed. Copy the selected text manually.');
+						}
+					});
+					return control;
+				};
+				const report = reportSnapshot(entry.body.local_report);
+				toolbar.append(copy(t('Copy answer'), 'admin-page', report ? reportText(report) : entry.body.answer));
+				if (latest && retryKind) {
+					recheckButton = iconAction(retryKind === 'recheck' ? t('Recheck now') : t('Retry answer'), 'update');
+					recheckButton.setAttribute('data-toolbox-smart-ask-recheck', '');
+					recheckButton.addEventListener('click', () => ask(true));
+					toolbar.append(recheckButton);
+				}
+				if (support) toolbar.append(copy(t('Copy for support'), 'clipboard', support));
+				if (entry.answeredAt) {
+					const time = el('time', '', formatDateTime(entry.answeredAt));
+					time.dateTime = entry.answeredAt;
+					time.title = t('Answer time (site time zone)');
+					toolbar.append(time);
+				}
+				toolbar.append(status, fallback);
+				return toolbar;
+			};
+			const renderLast = (entry, support = '') => {
+				const { body } = entry;
 				renderAnswer(answerEl, body);
 				renderSources(body);
 				if (basisEl) {
 					basisEl.textContent = basisLabel(body.answer_basis);
 					basisEl.hidden = !basisEl.textContent;
 				}
-				recheckable = canRecheck(body);
+				retryKind = answerRetryKind(body.answer_basis);
+				recheckButton = null;
+				if (answerActions) answerActions.replaceChildren(buildAnswerActions(entry, true, support));
 				resultEl.hidden = false;
 			};
 			const renderMedia = (intent) => {
@@ -8676,6 +8846,7 @@
 							note.textContent = label;
 							turn.append(note);
 						}
+						turn.append(buildAnswerActions(entry));
 					} else turn.textContent = entry.text;
 					past.append(turn);
 				});
@@ -8685,12 +8856,25 @@
 					? transcript.scrollTop + originalEl.getBoundingClientRect().top - transcript.getBoundingClientRect().top - 2
 					: transcript.scrollHeight;
 			};
-			const renderHistory = () => {
+			let closeHistoryActions;
+			const exportConversation = (record) => {
+				const lines = record.messages.map((entry) => entry.body ? t('Answer') + '\n' + entry.body.answer : t('Question') + '\n' + entry.text);
+				const url = window.URL.createObjectURL(new Blob([record.title, '\n\n', lines.join('\n\n')], { type: 'text/plain;charset=utf-8' }));
+				const link = el('a');
+				link.href = url;
+				link.download = 'smart-ask-' + (record.title.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 45) || 'conversation') + '.txt';
+				document.body.append(link);
+				link.click();
+				link.remove();
+				setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+			};
+			const renderHistory = (focusId = '') => {
 				if (!historyList) return;
+				closeHistoryActions?.();
 				historyList.replaceChildren();
 				history.forEach((record) => {
-					const item = document.createElement('li');
-					const row = document.createElement('button');
+					const item = el('li', 'npcink-toolbox__ask-history-row');
+					const row = el('button', 'npcink-toolbox__ask-history-title');
 					row.type = 'button';
 					row.textContent = record.title || t('Conversation');
 					row.title = row.textContent;
@@ -8698,26 +8882,120 @@
 					row.disabled = inFlight;
 					row.addEventListener('click', () => {
 						if (inFlight) return;
-						openConversation(record, false);
-						historyList.querySelector('[aria-pressed="true"]')?.focus();
+						if (record.id === conversationId) return closeHistoryActions?.(true);
+						if (!confirmDiscardDraft()) return;
+						openConversation(record, narrowHistory(), narrowHistory() ? '' : record.id);
 					});
-					item.append(row);
+					const more = iconAction(t('Conversation actions'), 'ellipsis');
+					more.classList.add('npcink-toolbox__ask-history-more');
+					more.disabled = inFlight;
+					const panel = el('div', 'npcink-toolbox__ask-history-menu');
+					const actions = el('div', 'npcink-toolbox__ask-history-menu-actions');
+					const editor = el('div', 'npcink-toolbox__ask-history-rename');
+					const field = el('input');
+					field.type = 'text';
+					field.setAttribute('aria-label', t('Conversation title'));
+					const action = (label, fn, className = 'button-link', glyph = '') => {
+						const control = el('button', className);
+						control.type = 'button';
+						if (glyph) {
+							const icon = el('span', 'dashicons dashicons-' + glyph);
+							icon.setAttribute('aria-hidden', 'true');
+							control.append(icon, document.createTextNode(label));
+						} else control.textContent = label;
+						control.addEventListener('click', () => { if (!inFlight) fn(); });
+						return control;
+					};
+					const close = (focus = false) => {
+						panel.hidden = editor.hidden = true;
+						actions.hidden = false;
+						more.setAttribute('aria-expanded', 'false');
+						closeHistoryActions = null;
+						if (focus) more.focus();
+					};
+					const placeMenu = () => {
+						if (window.innerWidth <= 782 || !window.innerWidth) return;
+						const anchor = more.getBoundingClientRect();
+						const { width, height } = panel.getBoundingClientRect();
+						const below = anchor.bottom + 4;
+						const top = below + height <= window.innerHeight - 8 ? below : anchor.top - height - 4;
+						panel.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
+						panel.style.left = Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - width - 8)) + 'px';
+					};
+					const saveTitle = () => {
+						if (inFlight) return;
+						const next = titleFor(field.value);
+						if (!next) {
+							field.setCustomValidity(t('Enter a conversation title.'));
+							field.reportValidity();
+							return;
+						}
+						storeHistory(readHistory().map((entry) => entry.id === record.id ? { ...entry, title: next } : entry));
+						if (record.id === conversationId) conversationTitle = next;
+						renderHistory(record.id);
+					};
+					close();
+					more.addEventListener('click', () => {
+						if (inFlight) return;
+						if (!panel.hidden) return close(true);
+						closeHistoryActions?.();
+						panel.hidden = false;
+						more.setAttribute('aria-expanded', 'true');
+						closeHistoryActions = close;
+						placeMenu();
+					});
+					item.addEventListener('keydown', (event) => {
+						if (event.key === 'Escape' && !panel.hidden) { event.stopPropagation(); close(true); }
+					});
+					field.addEventListener('input', () => field.setCustomValidity(''));
+					field.addEventListener('keydown', (event) => {
+						if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); saveTitle(); }
+					});
+					actions.append(action(t('Rename conversation'), () => {
+						field.value = record.title;
+						field.setCustomValidity('');
+						actions.hidden = true;
+						editor.hidden = false;
+						placeMenu();
+						field.focus();
+						field.select();
+					}, 'button-link', 'edit'), action(t('Export conversation'), () => { exportConversation(record); close(true); }, 'button-link', 'download'), action(t('Delete conversation'), () => {
+						if (!window.confirm(t('Delete this conversation?'))) return;
+						if (record.id === conversationId && !confirmDiscardDraft()) return;
+						storeHistory(readHistory().filter((entry) => entry.id !== record.id));
+						if (record.id === conversationId) openConversation(null, true);
+						else { renderHistory(); newButton?.focus(); }
+					}, 'button-link button-link-delete', 'trash'));
+					editor.append(field, action(t('Save'), saveTitle, 'button'), action(t('Cancel'), () => close(true), 'button'));
+					panel.append(actions, editor);
+					item.append(row, more, panel);
 					historyList.append(item);
+					if (record.id === focusId) more.focus();
 				});
 				if (historyClear) historyClear.disabled = inFlight || !history.length;
 				if (historyNote && !storage) historyNote.textContent = t('History is available until you leave this page.');
 			};
-			const openConversation = (record, focus) => {
-					if (inFlight) return;
-				attachments = [];
+			const confirmDiscardDraft = () => !(attachments.length || questionField.value.trim()) || window.confirm(t('Discard the unsent draft?'));
+			if (historyList) {
+				document.addEventListener('click', (event) => {
+					if (!event.target.closest?.('.npcink-toolbox__ask-history-more, .npcink-toolbox__ask-history-menu')) closeHistoryActions?.();
+				});
+			}
+			const openConversation = (record, focus, focusId = '') => {
+				if (inFlight) return;
+				clearFiles();
+				setHistoryOpen(false);
 				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
 					conversationId = record?.id || '';
+				conversationTitle = record?.title || '';
 					messages = record?.messages.slice() || [];
 					question = record?.request?.question || '';
 					details = record?.request?.details || [];
 					rounds = record ? (record.request?.rounds || 3) : 0;
 					addingDetail = canContinue();
-					recheckable = false;
+				retryKind = '';
+				recheckButton = null;
+				answerActions?.replaceChildren();
 					sourceHint = record?.request?.hint || '';
 					questionField.value = '';
 					setSubmitLabel(addingDetail ? t('Send detail') : idleLabel);
@@ -8730,45 +9008,58 @@
 					resetSources();
 					renderSmartAskSetting(settingsPanel, {}, () => {});
 					renderMedia(null);
-					if (imageContext) imageContext.hidden = true;
-					imageId = 0;
+					clearImageContext();
 					setStatus('', '');
-					const last = messages.at(-1)?.body;
+					const last = messages.at(-1);
 					if (last) renderLast(last);
 					renderEarlier();
 					updateControls();
-					renderHistory();
+					renderHistory(focusId);
 					scrollToLatest();
-					if (focus) questionField.focus();
+					if (focus) (questionField.hidden ? newAfterLimit : questionField)?.focus();
 			};
 			const persistConversation = () => {
-				storeHistory([{ id: conversationId, title: titleFor(question), request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages }, ...readHistory().filter((record) => record.id !== conversationId)]);
+				const records = readHistory();
+				const title = records.find((record) => record.id === conversationId)?.title || conversationTitle || titleFor(question);
+				const storedMessages = messages.map((entry) => entry.body
+					? { body: snapshot(entry.body), answeredAt: entry.answeredAt }
+					: { text: text(entry.text, 4000) });
+				storeHistory([{ id: conversationId, title, request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
 			};
 			const saveReceipt = (message) => {
 				const latest = messages.at(-1)?.body;
 				if (!latest) return;
-				latest.actionReceipt = text(message, 1400);
+				latest.actionReceipt = { text: text(message, 1400), at: new Date().toISOString() };
 				persistConversation();
 			};
-			newButton?.addEventListener('click', () => openConversation(null, true));
+			const startNew = () => { if (!inFlight && confirmDiscardDraft()) openConversation(null, true); };
+			newButton?.addEventListener('click', startNew);
+			newAfterLimit?.addEventListener('click', startNew);
+			removeImage?.addEventListener('click', () => {
+				if (inFlight || rounds || !imageId) return;
+				clearImageContext();
+				updateControls();
+				attach?.focus();
+			});
 			historyClear?.addEventListener('click', () => {
 				if (inFlight || !window.confirm(t('Clear conversation history in this browser?'))) return;
 				storeHistory([]);
 				openConversation(null, true);
 			});
 
-			const ask = async (recheck) => {
+			const ask = async (recheck, shortcut = '', localOnly = false) => {
 				if (inFlight) {
 					setStatus(t('A question is already in progress. Please wait.'), 'is-pending');
 					return;
 				}
 
-				const typed = String(questionField.value || '').trim();
+				if (shortcut && (rounds || imageId || attachments.length || questionField.value.trim())) return;
+				const typed = shortcut || String(questionField.value || '').trim();
 				if (hadAttachments && !attachments.length) {
 					setStatus(t('Add the files again to continue this attachment conversation.'), 'is-warning');
 					return;
 				}
-				if (rounds && (!canContinue() || (recheck && (!recheckable || Boolean(typed))))) return;
+				if (rounds && (!canContinue() || (recheck && (!retryKind || typed || imageId || attachments.length || hadAttachments)))) return;
 				if (!recheck && !typed) {
 					setStatus(addingDetail ? t('Enter an additional detail.') : t('Enter a question first.'), 'is-warning');
 					return;
@@ -8786,6 +9077,7 @@
 				}
 
 				setBusy(true);
+				setHistoryOpen(false);
 				renderSmartAskSetting(settingsPanel, {}, () => {});
 				renderMedia(null);
 				setStatus(t('Understanding your question and preparing relevant site context as needed…'), 'is-pending');
@@ -8800,10 +9092,13 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: sourceHint };
-					if (imageId && !recheck) payload.image_context_id = imageId;
+					if (localOnly || (recheck && !nextDetails.length && messages.at(-1)?.body?.answer_basis === 'local_environment')) payload.local_only = true;
+					if (!recheck) {
+						if (imageId) payload.image_context_id = imageId;
+						else if (attachments.length) payload.attachment_context = selectAttachments(attachments.map(item => item.content), nextQuestion, typed);
+					}
 					if (nextDetails.length) payload.details = nextDetails;
 					if (recheck) payload.recheck = true;
-					if (attachments.length) payload.attachment_context = selectAttachments(attachments.map(item => item.content), nextQuestion, typed);
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
@@ -8815,7 +9110,11 @@
 					const elapsed = body && body.elapsed_ms != null ? String(body.elapsed_ms) + 'ms' : '';
 					runIdEl.textContent = runId || '—';
 					// run_id / pack_run_id live in the folded support details only.
-					renderLast(body);
+					const entry = { body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
+					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
+					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
+					const retried = retryKind === 'retry';
+					renderLast(entry, support);
 					if (metaEl) {
 						metaEl.textContent = [body.decision_run_id ? ('decision_run_id ' + String(body.decision_run_id)) : '', packRunId ? ('pack_run_id ' + packRunId) : '', elapsed].filter(Boolean).join(' · '); // inside support <details>
 					}
@@ -8828,7 +9127,7 @@
 					rounds++;
 					hadAttachments = attachments.length > 0;
 					addingDetail = canContinue();
-					messages.push({ text: recheck ? t('Recheck now') : typed }, { body: snapshot(body) });
+					messages.push({ text: recheck ? (retried ? t('Retry answer') : t('Recheck now')) : typed }, entry);
 					if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 					persistConversation();
 					questionField.value = '';
@@ -8838,7 +9137,7 @@
 					scrollToLatest();
 					const clarify = body.answer_basis === 'clarification';
 					let message = clarify ? t('Please add a little more detail.') : t('Suggestion ready (no WordPress write).');
-					if (recheck && recheckable) {
+					if (recheck && retryKind === 'recheck') {
 						message = body.answer_basis === 'upload_limit'
 							? t('The upload limit was read again. This is not a new environment summary.')
 							: t('Site information checked again.');
@@ -8870,11 +9169,13 @@
 				}
 			};
 			if (attach && files && fileList && fileNote) {
-				attach.addEventListener('click', () => files.click());
+				attach.addEventListener('click', () => {
+					if (!inFlight && !attach.hidden) files.click();
+				});
 				files.addEventListener('change', async () => {
 					const selected = Array.from(files.files || []);
 					files.value = '';
-					if (inFlight || !selected.length) return;
+					if (inFlight || attach.hidden || !selected.length) return;
 					if (attachments.length + selected.length > 5) {
 						setStatus(t('Add up to five attachments per message.'), 'is-warning');
 						return;
@@ -8887,26 +9188,40 @@
 						const [reader, selector] = await Promise.all([import(new URL('reader.mjs', base).href), import(new URL('select.mjs', base).href)]);
 						selectAttachments = selector.selectAttachments;
 						for (const file of selected) {
-							try { attachments.push({ name: file.name, content: await reader.readAttachment(file) }); }
-							catch (_) { failed.push(file.name); }
+							try {
+								const content = await reader.readAttachment(file);
+								const preview = ['png', 'jpg', 'jpeg', 'webp'].includes(content.kind) ? window.URL.createObjectURL(file) : '';
+								attachments.push({ name: file.name, content, preview });
+							} catch (error) {
+								const reason = {
+									'pdf-password': t('This PDF is password protected.'),
+									'pdf-no-text': t('This PDF has no selectable text.'),
+									'legacy-word': t('Save this Word document as DOCX first.'),
+									'format': t('This file type is not supported.'),
+									'large': t('This attachment exceeds the size limit.'),
+									'text-large': t('This attachment exceeds the size limit.'),
+									'image-large': t('This screenshot is too large. Crop it and try again.'),
+									'timeout': t('Reading this attachment took too long.'),
+								};
+								failed.push(file.name + ': ' + (Object.hasOwn(reason, error?.message) ? reason[error.message] : t('Could not extract text from this attachment.')));
+							}
 						}
-						setStatus(failed.length ? t('Could not read these attachments:') + ' ' + failed.join(', ') : '', failed.length ? 'is-warning' : '');
+						setStatus(failed.join('\n'), failed.length ? 'is-warning' : '');
 					} catch (_) {
 						setStatus(t('The attachment reader could not load.'), 'is-error');
 					} finally {
 						setBusy(false);
 						updateControls();
+						questionField.focus();
 					}
 				});
 				renderFiles();
 			}
 			button.addEventListener('click', () => ask(false));
-			settingsShortcut?.addEventListener('click', () => {
-				questionField.value = settingsShortcut.textContent.trim();
-				ask(false);
-			});
-			if (recheckButton) recheckButton.addEventListener('click', () => ask(true));
+			settingsShortcut?.addEventListener('click', () => ask(false, settingsShortcut.textContent.trim()));
+			localShortcuts.forEach(shortcut => shortcut.addEventListener('click', () => ask(false, shortcut.getAttribute('data-toolbox-smart-ask-local-shortcut'), true)));
 			renderHistory();
+			updateControls();
 		});
 	}
 
