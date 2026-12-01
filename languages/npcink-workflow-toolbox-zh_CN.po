@@ -9775,6 +9775,10 @@ msgid "Ask question"
 msgstr "提问"
 
 #: includes/Admin_Page.php
+msgid "Back to Toolbox"
+msgstr "返回工具箱"
+
+#: includes/Admin_Page.php
 msgid "Administrator permission required. May take up to about 45 seconds."
 msgstr "需要管理员权限。可能需要约 45 秒。"
 

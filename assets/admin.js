@@ -8405,7 +8405,12 @@
 			let addingDetail = false;
 			let recheckable = false;
 			let sourceHint = root.getAttribute('data-source-hint') || '';
-			const idleLabel = button.textContent;
+			const submitLabel = root.querySelector('[data-toolbox-smart-ask-submit-label]') || button;
+			const idleLabel = submitLabel.textContent;
+			const setSubmitLabel = (label) => {
+				submitLabel.textContent = label;
+				if (submitLabel !== button) button.title = label;
+			};
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
 			const canContinue = () => rounds > 0 && rounds < 3 && Boolean(question);
@@ -8544,7 +8549,7 @@
 				if (historyClear) historyClear.disabled = busy || !history.length;
 				if (historyList) historyList.querySelectorAll('button').forEach((row) => { row.disabled = busy; });
 				renderFiles();
-				button.textContent = busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel;
+				setSubmitLabel(busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel);
 				if (stopButton) {
 					stopButton.hidden = !busy || !cloudWait;
 				}
@@ -8606,7 +8611,7 @@
 				continueButton.addEventListener('click', () => {
 					if (inFlight || !canContinue()) return;
 					addingDetail = true;
-					button.textContent = t('Send detail');
+					setSubmitLabel(t('Send detail'));
 					updateControls();
 					questionField.focus();
 				});
@@ -8715,7 +8720,7 @@
 					recheckable = false;
 					sourceHint = record?.request?.hint || '';
 					questionField.value = '';
-					button.textContent = addingDetail ? t('Send detail') : idleLabel;
+					setSubmitLabel(addingDetail ? t('Send detail') : idleLabel);
 					resultEl.hidden = true;
 					answerEl.textContent = runIdEl.textContent = '';
 					if (metaEl) metaEl.textContent = '';

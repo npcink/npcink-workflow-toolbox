@@ -17,13 +17,15 @@ class Node {
  querySelectorAll(s) { return s === 'button' ? this.children.flatMap(item => item.children) : []; }
 }
 const root = new Node();
-const parts = ['submit','stop','stop-note','question','status','result','answer','run-id','meta','basis','sources','completeness','continue','recheck','new','original','previous','label'];
+const parts = ['submit','submit-label','stop','stop-note','question','status','result','answer','run-id','meta','basis','sources','completeness','continue','recheck','new','original','previous','label'];
 root.nodes = Object.fromEntries(parts.map(p => [`[data-toolbox-smart-ask-${p}]`, new Node()]));
 const node = p => root.nodes[`[data-toolbox-smart-ask-${p}]`];
 node('sources').nodes = { ol: new Node('ol') };
 root.attrs['data-source-hint'] = 'site_ops';
 node('question').value = 'What is in the source?';
-node('submit').textContent = 'Ask';
+const sendIcon = new Node('span');
+node('submit-label').textContent = 'Ask';
+node('submit').append(sendIcon, node('submit-label'));
 const document = { querySelectorAll: () => [root], createElement: tag => new Node(tag), createTextNode: text => ({textContent:text}) };
 const saved = new Map();
 const browser = {location:{origin:'https://site.test'}, confirm: () => true, localStorage: {
@@ -77,6 +79,9 @@ await node('submit').handlers.click();
 assert.equal(node('sources').hidden, true); assert.equal(node('sources').nodes.ol.children.length, 0);
 assert.equal(node('answer').textContent, ''); assert.equal(node('run-id').textContent, 'run_failed');
 assert.equal(node('submit').disabled, false);
+assert.equal(node('submit-label').textContent, 'Ask');
+assert.equal(node('submit').title, 'Ask');
+assert.equal(node('submit').children[0], sendIcon, 'Updating the action label preserves the icon.');
 assert.equal(node('stop-note').hidden, true, 'Stop guidance is absent after a failed request.');
 reply = new Error('Normalized Cloud failure'); reply.data = {diagnostic:{run_id:'run_diagnostic'},status:502};
 await node('submit').handlers.click();

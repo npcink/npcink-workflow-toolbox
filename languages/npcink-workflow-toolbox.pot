@@ -21,6 +21,10 @@ msgstr ""
 msgid "Sampled at %s."
 msgstr ""
 
+#: includes/Admin_Page.php
+msgid "Back to Toolbox"
+msgstr ""
+
 msgid "This site is running PHP **%s**."
 msgstr ""
 
