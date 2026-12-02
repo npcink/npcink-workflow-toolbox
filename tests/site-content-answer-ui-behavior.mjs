@@ -16,7 +16,8 @@ class Node {
  setAttribute(k, v) { this.attrs[k] = v; }
  getAttribute(k) { return this.attrs[k] || ''; }
  addEventListener(k, fn) { this.handlers[k] = fn; }
- focus() { this.focused = true; }
+ focus() { this.focused = true; document.activeElement = this; }
+ contains(node) { return this === node || this.children.some(child => child.contains?.(node)); }
  select() { this.selected = true; }
  setCustomValidity(value) { this.validationMessage = value; }
  reportValidity() {}
@@ -24,17 +25,27 @@ class Node {
  querySelectorAll(s) { return this.children.flatMap(item => [...(item.tag === s ? [item] : []), ...item.querySelectorAll?.(s) || []]); }
 }
 const root = new Node();
-const parts = ['submit','submit-label','stop','stop-note','question','status','result','answer','answer-actions','run-id','meta','basis','sources','completeness','continue','new','new-after-limit','original','previous','label'];
+const parts = ['submit','submit-label','stop','wait','input','progress','question','status','error-actions','result','answer','answer-actions','basis','sources','completeness','continue','new','new-after-limit','original','previous','label'];
 root.nodes = Object.fromEntries(parts.map(p => [`[data-toolbox-smart-ask-${p}]`, new Node()]));
 const node = p => root.nodes[`[data-toolbox-smart-ask-${p}]`];
-const answerAction = label => node('answer-actions').children[0]?.children.find(child => child.getAttribute('aria-label') === label);
+const toolbarAction = (toolbar, label) => node(toolbar).children[0]?.children.find(child => child.getAttribute('aria-label') === label);
+const answerAction = label => toolbarAction('answer-actions', label);
+const errorSupport = () => toolbarAction('error-actions', 'Copy for support');
 const recheckButton = () => answerAction('Recheck now');
 node('sources').nodes = { ol: new Node('ol') };
 root.attrs['data-source-hint'] = 'site_ops';
 node('question').value = 'What is in the source?';
+Object.assign(node('question'), { getClientRects: () => [{}], scrollHeight: 36, clientHeight: 36, offsetHeight: 38, scrollTop: 0 });
+const inputClasses = new Set();
+node('input').classList = {
+ remove: name => inputClasses.delete(name),
+ toggle: (name, enabled) => enabled ? inputClasses.add(name) : inputClasses.delete(name),
+};
 const sendIcon = new Node('span');
 node('submit-label').textContent = 'Ask';
 node('submit').append(sendIcon, node('submit-label'));
+node('input').append(node('question'), node('submit'));
+node('input').hidden = false;
 let exported;
 const document = { addEventListener() {}, body: new Node('body'), querySelectorAll: selector => selector === '[data-toolbox-smart-ask]' ? [root] : [], createElement: tag => {
  const element = new Node(tag);
@@ -42,9 +53,10 @@ const document = { addEventListener() {}, body: new Node('body'), querySelectorA
  return element;
 }, createTextNode: text => ({textContent:text}) };
 const saved = new Map();
+let clipboard;
 const browser = {location:{origin:'https://site.test'}, confirm: () => true, localStorage: {
  getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key),
-}};
+}, navigator: {clipboard:{writeText: async text => { clipboard = text; }}}};
 let reply;
 let pending = false;
 let transportCalls = 0;
@@ -91,40 +103,67 @@ newQuestion();
 reply = new Error('Unavailable'); reply.data = {run_id:'run_failed',status:503};
 await node('submit').handlers.click();
 assert.equal(node('sources').hidden, true); assert.equal(node('sources').nodes.ol.children.length, 0);
-assert.equal(node('answer').textContent, ''); assert.equal(node('run-id').textContent, 'run_failed');
+assert.equal(node('answer').textContent, '');
+assert.equal(node('result').hidden, true, 'A first request failure does not render an empty answer card.');
+assert.equal(node('error-actions').hidden, false);
+await errorSupport().handlers.click();
+assert.match(clipboard, /run_id: run_failed/);
 assert.equal(node('submit').disabled, false);
 assert.equal(node('submit-label').textContent, 'Ask');
 assert.equal(node('submit').title, 'Ask');
 assert.equal(node('submit').children[0], sendIcon, 'Updating the action label preserves the icon.');
-assert.equal(node('stop-note').hidden, true, 'Stop guidance is absent after a failed request.');
-reply = new Error('Normalized Cloud failure'); reply.data = {diagnostic:{run_id:'run_diagnostic'},status:502};
+assert.equal(node('wait').hidden, true, 'Stop guidance is absent after a failed request.');
+reply = new Error('Normalized Cloud failure'); reply.data = {diagnostic:{run_id:'run_diagnostic'},status:502,plain_family:'runtime_failed',plain_message:'See Details for support.'};
 await node('submit').handlers.click();
-assert.equal(node('run-id').textContent, 'run_diagnostic', 'Normalized Toolbox errors retain the Cloud correlation ID in support details.');
-assert.equal(node('result').hidden, false);
+assert.equal(node('status').textContent, 'Request failed.', 'The error never points to the removed disclosure.');
+await errorSupport().handlers.click();
+assert.match(clipboard, /run_id: run_diagnostic/, 'The support control retains the normalized Cloud correlation ID.');
 reply = fixture('https://site.test/source'); await node('submit').handlers.click();
+assert.equal(node('error-actions').hidden, true);
+assert.equal(errorSupport(), undefined, 'A later success clears the previous error diagnostics.');
 newQuestion();
 assert.equal(node('result').hidden, true); assert.equal(node('sources').hidden, true);
 assert.equal(timers.size, 0, 'Success and failure clear the request deadline.');
 
 pending = true;
+node('question').scrollHeight = 300;
+node('question').handlers.input();
+assert.equal(inputClasses.has('is-multiline'), true);
+assert.equal(node('question').style.height, '302px', 'A long draft is measured without the previous hard-coded height cap.');
+node('question').focus();
+const waitingDraft = node('question').value;
 const waiting = node('submit').handlers.click();
-assert.equal(node('stop').hidden, false);
-assert.equal(node('stop-note').hidden, false, 'Stop guidance appears only while waiting.');
+assert.equal(node('wait').hidden, false);
+assert.equal(node('input').hidden, true, 'The waiting bar replaces the composer controls.');
+assert.equal(node('progress').textContent, 'Processing your question…');
+assert.equal(node('status').hidden, true, 'Waiting does not show a separate result notice.');
+assert.equal(document.activeElement, node('stop'));
 assert.equal(node('question').disabled, true);
 const callsBeforeDuplicate = transportCalls;
 await node('submit').handlers.click();
 assert.equal(transportCalls, callsBeforeDuplicate, 'Double clicks never start another request.');
+assert.equal(node('status').hidden, true);
+node('question').scrollHeight = 256;
+assert.equal(node('question').style.height, '302px');
 node('stop').handlers.click();
 await waiting;
 assert.equal(lastSignal.aborted, true);
 assert.match(node('status').textContent, /Stopped waiting.*Cloud may still be processing/);
-assert.equal(node('stop').hidden, true);
-assert.equal(node('stop-note').hidden, true, 'Stop guidance leaves with the stop control.');
+assert.equal(node('wait').hidden, true);
+assert.equal(node('input').hidden, false);
+assert.equal(node('progress').textContent, '');
+assert.equal(node('question').value, waitingDraft);
+assert.equal(node('question').style.height, '258px', 'The restored draft is remeasured once the composer is visible.');
+assert.equal(document.activeElement, node('question'));
 assert.equal(node('submit').disabled, false);
 assert.equal(node('question').disabled, false);
 assert.equal(root.nodes['[data-toolbox-smart-ask-pack]'], undefined, 'No data-package selector is required.');
 assert.equal(node('result').hidden, true, 'Stopping never exposes the previous answer.');
 assert.equal(timers.size, 0);
+node('question').scrollHeight = 36;
+node('question').handlers.input();
+assert.equal(inputClasses.has('is-multiline'), false);
+assert.equal(node('question').style.height, '38px', 'Deleting back to one line restores the compact composer.');
 
 const expired = node('submit').handlers.click();
 const deadline = [...timers.values()][0];
@@ -135,13 +174,16 @@ assert.match(node('status').textContent, /took too long.*Cloud may still be proc
 assert.equal(node('submit').disabled, false);
 assert.equal(timers.size, 0);
 pending = false;
-assert.equal(node('stop-note').hidden, true, 'Timeout also clears stop guidance.');
+assert.equal(node('wait').hidden, true, 'Timeout also clears stop guidance.');
+assert.equal(node('input').hidden, false);
+assert.equal(node('question').value, waitingDraft);
 
 reply = {ok:true, answer:'Fresh summary', run_id:'run_fresh', answer_basis:'site_summary'};
 await node('submit').handlers.click();
 assert.equal(lastSignal.aborted, false, 'A user retry gets a fresh request signal.');
 assert.equal(node('answer').textContent, 'Fresh summary');
-assert.equal(node('run-id').textContent, 'run_fresh');
+await answerAction('Copy for support').handlers.click();
+assert.match(clipboard, /run_id: run_fresh/);
 assert.match(node('basis').textContent, /bounded site summary/);
 assert.equal(node('sources').hidden, true);
 assert.equal(timers.size, 0);
@@ -170,8 +212,11 @@ assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:
 assert.equal(node('previous').hidden, false);
 assert.equal(node('answer').textContent, 'How large is the file?');
 assert.equal(node('question').value, '18 MB in Media Library');
-assert.equal(node('run-id').textContent, 'run_clarify');
-assert.match(node('meta').textContent, /run_failed_followup/);
+await answerAction('Copy for support').handlers.click();
+assert.match(clipboard, /run_id: run_clarify/);
+assert.doesNotMatch(clipboard, /run_failed_followup/);
+await errorSupport().handlers.click();
+assert.match(clipboard, /run_id: run_failed_followup/);
 reply = {ok:true, answer:'WordPress reports 8 MB', run_id:'run_upload', answer_basis:'upload_limit'};
 await node('submit').handlers.click();
 assert.match(node('basis').textContent, /upload limit WordPress currently reports/);
@@ -229,7 +274,6 @@ boot();
 node('history-clear').handlers.click();
 assert.equal(saved.has(historyKey), false);
 
-let clipboard;
 browser.navigator = {clipboard:{writeText: async text => { clipboard = text; }}};
 newQuestion('Which settings can change?');
 reply = {ok:true, answer:'One setting at a time.', answer_basis:'local_settings', run_id:'run_copy'};
@@ -256,7 +300,8 @@ const [menu, editor] = panel.children;
 menu.children[0].handlers.click();
 editor.children[0].value = '  Settings   review  ';
 editor.children[1].handlers.click();
-assert.equal(firstRow()[0].textContent, 'Settings review');
+assert.equal(firstRow()[0].children[0].textContent, 'Settings review');
+assert.equal(firstRow()[0].title, 'Settings review', 'The full title remains available when the row is clipped visually.');
 node('question').value = 'unsent';
 node('question').handlers.input();
 assert.equal(answerAction('Retry answer').disabled, true);
@@ -266,10 +311,10 @@ node('question').value = '';
 node('question').handlers.input();
 await answerAction('Retry answer').handlers.click();
 assert.deepEqual(lastPayload, {question:'Which settings can change?', source_hint:'', recheck:true});
-assert.equal(firstRow()[0].textContent, 'Settings review', 'Retry does not replace a renamed title.');
+assert.equal(firstRow()[0].children[0].textContent, 'Settings review', 'Retry does not replace a renamed title.');
 boot();
 openFirst();
-assert.equal(firstRow()[0].textContent, 'Settings review');
+assert.equal(firstRow()[0].children[0].textContent, 'Settings review');
 assert.equal(answerAction('Copy for support'), undefined, 'Support diagnostics are not recreated from saved history.');
 assert.ok(node('answer-actions').children[0].children.some(child => child.tag === 'time' && child.dateTime));
 [, more, panel] = firstRow();
@@ -334,6 +379,8 @@ node('attach').handlers.click();
 assert.equal(pickerOpens, 1);
 await selectFile();
 assert.equal(node('file-list').children.length, 1);
+assert.equal(node('file-note').hidden, false);
+assert.equal(node('file-note').textContent, 'Only relevant text is sent to Cloud when you ask.');
 reply = {ok:true, answer:'Attachment response', answer_basis:'attachment_guidance'};
 await node('submit').handlers.click();
 assert.match(lastPayload.attachment_context[0].text, /blue background/);
@@ -345,6 +392,7 @@ openFirst();
 assert.equal(node('image-context').hidden, true, 'Opening history clears the deep-linked image.');
 assert.equal(node('attach').hidden, false);
 assert.equal(node('file-note').hidden, false, 'A saved attachment conversation still requires reattaching.');
+assert.equal(node('file-note').textContent, 'Add the files again to continue this attachment conversation.');
 bootWithImage();
 node('new').handlers.click();
 assert.equal(node('image-context').hidden, true);
@@ -359,17 +407,17 @@ saved.set(historyKey, JSON.stringify([{ id: 'legacy', title: 'Legacy', request: 
 ] }]));
 const shortcut = new Node('button');
 shortcut.setAttribute('data-toolbox-smart-ask-local-shortcut', savedQuestion);
+shortcut.textContent = 'Site diagnostics';
 root.children.push(shortcut);
 const normalQuery = root.querySelectorAll.bind(root);
 root.querySelectorAll = selector => selector === '[data-toolbox-smart-ask-local-shortcut]' ? [shortcut] : normalQuery(selector);
 root.nodes['[data-toolbox-smart-ask-settings-shortcut]'] = new Node();
-node('settings-shortcut').textContent = 'Which settings can change?';
+node('settings-shortcut').textContent = 'Editable site settings';
+node('settings-shortcut').setAttribute('data-toolbox-smart-ask-settings-shortcut', 'Which site settings can I change?');
 root.nodes['[data-toolbox-smart-ask-history-toggle]'] = new Node();
 browser.matchMedia = () => ({ matches: true });
-node('question').scrollHeight = 300;
 node('image-context').setAttribute('data-toolbox-smart-ask-image-context', '0');
 boot();
-assert.equal(node('question').style.height, '125px', 'The composer caps its automatic height.');
 node('history-toggle').handlers.click();
 assert.equal(node('history-toggle').getAttribute('aria-expanded'), 'true');
 root.handlers.keydown({ key: 'Escape', preventDefault() {} });
@@ -381,17 +429,36 @@ assert.ok(node('answer').children.some(child => child.tag === 'details' && child
 assert.ok(node('answer').children.some(child => child.tag === 'p' && child.textContent === 'Legacy receipt'));
 const reportDetail = (container) => container.children.find(child => child.tag === 'details')?.children[1].textContent;
 assert.equal(reportDetail(node('answer')), 'Count: 1');
-reply = { ok: true, answer: 'Fresh report', local_report: savedReport, answer_basis: 'local_environment', actionReceipt: 'Fresh plain receipt' };
+const opcache = { title: 'Web OPcache', summary: 'Enabled: Yes', answer: [
+ '| Item | Value |', '| --- | --- |', '| Enabled | Yes |', '| Hit rate (%) | 93.21 |',
+ '| Label with \\| pipe | <img src=x> C:\\\\tmp |', '',
+ '| Hook | Schedule | Next run | Source |', '| --- | --- | --- | --- |', '| cleanup | hourly | 12:00 | local |',
+].join('\r\n') };
+reply = { ok: true, answer: 'Fresh report', local_report: { ...savedReport, sections: [...savedReport.sections, opcache] }, answer_basis: 'local_environment', actionReceipt: 'Fresh plain receipt' };
 await recheckButton().handlers.click();
 assert.deepEqual(lastPayload, { question: savedQuestion, source_hint: '', local_only: true, recheck: true });
 assert.equal(reportDetail(node('answer')), 'do-not-persist-detail', 'Fresh diagnostic details remain expandable.');
+const opcacheDetails = container => container.children.filter(child => child.tag === 'details')[1];
+const diagnosticContent = opcacheDetails(node('answer')).children[1];
+const [metrics, wide] = diagnosticContent.children;
+const [head, rows] = metrics.children[0].children;
+assert.equal(metrics.children[0].tag, 'table');
+assert.deepEqual(head.children[0].children.map(cell => [cell.tag, cell.getAttribute('scope'), cell.textContent]), [['th', 'col', 'Item'], ['th', 'col', 'Value']]);
+assert.deepEqual(rows.children[2].children.map(cell => [cell.tag, cell.getAttribute('scope'), cell.textContent]), [['th', 'row', 'Label with | pipe'], ['td', '', '<img src=x> C:\\tmp']]);
+assert.equal(wide.children[0].tag, 'table', 'A second table is kept separate.');
+assert.equal(wide.tabIndex, 0, 'Wide tables are keyboard-scrollable.');
 assert.ok(node('answer').children.some(child => child.tag === 'p' && child.textContent === 'Fresh plain receipt'), 'Live and archived receipts use the same display shape.');
 assert.match(saved.get(historyKey), /Legacy receipt/);
 assert.doesNotMatch(saved.get(historyKey), /do-not-persist/);
+assert.doesNotMatch(saved.get(historyKey), /93\.21|Label with/);
 node('question').value = 'Please explain the difference.';
 reply = { ok: true, answer: 'Explanation', answer_basis: 'general_guidance' };
 await node('submit').handlers.click();
-assert.equal(reportDetail(node('past').children[3].children[0]), 'do-not-persist-detail', 'Earlier live details stay available until the conversation is left.');
+const [earlierCard, earlierToolbar] = node('past').children[3].children;
+assert.equal(earlierCard.className, 'npcink-toolbox__ask-answer-card');
+assert.equal(earlierToolbar.className, 'npcink-toolbox__ask-answer-actions', 'Earlier answer actions sit outside the answer card.');
+assert.equal(reportDetail(earlierCard.children[0]), 'do-not-persist-detail', 'Earlier live details stay available until the conversation is left.');
+assert.equal(opcacheDetails(earlierCard.children[0]).children[1].children[0].children[0].tag, 'table');
 assert.doesNotMatch(JSON.stringify(lastPayload) + saved.get(historyKey), /do-not-persist/);
 
 newQuestion('Keep the draft');
@@ -410,11 +477,14 @@ reply = new Error('Controlled failure');
 await node('question').handlers.keydown({ key: 'Enter', preventDefault() {} });
 assert.equal(transportCalls, beforeKeyboard + 1);
 assert.equal(node('question').value, 'Keep the draft');
+assert.equal(errorSupport(), undefined, 'Errors without a tracing ID do not show an empty support action.');
 node('question').value = '';
 node('question').handlers.input();
 await shortcut.handlers.click();
 assert.deepEqual(lastPayload, { question: savedQuestion, source_hint: '', local_only: true });
 assert.equal(node('question').value, '', 'Failed shortcut never becomes the draft.');
+await node('settings-shortcut').handlers.click();
+assert.deepEqual(lastPayload, { question: 'Which site settings can I change?', source_hint: '' });
 node('files').files = [new File(['not a supported format'], 'fixture.zip')];
 await node('files').handlers.change();
 assert.match(node('status').textContent, /fixture\.zip: This file type is not supported/);
