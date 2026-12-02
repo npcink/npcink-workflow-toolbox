@@ -8,6 +8,10 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', __DIR__ . '/wp-stub/' );
 }
+if ( ! defined( 'WP_DEBUG' ) ) {
+	define( 'WP_DEBUG', false );
+}
+define( 'WP_DEBUG_DISPLAY', true );
 
 if ( ! class_exists( 'WP_Error' ) ) {
 	class WP_Error {
@@ -269,6 +273,14 @@ environment_performance_rest_assert( isset( $pack['runtime']['php_version'] ) &&
 environment_performance_rest_assert( array_key_exists( 'uploads_dir_writable', $pack['runtime'] ) && array_key_exists( 'wp_upload_max_bytes', $pack['runtime'] ), 'Runtime contract exposes directory writability and WordPress upload limit as separate signals.' );
 environment_performance_rest_assert( ! isset( $pack['runtime']['uploads_dir'] ) && ! isset( $pack['runtime']['upload_limit'] ), 'Runtime contract does not replace the named upload signals with paths or ambiguous aliases.' );
 environment_performance_rest_assert( (int) ( $pack['plugins']['active_plugin_count'] ?? 0 ) >= 1, 'Plugin inventory counts active plugins.' );
+$expects_debug_display = (bool) WP_DEBUG;
+environment_performance_rest_assert(
+	$expects_debug_display === $pack['cache_and_debug']['wp_debug_display'] &&
+	$expects_debug_display === $pack['inventory_signals']['wp_debug_display'] &&
+	$expects_debug_display === $pack['summary']['wp_debug_display'] &&
+	$expects_debug_display === in_array( 'debug_display_on', array_column( $pack['top_findings'], 'id' ), true ),
+	'The display flag and finding require WordPress debug mode, even when WP_DEBUG_DISPLAY is true.'
+);
 
 $response = $bridge->environment_performance_insight_pack( new WP_REST_Request( '/npcink-toolbox/v1/environment-performance/insight-pack', 'GET' ) );
 environment_performance_rest_assert( $response instanceof WP_REST_Response, 'REST GET returns WP_REST_Response.' );
@@ -339,6 +351,14 @@ foreach ( array( 8388608, 33554432 ) as $limit ) {
 	$answer = $bridge->environment_performance_insight_pack_qa( $upload_question );
 	$prompt = Npcink_Cloud_Runtime_Client_Factory::$requests[0]['input']['messages'][1]['content'] ?? '';
 	environment_performance_rest_assert( $answer instanceof WP_REST_Response && $answer->get_data()['ok'] && 1 === count( Npcink_Cloud_Runtime_Client_Factory::$requests ) && str_contains( $prompt, '"wp_upload_max_bytes":' . $limit ), 'Each answer reads the current WordPress upload limit and sends it once.' );
+	$debug_flag = $expects_debug_display ? 'true' : 'false';
+	$opposite   = $expects_debug_display ? 'false' : 'true';
+	environment_performance_rest_assert(
+		str_contains( $prompt, '"wp_debug_display":' . $debug_flag ) &&
+		! str_contains( $prompt, '"wp_debug_display":' . $opposite ) &&
+		$expects_debug_display === str_contains( $prompt, 'debug_display_on' ),
+		'Cloud receives the gated debug-display signal, without an inactive debug-display finding.'
+	);
 }
 
 echo 'All environment-performance insight pack REST behavior checks passed.' . PHP_EOL;

@@ -300,12 +300,14 @@ final class Environment_Performance_Insight_Builder {
 		if ( defined( 'WP_CONTENT_DIR' ) ) {
 			$drop_in = is_readable( WP_CONTENT_DIR . '/object-cache.php' );
 		}
+		$wp_debug = defined( 'WP_DEBUG' ) && WP_DEBUG;
 
 		return array(
 			'using_ext_object_cache' => $using_ext,
 			'object_cache_dropin'    => $drop_in,
-			'wp_debug'               => defined( 'WP_DEBUG' ) && WP_DEBUG,
-			'wp_debug_display'       => defined( 'WP_DEBUG_DISPLAY' ) && WP_DEBUG_DISPLAY,
+			'wp_debug'               => $wp_debug,
+			// WordPress only applies WP_DEBUG_DISPLAY when WP_DEBUG is enabled.
+			'wp_debug_display'       => $wp_debug && defined( 'WP_DEBUG_DISPLAY' ) && WP_DEBUG_DISPLAY,
 			'wp_debug_log'           => defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG,
 			'script_debug'           => defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG,
 			'savequeries'            => defined( 'SAVEQUERIES' ) && SAVEQUERIES,
