@@ -10876,8 +10876,8 @@ msgstr "查找值得回顾的文章和图片，再打开对应编辑器或工具
 msgid "Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification."
 msgstr "直接描述问题，系统会按需自动准备本站背景；只有站点无法提供的信息才需要你补充。"
 
-msgid "What would you like help with?"
-msgstr "你需要什么帮助？"
+msgid "What would you like to know about your site?"
+msgstr "想了解站点的什么问题？"
 
 msgid "Stopping the wait does not cancel Cloud processing."
 msgstr "停止等待不会取消 Cloud 已开始的处理。"
@@ -10921,8 +10921,8 @@ msgstr "请缩短问题后重试。"
 msgid "The question could not be understood reliably. Rephrase it and try again."
 msgstr "暂时无法准确理解这个问题，请换一种说法后重试。"
 
-msgid "Understanding your question and preparing relevant site context as needed…"
-msgstr "正在理解问题，并按需准备本站背景…"
+msgid "Processing your question…"
+msgstr "正在处理…"
 
 msgid "Based on a bounded site summary, not a full-site audit."
 msgstr "回答依据有限范围的站点摘要，未做全站审查。"
@@ -11750,9 +11750,9 @@ msgstr "这项设置已经是你要求的值。"
 msgid "Review this setting before applying the change."
 msgstr "请核对这项设置的修改。"
 
-#: includes/Admin_Page.php:663
-msgid "Changes require your approval."
-msgstr "修改需要你确认。"
+#: assets/admin.js
+msgid "This change is saved only after you confirm it."
+msgstr "确认后才会保存此项修改。"
 
 #: assets/admin.js:8046 assets/admin.js:8116
 msgid "On"
@@ -11855,8 +11855,8 @@ msgid "New conversation"
 msgstr "新对话"
 
 #: includes/Admin_Page.php
-msgid "Saved in this browser"
-msgstr "仅保存在此浏览器"
+msgid "Conversation history is stored only in this browser."
+msgstr "对话历史仅保存在此浏览器"
 
 #: includes/Admin_Page.php
 msgid "Clear history"
@@ -11867,12 +11867,28 @@ msgid "Conversation"
 msgstr "对话"
 
 #: assets/admin.js
-msgid "History is available until you leave this page."
-msgstr "浏览器无法保存历史，本页关闭后将不再保留。"
+msgid "History will not be kept after you leave this page."
+msgstr "离开此页面后，历史将不保留。"
 
 #: assets/admin.js
-msgid "Clear conversation history in this browser?"
-msgstr "清空此浏览器中的对话历史？"
+msgid "Clear all conversation history in this browser?"
+msgstr "清空此浏览器中的全部对话历史？"
+
+#: includes/Admin_Page.php
+msgid "PHP version"
+msgstr "PHP 版本"
+
+#: includes/Admin_Page.php
+msgid "System load"
+msgstr "系统负载"
+
+#: includes/Admin_Page.php
+msgid "Site diagnostics"
+msgstr "站点诊断"
+
+#: includes/Admin_Page.php
+msgid "Editable site settings"
+msgstr "可修改的设置"
 
 #: includes/Admin_Page.php
 msgid "Ask about this image"

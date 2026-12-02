@@ -81,200 +81,94 @@
 		appendMeta(details, label, String(value));
 	}
 
-	function escapeHtml(value) {
-		return String(value == null ? '' : value)
-			.replace(/&/g, '&amp;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;')
-			.replace(/"/g, '&quot;')
-			.replace(/'/g, '&#39;');
+	let smartAskMarkdown;
+
+	function createSmartAskMarkdown() {
+		const md = new window.markdownit({ html: false, linkify: false, breaks: true, maxNesting: 32 });
+		md.validateLink = (url) => /^https?:\/\//i.test(url);
+		md.renderer.rules.link_open = (tokens, index, options, _env, renderer) => {
+			tokens[index].attrSet('target', '_blank');
+			tokens[index].attrSet('rel', 'noopener noreferrer');
+			return renderer.renderToken(tokens, index, options);
+		};
+		md.renderer.rules.image = (tokens, index, options, env, renderer) =>
+			md.utils.escapeHtml(renderer.renderInlineAsText(tokens[index].children, options, env));
+		md.renderer.rules.table_open = () => '<div class="npcink-toolbox__md-table-scroll" tabindex="0"><table>\n';
+		md.renderer.rules.table_close = () => '</table></div>\n';
+		for (const rule of ['fence', 'code_block']) {
+			const renderCode = md.renderer.rules[rule];
+			md.renderer.rules[rule] = (...args) => renderCode(...args).replace(/^<pre>/, '<pre tabindex="0">');
+		}
+		md.renderer.rules.task_checkbox = (tokens, index) =>
+			'<input type="checkbox" disabled' + (tokens[index].meta.checked ? ' checked' : '') +
+			' aria-label="' + md.utils.escapeHtml(tokens[index].meta.label) + '"> ';
+		md.core.ruler.after('inline', 'smart_ask_tasks', (state) => {
+			const tokens = state.tokens;
+			for (let i = 2; i < tokens.length; i += 1) {
+				const token = tokens[i];
+				const first = token.children?.[0];
+				if (token.type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open' || first?.type !== 'text') continue;
+				const task = /^\[([ xX])\][ \t]+/.exec(first.content);
+				if (!task || !token.content.startsWith(task[0]) || !token.content.slice(task[0].length).trim()) continue;
+				const checkbox = new state.Token('task_checkbox', 'input', 0);
+				checkbox.meta = { checked: task[1] !== ' ', label: token.content.slice(task[0].length).trim() };
+				first.content = first.content.slice(task[0].length);
+				tokens[i - 2].attrSet('class', 'npcink-toolbox__md-task');
+				token.children.unshift(checkbox);
+			}
+		});
+		return md;
 	}
 
-	function formatInlineMarkdown(value) {
-		let text = escapeHtml(value);
-		const inlineCodes = [];
-		// Protect inline code first so later emphasis/link passes cannot rewrite HTML or snake_case.
-		text = text.replace(/`([^`\n]+)`/g, (_match, code) => {
-			const index = inlineCodes.length;
-			inlineCodes.push('<code class="npcink-toolbox-md-inline">' + code + '</code>');
-			return '@@CODE' + index + '@@';
-		});
-		// Asterisk emphasis only: underscore forms break identifiers like stale_content_backlog.
-		text = text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-		text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-		text = text.replace(
-			/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-			'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-		);
-		text = text.replace(/@@CODE(\d+)@@/g, (_match, index) => inlineCodes[Number(index)] || '');
-		return text;
+	function normalizeSmartAskSteps(source, tokens) {
+		// Older answers put labeled step descriptions outside their numbered item.
+		const lines = source.split('\n');
+		let changed = false;
+		let nextNumber;
+		let indent;
+		for (let i = 0; i < tokens.length; i += 1) {
+			const token = tokens[i];
+			if (token.level === 0 && token.type === 'ordered_list_open') nextNumber = Number(token.attrGet('start') || 1);
+			if (token.level === 1 && token.type === 'list_item_open') {
+				nextNumber += 1;
+				indent = lines[token.map[0]].match(/^ {0,3}\d+[.)] {1,4}/)?.[0].length;
+			}
+			if (token.level !== 0 || token.type !== 'ordered_list_close' || !indent) continue;
+			const first = tokens[i + 1];
+			if (first?.type !== 'paragraph_open' || !/^(?:做什么|为什么|怎么做)\s*[:：]/.test(tokens[i + 2].content)) continue;
+			let after = i + 4;
+			if (tokens[after]?.type === 'bullet_list_open') {
+				after += 1;
+				while (after < tokens.length && tokens[after].level !== 0) after += 1;
+				after += 1;
+			}
+			const next = tokens[after];
+			if (next?.type !== 'ordered_list_open' || Number(next.attrGet('start') || 1) !== nextNumber) continue;
+			for (let line = first.map[0]; line < next.map[0]; line += 1) {
+				if (lines[line].trim()) lines[line] = ' '.repeat(indent) + lines[line];
+			}
+			changed = true;
+		}
+		return changed ? lines.join('\n') : source;
 	}
 
 	function renderSafeMarkdown(source) {
-		const raw = String(source == null ? '' : source).replace(/\r\n?/g, '\n').trim();
-		if (!raw) {
-			return '';
-		}
-
-		const fences = [];
-		const protectedText = raw.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_match, _lang, code) => {
-			const index = fences.length;
-			fences.push(
-				'<pre class="npcink-toolbox__md-code"><code>' +
-					escapeHtml(String(code).replace(/\n$/, '')) +
-					'</code></pre>'
-			);
-			return '\n@@FENCE' + index + '@@\n';
-		});
-
-		const lines = protectedText.split('\n');
-		const out = [];
-		let i = 0;
-
-		while (i < lines.length) {
-			const line = lines[i];
-			const fenceMatch = String(line || '').trim().match(/^@@FENCE(\d+)@@$/);
-			if (fenceMatch) {
-				out.push(fences[Number(fenceMatch[1])] || '');
-				i += 1;
-				continue;
-			}
-
-			if (!String(line || '').trim()) {
-				i += 1;
-				continue;
-			}
-
-			const heading = line.match(/^(#{1,4})\s+(.+)$/);
-			if (heading) {
-				const level = heading[1].length;
-				out.push(
-					'<h' +
-						level +
-						' class="npcink-toolbox__md-h">' +
-						formatInlineMarkdown(heading[2]) +
-						'</h' +
-						level +
-						'>'
-				);
-				i += 1;
-				continue;
-			}
-
-			if (/^\s*[-*+]\s+/.test(line)) {
-				const items = [];
-				while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-					items.push('<li>' + formatInlineMarkdown(lines[i].replace(/^\s*[-*+]\s+/, '')) + '</li>');
-					i += 1;
-				}
-				out.push('<ul class="npcink-toolbox__md-list">' + items.join('') + '</ul>');
-				continue;
-			}
-
-			if (/^\s*\d+\.\s+/.test(line)) {
-				// One <ol> for consecutive numbered items, even when Cloud separates them with
-				// blank lines and sub-lines (做什么/为什么/怎么做). Every fragment is still
-				// escaped through formatInlineMarkdown; only our own tags are emitted.
-				const isNumbered = (value) => /^\s*\d+\.\s+/.test(String(value || ''));
-				const isBullet = (value) => /^\s*[-*+]\s+/.test(String(value || ''));
-				const isBreak = (value) =>
-					/^(#{1,4})\s+/.test(String(value || '')) || /^@@FENCE\d+@@$/.test(String(value || '').trim());
-				const numberedAhead = (from) => {
-					for (let j = from; j < lines.length; j += 1) {
-						if (isBreak(lines[j])) {
-							return false;
-						}
-						if (isNumbered(lines[j])) {
-							return true;
-						}
-					}
-					return false;
-				};
-				const startNumber = Number((line.match(/^\s*(\d+)\./) || [])[1] || 1);
-				const items = [];
-				let current = null;
-				let afterBlank = false;
-				while (i < lines.length) {
-					const value = String(lines[i] || '');
-					if (isNumbered(value)) {
-						current = { title: formatInlineMarkdown(value.replace(/^\s*\d+\.\s+/, '')), parts: [] };
-						items.push(current);
-						afterBlank = false;
-						i += 1;
-						continue;
-					}
-					if (!value.trim()) {
-						afterBlank = true;
-						i += 1;
-						continue;
-					}
-					if (isBreak(value)) {
-						break;
-					}
-					// After a blank line, plain unindented text belongs to the list only if
-					// another numbered item follows; otherwise it is a closing paragraph.
-					if (afterBlank && !/^\s+/.test(value) && !numberedAhead(i + 1)) {
-						break;
-					}
-					if (isBullet(value)) {
-						const sub = [];
-						while (i < lines.length && isBullet(lines[i])) {
-							sub.push('<li>' + formatInlineMarkdown(String(lines[i]).replace(/^\s*[-*+]\s+/, '')) + '</li>');
-							i += 1;
-						}
-						current.parts.push('<ul class="npcink-toolbox__md-list">' + sub.join('') + '</ul>');
-					} else {
-						current.parts.push('<span class="npcink-toolbox__md-li-line">' + formatInlineMarkdown(value.trim()) + '</span>');
-						i += 1;
-					}
-					afterBlank = false;
-				}
-				const startAttr = startNumber > 1 ? ' start="' + startNumber + '"' : '';
-				out.push(
-					'<ol class="npcink-toolbox__md-list"' +
-						startAttr +
-						'>' +
-						items
-							.map((item) =>
-								'<li>' + item.title + (item.parts.length ? '<br>' + item.parts.join('<br>') : '') + '</li>'
-							)
-							.join('') +
-						'</ol>'
-				);
-				if (i < lines.length && !String(lines[i] || '').trim()) {
-					i += 1;
-				}
-				continue;
-			}
-
-			const para = [];
-			while (
-				i < lines.length &&
-				String(lines[i] || '').trim() &&
-				!/^(#{1,4})\s+/.test(lines[i]) &&
-				!/^\s*[-*+]\s+/.test(lines[i]) &&
-				!/^\s*\d+\.\s+/.test(lines[i]) &&
-				!/^@@FENCE\d+@@$/.test(String(lines[i] || '').trim())
-			) {
-				para.push(formatInlineMarkdown(lines[i]));
-				i += 1;
-			}
-			out.push('<p class="npcink-toolbox__md-p">' + para.join('<br>') + '</p>');
-		}
-
-		return out.join('');
+		if (typeof window.markdownit !== 'function') return null;
+		const md = smartAskMarkdown ??= createSmartAskMarkdown();
+		const raw = String(source ?? '').replace(/\r\n?/g, '\n');
+		const env = {};
+		const tokens = md.parse(raw, env);
+		const normalized = normalizeSmartAskSteps(raw, tokens);
+		return normalized === raw ? md.renderer.render(tokens, md.options, env) : md.render(normalized);
 	}
 
 	function setMarkdownContent(node, source) {
-		if (!node) {
-			return;
-		}
+		if (!node) return;
 		const html = renderSafeMarkdown(source);
-		if (!html) {
-			node.textContent = '';
-			return;
-		}
-		node.innerHTML = html;
+		node.classList.toggle('npcink-toolbox__md-formatted', html !== null);
+		node.style.whiteSpace = html === null ? 'pre-wrap' : '';
+		if (html === null) node.textContent = source ?? '';
+		else node.innerHTML = html;
 	}
 
 
@@ -8163,7 +8057,11 @@
 			controls.append(heading, comparison);
 			const actions = document.createElement('div');
 			actions.className = 'npcink-toolbox__ask-actions';
-			controls.append(actions);
+			const approvalNote = document.createElement('p');
+			approvalNote.id = 'npcink-toolbox-ask-setting-approval';
+			approvalNote.className = 'description npcink-toolbox__ask-setting-approval';
+			approvalNote.textContent = t('This change is saved only after you confirm it.');
+			controls.append(actions, approvalNote);
 			const link = document.createElement('a');
 			link.href = review.url;
 			link.className = 'button';
@@ -8171,9 +8069,10 @@
 			link.rel = 'noopener noreferrer';
 			link.textContent = t('Open WordPress Settings');
 			actions.append(link);
-			command(t('Apply this change'), async (event) => {
+			const applyButton = command(t('Apply this change'), async (event) => {
 				const apply = event.currentTarget;
 				apply.disabled = true;
+				approvalNote.hidden = true;
 				lock(true);
 				status.textContent = t('Saving the setting…');
 				try {
@@ -8199,6 +8098,7 @@
 					lock(false);
 				}
 			}, true, actions);
+			applyButton.setAttribute('aria-describedby', approvalNote.id);
 			return;
 		}
 
@@ -8315,6 +8215,63 @@
 		}
 	}
 
+	function renderSmartAskDiagnosticTables(container, source, title) {
+		// Decode only the pipe-delimited format emitted by Smart_Ask_Diagnostics::table().
+		const readRow = (line) => {
+			const value = line.trim();
+			if (!value.startsWith('|') || !value.endsWith('|')) return [];
+			const cells = [];
+			let cell = '';
+			for (let i = 1; i < value.length; i += 1) {
+				const char = value[i];
+				if (char === '\\' && (value[i + 1] === '|' || value[i + 1] === '\\')) {
+					cell += value[++i];
+				} else if (char === '|') {
+					cells.push(cell.trim());
+					cell = '';
+				} else {
+					cell += char;
+				}
+			}
+			return cell ? [] : cells;
+		};
+		const tables = source.trim().replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/).map(block => block.split('\n').map(readRow));
+		if (tables.some(([head, separator, ...rows]) => !head?.length || !rows.length ||
+			separator?.length !== head.length || !separator.every(cell => cell === '---') ||
+			rows.some(row => row.length !== head.length))) return false;
+
+		for (const [head, , ...rows] of tables) {
+			const table = el('table', 'npcink-toolbox__ask-diagnostic-table');
+			const wrapper = el('div', 'npcink-toolbox__ask-diagnostic-table-scroll');
+			if (head.length > 3) {
+				table.classList.add('is-wide');
+				wrapper.tabIndex = 0;
+				wrapper.setAttribute('role', 'region');
+				wrapper.setAttribute('aria-label', title);
+			}
+			if (head.length === 2) table.classList.add('is-key-value');
+			const appendRow = (group, cells, header = false) => {
+				const row = el('tr');
+				cells.forEach((value, index) => {
+					const scope = header ? 'col' : head.length === 2 && index === 0 ? 'row' : '';
+					const cell = el(scope ? 'th' : 'td');
+					if (scope) cell.setAttribute('scope', scope);
+					cell.textContent = value;
+					row.append(cell);
+				});
+				group.append(row);
+			};
+			const thead = el('thead');
+			const tbody = el('tbody');
+			appendRow(thead, head, true);
+			rows.forEach(row => appendRow(tbody, row));
+			table.append(thead, tbody);
+			wrapper.append(table);
+			container.append(wrapper);
+		}
+		return true;
+	}
+
 	function initSmartAsk() {
 		document.querySelectorAll('[data-toolbox-smart-ask]').forEach((root) => {
 			const button = root.querySelector('[data-toolbox-smart-ask-submit]');
@@ -8324,13 +8281,14 @@
 			const newButton = root.querySelector('[data-toolbox-smart-ask-new]');
 			const newAfterLimit = root.querySelector('[data-toolbox-smart-ask-new-after-limit]');
 			const stopButton = root.querySelector('[data-toolbox-smart-ask-stop]');
-			const stopNote = root.querySelector('[data-toolbox-smart-ask-stop-note]');
+			const waitBar = root.querySelector('[data-toolbox-smart-ask-wait]');
+			const inputRow = root.querySelector('[data-toolbox-smart-ask-input]');
+			const progress = root.querySelector('[data-toolbox-smart-ask-progress]');
 			const questionField = root.querySelector('[data-toolbox-smart-ask-question]');
 			const statusEl = root.querySelector('[data-toolbox-smart-ask-status]');
+			const errorActions = root.querySelector('[data-toolbox-smart-ask-error-actions]');
 			const resultEl = root.querySelector('[data-toolbox-smart-ask-result]');
 			const answerEl = root.querySelector('[data-toolbox-smart-ask-answer]');
-			const runIdEl = root.querySelector('[data-toolbox-smart-ask-run-id]');
-			const metaEl = root.querySelector('[data-toolbox-smart-ask-meta]');
 			const basisEl = root.querySelector('[data-toolbox-smart-ask-basis]');
 			const sourcesEl = root.querySelector('[data-toolbox-smart-ask-sources]');
 			const completenessEl = root.querySelector('[data-toolbox-smart-ask-completeness]');
@@ -8356,9 +8314,7 @@
 			const files = root.querySelector('[data-toolbox-smart-ask-files]');
 			const fileList = root.querySelector('[data-toolbox-smart-ask-file-list]');
 			const fileNote = root.querySelector('[data-toolbox-smart-ask-file-note]');
-			const askNotice = root.querySelector('[data-toolbox-smart-ask-notice]');
-			const idleNotice = askNotice?.textContent || '';
-			if (!button || !questionField || !statusEl || !resultEl || !answerEl || !runIdEl) {
+			if (!button || !questionField || !statusEl || !resultEl || !answerEl) {
 				return;
 			}
 
@@ -8521,9 +8477,17 @@
 				});
 			}
 			const resizeComposer = () => {
-				if (questionField.hidden || !Number.isFinite(questionField.scrollHeight)) return;
-				questionField.style.height = 'auto';
-				questionField.style.height = Math.min(125, questionField.scrollHeight + 2) + 'px';
+				if (questionField.hidden || inputRow?.hidden || !questionField.getClientRects().length) return;
+				const scrollTop = questionField.scrollTop;
+				// Check wrapping with the controls beside the text, then measure again at full width.
+				inputRow?.classList.remove('is-multiline');
+				questionField.style.overflowY = 'hidden';
+				questionField.style.height = '0px';
+				const borders = questionField.offsetHeight - questionField.clientHeight;
+				inputRow?.classList.toggle('is-multiline', questionField.scrollHeight > questionField.clientHeight);
+				questionField.style.height = (questionField.scrollHeight + borders) + 'px';
+				questionField.style.overflowY = '';
+				questionField.scrollTop = scrollTop;
 			};
 			const fitShortcuts = () => {
 				const hasContext = Boolean(imageId || attachments.length || questionField.value.trim());
@@ -8544,7 +8508,6 @@
 				updateToolboxUrl({ ask_image: null });
 			};
 			const renderFiles = () => {
-				if (askNotice) askNotice.textContent = attachments.length ? t('Only relevant text is sent to Cloud when you ask.') : idleNotice;
 				if (removeImage) {
 					removeImage.hidden = !imageId || rounds > 0;
 					removeImage.disabled = inFlight;
@@ -8556,8 +8519,11 @@
 				if (!fileList || !fileNote) return;
 				fileList.replaceChildren();
 				fileList.hidden = attachments.length === 0;
-				fileNote.hidden = !(hadAttachments && !attachments.length && canContinue());
-				fileNote.textContent = fileNote.hidden ? '' : t('Add the files again to continue this attachment conversation.');
+				const attachmentNote = attachments.length
+					? t('Only relevant text is sent to Cloud when you ask.')
+					: hadAttachments && canContinue() ? t('Add the files again to continue this attachment conversation.') : '';
+				fileNote.hidden = !attachmentNote;
+				if (fileNote.textContent !== attachmentNote) fileNote.textContent = attachmentNote;
 				attachments.forEach((item, index) => {
 					const row = document.createElement('li');
 					const name = document.createElement('span');
@@ -8591,7 +8557,6 @@
 			};
 			const updateControls = () => {
 				button.hidden = questionField.hidden = rounds > 0 && !canContinue();
-				resizeComposer();
 				fitShortcuts();
 				if (newAfterLimit) newAfterLimit.hidden = !button.hidden;
 				if (labelEl) {
@@ -8605,6 +8570,7 @@
 					recheckButton.disabled = inFlight || Boolean(questionField.value.trim());
 				}
 				renderFiles();
+				resizeComposer();
 				if (originalEl) {
 					const lastQuestion = messages.at(-2)?.text;
 					originalEl.hidden = !lastQuestion;
@@ -8613,6 +8579,10 @@
 			};
 
 			const setStatus = (message, kind) => {
+				if (errorActions && !errorActions.hidden) {
+					errorActions.hidden = true;
+					errorActions.replaceChildren();
+				}
 				statusEl.hidden = !message;
 				statusEl.textContent = message || '';
 				statusEl.classList.remove('is-ok', 'is-warning', 'is-error', 'is-pending', 'screen-reader-text');
@@ -8621,10 +8591,13 @@
 				}
 			};
 
-			const setBusy = (busy, cloudWait = true) => {
+			const setBusy = (busy, waitingForAnswer = false) => {
+				const focused = document.activeElement;
+				const restoreFocus = !busy && stopButton && focused === stopButton;
+				const showWait = busy && waitingForAnswer;
+				const moveFocus = showWait && focused && (inputRow?.contains(focused) || focused === recheckButton || focused === settingsShortcut || localShortcuts.includes(focused));
 				inFlight = busy;
 				root.classList.toggle('is-ask-busy', busy);
-				root.setAttribute('aria-busy', busy ? 'true' : 'false');
 				button.disabled = busy;
 				button.setAttribute('aria-busy', busy ? 'true' : 'false');
 				questionField.disabled = busy;
@@ -8637,12 +8610,12 @@
 				fitShortcuts();
 				renderFiles();
 				setSubmitLabel(busy ? t('In progress…') : addingDetail ? t('Send detail') : idleLabel);
-				if (stopButton) {
-					stopButton.hidden = !busy || !cloudWait;
-				}
-				if (stopNote) {
-					stopNote.hidden = !busy || !cloudWait;
-				}
+				if (waitBar) waitBar.hidden = !showWait;
+				if (inputRow) inputRow.hidden = showWait;
+				if (!showWait) resizeComposer();
+				if (progress) progress.textContent = showWait ? t('Processing your question…') : '';
+				if (moveFocus) stopButton?.focus({ preventScroll: true });
+				if (restoreFocus) (questionField.hidden ? newAfterLimit : questionField)?.focus({ preventScroll: true });
 			};
 			if (stopButton) {
 				stopButton.addEventListener('click', () => {
@@ -8670,8 +8643,8 @@
 
 			const formatAskError = (error) => {
 				const data = (error && error.data) || {};
-				// One plain sentence only; run ids and codes stay in error.data
-				// for support copy, never in the visible answer area.
+				// This surface has a support-copy button instead of a details disclosure.
+				if (data.plain_family === 'runtime_failed') return t('Request failed.');
 				if (data.plain_message) {
 					return String(data.plain_message);
 				}
@@ -8719,6 +8692,7 @@
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
 			const renderAnswer = (element, body) => {
+				element.classList.remove('npcink-toolbox__md-formatted');
 				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
 				const report = reportSnapshot(body.local_report, true);
 				if (report) {
@@ -8732,8 +8706,9 @@
 						summary.textContent = [part.title, part.summary].filter(Boolean).join(' · ');
 						const content = el('div');
 						details.append(summary, content);
-						if (part.answer) setMarkdownContent(content, part.answer);
-						else content.textContent = part.summary;
+						if (part.answer) {
+							if (!renderSmartAskDiagnosticTables(content, part.answer, part.title)) setMarkdownContent(content, part.answer);
+						} else content.textContent = part.summary;
 						element.append(details);
 					}
 				} else if (body.grounded_evidence) element.textContent = body.answer;
@@ -8787,16 +8762,18 @@
 					});
 					return control;
 				};
-				const report = reportSnapshot(entry.body.local_report);
-				toolbar.append(copy(t('Copy answer'), 'admin-page', report ? reportText(report) : entry.body.answer));
-				if (latest && retryKind) {
+				if (entry) {
+					const report = reportSnapshot(entry.body.local_report);
+					toolbar.append(copy(t('Copy answer'), 'admin-page', report ? reportText(report) : entry.body.answer));
+				}
+				if (entry && latest && retryKind) {
 					recheckButton = iconAction(retryKind === 'recheck' ? t('Recheck now') : t('Retry answer'), 'update');
 					recheckButton.setAttribute('data-toolbox-smart-ask-recheck', '');
 					recheckButton.addEventListener('click', () => ask(true));
 					toolbar.append(recheckButton);
 				}
 				if (support) toolbar.append(copy(t('Copy for support'), 'clipboard', support));
-				if (entry.answeredAt) {
+				if (entry?.answeredAt) {
 					const time = el('time', '', formatDateTime(entry.answeredAt));
 					time.dateTime = entry.answeredAt;
 					time.title = t('Answer time (site time zone)');
@@ -8835,18 +8812,15 @@
 					const turn = document.createElement(entry.body ? 'div' : 'p');
 					turn.className = entry.body ? 'npcink-toolbox__ask-earlier-answer' : 'npcink-toolbox__ask-user-turn';
 					if (entry.body) {
-						const answer = document.createElement('div');
-						answer.className = 'npcink-toolbox__markdown';
+						const card = el('div', 'npcink-toolbox__ask-answer-card');
+						const answer = el('div', 'npcink-toolbox__markdown');
 						renderAnswer(answer, entry.body);
-						turn.append(answer);
+						card.append(answer);
 						const label = basisLabel(entry.body.answer_basis);
 						if (label) {
-							const note = document.createElement('p');
-							note.className = 'description';
-							note.textContent = label;
-							turn.append(note);
+							card.append(el('p', 'description', label));
 						}
-						turn.append(buildAnswerActions(entry));
+						turn.append(card, buildAnswerActions(entry));
 					} else turn.textContent = entry.text;
 					past.append(turn);
 				});
@@ -8876,8 +8850,10 @@
 					const item = el('li', 'npcink-toolbox__ask-history-row');
 					const row = el('button', 'npcink-toolbox__ask-history-title');
 					row.type = 'button';
-					row.textContent = record.title || t('Conversation');
-					row.title = row.textContent;
+					row.title = record.title || t('Conversation');
+					const label = el('span', 'npcink-toolbox__ask-history-label');
+					label.textContent = row.title;
+					row.append(label);
 					row.setAttribute('aria-pressed', String(record.id === conversationId));
 					row.disabled = inFlight;
 					row.addEventListener('click', () => {
@@ -8973,7 +8949,7 @@
 					if (record.id === focusId) more.focus();
 				});
 				if (historyClear) historyClear.disabled = inFlight || !history.length;
-				if (historyNote && !storage) historyNote.textContent = t('History is available until you leave this page.');
+				if (historyNote && !storage) historyNote.textContent = t('History will not be kept after you leave this page.');
 			};
 			const confirmDiscardDraft = () => !(attachments.length || questionField.value.trim()) || window.confirm(t('Discard the unsent draft?'));
 			if (historyList) {
@@ -9000,8 +8976,7 @@
 					questionField.value = '';
 					setSubmitLabel(addingDetail ? t('Send detail') : idleLabel);
 					resultEl.hidden = true;
-					answerEl.textContent = runIdEl.textContent = '';
-					if (metaEl) metaEl.textContent = '';
+					answerEl.textContent = '';
 					if (previousEl) previousEl.hidden = true;
 					const fromCheck = root.querySelector('[data-toolbox-smart-ask-from-check]');
 					if (fromCheck) fromCheck.hidden = true;
@@ -9042,16 +9017,13 @@
 				attach?.focus();
 			});
 			historyClear?.addEventListener('click', () => {
-				if (inFlight || !window.confirm(t('Clear conversation history in this browser?'))) return;
+				if (inFlight || !window.confirm(t('Clear all conversation history in this browser?'))) return;
 				storeHistory([]);
 				openConversation(null, true);
 			});
 
 			const ask = async (recheck, shortcut = '', localOnly = false) => {
-				if (inFlight) {
-					setStatus(t('A question is already in progress. Please wait.'), 'is-pending');
-					return;
-				}
+				if (inFlight) return;
 
 				if (shortcut && (rounds || imageId || attachments.length || questionField.value.trim())) return;
 				const typed = shortcut || String(questionField.value || '').trim();
@@ -9076,11 +9048,11 @@
 					return;
 				}
 
-				setBusy(true);
+				setBusy(true, true);
 				setHistoryOpen(false);
 				renderSmartAskSetting(settingsPanel, {}, () => {});
 				renderMedia(null);
-				setStatus(t('Understanding your question and preparing relevant site context as needed…'), 'is-pending');
+				setStatus('');
 				resultEl.hidden = !rounds;
 				if (previousEl) previousEl.hidden = !rounds;
 
@@ -9104,20 +9076,15 @@
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');
 					if (!answer.trim() || !(body.ok || body.grounded_evidence)) {
-						throw Object.assign(new Error(t('The AI request did not succeed. Try again later; if it keeps failing, share any run ID shown in Details for support.')), { data: { run_id: runId } });
+						throw Object.assign(new Error(t('Request failed.')), { data: { run_id: runId } });
 					}
 					const packRunId = String((body && body.pack_run_id) || '');
 					const elapsed = body && body.elapsed_ms != null ? String(body.elapsed_ms) + 'ms' : '';
-					runIdEl.textContent = runId || '—';
-					// run_id / pack_run_id live in the folded support details only.
 					const entry = { body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
 					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
 					const retried = retryKind === 'retry';
 					renderLast(entry, support);
-					if (metaEl) {
-						metaEl.textContent = [body.decision_run_id ? ('decision_run_id ' + String(body.decision_run_id)) : '', packRunId ? ('pack_run_id ' + packRunId) : '', elapsed].filter(Boolean).join(' · '); // inside support <details>
-					}
 					resultEl.hidden = false;
 					renderSmartAskSetting(settingsPanel, body, (busy) => setBusy(busy, false), saveReceipt);
 					renderMedia(body.media_review);
@@ -9154,14 +9121,13 @@
 					}
 					const errorData = error && error.data || {};
 					const failedRun = String(errorData.run_id || errorData.diagnostic && errorData.diagnostic.run_id || '');
-					if (!rounds) {
-						runIdEl.textContent = failedRun;
-						resultEl.hidden = !failedRun;
-					} else if (metaEl && failedRun) {
-						metaEl.textContent = 'failed_run_id ' + failedRun;
-					}
 					const busySlot = isBusySlotError(error);
-					setStatus(formatAskError(error), busySlot ? 'is-warning' : 'is-error');
+					const message = formatAskError(error);
+					setStatus(message, busySlot ? 'is-warning' : 'is-error');
+					if (errorActions && failedRun) {
+						errorActions.replaceChildren(buildAnswerActions(null, false, message + '\n\nrun_id: ' + failedRun));
+						errorActions.hidden = false;
+					}
 				} finally {
 					clearTimeout(timeout);
 					activeRequest = null;
@@ -9218,10 +9184,39 @@
 				renderFiles();
 			}
 			button.addEventListener('click', () => ask(false));
-			settingsShortcut?.addEventListener('click', () => ask(false, settingsShortcut.textContent.trim()));
+			settingsShortcut?.addEventListener('click', () => ask(false, settingsShortcut.getAttribute('data-toolbox-smart-ask-settings-shortcut')));
 			localShortcuts.forEach(shortcut => shortcut.addEventListener('click', () => ask(false, shortcut.getAttribute('data-toolbox-smart-ask-local-shortcut'), true)));
 			renderHistory();
 			updateControls();
+			if (inputRow && window.ResizeObserver) {
+				let lastWidth;
+				new window.ResizeObserver(([entry]) => {
+					const width = entry.contentRect.width;
+					if (width === lastWidth) return;
+					lastWidth = width;
+					resizeComposer();
+				}).observe(inputRow);
+			} else {
+				window.addEventListener?.('resize', resizeComposer);
+			}
+
+			const adminContent = root.closest?.('#wpbody-content');
+			if (adminContent) {
+				let availableHeight;
+				const fitWorkspace = () => {
+					if (!root.getClientRects().length) return;
+					// Include notices above the panel and preserve WordPress's footer clearance.
+					const top = root.getBoundingClientRect().top + window.scrollY;
+					const footerSpace = parseFloat(window.getComputedStyle(adminContent).paddingBottom) || 0;
+					const height = Math.floor(window.innerHeight - top - footerSpace);
+					if (height === availableHeight) return;
+					availableHeight = height;
+					root.style.setProperty('--npcink-ask-height', height >= 360 ? height + 'px' : 'auto');
+				};
+				window.addEventListener('resize', fitWorkspace);
+				if (window.ResizeObserver) new window.ResizeObserver(fitWorkspace).observe(adminContent);
+				fitWorkspace();
+			}
 		});
 	}
 

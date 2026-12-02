@@ -10372,7 +10372,7 @@ msgstr ""
 msgid "Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification."
 msgstr ""
 
-msgid "What would you like help with?"
+msgid "What would you like to know about your site?"
 msgstr ""
 
 msgid "Stopping the wait does not cancel Cloud processing."
@@ -10417,7 +10417,7 @@ msgstr ""
 msgid "The question could not be understood reliably. Rephrase it and try again."
 msgstr ""
 
-msgid "Understanding your question and preparing relevant site context as needed…"
+msgid "Processing your question…"
 msgstr ""
 
 msgid "Based on a bounded site summary, not a full-site audit."
@@ -11259,8 +11259,8 @@ msgstr ""
 msgid "Review this setting before applying the change."
 msgstr ""
 
-#: includes/Admin_Page.php:663
-msgid "Changes require your approval."
+#: assets/admin.js
+msgid "This change is saved only after you confirm it."
 msgstr ""
 
 #: assets/admin.js:8046 assets/admin.js:8116
@@ -11367,7 +11367,7 @@ msgid "Clear history"
 msgstr ""
 
 #: includes/Admin_Page.php
-msgid "Saved in this browser"
+msgid "Conversation history is stored only in this browser."
 msgstr ""
 
 #: includes/Admin_Page.php assets/admin.js
@@ -11375,11 +11375,27 @@ msgid "Conversation"
 msgstr ""
 
 #: assets/admin.js
-msgid "History is available until you leave this page."
+msgid "History will not be kept after you leave this page."
 msgstr ""
 
 #: assets/admin.js
-msgid "Clear conversation history in this browser?"
+msgid "Clear all conversation history in this browser?"
+msgstr ""
+
+#: includes/Admin_Page.php:726
+msgid "PHP version"
+msgstr ""
+
+#: includes/Admin_Page.php:727
+msgid "System load"
+msgstr ""
+
+#: includes/Admin_Page.php:731
+msgid "Site diagnostics"
+msgstr ""
+
+#: includes/Admin_Page.php:738
+msgid "Editable site settings"
 msgstr ""
 
 #: includes/Admin_Page.php
