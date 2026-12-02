@@ -122,6 +122,15 @@ time, so run releases from a trusted network); if it fails,
 fix the tooling before submitting rather than shipping unminified assets
 silently.
 
+Smart Ask's answer renderer bundles the upstream MIT-licensed Markdown-it
+`15.0.3` UMD browser distribution and `LICENSE` under `assets/smart-ask-markdown/`.
+No CDN request or install step is needed at runtime. The readable source is in
+the upstream `markdown-it/markdown-it` repository (npm package `markdown-it`).
+To update the pinned files, run `npm pack markdown-it@<version> --ignore-scripts`,
+extract `package/dist/browser/markdown-it.umd.min.js` and `package/LICENSE`, and
+update their SHA-256 values in `scripts/check-release-package.py`. Run the
+Markdown behavior test and the runtime package verification after updating.
+
 For a mixed worktree, generate the release package from a clean worktree or release tag so unrelated local edits do not enter the zip.
 
 The accepted submission package path is:

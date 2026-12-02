@@ -10,6 +10,12 @@ SLUG = 'npcink-workflow-toolbox'
 ROOT_FILES = {SLUG + '.php', 'readme.txt', 'uninstall.php'}
 SUFFIXES = {'assets': {'.js', '.css'}, 'includes': {'.php'},
             'languages': {'.json', '.po', '.mo', '.pot'}, 'modules': {'.php'}}
+MARKDOWN_PREFIX = 'assets/smart-ask-markdown/'
+MARKDOWN_ENTRY = MARKDOWN_PREFIX + 'markdown-it.min.js'
+MARKDOWN_FILES = {
+    MARKDOWN_ENTRY: '391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e',
+    MARKDOWN_PREFIX + 'LICENSE.txt': '792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473',
+}
 ATTACHMENTS = 'assets/smart-ask-attachments/'
 ATTACHMENT_CODE = {'reader.mjs', 'select.mjs', 'extract-worker.mjs'}
 ATTACHMENT_FILES = {
@@ -38,6 +44,10 @@ def check_entry(name, is_directory=False, is_symlink=False):
     parts = path.parts
     if len(parts) == 1 and name in ROOT_FILES and not is_directory:
         return
+    if not is_directory and name.startswith(MARKDOWN_PREFIX):
+        if name in MARKDOWN_FILES:
+            return
+        raise ValueError('Unexpected Smart Ask Markdown runtime file: ' + name)
     if not is_directory and name.startswith(ATTACHMENTS):
         relative = name.removeprefix(ATTACHMENTS)
         parent = PurePosixPath(relative).parent.as_posix()
@@ -56,6 +66,8 @@ def check_entry(name, is_directory=False, is_symlink=False):
 def verify(target):
     names = set()
     attachment_digests = {}
+    markdown_digests = {}
+    admin_source = b''
     if target.is_dir():
         for path in target.rglob('*'):
             name = path.relative_to(target).as_posix()
@@ -64,6 +76,10 @@ def verify(target):
                 names.add(name)
                 if name.startswith(ATTACHMENTS):
                     attachment_digests[name[len(ATTACHMENTS):]] = sha256(path.read_bytes()).hexdigest()
+                if name in MARKDOWN_FILES:
+                    markdown_digests[name] = sha256(path.read_bytes()).hexdigest()
+                elif name == 'includes/Admin_Page.php':
+                    admin_source = path.read_bytes()
     else:
         with zipfile.ZipFile(target) as archive:
             seen = set()
@@ -81,10 +97,17 @@ def verify(target):
                     names.add(name)
                     if name.startswith(ATTACHMENTS):
                         attachment_digests[name[len(ATTACHMENTS):]] = sha256(archive.read(entry)).hexdigest()
+                    if name in MARKDOWN_FILES:
+                        markdown_digests[name] = sha256(archive.read(entry)).hexdigest()
+                    elif name == 'includes/Admin_Page.php':
+                        admin_source = archive.read(entry)
             if archive.testzip() is not None:
                 raise ValueError('Corrupt ZIP member')
     if not ROOT_FILES.issubset(names):
         raise ValueError('Missing required plugin root files')
+    # Historical packages predating the enqueue can still be inspected by this verifier.
+    if (markdown_digests or MARKDOWN_ENTRY.encode() in admin_source) and markdown_digests != MARKDOWN_FILES:
+        raise ValueError('Missing or modified Smart Ask Markdown runtime files')
     if not all(ATTACHMENTS + path in names for path in ATTACHMENT_FILES):
         raise ValueError('Missing Smart Ask attachment runtime files')
     for directory, (suffixes, expected) in PDF_INVENTORY.items():

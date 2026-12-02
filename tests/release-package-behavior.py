@@ -16,8 +16,14 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
     source.mkdir()
     for name in package.ROOT_FILES:
         (source / name).write_text('fixture')
+    (source / 'includes').mkdir()
+    (source / 'includes/Admin_Page.php').write_text(package.MARKDOWN_ENTRY)
     (source / 'assets').mkdir()
     (source / 'assets/editor.js').write_text('/* runtime */')
+    for name in package.MARKDOWN_FILES:
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((ROOT / name).read_bytes())
     pdf_files = {
         str(path.relative_to(ROOT / package.ATTACHMENTS))
         for directory, (suffixes, _) in package.PDF_INVENTORY.items()
@@ -34,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         path.write_text('development fixture must not ship')
     subprocess.run(['rsync', '-a', '--exclude-from=' + str(ROOT / '.distignore'),
                     str(source) + '/', str(target) + '/'], check=True)
-    expected_count = 4 + len(package.ATTACHMENT_FILES) + len(pdf_files)
+    expected_count = 5 + len(package.MARKDOWN_FILES) + len(package.ATTACHMENT_FILES) + len(pdf_files)
     assert package.verify(target) == expected_count
     archive = Path(temp) / 'plugin.zip'
     with zipfile.ZipFile(archive, 'w') as output:
@@ -42,6 +48,26 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
             if path.is_file():
                 output.write(path, package.SLUG + '/' + path.relative_to(target).as_posix())
     assert package.verify(archive) == expected_count
+    markdown_asset = target / next(iter(package.MARKDOWN_FILES))
+    markdown_bytes = markdown_asset.read_bytes()
+    markdown_asset.write_text('changed Markdown runtime')
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Missing or modified Smart Ask Markdown runtime files' in str(error)
+    else:
+        raise AssertionError('Accepted modified Markdown runtime')
+    markdown_asset.write_bytes(markdown_bytes)
+    for name in package.MARKDOWN_FILES:
+        (target / name).unlink()
+    try:
+        package.verify(target)
+    except ValueError as error:
+        assert 'Missing or modified Smart Ask Markdown runtime files' in str(error)
+    else:
+        raise AssertionError('Accepted WordPress enqueue that points to a missing Markdown runtime')
+    for name in package.MARKDOWN_FILES:
+        (target / name).write_bytes((source / name).read_bytes())
     model = target / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz'
     model.unlink()
     try:
