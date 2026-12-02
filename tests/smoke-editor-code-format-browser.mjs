@@ -17,7 +17,22 @@ try {
 	const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	await page.route('http://code-format-fixture.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<main id="sidebar" style="width:248px"></main>' }));
+	const workerAssets = [];
+	const unexpectedRequests = [];
+	await page.context().route('**/*', (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		if (url.origin === 'http://code-format-fixture.test' && request.method() === 'GET') {
+			if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<main id="sidebar" style="width:248px"></main>' });
+			if (url.pathname === '/favicon.ico') return route.fulfill({ status: 204 });
+			if (/^\/assets\/editor-code-format\/(?:preview-worker|prettier-3\.9\.6\/(?:standalone|plugins\/(?:babel|estree)))\.mjs$/.test(url.pathname)) {
+				workerAssets.push(url.pathname);
+				return route.fulfill({ contentType: 'text/javascript', path: join(root, url.pathname) });
+			}
+		}
+		unexpectedRequests.push([request.method(), url.origin, url.pathname]);
+		return route.abort();
+	});
 	await page.goto('http://code-format-fixture.test/');
 	const loaded = new Set();
 	async function load(id) {
@@ -37,8 +52,8 @@ try {
 	await page.addStyleTag({ path: join(root, 'assets/editor-content-support.css') });
 	const longString = 'a'.repeat(360);
 	const source = `const z=(x)=>x<3&&x>0;\nconst s="${longString}";`;
-	const candidate = `const z = (x) => x < 3 && x > 0;\nconst s = "${longString}";\n`;
-	await page.evaluate(({ source, candidate }) => {
+	const candidate = `const z = (x) => x < 3 && x > 0;\nconst s =\n  "${longString}";\n`;
+	await page.evaluate((source) => {
 		wp.blockLibrary.registerCoreBlocks();
 		const content = wp.richText.toHTMLString({ value: wp.richText.create({ text: source }), preserveWhiteSpace: true });
 		const code = wp.blocks.createBlock('core/code', { content });
@@ -46,13 +61,8 @@ try {
 		wp.data.registerStore('core/editor', { reducer: (state = 42) => state, selectors: { getCurrentPostId: (state) => state } });
 		wp.data.dispatch('core/block-editor').resetBlocks([code, paragraph]);
 		wp.data.dispatch('core/block-editor').selectBlock(code.clientId);
-		window.NpcinkToolboxEditorSupport = { codeFormatPilot: '1', restUrl: '/toolbox', nonce: 'fixture' };
-		window.payloads = [];
-		wp.apiFetch = async ({ data }) => {
-			window.payloads.push(data);
-			return { contract_version: 'code_format_candidate.v1', language: 'javascript', persisted: false, direct_wordpress_write: false, candidate, status: 'CHANGED' };
-		};
-	}, { source, candidate });
+		window.NpcinkToolboxEditorSupport = { codeFormatWorkerUrl: '/assets/editor-code-format/preview-worker.mjs' };
+	}, source);
 	await page.addScriptTag({ path: join(root, 'assets/editor-content-format.js') });
 	await page.evaluate(() => {
 		wp.element.createRoot(document.querySelector('#sidebar')).render(wp.element.createElement(window.NpcinkToolboxContentFormat.Control));
@@ -67,7 +77,8 @@ try {
 	await page.waitForFunction(() => document.activeElement?.textContent === 'Format this code block…');
 	await first().click();
 	await page.getByRole('combobox', { name: 'Code language' }).selectOption('javascript');
-	await page.getByRole('button', { name: 'Preview with Cloud' }).click();
+	assert.deepEqual(workerAssets, [], 'No formatter downloaded before preview.');
+	await page.getByRole('button', { name: 'Preview code formatting' }).click();
 	const apply = page.getByRole('button', { name: 'Apply to this code block' });
 	await apply.waitFor();
 	assert.equal(await page.getByLabel('After formatting').textContent(), candidate);
@@ -84,7 +95,8 @@ try {
 	await apply.click();
 	await page.getByText('Code replaced in the editor.', { exact: false }).waitFor();
 	assert.deepEqual(await blocks(), [candidate, 'Untouched']);
-	assert.deepEqual(await page.evaluate(() => window.payloads), [{ intent: 'format_code_block', post_id: 42, language: 'javascript', code: source }]);
+	assert.deepEqual(unexpectedRequests, [], 'Code preview only loads bundled static assets.');
+	assert.equal(new Set(workerAssets).size, 4, 'Worker and real local parser assets were loaded.');
 	assert.deepEqual(errors, []);
-	console.log('PASS: native Gutenberg Code, markup-sensitive text, preview and single-block apply against fake REST.');
+	console.log('PASS: native Gutenberg Code, markup-sensitive text, preview and single-block apply with a real local worker and no REST.');
 } finally { await browser.close(); }
