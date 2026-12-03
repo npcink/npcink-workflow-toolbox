@@ -8376,6 +8376,8 @@
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
 			const canContinue = () => rounds > 0 && rounds < 3 && Boolean(question);
+			const followsLocalSettings = () => messages.at(-1)?.body?.answer_basis === 'local_settings';
+			const canAddDetail = () => canContinue() && !followsLocalSettings();
 			const storageScope = root.getAttribute('data-history-scope');
 			const storageKey = storageScope ? 'npcink-toolbox.smart-ask.v1.' + storageScope : '';
 			const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -8564,7 +8566,7 @@
 					labelEl.textContent = addingDetail ? t('Additional detail') : t('Question');
 				}
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
-				if (continueButton) continueButton.hidden = !canContinue() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
+				if (continueButton) continueButton.hidden = !canAddDetail() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
 				if (recheckButton) {
 					recheckButton.hidden = !canContinue() || !retryKind || Boolean(imageId) || attachments.length > 0 || hadAttachments;
 					recheckButton.disabled = inFlight || Boolean(questionField.value.trim());
@@ -8674,7 +8676,7 @@
 			});
 			if (continueButton) {
 				continueButton.addEventListener('click', () => {
-					if (inFlight || !canContinue()) return;
+					if (inFlight || !canAddDetail()) return;
 					addingDetail = true;
 					setSubmitLabel(t('Send detail'));
 					updateControls();
@@ -8968,7 +8970,7 @@
 					question = record?.request?.question || '';
 					details = record?.request?.details || [];
 					rounds = record ? (record.request?.rounds || 3) : 0;
-					addingDetail = canContinue();
+					addingDetail = canAddDetail();
 				retryKind = '';
 				recheckButton = null;
 				answerActions?.replaceChildren();
@@ -9036,8 +9038,11 @@
 					setStatus(addingDetail ? t('Enter an additional detail.') : t('Enter a question first.'), 'is-warning');
 					return;
 				}
-				const nextQuestion = rounds ? question : typed;
-				const nextDetails = rounds && !recheck ? [...details, typed] : details;
+				// Local settings resolve standalone questions; keep earlier turns only in the transcript.
+				const independent = !recheck && followsLocalSettings();
+				const nextQuestion = rounds && !independent ? question : typed;
+				const nextDetails = independent ? [] : rounds && !recheck ? [...details, typed] : details;
+				const nextHint = independent ? '' : sourceHint;
 				if (!withinBudget([nextQuestion, ...nextDetails].join('\n\n'))) {
 					setStatus(t('Keep the question and details within 2000 characters.'), 'is-warning');
 					return;
@@ -9063,7 +9068,7 @@
 					request.controller.abort();
 				}, 90000);
 				try {
-					const payload = { question: nextQuestion, source_hint: sourceHint };
+					const payload = { question: nextQuestion, source_hint: nextHint };
 					if (localOnly || (recheck && !nextDetails.length && messages.at(-1)?.body?.answer_basis === 'local_environment')) payload.local_only = true;
 					if (!recheck) {
 						if (imageId) payload.image_context_id = imageId;
@@ -9091,10 +9096,11 @@
 					if (previousEl) previousEl.hidden = true;
 					question = nextQuestion;
 					details = nextDetails;
+					sourceHint = nextHint;
 					rounds++;
 					hadAttachments = attachments.length > 0;
-					addingDetail = canContinue();
 					messages.push({ text: recheck ? (retried ? t('Retry answer') : t('Recheck now')) : typed }, entry);
+					addingDetail = canAddDetail();
 					if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 					persistConversation();
 					questionField.value = '';
