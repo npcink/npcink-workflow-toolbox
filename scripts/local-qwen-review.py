@@ -148,7 +148,7 @@ def write_failure_receipt(output, frozen, model, code, path, message, response_b
 def supported_model(model):
     return isinstance(model, str) and (
         re.fullmatch(r'(?:qwen|deepseek)[a-z0-9._-]*', model, re.I) is not None
-        or model == 'gpt-6.1-sol'
+        or model in ('gpt-6.1-sol', 'gpt-6.2-sol')
     )
 
 
