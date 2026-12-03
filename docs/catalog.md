@@ -8,6 +8,7 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [能力与权限收尾（2026-12-03）](ability-governance-closeout-2026-12-03.md) — 跨仓库合并、设置权限与文章回收边界、隔离验收和保留事项。
 - [Visual audit maintenance: 2026-11-27](visual-audit-maintenance-2026-11-27.md) — scoped presentation repairs, deferred findings and acceptance limits.
 - [Smart Ask audit closeout — 2026-11-26](smart-ask-audit-closeout-2026-11-26.md) — review dispositions, #431 installed evidence, blocked live API acceptance, and safe local snapshot and branch cleanup procedures.
 - [Editor and Smart Ask text budgets — 2026-11-17](editor-text-budgets-2026-11-17.md) — approved Unicode/input/output limits, end-to-end regressions and candidate evidence.

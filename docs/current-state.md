@@ -69,5 +69,7 @@ unverified states. Neither outstanding acceptance nor file size authorizes
 expansion, paused-feature restoration or a structural rewrite.
 
 Use the [documentation catalog](catalog.md) for dated closeouts and evidence.
+See the [2026-12-03 ability and permission handoff](ability-governance-closeout-2026-12-03.md)
+for the merged Toolbox / Toolkit / Adapter / Core changes and acceptance limits.
 Keep new entries here limited to current defaults, code entry points, gates
 and links; put dated results in their owning record.
