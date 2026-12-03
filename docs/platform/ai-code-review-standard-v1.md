@@ -2,6 +2,14 @@
 
 Status: active.
 
+## Authorized review model amendment — 2026-12-03
+
+The operator explicitly authorized exact `gpt-6.2-sol` for locally initiated
+AI code review. The existing Qwen, DeepSeek and exact `gpt-6.1-sol` allowances
+remain unchanged. Both receipt generation and verification recognize the new
+exact ID; no review or CI check is relaxed. Review credentials and endpoint
+configuration stay outside Git and are not product runtime settings.
+
 ## Authorized review model amendment — 2026-11-13
 
 The operator explicitly authorized the newly configured `gpt-6.1-sol` model for

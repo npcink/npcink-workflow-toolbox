@@ -69,7 +69,7 @@ class LocalReviewTests(unittest.TestCase):
 
     def test_authorized_gpt_review_keeps_identity_completeness_and_triage_checks(self):
         receipt = copy.deepcopy(self.receipt)
-        receipt['model'] = 'gpt-6.1-sol'
+        receipt['model'] = 'gpt-6.2-sol'
         self.verify(receipt)
         for key, value in [('base_sha', 'd'*40), ('head_sha', 'd'*40),
                            ('diff_sha256', 'e'*64), ('success', False)]:
@@ -87,14 +87,14 @@ class LocalReviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); config = root/'config.json'; output = root/'review.json'
             config.write_text(json.dumps(dict(provider='qwen-shared', custom_providers={
-                'qwen-shared': dict(model='gpt-6.1-sol',
+                'qwen-shared': dict(model='gpt-6.2-sol',
                                     url='https://example.invalid/v1', auth_token='not-a-real-token')})))
             with patch.object(reviewer, 'snapshot', return_value=(FROZEN, b'diff')), patch.object(
                     reviewer, 'git', return_value=b''), patch.object(reviewer.urllib.request,
                     'urlopen', return_value=io.BytesIO(response)) as request:
                 reviewer.run('base', 'head', output, config)
                 sent = json.loads(request.call_args.args[0].data)
-                self.assertEqual(sent['model'], 'gpt-6.1-sol')
+                self.assertEqual(sent['model'], 'gpt-6.2-sol')
                 request.assert_called_once()
                 self.assertEqual(request.call_args.args[0].get_header('User-agent'), 'Npcink-Local-Review/1.0')
                 receipt = json.loads(output.read_text())
@@ -104,7 +104,7 @@ class LocalReviewTests(unittest.TestCase):
             self.assertNotIn('not-a-real-token', output.read_text())
 
     def test_unsupported_model_rejected_before_provider_call(self):
-        for model in ['other-model', '', None, 123, 'deepseek\nother', ' deepseek-v4', 'gpt-other', 'gpt-6.1-sol-other', ' gpt-6.1-sol', 'gpt-6.1-sol\nother']:
+        for model in ['other-model', '', None, 123, 'deepseek\nother', ' deepseek-v4', 'gpt-other', 'gpt-6.1-sol-other', ' gpt-6.1-sol', 'gpt-6.1-sol\nother', 'gpt-6.2-sol-other', 'gpt-6.2-sol\nother']:
             with self.subTest(model=model), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory); config = root/'config.json'; output = root/'review.json'
                 config.write_text(json.dumps(dict(model=model, url='https://example.invalid/v1',
