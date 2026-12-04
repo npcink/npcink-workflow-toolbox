@@ -439,14 +439,18 @@ final class Rest_Controller extends Rest_Controller_Support {
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
-				'clarify'             => 'clarification',
-				'local_limit'         => 'upload_limit',
-				'local_article'       => 'article_check',
-				'local_environment'   => 'local_environment',
-				'local_settings'      => 'local_settings',
-				'local_media_action'  => 'local_media_action',
-				'attachment_guidance' => 'attachment_guidance',
-				'guidance'            => 'general_guidance',
+				'clarify'                => 'clarification',
+				'local_limit'            => 'upload_limit',
+				'local_article'          => 'article_check',
+				'local_article_search'   => 'article_search',
+				'clarify_article_search' => 'article_search_clarification',
+				'partial_article_search' => 'article_search_partial',
+				'local_preflight'        => 'article_preflight',
+				'local_environment'      => 'local_environment',
+				'local_settings'         => 'local_settings',
+				'local_media_action'     => 'local_media_action',
+				'attachment_guidance'    => 'attachment_guidance',
+				'guidance'               => 'general_guidance',
 			);
 			$result = array(
 				'ok'           => true,
@@ -454,7 +458,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'decision_run_id' ) as $key ) {
+			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'decision_run_id', 'diagnostic_code' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}

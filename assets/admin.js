@@ -9086,7 +9086,7 @@
 					const packRunId = String((body && body.pack_run_id) || '');
 					const elapsed = body && body.elapsed_ms != null ? String(body.elapsed_ms) + 'ms' : '';
 					const entry = { body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
-					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
+					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), body.diagnostic_code && 'diagnostic_code: ' + String(body.diagnostic_code), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
 					const retried = retryKind === 'retry';
 					renderLast(entry, support);
@@ -9108,7 +9108,8 @@
 					updateControls();
 					renderHistory();
 					scrollToLatest();
-					const clarify = body.answer_basis === 'clarification';
+					const partialSearch = body.answer_basis === 'article_search_partial';
+					const clarify = body.answer_basis === 'clarification' || body.answer_basis === 'article_search_clarification';
 					let message = clarify ? t('Please add a little more detail.') : t('Suggestion ready (no WordPress write).');
 					if (recheck && retryKind === 'recheck') {
 						message = body.answer_basis === 'upload_limit'
@@ -9116,7 +9117,8 @@
 							: t('Site information checked again.');
 					}
 					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
-					setStatus(message, clarify ? 'is-pending' : 'is-ok');
+					if (partialSearch) message = t('Search results are available, but there is no publish preflight result.');
+					setStatus(message, partialSearch ? 'is-warning' : (clarify ? 'is-pending' : 'is-ok'));
 					statusEl.classList.toggle('screen-reader-text', message === t('Suggestion ready (no WordPress write).'));
 				} catch (error) {
 					if (request.controller.signal.aborted) {

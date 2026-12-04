@@ -69,6 +69,7 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Insight_Pack_Answer_Guidance.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Site_Ops_Insight_Bridges.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Settings.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Diagnostics.php';
+require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Read_Preview.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Content_Structure_Insight_Bridges.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Page_Quality_Insight_Bridges.php';

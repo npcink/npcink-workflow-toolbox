@@ -4,6 +4,7 @@
   "domain": "messages",
   "locale_data": {
     "messages": {
+      "Search results are available, but there is no publish preflight result.": ["已保留搜索结果，没有发布前检查结果。"],
       "On": ["开启"],
       "Off": ["关闭"],
       "Current value": ["当前值"],

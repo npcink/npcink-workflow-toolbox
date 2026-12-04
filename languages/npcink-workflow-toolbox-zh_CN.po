@@ -9147,6 +9147,48 @@ msgstr "词表"
 msgid "Warnings"
 msgstr "警告"
 
+msgid "Article search"
+msgstr "文章搜索"
+
+msgid "Search result"
+msgstr "搜索结果"
+
+msgid "The requested article search could not be completed safely."
+msgstr "这次未能安全完成文章搜索。"
+
+msgid "The search is incomplete. Narrow it with a more specific title or date."
+msgstr "搜索结果不完整。请用更具体的标题或日期缩小范围。"
+
+msgid "More than one article matches. Which one did you mean?"
+msgstr "有多篇文章符合条件。你指的是哪一篇？"
+
+msgid "No accessible published article matched this search."
+msgstr "没有找到符合条件且可访问的已发布文章。"
+
+msgid "One published article matched this search."
+msgstr "找到一篇符合条件的已发布文章。"
+
+msgid "Publish preflight was not run."
+msgstr "未运行发布前检查。"
+
+msgid "Publish preflight could not be completed."
+msgstr "发布前检查未能完成。"
+
+msgid "(Untitled article)"
+msgstr "（无标题文章）"
+
+msgid "Blocking items"
+msgstr "阻塞项"
+
+msgid "Body content"
+msgstr "正文"
+
+msgid "Author"
+msgstr "作者"
+
+msgid "Categories"
+msgstr "分类"
+
 msgid "Worker phase"
 msgstr "工作阶段"
 
