@@ -630,7 +630,7 @@ namespace {
 	$GLOBALS['reply'] = $model_response( $search_call, 'run_search' );
 	check( is_wp_error( $controller->smart_ask( $request ) ) && ! str_contains( json_encode( $GLOBALS['calls'] ), $search_name ), 'Default Smart Ask neither advertises nor accepts the preview call.' );
 	define( 'NPCINK_TOOLBOX_SMART_ASK_READ_PREVIEW', true );
-	foreach ( array( 'compose', 'finish', 'partial', 'zero', 'ambiguous', 'ambiguous_reference', 'truncated', 'invented', 'raw_id', 'write', 'status', 'direct', 'first_failure', 'invalid_tool_result', 'post_changed', 'non_readonly', 'production', 'recheck', 'attachment', 'unauthorized' ) as $case ) {
+	foreach ( array( 'compose', 'clarified', 'finish', 'partial', 'zero', 'ambiguous', 'ambiguous_reference', 'truncated', 'invented', 'raw_id', 'write', 'status', 'direct', 'first_failure', 'invalid_tool_result', 'post_changed', 'non_readonly', 'production', 'recheck', 'attachment', 'unauthorized' ) as $case ) {
 		reset_case();
 		$GLOBALS['ability_calls'] = array();
 		$GLOBALS['posts'][8] = new WP_Post( 8, 'TITLE_CANARY', 'BODY_CANARY' );
@@ -638,15 +638,16 @@ namespace {
 		$GLOBALS['posts'][10] = new WP_Post( 10, 'SECOND_TITLE_CANARY', 'BODY_CANARY' );
 		$rows = match ( $case ) {
 			'zero' => array(),
-			'ambiguous', 'ambiguous_reference' => array( array( 'id' => 8 ), array( 'id' => 10 ) ),
+			'clarified', 'ambiguous', 'ambiguous_reference' => array( array( 'id' => 8 ), array( 'id' => 10 ) ),
 			'truncated' => array_merge( array( array( 'id' => 8 ), array( 'id' => 9 ) ), array_fill( 0, 4, array( 'id' => 10 ) ) ),
 			default => array( array( 'id' => 8, 'excerpt' => 'BODY_CANARY' ), array( 'id' => 9 ) ),
 		};
 		$GLOBALS['read_abilities'] = array(
-			$search_name => new WP_Ability( $search_name, static fn() => array( 'total' => 'truncated' === $case ? 7 : count( $rows ), 'items' => $rows ) ),
+			$search_name => new WP_Ability( $search_name, static fn( array $query ) => 'clarified' === $case && 'admin notes' === $query['search'] ? array( 'total' => 1, 'items' => array( $rows[0] ) ) : array( 'total' => 'truncated' === $case ? 7 : count( $rows ), 'items' => $rows ) ),
 			$check_name => new WP_Ability( $check_name, static fn() => 'invalid_tool_result' === $case ? new WP_Error( 'tool_failed' ) : array( 'success' => true, 'data' => array( 'publishing_checklist' => array( 'post_id' => 8, 'missing' => array( 'content' ), 'warnings' => array( 'excerpt', 'featured_media' ) ) ) ), 'non_readonly' !== $case ),
 		);
 		$request->input = array( 'question' => 'Find last week’s upload article and run publish preflight.' );
+		if ( 'clarified' === $case ) $request->input['details'] = array( 'I mean the admin notes.' );
 		if ( 'production' === $case ) $GLOBALS['environment_type'] = 'production';
 		if ( 'unauthorized' === $case ) $GLOBALS['admin'] = false;
 		if ( 'recheck' === $case ) $request->input['recheck'] = true;
@@ -656,6 +657,10 @@ namespace {
 			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Both steps share the no-store/no-retry/no-fallback policy.' );
 			if ( ! isset( $body['observation'] ) ) {
 				$decision = $search_call;
+				if ( 'clarified' === $case ) {
+					check( array( 'I mean the admin notes.' ) === ( $body['details'] ?? null ) && str_contains( $payload['input']['messages'][0]['content'], 'most specific title fragment from the latest detail' ), 'The read preview instructs the model to use the latest disambiguating detail.' );
+					$decision['args']['search'] = 'admin notes';
+				}
 				if ( 'first_failure' === $case ) return new WP_Error( 'first_failure', '', array( 'run_id' => 'run_first_failed' ) );
 				if ( 'status' === $case ) $decision['args']['status'] = 'draft';
 				if ( 'write' === $case ) $decision['tool'] = 'npcink-abilities-toolkit/update-post';
@@ -673,7 +678,7 @@ namespace {
 		};
 		$result = $controller->smart_ask( $request );
 		$expected = match ( $case ) {
-			'compose' => 'article_preflight',
+			'compose', 'clarified' => 'article_preflight',
 			'finish', 'zero' => 'article_search',
 			'ambiguous' => 'article_search_clarification',
 			'partial', 'invented', 'raw_id', 'ambiguous_reference', 'truncated', 'invalid_tool_result', 'post_changed' => 'article_search_partial',
@@ -685,8 +690,9 @@ namespace {
 		}
 		$data = $result->get_data();
 		check( $expected === $data['answer_basis'] && 2 === count( $GLOBALS['calls'] ) && false === $data['direct_wordpress_write'] && false === $data['proposal_created'], 'Bounded read-only result and model request count: ' . $case );
-		check( array( 'search' => 'upload', 'post_type' => 'post', 'status' => 'publish', 'per_page' => 6, 'date_after' => '2026-11-23', 'date_before' => '2026-11-29' ) === $GLOBALS['ability_calls'][0][1], 'Previous Monday–Sunday bounds are computed locally; search is restricted to posts.' );
-		check( ( in_array( $case, array( 'compose', 'invalid_tool_result' ), true ) ? 2 : 1 ) === count( $GLOBALS['ability_calls'] ) && ! str_contains( json_encode( $data ), 'PROTECTED_CANARY' ), 'Only a valid unique request invokes preflight: ' . $case );
+		check( array( 'search' => 'clarified' === $case ? 'admin notes' : 'upload', 'post_type' => 'post', 'status' => 'publish', 'per_page' => 6, 'date_after' => '2026-11-23', 'date_before' => '2026-11-29' ) === $GLOBALS['ability_calls'][0][1], 'Previous Monday–Sunday bounds are computed locally; search is restricted to posts.' );
+		check( ( in_array( $case, array( 'compose', 'clarified', 'invalid_tool_result' ), true ) ? 2 : 1 ) === count( $GLOBALS['ability_calls'] ) && ! str_contains( json_encode( $data ), 'PROTECTED_CANARY' ), 'Only a valid unique request invokes preflight: ' . $case );
+		if ( 'clarified' === $case ) check( 8 === $GLOBALS['ability_calls'][1][1]['post_id'], 'The clarified search invokes one preflight for the unique eligible post.' );
 		if ( 'compose' === $case ) check( 'Body content' === $data['local_report']['sections'][1]['summary'], 'Publish checklist has the local finding, not model prose.' );
 		if ( 'partial' === $case ) check( 'run_partial' === $data['run_id'] && 'run_search' === $data['decision_run_id'] && 'transport_fault' === $data['diagnostic_code'] && str_contains( json_encode( $data ), 'Publish preflight was not run.' ), 'Partial result retains safe correlation data and does not claim preflight.' );
 		if ( 'post_changed' === $case ) check( ! str_contains( json_encode( $data ), 'TITLE_CANARY' ), 'A post changed to draft is not rendered or checked.' );

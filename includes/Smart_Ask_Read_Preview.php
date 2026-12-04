@@ -33,6 +33,7 @@ final class Smart_Ask_Read_Preview {
 		return <<<'PROMPT'
 
 Development read-only capability in addition to the routes above: search saved published posts by keyword, then optionally run their existing publish preflight. For requests to find a specific published post by topic or title, including when a publish checklist is requested for that same post, return ONLY {"action":"call","tool":"npcink-abilities-toolkit/search-posts","args":{"search":"short relevant keyword"}}. Search args may also contain period="last_week" (previous Monday through Sunday in the site timezone), OR date_after/date_before (inclusive YYYY-MM-DD) when explicit dates are supplied. Never supply other args. Do not use this ability to answer what articles say. For an explicit punctuation check keep article_check; for general site or settings questions keep the existing choices. Do not search or take any action when asked to perform a write, even if the operator asks you to find the object first. Do not call preflight before receiving a unique reference from search. If you do not use search, keep the action/source/message schema above.
+When details disambiguate the article from the original question, use the most specific title fragment from the latest detail as the search keyword instead of repeating the broader topic. Keep the original read intent and date bounds unless the operator changes them.
 PROMPT;
 	}
 

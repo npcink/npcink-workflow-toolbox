@@ -14,6 +14,10 @@ site, released, or authorized for more tools.
   dispatcher, or added registry. Attachment, image context, local-only, and
   recheck requests keep their existing paths. Existing upload and punctuation
   choices remain available under their own opt-ins.
+- When a detail in the same conversation identifies a more specific article,
+  the model is instructed to use its title fragment as the search keyword and
+  keep the original read intent and date bounds unless the operator changes
+  them. No previous result list or cross-conversation memory is sent.
 - Only a search keyword and tightly bounded date filters are allowed. WordPress
   computes `last_week` as the previous Monday–Sunday in its own timezone. The
   search is limited to `post`/`publish` and six candidates; protected or
