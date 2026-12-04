@@ -3,6 +3,16 @@
 Status: accepted by the operator on 2026-11-09 (Asia/Shanghai); active until a
 specific later operator decision changes the scope. No automatic expiry.
 
+## Smart Ask development-only upload check — 2026-12-04
+
+Validate model selection of one existing read-only upload-limit fact through
+the normal dialog on disposable development WordPress. This explicitly opted-in
+test does not change the default local answer or reopen paused features. The
+first acceptance gate is the same question under two actual PHP upload limits;
+an article check is a separate follow-up test only after this passes. See the
+[privacy and tool limits](deidentified-assistant-boundary-v1.md#当前-ui-覆盖决议--2026-11-10)
+and [isolated browser receipt](smart-ask-development-dialog-acceptance-2026-12-04.md).
+
 ## Legacy backup settings removed — 2026-11-13
 
 Operator-approved: remove the entire Image Processing backup-settings disclosure,

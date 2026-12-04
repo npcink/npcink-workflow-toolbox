@@ -441,6 +441,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$basis  = array(
 				'clarify'             => 'clarification',
 				'local_limit'         => 'upload_limit',
+				'local_article'       => 'article_check',
 				'local_environment'   => 'local_environment',
 				'local_settings'      => 'local_settings',
 				'local_media_action'  => 'local_media_action',
@@ -453,7 +454,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report' ) as $key ) {
+			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'decision_run_id' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}

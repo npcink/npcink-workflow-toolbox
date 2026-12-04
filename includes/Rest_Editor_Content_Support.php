@@ -2275,7 +2275,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 				__( 'Paragraph %d', 'npcink-workflow-toolbox' ),
 				$index + 1
 			);
-			if ( 1 === preg_match( '/.{0,40}(?:，{2}|、{2}|；{2}|：{2}|。{2}).{0,40}/u', $paragraph, $punctuation_evidence ) ) {
+			if ( 1 === preg_match( '/.{0,40}' . Publish_Preflight_Service::REPEATED_PUNCTUATION . '.{0,40}/u', $paragraph, $punctuation_evidence ) ) {
 				$items[] = $this->editor_article_checkup_issue(
 					'punctuation_review_' . ( $index + 1 ),
 					'punctuation',

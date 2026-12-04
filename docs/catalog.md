@@ -11,6 +11,7 @@ not current instructions. The previous long-form orientation is retained in
 - [能力与权限收尾（2026-12-03）](ability-governance-closeout-2026-12-03.md) — 跨仓库合并、设置权限与文章回收边界、隔离验收和保留事项。
 - [Visual audit maintenance: 2026-11-27](visual-audit-maintenance-2026-11-27.md) — scoped presentation repairs, deferred findings and acceptance limits.
 - [Smart Ask audit closeout — 2026-11-26](smart-ask-audit-closeout-2026-11-26.md) — review dispositions, #431 installed evidence, blocked live API acceptance, and safe local snapshot and branch cleanup procedures.
+- [Smart Ask 开发对话框验收 — 2026-12-04](smart-ask-development-dialog-acceptance-2026-12-04.md) — 隔离环境下上传限额与指定文章的模型选工具实测，不代表常规安装或发布。
 - [Editor and Smart Ask text budgets — 2026-11-17](editor-text-budgets-2026-11-17.md) — approved Unicode/input/output limits, end-to-end regressions and candidate evidence.
 - [图片处理与后台收敛：会话收尾 — 2026-11-16](processed-image-session-closeout-2026-11-16.md) — 17 个应用 PR 的合并、任务分支清理、受保护工作区、剩余验收与开发经验。
 - [Legacy backup settings removal — 2026-11-13](legacy-backup-settings-removal-2026-11-13.md) — product decision, disposition ledger and PC evidence.

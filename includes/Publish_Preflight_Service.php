@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/Settings.php';
 
 final class Publish_Preflight_Service {
+	public const REPEATED_PUNCTUATION = '(?:，{2}|、{2}|；{2}|：{2}|。{2})';
+
 	/**
 	 * Builds all deterministic sections for the publish-preflight flow.
 	 *
