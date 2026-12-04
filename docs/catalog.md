@@ -13,6 +13,7 @@ not current instructions. The previous long-form orientation is retained in
 - [Smart Ask audit closeout — 2026-11-26](smart-ask-audit-closeout-2026-11-26.md) — review dispositions, #431 installed evidence, blocked live API acceptance, and safe local snapshot and branch cleanup procedures.
 - [Smart Ask 开发对话框验收 — 2026-12-04](smart-ask-development-dialog-acceptance-2026-12-04.md) — 隔离环境下上传限额与指定文章的模型选工具实测，不代表常规安装或发布。
 - [Smart Ask article-read dialog preview — 2026-12-04](smart-ask-article-read-preview-2026-12-04.md) — default-off browser acceptance of two existing Toolkit read abilities.
+- [智能提问：长期记忆暂缓与实用性验证](smart-ask-memory-decision-2026-12-04.md) — 重启所需的证据、用户隔离边界及无记忆任务验收。
 - [Editor and Smart Ask text budgets — 2026-11-17](editor-text-budgets-2026-11-17.md) — approved Unicode/input/output limits, end-to-end regressions and candidate evidence.
 - [图片处理与后台收敛：会话收尾 — 2026-11-16](processed-image-session-closeout-2026-11-16.md) — 17 个应用 PR 的合并、任务分支清理、受保护工作区、剩余验收与开发经验。
 - [Legacy backup settings removal — 2026-11-13](legacy-backup-settings-removal-2026-11-13.md) — product decision, disposition ledger and PC evidence.
