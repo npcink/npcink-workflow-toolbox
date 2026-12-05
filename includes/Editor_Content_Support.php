@@ -126,6 +126,8 @@ final class Editor_Content_Support {
 			true
 		);
 		wp_set_script_translations( 'npcink-toolbox-credential-editor', 'npcink-workflow-toolbox', NPCINK_TOOLBOX_DIR . 'languages' );
+		$code_format_worker = 'assets/editor-code-format/preview-worker.mjs';
+
 		wp_localize_script(
 			'npcink-toolbox-credential-editor',
 			'NpcinkArticleCredentialRules',
@@ -160,7 +162,9 @@ final class Editor_Content_Support {
 				'cloudAddonSiteKnowledgeUrl' => esc_url_raw( admin_url( 'admin.php?page=npcink-cloud-addon&tab=site_knowledge' ) ),
 				'coreAdminUrl'               => esc_url_raw( admin_url( 'admin.php?page=npcink-governance-core' ) ),
 				'sourceDraftingAvailable'    => ! Settings::cloud_feature_paused( 'source_drafting' ),
-				'codeFormatPilot'            => Editor_Code_Format::enabled() ? '1' : '0',
+				'codeFormatWorkerUrl'        => Editor_Code_Format::enabled()
+					? esc_url_raw( add_query_arg( 'ver', $this->asset_version( $code_format_worker ), NPCINK_TOOLBOX_URL . $code_format_worker ) )
+					: '',
 				'canSubmitMetadataHandoff'   => current_user_can( Rest_Controller::default_capability_for_scope( 'cap.toolbox.workflow_suggest' ) ),
 				'showRuntimeDiagnostics'     => $this->show_runtime_diagnostics(),
 				'locale'                     => function_exists( 'determine_locale' ) ? determine_locale() : get_locale(),
