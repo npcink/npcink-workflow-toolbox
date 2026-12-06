@@ -11521,3 +11521,59 @@ msgstr ""
 #: assets/admin.js
 msgid "Could not extract text from this attachment."
 msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Article search"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Search result"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The requested article search could not be completed safely."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The search is incomplete. Narrow it with a more specific title or date."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "More than one article matches. Which one did you mean?"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "No accessible published article matched this search."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "One published article matched this search."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Publish preflight was not run."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Publish preflight could not be completed."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "(Untitled article)"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Blocking items"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Body content"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Author"
+msgstr ""
+
+#: assets/admin.js
+msgid "Search results are available, but there is no publish preflight result."
+msgstr ""

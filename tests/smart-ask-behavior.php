@@ -28,8 +28,20 @@ namespace {
 		public function set_header( ...$args ) {}
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
+	class WP_Post {
+		public function __construct( public int $ID, public string $post_title, public string $post_content, public string $post_status = 'publish', public string $post_password = '', public string $post_type = 'post', public string $post_date = '2026-11-25 12:00:00' ) {}
+	}
+	class WP_Ability {
+		public function __construct( public string $name, public $callback, public bool $readonly = true ) {}
+		public function get_meta_item( $key, $default ) { return 'annotations' === $key ? array( 'readonly' => $this->readonly ) : $default; }
+		public function execute( $args ) { $GLOBALS['ability_calls'][] = array( $this->name, $args ); return ( $this->callback )( $args ); }
+	}
 	function __( $text, $domain = '' ) { return $text; }
-	function current_user_can( $cap, $id = 0 ) { return $GLOBALS['admin'] && ( 'manage_options' === $cap || ( $GLOBALS['allow_images'] && ( 'upload_files' === $cap || ( 'edit_post' === $cap && 42 === $id ) ) ) ); }
+	function current_user_can( $cap, $id = 0 ) { return $GLOBALS['admin'] && ( 'manage_options' === $cap || ( 'read_post' === $cap && $GLOBALS['can_read_article'] ) || ( ! empty( $GLOBALS['read_abilities'] ) && ( 'edit_posts' === $cap || ( 'edit_post' === $cap && ! empty( $GLOBALS['posts'][ $id ] ) ) ) ) || ( $GLOBALS['allow_images'] && ( 'upload_files' === $cap || ( 'edit_post' === $cap && 42 === $id ) ) ) ); }
+	function current_datetime() { return new DateTimeImmutable( '2026-12-04 12:00:00', new DateTimeZone( 'Asia/Shanghai' ) ); }
+	function get_post( $id ) { $GLOBALS['post_reads'][] = $id; return $GLOBALS['posts'][ $id ] ?? null; }
+	function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
+	function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
 	function wp_attachment_is_image( $id ) { return 42 === $id; }
 	function get_post_status( $id ) { return 42 === $id ? 'inherit' : false; }
 	function wp_timezone_string() { return 'Asia/Shanghai'; }
@@ -40,6 +52,7 @@ namespace {
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
 	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
+	function wp_get_environment_type() { return $GLOBALS['environment_type']; }
 	function get_option( $key, $default = false ) { return $default; }
 	function determine_locale() { return 'en_US'; }
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
@@ -52,6 +65,9 @@ namespace {
 	function apply_filters( $filter, $value, ...$args ) { return $value; }
 	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
 	function wp_get_ability( $name ) {
+		if ( isset( $GLOBALS['read_abilities'][ $name ] ) ) {
+			return $GLOBALS['read_abilities'][ $name ];
+		}
 		if ( 'npcink-abilities-toolkit/wp-ops-diagnostics-detail' === $name ) {
 			return $GLOBALS['diagnostic_ability'];
 		}
@@ -71,7 +87,10 @@ namespace {
 	}
 	class Npcink_Cloud_Runtime_Client_Factory {
 		public static function configured() { return $GLOBALS['configured'] ? new class {
-			public function execute_runtime( ...$args ) { $GLOBALS['calls'][] = $args; return $GLOBALS['reply']; }
+			public function execute_runtime( ...$args ) {
+				$GLOBALS['calls'][] = $args;
+				return $GLOBALS['runtime'] ? ( $GLOBALS['runtime'] )( ...$args ) : $GLOBALS['reply'];
+			}
 		} : null; }
 	}
 }
@@ -118,6 +137,8 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Settings.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Read_Preview.php';
+	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -127,6 +148,8 @@ namespace {
 		$GLOBALS['admin'] = true; $GLOBALS['configured'] = true; $GLOBALS['calls'] = array(); $GLOBALS['dispatch'] = array(); $GLOBALS['answer_error'] = null;
 		$GLOBALS['allow_images'] = true;
 		$GLOBALS['limit_reads'] = 0; $GLOBALS['upload_limit'] = 8 * MB_IN_BYTES;
+		$GLOBALS['environment_type'] = 'local'; $GLOBALS['runtime'] = null;
+		$GLOBALS['can_read_article'] = true; $GLOBALS['post_reads'] = array(); $GLOBALS['posts'] = array();
 		$GLOBALS['environment_ability'] = null;
 		$GLOBALS['diagnostic_ability'] = null;
 		$GLOBALS['reply'] = array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_decision', 'result' => array( 'output_text' => json_encode( compact( 'action', 'source', 'message' ) ) ) ) );
@@ -489,5 +512,190 @@ namespace {
 	check( $error->get_error_data()['diagnostic_code']==='cloud_routing_no_candidates' && !$GLOBALS['dispatch'], 'Unavailable routing stops before any evidence collection and does not change privacy or provider routing.' );
 	reset_case(); $GLOBALS['configured']=false;
 	check( is_wp_error($controller->smart_ask($request)) && !$GLOBALS['calls'] && !$GLOBALS['dispatch'], 'Disconnected Cloud never collects site evidence or substitutes a fake answer.' );
-	echo "Smart Ask: permissions, strict inputs/decisions, five existing sources, no-data selection, clarification, general guidance and fail-closed errors passed.\n";
+	define( 'NPCINK_TOOLBOX_SMART_ASK_UPLOAD_LIMIT_PILOT', true );
+	$upload_question = 'Why does my 3 MiB image upload fail in the Media Library?';
+	$request->input = array( 'question' => $upload_question );
+	foreach ( array( 'production', 'staging' ) as $env ) {
+		reset_case( 'route', 'upload_limit' );
+		$GLOBALS['environment_type'] = $env;
+		$local_ok( $controller->smart_ask( $request )->get_data() );
+		$request->input = array( 'question' => 'A neutral question' );
+		check( is_wp_error( $controller->smart_ask( $request ) ) && 1 === $GLOBALS['limit_reads'], 'The constant cannot expose the tool in production or staging.' );
+		$request->input = array( 'question' => $upload_question );
+	}
+	foreach ( array( 2, 300, 0 ) as $mib ) {
+		reset_case( 'route', 'upload_limit' );
+		$GLOBALS['environment_type'] = 300 === $mib ? 'development' : 'local';
+		$GLOBALS['upload_limit'] = $mib * MB_IN_BYTES;
+		$request->input['recheck'] = 300 === $mib;
+		$answer = 2 === $mib ? '3 MiB exceeds 2 MiB.' : ( 300 === $mib ? '3 MiB fits under 300 MiB; check the error.' : 'The reported limit is unknown.' );
+		$GLOBALS['runtime'] = static function ( $payload, $request_id, $idempotency_key ) use ( $mib, $answer, $upload_question ) {
+			$input = json_decode( $payload['input']['messages'][1]['content'], true );
+			check( $upload_question === $input['question'] && ! $GLOBALS['dispatch'], 'Each completion gets the same question and no other evidence source runs.' );
+			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retention_ttl'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Both calls retain the bounded no-store policy.' );
+			if ( 1 === count( $GLOBALS['calls'] ) ) {
+				check( 0 === $GLOBALS['limit_reads'] && ! isset( $input['evidence'] ), 'No limit read or site facts before the model choice.' );
+				check( str_contains( $payload['input']['messages'][0]['content'], 'takes no arguments' ), 'The upload tool is offered with a constrained contract.' );
+				return $GLOBALS['reply'];
+			}
+			check( 1 === $GLOBALS['limit_reads'] && $input['evidence'] === array( 'source' => 'wp_max_upload_size', 'wp_upload_limit_bytes' => $mib ? $mib * MB_IN_BYTES : null ), 'Only the fresh WordPress upload limit reaches the answer call.' );
+			check( $idempotency_key !== $GLOBALS['calls'][0][2] && $request_id !== $GLOBALS['calls'][0][1], 'The answer is a distinct Cloud run.' );
+			return array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_fact_answer', 'result' => array( 'output_text' => $answer ) ) );
+		};
+		$response = $controller->smart_ask( $request );
+		$data = $response->get_data();
+		check( $answer === $data['answer'] && 'upload_limit' === $data['answer_basis'] && 'run_decision' === $data['decision_run_id'] && 'run_fact_answer' === $data['run_id'], 'The model answer and both real correlation IDs are returned together.' );
+		check( 2 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && 'no-store' === $response->headers['Cache-Control'], 'Only two Cloud calls and one read, with no write or proposal.' );
+	}
+	unset( $request->input['recheck'] );
+	foreach ( array( array( 'args' => array() ), array( 'message' => 'exec' ), array( 'source' => 'upload_max_filesize' ), array( 'action' => 'write' ) ) as $invalid ) {
+		reset_case();
+		$GLOBALS['reply']['data']['result']['output_text'] = json_encode( $invalid + array( 'action' => 'route', 'source' => 'upload_limit', 'message' => '' ) );
+		check( is_wp_error( $controller->smart_ask( $request ) ) && 0 === $GLOBALS['limit_reads'] && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'An undeclared action, argument, or source never executes.' );
+	}
+	reset_case( 'clarify', '', 'What is the file size?' );
+	$request->input = array( 'question' => 'The upload did not work.' );
+	check( 'clarification' === $controller->smart_ask( $request )->get_data()['answer_basis'] && 0 === $GLOBALS['limit_reads'], 'Clarification performs no read.' );
+	reset_case( 'route', 'site_ops' );
+	check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && 0 === $GLOBALS['limit_reads'] && 1 === count( $GLOBALS['dispatch'] ), 'Other existing sources stay available and do not read the upload limit.' );
+	reset_case( 'route', 'upload_limit' );
+	$request->input = array( 'question' => $upload_question, 'local_only' => true );
+	$controller->smart_ask( $request );
+	check( ! $GLOBALS['calls'] && 0 === $GLOBALS['limit_reads'], 'Local-only requests do not opt into Cloud.' );
+	$request->input = array( 'question' => $upload_question, 'image_context_id' => 42 );
+	$local_ok( $controller->smart_ask( $request )->get_data() );
+	reset_case( 'route', 'upload_limit' );
+	$request->input = array( 'question' => $upload_question, 'attachment_context' => array( array( 'coverage' => 'selected', 'text' => 'Fixture only.' ) ) );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && 0 === $GLOBALS['limit_reads'] && 1 === count( $GLOBALS['calls'] ), 'Text attachments cannot opt into the live read.' );
+	reset_case( 'route', 'upload_limit' );
+	$request->input = array( 'question' => $upload_question, 'details' => array( 'File /home/user/file.png and page https://example.test/(a)/upload?x=fixture-marker came from 192.0.2.42.' ) );
+	$GLOBALS['runtime'] = static function ( $payload ) {
+		$prompt = $payload['input']['messages'][1]['content'];
+		foreach ( array( 'fixture-marker', '/home/user', '192.0.2.42' ) as $private ) {
+			check( ! str_contains( $prompt, $private ), 'Private URL, path and IP examples are removed from both model calls.' );
+		}
+		return 1 === count( $GLOBALS['calls'] ) ? $GLOBALS['reply'] : new WP_Error( 'upstream_error', 'Unsafe raw error', array( 'status' => 503, 'run_id' => 'run_answer_failed' ) );
+	};
+	$error = $controller->smart_ask( $request );
+	check( is_wp_error( $error ) && 503 === $error->get_error_data()['status'] && 'run_answer_failed' === $error->get_error_data()['run_id'] && 1 === $GLOBALS['limit_reads'], 'Cloud answer failure is not a local success or general guidance.' );
+	reset_case( 'route', 'upload_limit' );
+	$request->input['details'] = array( 'password=FixtureValue00000' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'] && 0 === $GLOBALS['limit_reads'], 'Recognized credentials stop the pilot before either call.' );
+	reset_case( 'route', 'upload_limit' );
+	$request->input = array( 'question' => $upload_question );
+	$GLOBALS['reply'] = new WP_Error( 'upstream_error', '', array( 'status' => 503 ) );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ) && 0 === $GLOBALS['limit_reads'], 'A failed Cloud decision never reads or returns a fallback answer.' );
+	reset_case( 'route', 'article_check' );
+	$request->input = array( 'question' => '帮我看看已发表的 #123 写得有没有明显问题。' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['post_reads'], 'The article tool is independently off by default.' );
+	define( 'NPCINK_TOOLBOX_SMART_ASK_ARTICLE_CHECK_PILOT', true );
+	foreach ( array( 'production', 'staging' ) as $env ) {
+		reset_case( 'route', 'article_check' );
+		$GLOBALS['environment_type'] = $env;
+		check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['post_reads'], 'Article check cannot be exposed in production or staging by the constant.' );
+	}
+	reset_case( 'route', 'article_check' );
+	$GLOBALS['posts'][123] = new WP_Post( 123, 'Fixture article', '<p>body-canary，，有一处。</p>' . str_repeat( 'a', 65536 ) . '。。' );
+	$GLOBALS['runtime'] = static function ( $payload ) {
+		$input = $payload['input']['messages'][1]['content'];
+		check( ! $GLOBALS['post_reads'] && ! str_contains( $input, '#123' ) && ! str_contains( $input, 'body-canary' ) && str_contains( $input, '[article ID provided]' ), 'Article selection happens without reads, locators, or body text in Cloud; Cloud only sees a marker.' );
+		return $GLOBALS['reply'];
+	};
+	$response = $controller->smart_ask( $request );
+	$data     = $response->get_data();
+	check( 'article_check' === $data['answer_basis'] && 'run_decision' === $data['decision_run_id'] && $GLOBALS['post_reads'] === array( 123 ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'One valid model choice reads exactly the operator-supplied post, with no second model call.' );
+	check( str_contains( $data['answer'], 'matches: 1' ) && str_contains( $data['answer'], 'first 64 KiB' ) && ! str_contains( json_encode( $data ), 'body-canary' ) && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && 'no-store' === $response->headers['Cache-Control'], 'Local article findings do not expose body text, misrepresent partial coverage, or imply authorization.' );
+	foreach ( array( 'draft', 'private', 'protected', 'page', 'denied', 'missing', 'ambiguous', 'url' ) as $case ) {
+		reset_case( 'route', 'article_check' );
+		$GLOBALS['posts'][123] = new WP_Post( 123, 'Confidential', 'body-canary。。', in_array( $case, array( 'draft', 'private' ), true ) ? $case : 'publish', 'protected' === $case ? 'secret' : '', 'page' === $case ? 'page' : 'post' );
+		$GLOBALS['can_read_article'] = 'denied' !== $case;
+		$request->input = array( 'question' => match ( $case ) { 'missing' => '检查文章', 'ambiguous' => '检查文章 #123 和 #124', 'url' => '检查 https://example.test/post/#123', default => '检查 #123' } );
+		$data = $controller->smart_ask( $request )->get_data();
+		check( 'clarification' === $data['answer_basis'] && ! isset( $data['local_report'] ) && ! str_contains( json_encode( $data ), 'Confidential' ) && ! $data['proposal_created'], 'Unsafe or unspecified article scope never returns an article report: ' . $case );
+		if ( in_array( $case, array( 'missing', 'ambiguous', 'url' ), true ) ) {
+			check( ! $GLOBALS['post_reads'], 'No user-supplied unambiguous #ID means no lookup.' );
+		}
+	}
+	reset_case( 'route', 'article_check' );
+	$request->input = array( 'question' => '检查 #123' );
+	$GLOBALS['reply']['data']['result']['output_text'] = json_encode( array( 'action' => 'route', 'source' => 'article_check', 'message' => '', 'post_id' => 124 ) );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['post_reads'], 'The model cannot supply or override a post ID.' );
+
+	$search_name = 'npcink-abilities-toolkit/search-posts';
+	$check_name  = 'npcink-abilities-toolkit/get-article-publish-preflight-context';
+	$model_response = static fn( array $value, string $run ): array => array( 'data' => array( 'status' => 'completed', 'run_id' => $run, 'result' => array( 'output_text' => json_encode( $value ) ) ) );
+	$search_call = array( 'action' => 'call', 'tool' => $search_name, 'args' => array( 'search' => 'upload', 'period' => 'last_week' ) );
+	reset_case();
+	$request->input = array( 'question' => 'Find last week’s upload article and run publish preflight.' );
+	$GLOBALS['reply'] = $model_response( $search_call, 'run_search' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! str_contains( json_encode( $GLOBALS['calls'] ), $search_name ), 'Default Smart Ask neither advertises nor accepts the preview call.' );
+	define( 'NPCINK_TOOLBOX_SMART_ASK_READ_PREVIEW', true );
+	foreach ( array( 'compose', 'clarified', 'finish', 'partial', 'zero', 'ambiguous', 'ambiguous_reference', 'truncated', 'invented', 'raw_id', 'write', 'status', 'direct', 'first_failure', 'invalid_tool_result', 'post_changed', 'non_readonly', 'production', 'recheck', 'attachment', 'unauthorized' ) as $case ) {
+		reset_case();
+		$GLOBALS['ability_calls'] = array();
+		$GLOBALS['posts'][8] = new WP_Post( 8, 'TITLE_CANARY', 'BODY_CANARY' );
+		$GLOBALS['posts'][9] = new WP_Post( 9, 'PROTECTED_CANARY', 'BODY_CANARY', 'publish', 'private' );
+		$GLOBALS['posts'][10] = new WP_Post( 10, 'SECOND_TITLE_CANARY', 'BODY_CANARY' );
+		$rows = match ( $case ) {
+			'zero' => array(),
+			'clarified', 'ambiguous', 'ambiguous_reference' => array( array( 'id' => 8 ), array( 'id' => 10 ) ),
+			'truncated' => array_merge( array( array( 'id' => 8 ), array( 'id' => 9 ) ), array_fill( 0, 4, array( 'id' => 10 ) ) ),
+			default => array( array( 'id' => 8, 'excerpt' => 'BODY_CANARY' ), array( 'id' => 9 ) ),
+		};
+		$GLOBALS['read_abilities'] = array(
+			$search_name => new WP_Ability( $search_name, static fn( array $query ) => 'clarified' === $case && 'admin notes' === $query['search'] ? array( 'total' => 1, 'items' => array( $rows[0] ) ) : array( 'total' => 'truncated' === $case ? 7 : count( $rows ), 'items' => $rows ) ),
+			$check_name => new WP_Ability( $check_name, static fn() => 'invalid_tool_result' === $case ? new WP_Error( 'tool_failed' ) : array( 'success' => true, 'data' => array( 'publishing_checklist' => array( 'post_id' => 8, 'missing' => array( 'content' ), 'warnings' => array( 'excerpt', 'featured_media' ) ) ) ), 'non_readonly' !== $case ),
+		);
+		$request->input = array( 'question' => 'Find last week’s upload article and run publish preflight.' );
+		if ( 'clarified' === $case ) $request->input['details'] = array( 'I mean the admin notes.' );
+		if ( 'production' === $case ) $GLOBALS['environment_type'] = 'production';
+		if ( 'unauthorized' === $case ) $GLOBALS['admin'] = false;
+		if ( 'recheck' === $case ) $request->input['recheck'] = true;
+		if ( 'attachment' === $case ) $request->input['attachment_context'] = array( array( 'attachment' => 1, 'coverage' => 'full', 'text' => 'Fixture only.' ) );
+		$GLOBALS['runtime'] = static function ( array $payload ) use ( $case, $model_response, $search_call, $check_name ) {
+			$body = json_decode( $payload['input']['messages'][1]['content'], true );
+			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Both steps share the no-store/no-retry/no-fallback policy.' );
+			if ( ! isset( $body['observation'] ) ) {
+				$decision = $search_call;
+				if ( 'clarified' === $case ) {
+					check( array( 'I mean the admin notes.' ) === ( $body['details'] ?? null ) && str_contains( $payload['input']['messages'][0]['content'], 'most specific title fragment from the latest detail' ), 'The read preview instructs the model to use the latest disambiguating detail.' );
+					$decision['args']['search'] = 'admin notes';
+				}
+				if ( 'first_failure' === $case ) return new WP_Error( 'first_failure', '', array( 'run_id' => 'run_first_failed' ) );
+				if ( 'status' === $case ) $decision['args']['status'] = 'draft';
+				if ( 'write' === $case ) $decision['tool'] = 'npcink-abilities-toolkit/update-post';
+				if ( 'direct' === $case ) $decision['tool'] = $check_name;
+				return $model_response( $decision, 'run_search' );
+			}
+			$o = $body['observation'];
+			check( ! preg_match( '/CANARY|post_id|excerpt|permalink/', json_encode( $body ) ), 'No raw article fields enter the follow-up.' );
+			if ( in_array( $case, array( 'truncated', 'zero', 'ambiguous', 'ambiguous_reference' ), true ) ) check( ! isset( $o['reference'] ), 'No reference for zero, ambiguous or truncated searches.' );
+			if ( in_array( $case, array( 'finish', 'zero', 'ambiguous' ), true ) ) return $model_response( array( 'action' => 'finish' ), 'run_finish' );
+			if ( 'partial' === $case ) return new WP_Error( 'transport_fault', '', array( 'run_id' => 'run_partial' ) );
+			if ( 'post_changed' === $case ) $GLOBALS['posts'][8]->post_status = 'draft';
+			$args = 'raw_id' === $case ? array( 'post_id' => 8 ) : array( 'reference' => 'invented' === $case ? 'invented' : ( $o['reference'] ?? 'missing' ) );
+			return $model_response( array( 'action' => 'call', 'tool' => $check_name, 'args' => $args ), 'run_check' );
+		};
+		$result = $controller->smart_ask( $request );
+		$expected = match ( $case ) {
+			'compose', 'clarified' => 'article_preflight',
+			'finish', 'zero' => 'article_search',
+			'ambiguous' => 'article_search_clarification',
+			'partial', 'invented', 'raw_id', 'ambiguous_reference', 'truncated', 'invalid_tool_result', 'post_changed' => 'article_search_partial',
+			default => 'error',
+		};
+		if ( 'error' === $expected ) {
+			check( is_wp_error( $result ) && ! $GLOBALS['ability_calls'], 'Unsafe or unavailable request cannot call either ability: ' . $case );
+			continue;
+		}
+		$data = $result->get_data();
+		check( $expected === $data['answer_basis'] && 2 === count( $GLOBALS['calls'] ) && false === $data['direct_wordpress_write'] && false === $data['proposal_created'], 'Bounded read-only result and model request count: ' . $case );
+		check( array( 'search' => 'clarified' === $case ? 'admin notes' : 'upload', 'post_type' => 'post', 'status' => 'publish', 'per_page' => 6, 'date_after' => '2026-11-23', 'date_before' => '2026-11-29' ) === $GLOBALS['ability_calls'][0][1], 'Previous Monday–Sunday bounds are computed locally; search is restricted to posts.' );
+		check( ( in_array( $case, array( 'compose', 'clarified', 'invalid_tool_result' ), true ) ? 2 : 1 ) === count( $GLOBALS['ability_calls'] ) && ! str_contains( json_encode( $data ), 'PROTECTED_CANARY' ), 'Only a valid unique request invokes preflight: ' . $case );
+		if ( 'clarified' === $case ) check( 8 === $GLOBALS['ability_calls'][1][1]['post_id'], 'The clarified search invokes one preflight for the unique eligible post.' );
+		if ( 'compose' === $case ) check( 'Body content' === $data['local_report']['sections'][1]['summary'], 'Publish checklist has the local finding, not model prose.' );
+		if ( 'partial' === $case ) check( 'run_partial' === $data['run_id'] && 'run_search' === $data['decision_run_id'] && 'transport_fault' === $data['diagnostic_code'] && str_contains( json_encode( $data ), 'Publish preflight was not run.' ), 'Partial result retains safe correlation data and does not claim preflight.' );
+		if ( 'post_changed' === $case ) check( ! str_contains( json_encode( $data ), 'TITLE_CANARY' ), 'A post changed to draft is not rendered or checked.' );
+	}
+	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
 }
