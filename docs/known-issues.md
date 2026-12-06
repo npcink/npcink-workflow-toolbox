@@ -417,6 +417,10 @@ and repeated research stay frozen under the decision's restart rules.
 
 ### Smart Ask third-party API acceptance checklist
 
+The [December Smart Ask handoff](smart-ask-stage-handoff-2026-12-06.md#保留事项) records
+development-only evidence, the unclassified follow-up 502 and the remaining
+media/provider work. Those receipts do not close this checklist.
+
 Before running: the operator names the authorized test site, configured
 provider/model and maximum request or spend budget. Use existing secure
 configuration, not chat or Git. Record the installed Toolbox and Addon revisions

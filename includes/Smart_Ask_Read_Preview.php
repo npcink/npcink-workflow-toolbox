@@ -66,7 +66,10 @@ PROMPT;
 		$truncated = $result['total'] > self::LIMIT;
 		$target    = ! $truncated && 1 === count( $posts ) ? reset( $posts ) : null;
 		$reference = $target ? 'article_' . wp_generate_uuid4() : '';
-		$observed  = array( 'matches' => count( $posts ), 'truncated' => $truncated );
+		$observed  = array(
+			'matches'   => count( $posts ),
+			'truncated' => $truncated,
+		);
 		if ( $reference ) {
 			$observed['reference'] = $reference;
 		}
@@ -87,7 +90,17 @@ PROMPT;
 			$post    = self::eligible_post( $target->ID );
 			$ability = self::ability( self::CHECK );
 			if ( $post && $ability ) {
-				$report = self::check_report( $post, $ability->execute( array( 'post_id' => $post->ID, 'include_content' => false, 'target_status' => 'publish', 'window_days' => 1 ) ) );
+				$report = self::check_report(
+					$post,
+					$ability->execute(
+						array(
+							'post_id'         => $post->ID,
+							'include_content' => false,
+							'target_status'   => 'publish',
+							'window_days'     => 1,
+						)
+					)
+				);
 				if ( $report ) {
 					return self::answer( 'local_preflight', $report, $first_run, $run_id );
 				}
@@ -112,13 +125,22 @@ PROMPT;
 		if ( '' === $keyword || strlen( $keyword ) > 100 || sanitize_text_field( $keyword ) !== $keyword ) {
 			return null;
 		}
-		$dates = array_intersect_key( $args, array( 'date_after' => true, 'date_before' => true ) );
+		$dates = array_intersect_key(
+			$args,
+			array(
+				'date_after'  => true,
+				'date_before' => true,
+			)
+		);
 		if ( array_key_exists( 'period', $args ) ) {
 			if ( 'last_week' !== $args['period'] || $dates ) {
 				return null;
 			}
 			$monday = current_datetime()->modify( 'monday this week' );
-			$dates = array( 'date_after' => $monday->modify( '-7 days' )->format( 'Y-m-d' ), 'date_before' => $monday->modify( '-1 day' )->format( 'Y-m-d' ) );
+			$dates  = array(
+				'date_after'  => $monday->modify( '-7 days' )->format( 'Y-m-d' ),
+				'date_before' => $monday->modify( '-1 day' )->format( 'Y-m-d' ),
+			);
 		}
 		foreach ( $dates as $day ) {
 			if ( ! is_string( $day ) || ! preg_match( '/\A(\d{4})-(\d{2})-(\d{2})\z/', $day, $parts ) || ! checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) ) {
@@ -128,11 +150,23 @@ PROMPT;
 		if ( isset( $dates['date_after'], $dates['date_before'] ) && $dates['date_after'] > $dates['date_before'] ) {
 			return null;
 		}
-		return array( 'search' => $keyword, 'post_type' => 'post', 'status' => 'publish', 'per_page' => self::LIMIT ) + $dates;
+		return array(
+			'search'    => $keyword,
+			'post_type' => 'post',
+			'status'    => 'publish',
+			'per_page'  => self::LIMIT,
+		) + $dates;
 	}
 
 	private static function invalid( string $run_id ): WP_Error {
-		return new WP_Error( 'npcink_toolbox_ask_read_preview', __( 'The requested article search could not be completed safely.', 'npcink-workflow-toolbox' ), array( 'status' => 502, 'run_id' => $run_id ) );
+		return new WP_Error(
+			'npcink_toolbox_ask_read_preview',
+			__( 'The requested article search could not be completed safely.', 'npcink-workflow-toolbox' ),
+			array(
+				'status' => 502,
+				'run_id' => $run_id,
+			)
+		);
 	}
 
 	private static function check_report( \WP_Post $post, $result ): ?array {
@@ -144,7 +178,7 @@ PROMPT;
 			|| ! is_array( $check['missing'] ?? null ) || ! is_array( $check['warnings'] ?? null ) ) {
 			return null;
 		}
-		$labels = array(
+		$labels   = array(
 			'title'           => __( 'Title', 'npcink-workflow-toolbox' ),
 			'content'         => __( 'Body content', 'npcink-workflow-toolbox' ),
 			'slug'            => __( 'Slug', 'npcink-workflow-toolbox' ),
@@ -156,7 +190,10 @@ PROMPT;
 			'seo_description' => __( 'SEO description', 'npcink-workflow-toolbox' ),
 		);
 		$sections = array();
-		foreach ( array( 'missing' => __( 'Blocking items', 'npcink-workflow-toolbox' ), 'warnings' => __( 'Warnings', 'npcink-workflow-toolbox' ) ) as $key => $title ) {
+		foreach ( array(
+			'missing'  => __( 'Blocking items', 'npcink-workflow-toolbox' ),
+			'warnings' => __( 'Warnings', 'npcink-workflow-toolbox' ),
+		) as $key => $title ) {
 			$items = array();
 			foreach ( $check[ $key ] as $code ) {
 				if ( ! is_string( $code ) || ! isset( $labels[ $code ] ) ) {
@@ -164,14 +201,23 @@ PROMPT;
 				}
 				$items[ $code ] = $labels[ $code ];
 			}
-			$sections[] = array( 'title' => $title, 'summary' => $items ? implode( ' / ', $items ) : __( 'None', 'npcink-workflow-toolbox' ) );
+			$sections[] = array(
+				'title'   => $title,
+				'summary' => $items ? implode( ' / ', $items ) : __( 'None', 'npcink-workflow-toolbox' ),
+			);
 		}
-		return array( 'title' => __( 'Publish preflight', 'npcink-workflow-toolbox' ), 'sections' => array_merge( array( self::post_section( $post ) ), $sections ) );
+		return array(
+			'title'    => __( 'Publish preflight', 'npcink-workflow-toolbox' ),
+			'sections' => array_merge( array( self::post_section( $post ) ), $sections ),
+		);
 	}
 
 	private static function post_section( \WP_Post $post ): array {
 		$title = sanitize_text_field( $post->post_title );
-		return array( 'title' => $title ?: __( '(Untitled article)', 'npcink-workflow-toolbox' ), 'summary' => substr( $post->post_date, 0, 10 ) );
+		return array(
+			'title'   => $title ?: __( '(Untitled article)', 'npcink-workflow-toolbox' ),
+			'summary' => substr( $post->post_date, 0, 10 ),
+		);
 	}
 
 	private static function search_report( array $posts, bool $truncated, string $state, string $first_run, string $run_id, string $code = '' ): array {
@@ -183,13 +229,24 @@ PROMPT;
 		} else {
 			$summary = __( 'One published article matched this search.', 'npcink-workflow-toolbox' );
 		}
-		$sections[] = array( 'title' => __( 'Search result', 'npcink-workflow-toolbox' ), 'summary' => $summary );
+		$sections[] = array(
+			'title'   => __( 'Search result', 'npcink-workflow-toolbox' ),
+			'summary' => $summary,
+		);
 		$sections[] = array(
 			'title'   => __( 'Publish preflight', 'npcink-workflow-toolbox' ),
 			'summary' => 'check_failed' === $state ? __( 'Publish preflight could not be completed.', 'npcink-workflow-toolbox' ) : __( 'Publish preflight was not run.', 'npcink-workflow-toolbox' ),
 		);
-		$action = 'complete' !== $state ? 'partial_article_search' : ( $truncated || count( $posts ) > 1 ? 'clarify_article_search' : 'local_article_search' );
-		$result = self::answer( $action, array( 'title' => __( 'Article search', 'npcink-workflow-toolbox' ), 'sections' => $sections ), $first_run, $run_id );
+		$action     = 'complete' !== $state ? 'partial_article_search' : ( $truncated || count( $posts ) > 1 ? 'clarify_article_search' : 'local_article_search' );
+		$result     = self::answer(
+			$action,
+			array(
+				'title'    => __( 'Article search', 'npcink-workflow-toolbox' ),
+				'sections' => $sections,
+			),
+			$first_run,
+			$run_id
+		);
 		if ( $code ) {
 			$result['diagnostic_code'] = sanitize_key( $code );
 		}
@@ -197,6 +254,12 @@ PROMPT;
 	}
 
 	private static function answer( string $action, array $report, string $first_run, string $run_id ): array {
-		return array( 'action' => $action, 'message' => $report['title'], 'local_report' => $report, 'decision_run_id' => $first_run, 'run_id' => $run_id );
+		return array(
+			'action'          => $action,
+			'message'         => $report['title'],
+			'local_report'    => $report,
+			'decision_run_id' => $first_run,
+			'run_id'          => $run_id,
+		);
 	}
 }
