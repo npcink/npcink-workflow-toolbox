@@ -429,13 +429,13 @@ and repeated research stay frozen under the decision's restart rules.
 
 See the [December follow-up evidence](smart-ask-remaining-acceptance-2026-12-07.md)
 for the isolated category answer without a practical next step, the follow-up
-selector timeout, and the named-source case. Live named-source selection worked,
-but the answering stage did not reach real retrieval. The latest fixture passed
-site binding; a no-egress replay diagnosed a missing candidate on the effective
-Connector profile. After binding that profile, a synthetic replay verified
-citation identity and an exact quote. The real answer and browser citation are
-still open. The earlier 502 with successful Cloud execution is a different
-observation.
+selector timeout, and the named-source case. One named-source live question
+passed in the disposable fixture: the model answered from the selected
+published passage, both exact quotes rendered, and a real browser click
+initiated navigation to the expected source URL (the destination was intercepted).
+This closes that single representative case, not the other cases or shared
+Cloud acceptance. The earlier 502 with successful Cloud execution is a
+different observation.
 
 Before running: the operator names the authorized test site, configured
 provider/model and maximum request or spend budget. Use existing secure
@@ -450,8 +450,9 @@ match the authenticated Cloud site. Use the same Addon-shaped request against
 single authorized candidate, no fallback, and zero retries. In the verified
 revision, `site_answer` resolves to `wp-ai.short-text` even though the envelope
 carries `text.balanced`. Also require a no-egress synthetic execution through
-quote verification. An entitlement probe, a configured profile ID, or a mocked
-quote alone does not establish live acceptance. If any preflight fails, do
+quote verification and browser source-link activation before arming the same
+fixture for a live question. An entitlement probe, a configured profile ID,
+or a mocked quote alone does not establish live acceptance. If any preflight fails, do
 not submit a question. Do not enable fallback, a paused path, or a write action
 to make the test pass.
 
