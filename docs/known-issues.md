@@ -427,10 +427,13 @@ and repeated research stay frozen under the decision's restart rules.
 
 ### Smart Ask third-party API acceptance checklist
 
-See the [December follow-up evidence](smart-ask-remaining-acceptance-2026-12-07.md#当日补充隔离实况与阶段收尾)
-for the isolated live category answer and its missing practical next step, the
-blocked named-source live question, and the historical follow-up 502 to revisit
-on recurrence. These receipts do not close this checklist.
+See the [December follow-up evidence](smart-ask-remaining-acceptance-2026-12-07.md)
+for the isolated category answer without a practical next step, the follow-up
+selector timeout, and the named-source case. The latter confirmed read-only
+retrieval with one local embedding request, not the live answer: isolated
+MQZJ selection and the physical text-call limit remain unverified. The earlier
+502 with successful Cloud execution is a different observation. These receipts
+do not close this checklist.
 
 Before running: the operator names the authorized test site, configured
 provider/model and maximum request or spend budget. Use existing secure
