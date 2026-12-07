@@ -42,6 +42,16 @@ and repeated research stay frozen under the decision's restart rules.
   question failed before a usable answer or `run_id`, and the second was not
   sent. Do not retry until the owner restores the runtime and can provide
   request-level Cloud evidence; then replay only those two questions once each.
+  On 2026-12-07 a temporary tunnel passed the existing site's signed preflight;
+  no representative question was submitted. See the [follow-up receipt](smart-ask-remaining-acceptance-2026-12-07.md).
+
+- **Smart Ask late reply and single-image pilot (Toolbox / Addon, 2026-12-07).**
+  Cloud completed both segments of the historical upload request; WordPress
+  did not receive the second complete reply before returning its failure.
+  The exact transport error is unconfirmed. The explicit Media Library
+  selection candidate passed an isolated, controlled-Cloud browser replacement
+  and restore with independent approvals; it is not integrated on `master`.
+  [Evidence and remaining gates](smart-ask-remaining-acceptance-2026-12-07.md).
 
 - **Remaining audit maintenance (Toolbox tooling).** The PHPStan baseline has
   46 rules after [#427](https://github.com/npcink/npcink-workflow-toolbox/pull/427).

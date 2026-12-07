@@ -8,6 +8,7 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [智能提问剩余事项复核（2026-12-07）](smart-ask-remaining-acceptance-2026-12-07.md) — 502 双端取证、代表性 API 预检、隔离图片替换与恢复、旧候选处置。
 - [智能提问阶段交接（2026-12-06）](smart-ask-stage-handoff-2026-12-06.md) — 已验收范围、历史模型基线、保留事项和后续开发约定。
 - [能力与权限收尾（2026-12-03）](ability-governance-closeout-2026-12-03.md) — 跨仓库合并、设置权限与文章回收边界、隔离验收和保留事项。
 - [Visual audit maintenance: 2026-11-27](visual-audit-maintenance-2026-11-27.md) — scoped presentation repairs, deferred findings and acceptance limits.
