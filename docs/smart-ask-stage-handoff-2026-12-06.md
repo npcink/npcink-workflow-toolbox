@@ -22,6 +22,8 @@
 
 ## 保留事项
 
+下表保留 12 月 6 日的交接视角。实况分类、具名文章预检、真实图片转换和历史 502 的最新结论见[次日复核及补充回执](smart-ask-remaining-acceptance-2026-12-07.md#当日补充隔离实况与阶段收尾)。
+
 | 事项 | 后续所有者与门槛 |
 | --- | --- |
 | 代表性 API 验收及历史 502 | Toolbox / Cloud Addon 按[现有验收清单](known-issues.md#smart-ask-third-party-api-acceptance-checklist)执行。历史第二段缺运行编号与底层错误；本地复测成功不能定因。复现时记录阶段、时间和可用 Cloud `run_id`，不先改全局超时。 |

@@ -427,9 +427,10 @@ and repeated research stay frozen under the decision's restart rules.
 
 ### Smart Ask third-party API acceptance checklist
 
-The [December Smart Ask handoff](smart-ask-stage-handoff-2026-12-06.md#保留事项) records
-development-only evidence, the unclassified follow-up 502 and the remaining
-media/provider work. Those receipts do not close this checklist.
+See the [December follow-up evidence](smart-ask-remaining-acceptance-2026-12-07.md#当日补充隔离实况与阶段收尾)
+for the isolated live category answer and its missing practical next step, the
+blocked named-source live question, and the historical follow-up 502 to revisit
+on recurrence. These receipts do not close this checklist.
 
 Before running: the operator names the authorized test site, configured
 provider/model and maximum request or spend budget. Use existing secure
@@ -444,7 +445,7 @@ make the test pass.
 | --- | --- |
 | Media upload with a stated size, then recheck | Use the Web PHP-reported WordPress limit as ground truth. Both results use `upload_limit`; recheck reads the current limit again. No Cloud or environment pack call; no claim of a diagnosed root cause or completed upload. |
 | Published article category distribution | Route to one content-structure summary, label `site_summary`, state the bounded sample, and give a practical next step. |
-| Question about a known public article | Label `public_content`; verify the cited article supports the answer. Do not present the index as a live site scan. |
+| Question about a known public article | Label `public_content` (「本站公开内容」); verify the link points to the named article, the quotes match the source exactly and the cited text supports the answer. Do not present the index as a live site scan. |
 | Final upstream failure | Test with a controlled failure fixture, not a shared service outage. Preserve the previous successful result and draft details; no automatic retry, fallback or extra successful round. |
 
 For live cases record sanitized inputs, expected and observed basis, browser
