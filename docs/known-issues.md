@@ -429,20 +429,26 @@ and repeated research stay frozen under the decision's restart rules.
 
 See the [December follow-up evidence](smart-ask-remaining-acceptance-2026-12-07.md)
 for the isolated category answer without a practical next step, the follow-up
-selector timeout, and the named-source case. The latter confirmed read-only
-retrieval with one local embedding request, not the live answer: isolated
-MQZJ selection and the physical text-call limit remain unverified. The earlier
-502 with successful Cloud execution is a different observation. These receipts
-do not close this checklist.
+selector timeout, and the named-source case. Independent read-only retrieval
+and isolated MQZJ routing passed their preflights. The single live submission
+reached MQZJ once and correctly selected public content, but the answer was
+blocked before retrieval. An offline control reproduced a fixture site-binding
+mismatch and passed the identity check once the fixture binding was aligned.
+No verified answer or citation was produced. The earlier 502 with successful
+Cloud execution is a different observation. These receipts do not close this
+checklist.
 
 Before running: the operator names the authorized test site, configured
 provider/model and maximum request or spend budget. Use existing secure
 configuration, not chat or Git. Record the installed Toolbox and Addon revisions
 and verify live Cloud health, runtime identity, route/model and per-question
 call bound through read-only preflight. A listening tunnel or cached verification
-flag is not evidence of runtime health. If any of these checks fails, do not
-submit a question. Do not enable fallback, a paused path or a write action to
-make the test pass.
+flag is not evidence of runtime health. For named-source checks, exercise the
+Connector site-binding validation with a synthetic request and outbound network
+blocked: the site URL from the WordPress request and the platform kind must
+match the authenticated Cloud site. A passing entitlement probe does not test
+this. If any of these checks fails, do not submit a question. Do not enable
+fallback, a paused path or a write action to make the test pass.
 
 | Case | Acceptance |
 | --- | --- |
