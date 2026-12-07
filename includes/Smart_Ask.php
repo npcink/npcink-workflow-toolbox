@@ -53,10 +53,12 @@ final class Smart_Ask {
 			return self::invalid_context();
 		}
 		$parts = array( $question );
+		$raw_parts = array( $input['question'] );
 		foreach ( $details as $detail ) {
 			if ( ! is_string( $detail ) ) {
 				return self::invalid_context();
 			}
+			$raw_parts[] = $detail;
 			$detail = trim( sanitize_textarea_field( $detail ) );
 			if ( '' === $detail ) {
 				return self::invalid_context();
@@ -118,7 +120,32 @@ final class Smart_Ask {
 				return $local;
 			}
 		}
-		$media = ! $attachments && ! $recheck && current_user_can( 'upload_files' ) ? self::requested_image_processing( (string) end( $parts ), $image_id > 0 ) : null;
+		$can_use_media = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
+		$image_pilot_enabled = Smart_Ask_Image_Pilot::enabled();
+		$image_context = null;
+		if ( ! $attachments && $image_pilot_enabled ) {
+			if ( strlen( implode( "\n\n", $raw_parts ) ) > 8000 ) {
+				return self::invalid_context();
+			}
+			$image_context = Smart_Ask_Image_Pilot::prepare( $raw_parts, $image_id );
+			if ( false === $image_context ) {
+				return self::invalid_context();
+			}
+			// The raw pass preserves explicit locator delimiters; sanitization can uncover new locators.
+			$sanitized_parts = $image_context ? array_map( 'sanitize_textarea_field', $image_context['parts'] ) : $parts;
+			$outbound_context = Smart_Ask_Image_Pilot::prepare( $sanitized_parts, $image_id );
+			if ( false === $outbound_context ) {
+				return self::invalid_context();
+			}
+			if ( $image_context || $outbound_context ) {
+				$image_context = array(
+					'parts'     => $outbound_context['parts'] ?? $sanitized_parts,
+					'can_offer' => ! empty( $image_context['can_offer'] ) || ! empty( $outbound_context['can_offer'] ),
+				);
+			}
+		}
+		$pilot = $can_use_media && ! empty( $image_context['can_offer'] );
+		$media = $can_use_media && ! $image_pilot_enabled ? self::requested_image_processing( (string) end( $parts ), $image_id > 0 ) : null;
 		if ( null !== $media ) {
 			if ( $image_id && $media['attachment_id'] && $image_id !== $media['attachment_id'] ) {
 				return self::invalid_context();
@@ -145,13 +172,29 @@ final class Smart_Ask {
 		if ( $recheck ) {
 			$prompt_input['recheck'] = true;
 		}
+		$instructions = $attachments ? self::attachment_instructions() : self::instructions( $upload_pilot, $article_pilot );
+		if ( $image_context ) {
+			$clean = array_map( array( self::class, 'redact_attachment_text' ), $image_context['parts'] );
+			if ( Article_Credential_Rules::categories( implode( "\n\n", $clean ) ) ) {
+				return self::attachment_credential_error();
+			}
+			$prompt_input['question'] = $clean[0];
+			if ( count( $clean ) > 1 ) {
+				$prompt_input['details'] = array_slice( $clean, 1 );
+			}
+			$answer_question = implode( "\n\n", $clean );
+			if ( $pilot ) {
+				$prompt_input['selected_image'] = $image_id > 0;
+				$instructions .= "\n\n" . Smart_Ask_Image_Pilot::instructions();
+			}
+		}
 		$article_ids  = array();
-		$read_preview = ! $attachments && ! $image_id && ! $recheck && Smart_Ask_Read_Preview::enabled();
+		$read_preview = ! $attachments && ! $image_id && ! $recheck && ! $pilot && Smart_Ask_Read_Preview::enabled();
 		if ( $upload_pilot || $article_pilot || $read_preview ) {
 			if ( Article_Credential_Rules::categories( $answer_question ) ) {
 				return new WP_Error( 'npcink_toolbox_ask_private_question', __( 'The question appears to contain a credential. Remove it and try again.', 'npcink-workflow-toolbox' ), array( 'status' => 422 ) );
 			}
-			$prompt_parts = array_map( array( self::class, 'redact_pilot_prompt' ), $parts );
+			$prompt_parts = array_map( array( self::class, 'redact_pilot_prompt' ), $image_context ? $clean : $parts );
 			if ( $article_pilot || $read_preview ) {
 				$prompt_parts = array_map(
 					static function ( string $part ) use ( &$article_ids ): string {
@@ -186,7 +229,7 @@ final class Smart_Ask {
 				'messages' => array(
 					array(
 						'role'    => 'system',
-						'content' => $attachments ? self::attachment_instructions() : self::instructions( $upload_pilot, $article_pilot ),
+						'content' => $instructions,
 					),
 					array(
 						'role'    => 'user',
@@ -201,7 +244,7 @@ final class Smart_Ask {
 			'data_classification' => 'pii',
 			'storage_mode'        => 'no_store',
 			'retention_ttl'       => 0,
-			'timeout_seconds'     => $attachments ? 30 : 15,
+			'timeout_seconds'     => ( $attachments || $pilot ) ? 30 : 15,
 			'retry_max'           => 0,
 			'policy'              => array( 'allow_fallback' => false ),
 		);
@@ -236,7 +279,8 @@ final class Smart_Ask {
 				}
 			);
 		}
-		if ( '' === $run_id || ! in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) || ! self::valid_decision( $value, $upload_pilot, $article_pilot ) ) {
+		$is_comparison = $pilot && Smart_Ask_Image_Pilot::valid_decision( $value );
+		if ( '' === $run_id || ! in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) || ( ! $is_comparison && ! self::valid_decision( $value, $upload_pilot, $article_pilot ) ) ) {
 			return new WP_Error(
 				'npcink_toolbox_ask_decision',
 				__( 'The question could not be understood reliably. Rephrase it and try again.', 'npcink-workflow-toolbox' ),
@@ -245,6 +289,9 @@ final class Smart_Ask {
 					'run_id' => $run_id,
 				)
 			);
+		}
+		if ( $is_comparison ) {
+			return Smart_Ask_Image_Pilot::review( $value, $run_id );
 		}
 		if ( 'route' === $value['action'] && self::UPLOAD_LIMIT_SOURCE === $value['source'] ) {
 			return self::answer_from_upload_limit( $client, $payload, $prompt_input, $run_id );

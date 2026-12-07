@@ -3462,26 +3462,38 @@
 			const status = form.querySelector('[data-processed-status]');
 			const comparison = form.querySelector('[data-processed-comparison]');
 			const storage = form.querySelector('[data-processed-storage]');
-			const replace = form.querySelector('[data-processed-replace]');
+			const replace = (!chatForm || intent?.measured_preview === true) ? form.querySelector('[data-processed-replace]') : null;
+			const destinationOptions = form.querySelector('[data-processed-destination-options]');
 			const destination = form.querySelector('[data-processed-destination]');
 			const receipt = form.querySelector('[data-processed-chat-receipt]');
+			const defaultSaveLabel = save.textContent;
 			const inspection = form.querySelector('[data-processed-inspection]');
 			const reviewThreshold = Number(inspection?.dataset.threshold);
+			const measuredPreview = intent?.measured_preview === true;
 			let sourceCheck = null;
-			const imageFacts = (data) => {
-				if (data?.type !== 'image' || !data.nonces?.update || typeof data.mime !== 'string' || ![data.filesizeInBytes, data.width, data.height].every(value => Number.isSafeInteger(value) && value > 0)) {
+			const imageFacts = (data, requireBytes = true) => {
+				if (data?.type !== 'image' || !data.nonces?.update || typeof data.mime !== 'string' || ![data.width, data.height, ...(requireBytes ? [data.filesizeInBytes] : [])].every(value => Number.isSafeInteger(value) && value > 0)) {
 					throw new Error(inspection.dataset.unavailable);
 				}
 				return { bytes: data.filesizeInBytes, width: data.width, height: data.height, mime: data.mime };
 			};
+			if (measuredPreview) {
+				preview.textContent = t('Send to Cloud and generate preview');
+			}
 			const updateDestination = () => {
 				if (!replace) return;
-				save.textContent = replace.checked ? t('Request replacement') : t('Request save as new media');
+				save.textContent = replace.checked ? t('Request replacement') : (chatForm ? defaultSaveLabel : t('Request save as new media'));
 				destination.textContent = replace.checked
 					? t('After approval, replace this image and retain the original files for 7 days, then clean up files with no detected site references. Other uses are affected. External references cannot be checked; review them before replacement.')
 					: t('Save as a new Media Library image; keep the original and article references unchanged.');
 			};
 			updateDestination();
+			const resetChatDestination = () => {
+				if (!chatForm || !replace || !destinationOptions) return;
+				replace.checked = false;
+				destinationOptions.hidden = true;
+				updateDestination();
+			};
 			let selected = null;
 			let reviewed = null;
 			let pending = null;
@@ -3491,19 +3503,34 @@
 			const backupStatus = form.querySelector('[data-processed-backup-status]');
 			const restore = form.querySelector('[data-processed-restore]');
 			const retryBackup = form.querySelector('[data-processed-backup-retry]');
+			const authorizeBackup = form.querySelector('[data-processed-backup-authorize]');
+			const backupAbility = 'npcink-abilities-toolkit/list-media-backups';
 			let restoreInput = null;
 			let backupRequest = 0;
-			const refreshBackup = async () => {
+			const refreshBackup = async (authorize = false) => {
 				if (!selected) return;
 				const attachmentId = Number(selected.id);
 				const request = ++backupRequest;
 				restoreInput = null;
 				restore.hidden = true;
 				retryBackup.hidden = true;
+				if (authorizeBackup) authorizeBackup.hidden = true;
 				backupNode.hidden = false;
 				backupStatus.textContent = t('Reading original image recovery status...');
 				try {
-					const response = await postJson(config.adapterRestUrl, 'run-read-ability', { ability_id: 'npcink-abilities-toolkit/list-media-backups', input: { attachment_id: attachmentId } });
+					const read = { ability_id: backupAbility, input: { attachment_id: attachmentId } };
+					if (authorize) {
+						const grant = await postJson(config.adapterRestUrl, 'read-requests', {
+							...read, data_classes: ['media'], bounds: { one_time: true }, purpose: t('Read the recovery status of the selected image only.'),
+						});
+						if (request !== backupRequest) return;
+						const id = grant?.request_id;
+						if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Error(t('Original image recovery status is unavailable.'));
+						await postJson(config.coreRestUrl, 'read-requests/' + encodeURIComponent(id) + '/approve', {});
+						if (request !== backupRequest) return;
+						read.read_request_id = id;
+					}
+					const response = await postJson(config.adapterRestUrl, 'run-read-ability', read);
 					if (request !== backupRequest) return;
 					const data = planDataFromEnvelope(response);
 					if (!data || !Array.isArray(data.backups)) throw new Error(t('Original image recovery status is unavailable.'));
@@ -3537,11 +3564,19 @@
 					}
 				} catch (error) {
 					if (request !== backupRequest) return;
+					if (!authorize && authorizeBackup && config.coreRestUrl && error?.code === 'npcink_openclaw_adapter_core_read_authorization_required') {
+						backupStatus.textContent = t('Reading recovery status requires your approval. This does not restore or change the image.');
+						authorizeBackup.hidden = false;
+						return;
+					}
 					backupStatus.textContent = t('Original image recovery status is unavailable.');
 					retryBackup.hidden = false;
 				}
 			};
-			retryBackup?.addEventListener('click', refreshBackup);
+			retryBackup?.addEventListener('click', () => refreshBackup());
+			authorizeBackup?.addEventListener('click', () => {
+				if (!authorizeBackup.hidden) refreshBackup(true);
+			});
 			restore?.addEventListener('click', async () => {
 				if (busy || !restoreInput) return;
 				const input = Object.assign({}, restoreInput);
@@ -3562,6 +3597,7 @@
 
 			const reset = () => {
 				clearTimeout(expiryTimer);
+				resetChatDestination();
 				revokeMediaDerivativePreviewUrls(form);
 				reviewed = null;
 				pending = null;
@@ -3583,9 +3619,14 @@
 				if (backupNode) refreshBackup();
 				if (inspection) {
 					try {
-						const data = imageFacts(image);
+						const data = imageFacts(image, !measuredPreview);
 						sourceCheck = data;
-						inspection.textContent = [formatMediaBytes(data.bytes), `${data.width} × ${data.height} px`, data.mime.split('/').pop().toUpperCase(), (data.bytes >= reviewThreshold ? inspection.dataset.above : inspection.dataset.below) + ' ' + formatMediaBytes(reviewThreshold)].join(' · ');
+						const facts = [`${data.width} × ${data.height} px`, data.mime.split('/').pop().toUpperCase()];
+						if (!measuredPreview) {
+							facts.unshift(formatMediaBytes(data.bytes));
+							facts.push((data.bytes >= reviewThreshold ? inspection.dataset.above : inspection.dataset.below) + ' ' + formatMediaBytes(reviewThreshold));
+						}
+						inspection.textContent = facts.join(' · ');
 						preview.disabled = false;
 					} catch (_) { inspection.textContent = inspection.dataset.unavailable; }
 				}
@@ -3623,6 +3664,7 @@
 				lock?.(true);
 				fieldset.disabled = true;
 				save.hidden = true;
+				resetChatDestination();
 				reviewed = null;
 				if (receipt) receipt.textContent = '';
 				status.textContent = t('Generating preview. The original is unchanged.');
@@ -3645,11 +3687,17 @@
 					if (!artifact || pending.source_attachment_id !== Number(selected.id) || artifact.transform_facts.source_checksum !== pending.source_media_fingerprint || artifact.transform_facts.watermark_applied !== (task === 'watermark') || artifact.transform_facts.crop_applied || artifact.transform_facts.resize_applied || Date.parse(artifact.expires_at) <= Date.now()) {
 						throw new Error(t('The preview is unavailable or no longer matches this image. Generate it again.'));
 					}
-					if (inspection && (sourceCheck.bytes !== artifact.transform_facts.source_filesize_bytes || sourceCheck.width !== artifact.transform_facts.source_width || sourceCheck.height !== artifact.transform_facts.source_height)) {
+					if (inspection && ((measuredPreview ? pending.source_filesize_bytes : sourceCheck.bytes) !== artifact.transform_facts.source_filesize_bytes || sourceCheck.width !== artifact.transform_facts.source_width || sourceCheck.height !== artifact.transform_facts.source_height)) {
 						preview.disabled = true;
 						sourceCheck = null;
 						inspection.textContent = inspection.dataset.changed;
 						throw new Error(inspection.dataset.changed);
+					}
+					if (measuredPreview && (form.elements.format.value === 'original' ? artifact.mime_type !== sourceCheck.mime : artifact.format !== form.elements.format.value)) {
+						throw new Error(t('The preview does not match the requested format.'));
+					}
+					if (measuredPreview && (artifact.width !== sourceCheck.width || artifact.height !== sourceCheck.height)) {
+						throw new Error(t('The preview is unavailable or no longer matches this image. Generate it again.'));
 					}
 					form.querySelector('[data-processed-original]').src = selected.url;
 					comparison.hidden = false;
@@ -3659,10 +3707,17 @@
 					reviewed = { source_attachment_id: Number(selected.id), expected_source_media_fingerprint: pending.source_media_fingerprint, derivative_artifact: artifact, dry_run: true, commit: false, idempotency_key: 'media-import-' + artifact.artifact_id };
 					storage.textContent = t('Original') + ': ' + formatMediaBytes(artifact.transform_facts.source_filesize_bytes) + ' → ' + t('Processed copy') + ': ' + formatMediaBytes(artifact.filesize_bytes);
 					if (receipt) storage.textContent += ' · ' + String(artifact.format).toUpperCase();
+					if (measuredPreview) {
+						const before = artifact.transform_facts.source_filesize_bytes;
+						const after = artifact.filesize_bytes;
+						const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format((after - before) / before);
+						storage.textContent = `${sourceCheck.mime.split('/').pop().toUpperCase()} ${before.toLocaleString()} B → ${artifact.format.toUpperCase()} ${after.toLocaleString()} B (${percent}) · ${artifact.width} × ${artifact.height} px · ${t('Quality')}: ${form.elements.quality.value}. ${t('Saving a copy keeps the original and adds to site storage.')}`;
+					}
 					if (task === 'compression' && artifact.filesize_bytes >= artifact.transform_facts.source_filesize_bytes) {
 						storage.textContent += ' ' + t('This result is not smaller than the original. Saving it will not reduce the image file size.');
 					}
 					storage.hidden = false;
+					if (chatForm && replace && destinationOptions) destinationOptions.hidden = false;
 					save.hidden = false;
 					save.disabled = false;
 					preview.classList.remove('button-primary');
@@ -3670,7 +3725,7 @@
 					if (artifact.processing_warnings.length) {
 						status.textContent += ' ' + artifact.processing_warnings.join(' · ');
 					}
-					expiryTimer = setTimeout(() => { reviewed = null; pending = null; save.disabled = true; status.textContent = t('This preview expired. Generate a new preview before saving.'); }, Math.max(0, Date.parse(artifact.expires_at) - Date.now()));
+					expiryTimer = setTimeout(() => { reviewed = null; pending = null; resetChatDestination(); save.disabled = true; status.textContent = t('This preview expired. Generate a new preview before saving.'); }, Math.max(0, Date.parse(artifact.expires_at) - Date.now()));
 				} catch (error) {
 					status.textContent = formatErrorMessage(error) + (pending && pending.run_id ? ' · ' + pending.run_id : '');
 					// A timeout may resume this existing run; a terminal failure needs a fresh preview.
@@ -3711,7 +3766,7 @@
 					if (!id) { throw new Error(t('The save request did not return a review reference.')); }
 					submittedId = id;
 					clearTimeout(expiryTimer);
-					if (receipt) {
+					if (receipt && !replacing) {
 						const execution = await postJson(config.adapterRestUrl, 'proposals/' + encodeURIComponent(id) + '/approve-and-execute', {});
 						const output = execution?.result;
 						const savedId = output?.attachment_id;
@@ -3747,8 +3802,9 @@
 					status.appendChild(createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), 'Open in Core review'));
 					reviewed = null;
 					save.hidden = true;
+					resetChatDestination();
 				} catch (error) {
-					if (receipt) {
+					if (receipt && !replacing) {
 						clearTimeout(expiryTimer);
 						reviewed = null;
 						pending = null;

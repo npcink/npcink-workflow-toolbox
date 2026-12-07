@@ -91,6 +91,10 @@ for seven days and creates no duplicate original. Historical callers/backups kee
 their existing directory, 30-day and manual/automatic policies.
 
 Selecting an image reads the existing `list-media-backups` ability through Adapter.
+When the ability requires Core sensitive-read authorization, Image Processing
+offers an explicit one-time read for the selected attachment. That click binds
+the grant to the same ability and attachment before use. It does not restore or
+modify the image; no grant is created from selection alone.
 Only managed groups show a deadline, restore request, cleanup bytes or exceptions.
 Restore submits the existing `restore-media-backup` proposal; Core approval/preflight
 remain mandatory. Restoring reuses original bytes and saved sizes/metadata, cancels

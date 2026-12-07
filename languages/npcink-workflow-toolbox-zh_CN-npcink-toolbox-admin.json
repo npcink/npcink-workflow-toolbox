@@ -5,6 +5,11 @@
   "locale_data": {
     "messages": {
       "Search results are available, but there is no publish preflight result.": ["已保留搜索结果，没有发布前检查结果。"],
+      "Read the recovery status of the selected image only.": ["仅查看所选图片的恢复状态。"],
+      "Reading recovery status requires your approval. This does not restore or change the image.": ["查看恢复状态需要你授权。此操作不会恢复或修改图片。"],
+      "Send to Cloud and generate preview": ["发送到 Cloud 并生成预览"],
+      "The preview does not match the requested format.": ["预览与所选格式不符。"],
+      "Saving a copy keeps the original and adds to site storage.": ["另存会保留原图，并增加站点存储用量。"],
       "On": ["开启"],
       "Off": ["关闭"],
       "Current value": ["当前值"],

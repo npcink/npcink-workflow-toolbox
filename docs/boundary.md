@@ -247,8 +247,13 @@ first scoped version; those actions stay administrator-facing.
   question decision and at most one existing read-only answer path, or one
   local Toolkit setting preview. A separate explicit click calls the existing
   Adapter admin action; Core approves, Toolkit validates and executes. No new
-  evidence pack, agent runtime or write authority. See
-  [the approved admin scope](admin-operator-focus-2026-11-10.md).
+  evidence pack, agent runtime or write authority. The development-only
+  [single-image pilot](smart-ask-image-pilot-2026-12-03.md) may use that one
+  text decision to offer the existing preview, never to send image bytes or
+  start a write. A checked replacement submits only a Core proposal. The
+  selected-image recovery UI can request and use a single Core read grant after
+  the operator explicitly authorizes it; reading is not permission to restore.
+  See [the approved admin scope](admin-operator-focus-2026-11-10.md).
 - `/image-candidates`
 - `/web-search/test`
 - `/web-search/diagnostics`

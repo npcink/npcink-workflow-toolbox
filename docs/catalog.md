@@ -305,4 +305,5 @@ afterwards an archived record is edited only to fix link targets.
 - [News-control follow-up evidence (2026-11-01)](article-news-control-recheck-evidence-2026-11-01.json) — one explicit successful recheck after the transport fix; preserves the original 23/24 initial completion count.
 
 - [Processed image save as new v1](processed-image-save-as-new-v1.md) — single-image preview, governed save/replacement and seven-day recovery policy.
+- [Smart Ask image decision pilot (2026-12-03)](smart-ask-image-pilot-2026-12-03.md) — development-only redacted image decision, preview-only conversion, Core proposal and one-time recovery read authorization.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.
