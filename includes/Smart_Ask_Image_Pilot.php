@@ -21,20 +21,20 @@ final class Smart_Ask_Image_Pilot {
 	/** Redact locators and detect cues for routing, never for attachment selection. */
 	public static function prepare( array $parts, int $selected ): array|false|null {
 		$has_image_reference = false;
-		$has_reference = false;
-		$upload_path = trim( (string) wp_parse_url( (string) ( wp_get_upload_dir()['baseurl'] ?? '' ), PHP_URL_PATH ), '/' );
-		$upload_prefix = '' === $upload_path ? '' : '(?<![\w/@.-])' . preg_quote( $upload_path, '~' ) . '/|';
-		$locator_extension = '(?:\.|%2e)' . substr( self::IMAGE_EXTENSION, 2 );
-		$path_component = '[\w.%\x7e!\x24&\x27()*+,;=@-]';
-		$bare_image_path = '(?<![\w/@.-])(?=(?:' . $path_component . '+/)+[^\s<>"`?#]+' . $locator_extension . '(?![a-z0-9_]))' . $path_component . '+/';
-		$filename = '[\w.%][^\s<>/"`?#]*' . $locator_extension;
-		$explicit_filename = '(?<![\w/@.-])(?=' . $filename . '(?:[?#)>"`.,:;!\x27\]，。：；！？”’」』】）\p{Han}]|\s|\z))[\w.%]';
-		$attachment_query = '(?<attachment_query>(?=\??(?:[^\s<>"`?#&]+&(?:amp;)?)*attachment_id=)(?:\?|(?<![\w/@.-])[\w%]))';
-		$relative_path = '[\w.%\x7e!\x24&\x27()*+,;=:@/-]';
+		$has_reference       = false;
+		$upload_path         = trim( (string) wp_parse_url( (string) ( wp_get_upload_dir()['baseurl'] ?? '' ), PHP_URL_PATH ), '/' );
+		$upload_prefix       = '' === $upload_path ? '' : '(?<![\w/@.-])' . preg_quote( $upload_path, '~' ) . '/|';
+		$locator_extension   = '(?:\.|%2e)' . substr( self::IMAGE_EXTENSION, 2 );
+		$path_component      = '[\w.%\x7e!\x24&\x27()*+,;=@-]';
+		$bare_image_path     = '(?<![\w/@.-])(?=(?:' . $path_component . '+/)+[^\s<>"`?#]+' . $locator_extension . '(?![a-z0-9_]))' . $path_component . '+/';
+		$filename            = '[\w.%][^\s<>/"`?#]*' . $locator_extension;
+		$explicit_filename   = '(?<![\w/@.-])(?=' . $filename . '(?:[?#)>"`.,:;!\x27\]，。：；！？”’」』】）\p{Han}]|\s|\z))[\w.%]';
+		$attachment_query    = '(?<attachment_query>(?=\??(?:[^\s<>"`?#&]+&(?:amp;)?)*attachment_id=)(?:\?|(?<![\w/@.-])[\w%]))';
+		$relative_path       = '[\w.%\x7e!\x24&\x27()*+,;=:@/-]';
 		// A query can start with a flag; require an assignment or separator somewhere to distinguish it from prose.
 		$relative_query_path = '(?:(?<![\w/@.-])' . $relative_path . '+)?\?(?=[^\s<>"`?#]*[=&])';
-		$opaque_path_query = '(?<![\w/@.-])(?:' . $path_component . '+/)+' . $path_component . '+\?(?=[^\s<>"`?#])';
-		$quoted_image = '(?<quoted_image>(?<!\w)(?<quote>["\x27`])(?:(?!\k<quote>)[^\r\n<>])+' . $locator_extension . '(?:[?#](?:(?!\k<quote>)[^\r\n<>])*)?\k<quote>)(?:(?=(?<quoted_continuation>[\p{L}\p{N}&=#%/\x27"`]))|)';
+		$opaque_path_query   = '(?<![\w/@.-])(?:' . $path_component . '+/)+' . $path_component . '+\?(?=[^\s<>"`?#])';
+		$quoted_image        = '(?<quoted_image>(?<!\w)(?<quote>["\x27`])(?:(?!\k<quote>)[^\r\n<>])+' . $locator_extension . '(?:[?#](?:(?!\k<quote>)[^\r\n<>])*)?\k<quote>)(?:(?=(?<quoted_continuation>[\p{L}\p{N}&=#%/\x27"`]))|)';
 		foreach ( $parts as &$part ) {
 			// Inline image data may contain markup and spaces, so its end is not safely identifiable.
 			if ( false !== stripos( $part, 'data:image/' ) ) {
@@ -47,17 +47,17 @@ final class Smart_Ask_Image_Pilot {
 				static function ( array $match ) use ( &$has_image_reference, &$has_reference, &$ambiguous_quote ): string {
 					$has_reference = true;
 					if ( '' !== $match['quoted_image'] ) {
-						$quoted_token    = substr( $match['quoted_image'], 1, -1 );
-						$ambiguous_quote = $ambiguous_quote || ( false !== strpbrk( $quoted_token, '?#' ) && ( ! empty( $match['quoted_continuation'] ) || str_ends_with( $quoted_token, '=' ) ) );
+						$quoted_token        = substr( $match['quoted_image'], 1, -1 );
+						$ambiguous_quote     = $ambiguous_quote || ( false !== strpbrk( $quoted_token, '?#' ) && ( ! empty( $match['quoted_continuation'] ) || str_ends_with( $quoted_token, '=' ) ) );
 						$has_image_reference = true;
 						return '[image reference]';
 					}
-					$token = $match['locator'];
+					$token       = $match['locator'];
 					$query_start = strcspn( $token, '?#' );
 					if ( $query_start < strlen( $token ) && ( ! empty( $match['query_quote'] ) || 0 !== substr_count( substr( $token, $query_start ), "'" ) % 2 ) ) {
 						$ambiguous_quote = true;
 					}
-					$url = preg_replace( '/[.,:;!?\x27\]，。：；！？、）】”’」』]+\z/u', '', $token ) ?? $token;
+					$url       = preg_replace( '/[.,:;!?\x27\]，。：；！？、）】”’」』]+\z/u', '', $token ) ?? $token;
 					$unmatched = substr_count( $url, ')' ) - substr_count( $url, '(' );
 					while ( $unmatched-- > 0 && str_ends_with( $url, ')' ) ) {
 						$url = substr( $url, 0, -1 );
