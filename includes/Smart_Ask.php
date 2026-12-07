@@ -52,14 +52,14 @@ final class Smart_Ask {
 		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || count( $details ) > self::MAX_DETAILS || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
 			return self::invalid_context();
 		}
-		$parts = array( $question );
+		$parts     = array( $question );
 		$raw_parts = array( $input['question'] );
 		foreach ( $details as $detail ) {
 			if ( ! is_string( $detail ) ) {
 				return self::invalid_context();
 			}
 			$raw_parts[] = $detail;
-			$detail = trim( sanitize_textarea_field( $detail ) );
+			$detail      = trim( sanitize_textarea_field( $detail ) );
 			if ( '' === $detail ) {
 				return self::invalid_context();
 			}
@@ -120,9 +120,9 @@ final class Smart_Ask {
 				return $local;
 			}
 		}
-		$can_use_media = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
+		$can_use_media       = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
 		$image_pilot_enabled = Smart_Ask_Image_Pilot::enabled();
-		$image_context = null;
+		$image_context       = null;
 		if ( ! $attachments && $image_pilot_enabled ) {
 			if ( strlen( implode( "\n\n", $raw_parts ) ) > 8000 ) {
 				return self::invalid_context();
@@ -132,7 +132,7 @@ final class Smart_Ask {
 				return self::invalid_context();
 			}
 			// The raw pass preserves explicit locator delimiters; sanitization can uncover new locators.
-			$sanitized_parts = $image_context ? array_map( 'sanitize_textarea_field', $image_context['parts'] ) : $parts;
+			$sanitized_parts  = $image_context ? array_map( 'sanitize_textarea_field', $image_context['parts'] ) : $parts;
 			$outbound_context = Smart_Ask_Image_Pilot::prepare( $sanitized_parts, $image_id );
 			if ( false === $outbound_context ) {
 				return self::invalid_context();
@@ -185,7 +185,7 @@ final class Smart_Ask {
 			$answer_question = implode( "\n\n", $clean );
 			if ( $pilot ) {
 				$prompt_input['selected_image'] = $image_id > 0;
-				$instructions .= "\n\n" . Smart_Ask_Image_Pilot::instructions();
+				$instructions                  .= "\n\n" . Smart_Ask_Image_Pilot::instructions();
 			}
 		}
 		$article_ids  = array();
