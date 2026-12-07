@@ -2034,7 +2034,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 
 	/** Single-image core workflow; settings and old batch runtime stay separate. */
 	private function render_processed_image_tool( string $task, string $tool_id = '', bool $active = true, bool $in_chat = false ): void {
-		$watermark = 'watermark' === $task;
+		$watermark    = 'watermark' === $task;
+		$chat_replace = $in_chat && ! $watermark && Smart_Ask_Image_Pilot::enabled();
 		?>
 		<form class="<?php echo $in_chat ? 'npcink-toolbox__processed-image npcink-toolbox__processed-image--chat' : 'npcink-toolbox__card npcink-toolbox__processed-image'; ?>" data-toolbox-processed-image="<?php echo esc_attr( $task ); ?>" <?php echo '' !== $tool_id ? 'data-toolbox-tool-panel="' . esc_attr( $tool_id ) . '"' : ''; ?> <?php echo $active ? '' : 'hidden'; ?>>
 			<?php if ( ! $in_chat ) : ?>
@@ -2066,9 +2067,14 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<p data-processed-backup-status role="status" aria-live="polite"></p>
 					<button type="button" class="button" data-processed-restore hidden><?php esc_html_e( 'Request restore of original image', 'npcink-workflow-toolbox' ); ?></button>
 					<button type="button" class="button" data-processed-backup-retry hidden><?php esc_html_e( 'Retry recovery status', 'npcink-workflow-toolbox' ); ?></button>
+					<button type="button" class="button" data-processed-backup-authorize hidden><?php esc_html_e( 'Authorize one read for this image', 'npcink-workflow-toolbox' ); ?></button>
 				</div>
+				<?php endif; ?>
+				<?php if ( ! $in_chat || $chat_replace ) : ?>
+				<div data-processed-destination-options <?php echo $chat_replace ? 'hidden' : ''; ?>>
 				<p><label><input type="checkbox" name="replace_original" data-processed-replace /> <?php esc_html_e( 'Replace the original with the processed image', 'npcink-workflow-toolbox' ); ?></label></p>
 				<p class="description" data-processed-destination><?php esc_html_e( 'Save as a new Media Library image; keep the original and article references unchanged.', 'npcink-workflow-toolbox' ); ?></p>
+				</div>
 				<?php endif; ?>
 				<p><button type="submit" class="button button-primary" data-processed-preview disabled><?php esc_html_e( 'Generate preview', 'npcink-workflow-toolbox' ); ?></button></p>
 			</fieldset>

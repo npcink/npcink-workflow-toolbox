@@ -46,14 +46,16 @@ namespace {
 	function get_post_status( $id ) { return 42 === $id ? 'inherit' : false; }
 	function wp_timezone_string() { return 'Asia/Shanghai'; }
 	function is_wp_error( $value ) { return $value instanceof WP_Error; }
-	function sanitize_textarea_field( $value ) { return trim( strip_tags( $value ) ); }
+	function sanitize_textarea_field( $value ) { return trim( preg_replace( '/%[a-f0-9]{2}/i', '', strip_tags( $value ) ) ); }
 	function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 	function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ); }
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
 	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
-	function wp_get_environment_type() { return $GLOBALS['environment_type']; }
 	function get_option( $key, $default = false ) { return $default; }
+	function wp_get_environment_type() { return $GLOBALS['environment_type'] ?? 'production'; }
+	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+	function wp_get_upload_dir() { return array( 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
 	function determine_locale() { return 'en_US'; }
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
 	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
@@ -67,6 +69,9 @@ namespace {
 	function wp_get_ability( $name ) {
 		if ( isset( $GLOBALS['read_abilities'][ $name ] ) ) {
 			return $GLOBALS['read_abilities'][ $name ];
+		}
+		if ( 'npcink-abilities-toolkit/resolve-media-attachment-by-url' === $name ) {
+			return $GLOBALS['image_resolver'] ?? null;
 		}
 		if ( 'npcink-abilities-toolkit/wp-ops-diagnostics-detail' === $name ) {
 			return $GLOBALS['diagnostic_ability'];
@@ -139,6 +144,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Read_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Image_Pilot.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -512,6 +518,319 @@ namespace {
 	check( $error->get_error_data()['diagnostic_code']==='cloud_routing_no_candidates' && !$GLOBALS['dispatch'], 'Unavailable routing stops before any evidence collection and does not change privacy or provider routing.' );
 	reset_case(); $GLOBALS['configured']=false;
 	check( is_wp_error($controller->smart_ask($request)) && !$GLOBALS['calls'] && !$GLOBALS['dispatch'], 'Disconnected Cloud never collects site evidence or substitutes a fake answer.' );
+	if ( '--image-pilot' === ( $argv[1] ?? '' ) ) {
+		$image_url = 'https://example.test/wp-content/uploads/2026/12/one.jpg';
+		$request->input = array( 'question' => '这个图片改成webp如何？能节省多少空间？ ' . $image_url );
+		$GLOBALS['environment_type'] = 'development';
+		reset_case();
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'Development still requires explicit opt-in.' );
+		define( 'NPCINK_TOOLBOX_SMART_ASK_IMAGE_PILOT', true );
+		$GLOBALS['environment_type'] = 'production';
+		reset_case();
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'An opt-in does not enable the pilot in production.' );
+		$GLOBALS['environment_type'] = 'local';
+		$GLOBALS['image_resolver'] = new class {
+			public function check_permissions( $input ) { throw new \RuntimeException( 'Smart Ask must never authorize a URL lookup.' ); }
+			public function execute( $input ) { throw new \RuntimeException( 'Smart Ask must never resolve a text locator.' ); }
+		};
+		$pilot_reply = static function ( array $decision = array( 'action' => 'compare_image', 'format' => 'webp' ) ): void {
+			reset_case();
+			$GLOBALS['reply']['data']['result']['output_text'] = json_encode( $decision );
+		};
+		foreach ( array( $request->input['question'], $request->input['question'] . '?signature=fixture-private', "What would this cost in bytes as WebP? <$image_url>", '这张做成 WebP 后能小多少？ /wp-content/uploads/2026/12/one.jpg', "转 WebP 能省多少？合适再替换。 $image_url" ) as $question ) {
+			$pilot_reply();
+			$request->input = array( 'question' => $question );
+			$data = $controller->smart_ask( $request )->get_data();
+			check( 'run_decision' === $data['run_id'] && 'local_media_action' === $data['answer_basis'] && array( 'format' => 'webp', 'attachment_id' => 0, 'context_bound' => false, 'measured_preview' => true ) === $data['media_review'], 'Paraphrases open a comparison card without selecting an image.' );
+			check( count( $GLOBALS['calls'] ) === 1 && ! $GLOBALS['dispatch'] && ! $data['proposal_created'] && ! $data['direct_wordpress_write'], 'Decision never dispatches an answer pack, byte transfer or proposal.' );
+			$payload = $GLOBALS['calls'][0][0];
+			check( 'no_store' === $payload['storage_mode'] && 30 === $payload['timeout_seconds'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Pilot uses one bounded no-store call with a separate timeout for image decisions.' );
+			$outbound = $payload['input']['messages'][1]['content'];
+			check( str_contains( $outbound, '[image reference]' ) && ! str_contains( $outbound, 'one.jpg' ) && ! str_contains( $outbound, 'example.test' ) && ! str_contains( $outbound, 'fixture-private' ), 'The pasted URL, path, and query are never sent to the model.' );
+		}
+		foreach ( array(
+			array( 'https://example.test/custom.assets', '/custom.assets/one.jpg' ),
+			array( 'https://example.test/custom.assets', './custom.assets/one.jpg' ),
+			array( 'https://uploads.example.test', 'https://uploads.example.test/one.jpg' ),
+		) as list( $base_url, $locator ) ) {
+			$pilot_reply();
+			$GLOBALS['uploads_baseurl'] = $base_url;
+			$request->input = array( 'question' => "把<$locator?signature=fixture-private>转换成 WebP 能省多少？" );
+			check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Custom upload paths are cues, not selection.' );
+			$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true )['question'];
+			check( '把[image reference]转换成 WebP 能省多少？' === $out, 'Explicit URL boundaries preserve adjacent Chinese prose without exposing a signed locator.' );
+		}
+		unset( $GLOBALS['uploads_baseurl'] );
+		$pilot_reply();
+		$request->input = array( 'question' => "把{$image_url}转换成 WebP 能省多少？" );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Do not bind a path with an attached Chinese suffix.' );
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true )['question'];
+		check( '把[image reference] WebP 能省多少？' === $out, 'An ambiguous URL preserves the image cue and surrounding question without sending an opaque suffix.' );
+		foreach ( array(
+			'Compare https://example.test/one.jpg?token="fixture-private"&signature=fixture-signature as WebP.',
+			"Compare https://example.test/one.jpg?token='fixture private'&signature=fixture-signature as WebP.",
+			'Compare "https://example.test/one.jpg?token="fixture-private"&signature=fixture-signature" as WebP.',
+			'Compare /media/one.jpg?token=`fixture private`&signature=fixture-signature as WebP.',
+		) as $question ) {
+			$pilot_reply();
+			$request->input = array( 'question' => $question );
+			check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Fail closed on ambiguously quoted query values before any outbound request.' );
+		}
+		$pilot_reply();
+		$request->input = array( 'question' => 'Would a different format shrink this?', 'image_context_id' => 42 );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'A validated deep link enables comparison but still requires a deliberate choice in the card.' );
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true );
+		check( true === $out['selected_image'] && ! isset( $out['image_context_id'] ), 'Only the presence of structured context reaches Cloud, not the attachment ID.' );
+		$pilot_reply();
+		$request->input['image_context_id'] = 43;
+		check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'An unauthorized structured attachment is rejected before Cloud.' );
+		foreach ( array(
+			array( '把one.jpg转成 WebP', 'one.jpg', '[image reference]' ),
+			array( "Can 'one.jpg' shrink as WebP?", 'one\.jpg', '[image reference]' ),
+			array( 'Compare [one.jpg] as WebP.', 'one\.jpg', '[image reference]' ),
+			array( 'Compare one.jpg! As WebP.', 'one\.jpg', '[image reference]' ),
+			array( 'Compare private.jpg: would WebP be smaller?', 'private\.jpg', '[image reference]' ),
+			array( 'Compare `Quarterly Budget.jpg` as WebP.', 'Quarterly|Budget', '[image reference]' ),
+			array( 'Compare attachment_%00id=4242 as WebP.', 'attachment_id|4242', '[attachment reference]' ),
+			array( 'Compare .private.jpg as WebP.', '\.private\.jpg', '[image reference]' ),
+			array( 'Compare album(2026)/one.jpg as WebP.', 'album|one\.jpg', '[image reference]' ),
+			array( 'Compare attachment ID 42 as WebP.', '42', '[attachment reference]' ),
+			array( '把图片ID 42转成 WebP', '42', '[attachment reference]' ),
+			array( 'Compare attachment 4242 as WebP.', '4242', '[attachment reference]' ),
+			array( 'Compare attachment: 4242 as WebP.', '4242', '[attachment reference]' ),
+			array( '把附件：4242转成 WebP', '4242', '[attachment reference]' ),
+			array( 'Compare attachment_id=4242 as WebP.', 'attachment_id|4242', '[attachment reference]' ),
+			array( 'Compare key=fixture-query&attachment_id=4242#fixture-fragment as WebP.', 'attachment_id|4242|fixture-query|fixture-fragment', '[attachment reference]' ),
+			array( 'Compare ?attachment_id=4242&key=fixture-query#fixture-fragment as WebP.', '4242|fixture-query|fixture-fragment', '[attachment reference]' ),
+			array( 'Compare ?key=fixture-query&attachment_id=4242#fixture-fragment as WebP.', '4242|fixture-query|fixture-fragment', '[attachment reference]' ),
+			array( 'Compare ?preview&attachment_id=4242#fixture-fragment as WebP.', '4242|fixture-fragment', '[attachment reference]' ),
+			array( 'Compare https://example.test/view?attachment_id=4242&key=fixture-query as WebP.', '4242|fixture-query|example\.test', '[attachment reference]' ),
+			array( 'Compare /view?attachment_id=4242#fixture-fragment as WebP.', '4242|fixture-fragment', '[attachment reference]' ),
+		) as list( $question, $private_reference, $redacted_reference ) ) {
+			foreach ( array( array( false, 0 ), array( true, 0 ), array( true, 42 ) ) as list( $compare, $selected ) ) {
+				reset_case();
+				if ( $compare ) {
+					$pilot_reply();
+				}
+				$request->input = array( 'question' => $question );
+				if ( $selected ) {
+					$request->input['image_context_id'] = $selected;
+				}
+				$result = $controller->smart_ask( $request );
+				$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+				check( str_contains( $out, $redacted_reference ) && 0 === preg_match( '~' . $private_reference . '~', $out ) && str_contains( $out, 'WebP' ), 'Compact image references stay private before Cloud dispatch.' );
+				$data = $result->get_data();
+				check( $compare ? 0 === $data['media_review']['attachment_id'] : 'site_summary' === $data['answer_basis'], 'Redaction does not select media or override the model decision.' );
+			}
+		}
+		foreach ( array( 0, 42 ) as $selected ) {
+			reset_case();
+			$question = 'Site slow?Why now?';
+			$request->input = array( 'question' => $question );
+			if ( $selected ) {
+				$request->input['image_context_id'] = $selected;
+			}
+			check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'Question punctuation does not override the ordinary answer route.' );
+			$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true );
+			check( $question === $out['question'], 'Ordinary punctuation is preserved with or without selected media.' );
+		}
+		foreach ( array(
+			'private/files/opaque?signature=fixture-query',
+			'download?signature=fixture-query',
+			'download(1)?signature=fixture-query#fixture-fragment',
+			'folder(1)/file;v=1?signature=fixture-query#fixture-fragment',
+			'private/files/download?preview&signature=fixture-query#fixture-fragment',
+			'private/files/download?fixture-query#fixture-fragment',
+			"https://example.test/download?name='fixture-name.jpg'&signature=fixture-query#fixture-fragment",
+			'?download=fixture-query&signature=fixture-query#fixture-fragment',
+			'?preview&signature=fixture-query#fixture-fragment',
+		) as $locator ) {
+			foreach ( array( array( false, 0 ), array( true, 0 ), array( true, 42 ) ) as list( $compare, $selected ) ) {
+				reset_case();
+				if ( $compare ) {
+					$pilot_reply();
+				}
+				$request->input = array( 'question' => "Inspect site health near $locator today." . ( $compare && ! $selected ? ' Compare sibling.jpg as WebP.' : '' ) );
+				if ( $selected ) {
+					$request->input['image_context_id'] = $selected;
+				}
+				$data = $controller->smart_ask( $request )->get_data();
+				check( $compare ? 0 === $data['media_review']['attachment_id'] : 'site_summary' === $data['answer_basis'], 'Opaque signed locators do not bind media or override ordinary answers.' );
+				$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+				$private_path = strstr( $locator, '?', true );
+				check( str_contains( $out, '[link or path omitted]' ) && ( '' === $private_path || ! str_contains( $out, $private_path ) ) && ! str_contains( $out, 'fixture-name' ) && ! str_contains( $out, 'fixture-query' ) && ! str_contains( $out, 'fixture-fragment' ), 'Extensionless and query-only references stay private, including their queries and fragments.' );
+			}
+		}
+		$pilot_reply();
+		$request->input = array( 'question' => 'Would this be smaller as WebP?', 'details' => array( '私人图.jpg：这是要比较的文件。' ) );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'A filename followed by a full-width colon in a detail is not an attachment selection.' );
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true );
+		check( str_contains( $out['details'][0], '[image reference]' ) && ! str_contains( $out['details'][0], '私人图.jpg' ), 'A filename before a full-width colon stays private in follow-up details.' );
+		$pilot_reply();
+		$request->input = array( 'question' => 'Would this be smaller as WebP?', 'details' => array( 'The file is "Quarterly Budget.jpg".' ) );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Quoted filenames in details cannot select an attachment.' );
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true );
+		check( 'The file is [image reference].' === $out['details'][0], 'A delimited filename with spaces is redacted in full.' );
+		foreach ( array( 'data:image/png;base64,aGVsbG8=', 'data:image/svg+xml,<svg><text>fixture-private-image</text></svg>', 'data:ima%00ge/png;base64,aGVsbG8=' ) as $inline_image ) {
+			foreach ( array( array( 'question' => "Compare $inline_image as WebP." ), array( 'question' => 'Would WebP be smaller?', 'details' => array( $inline_image ) ) ) as $input ) {
+				reset_case();
+				$request->input = $input;
+				check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Inline image data is rejected before dispatch, even when exposed by sanitization.' );
+			}
+		}
+		$parenthesized = str_replace( 'one.jpg', 'photo(1).jpg', $image_url );
+		$pilot_reply();
+		$request->input = array( 'question' => 'Would WebP shrink wp-content/uploads/2026/12/one.jpg?sig=(fixture-private) ?' );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], 'fixture-private' ), 'Relative upload paths remain local without a preselected image.' );
+		foreach ( array( "[image]($parenthesized?x=(fixture-private))", "<$parenthesized?x='[fixture-private]'>", "($parenthesized)，" ) as $locator ) {
+			$pilot_reply();
+			$request->input = array( 'question' => 'Would WebP shrink this?', 'details' => array( 'Image: ' . $locator ) );
+			check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Parenthesized filenames in details do not select an attachment.' );
+			$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+			check( str_contains( $out, '[image reference]' ) && ! str_contains( $out, 'fixture-private' ) && ! str_contains( $out, 'photo(1).jpg' ) && ! str_contains( $out, 'example.test' ), 'Redact the full URL and its query, including parentheses and apostrophes.' );
+		}
+		foreach ( array( 'attachment ID: 42', '图片 ID：42' ) as $locator ) {
+			$pilot_reply();
+			$request->input = array( 'question' => "Would $locator shrink as WebP?" );
+			check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], '42' ), 'A qualified image ID offers comparison but is not a target.' );
+		}
+		$pilot_reply();
+		$request->input = array( 'question' => "Would $image_url?token=fixture-private shrink as WebP?", 'details' => array( 'Image:/wp-content/uploads/2026/12/one.jpg#copy' ) );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Even duplicate absolute and relative locators require selection.' );
+		$pilot_reply();
+		$request->input = array( 'question' => 'Convert attachment #42draft to WebP.' );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'An invalid attachment locator cannot bind its numeric prefix.' );
+		$pilot_reply();
+		$request->input = array( 'question' => "Would “{$image_url}” shrink as WebP?" );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], 'example.test' ), 'Curly quotes do not defeat image recognition or redaction.' );
+		$pilot_reply();
+		$request->input = array( 'question' => "Convert ![a]($image_url?sig=(fixture-private))![b](https://example.test/wp-content/uploads/two.jpg) to WebP." );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], 'fixture-private' ), 'Adjacent Markdown image links are redacted but never auto-bound.' );
+		reset_case();
+		$request->input = array( 'question' => 'Inspect the site at https://example.test/path?sig=(fixture-private) today.' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], 'fixture-private' ), 'Development redaction survives skipping the image pilot.' );
+		reset_case();
+		$request->input = array( 'question' => 'Inspect the site near /assets/photos/one.jpg?signature=fixture-private today.' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'An off-directory relative image path does not override the ordinary answer route.' );
+		$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+		check( ! str_contains( $out, 'assets/photos' ) && ! str_contains( $out, 'fixture-private' ), 'Even an unbindable relative path and its signature stay local.' );
+		$pilot_reply();
+		$request->input = array( 'question' => 'Compare private/photos/one.jpg?signature=fixture-private as WebP.', 'image_context_id' => 42 );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'A relative image path cannot reuse the selected image.' );
+		$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+		check( ! str_contains( $out, 'private/photos' ) && ! str_contains( $out, 'fixture-private' ), 'Redact signed bare relative image paths independently of binding.' );
+		$pilot_reply();
+		$request->input = array( 'question' => 'Compare ../wp-content/uploads/2026/12/one.jpg as WebP.', 'image_context_id' => 42 );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Parent-relative paths are redacted in full and never select an image.' );
+		check( ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], '../' ), 'Do not leave a truncated parent-relative prefix in the outbound prompt.' );
+		foreach ( array( 'https://example.test/?attachment_id=43', 'example.test?attachment_id=43#fixture-private', '/?attachment_id=43&sig=fixture-private' ) as $locator ) {
+			$pilot_reply();
+			$request->input = array( 'question' => "Compare the image from $locator as WebP.", 'image_context_id' => 42 );
+			check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'An unresolved link cannot silently reuse a different selected image.' );
+			$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+			check( ! str_contains( $out, 'attachment_id' ) && ! str_contains( $out, 'fixture-private' ) && ! str_contains( $out, 'example.test' ), 'Attachment query links remain private, including root-relative links.' );
+		}
+		foreach ( array( '[image](photo(1).jpg?sig=fixture-private)', '<photo(1).jpg?sig=fixture-private>', 'photo(1).jpg', '2026/12/photo%2Ejpg?sig=fixture-private', '@team/media/photo.jpg?sig=fixture-private' ) as $locator ) {
+			$pilot_reply();
+			$request->input = array( 'question' => "Compare $locator as WebP.", 'image_context_id' => 42 );
+			check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'An unbound signed filename must never fall back to the selected image.' );
+			$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+			check( ! str_contains( $out, 'photo' ) && ! str_contains( $out, '@team' ) && ! str_contains( $out, 'fixture-private' ), 'Redact standalone filenames, encoded paths and signatures.' );
+		}
+		foreach ( array( '`other.jpg`', '"other.jpg"', '/wp-content/uploads/one.jpg?sig=fixture-private,/wp-content/uploads/two.jpg' ) as $locator ) {
+			foreach ( array( false, true ) as $in_details ) {
+				$pilot_reply();
+				$request->input = array( 'question' => $in_details ? 'Would WebP shrink this?' : "Compare $locator as WebP.", 'image_context_id' => 42 );
+				if ( $in_details ) {
+					$request->input['details'] = array( "I meant $locator" );
+				}
+				$data = $controller->smart_ask( $request )->get_data();
+				check( 0 === $data['media_review']['attachment_id'] && ! $data['media_review']['context_bound'], 'Pasted locators cannot silently select a different image, even with a deep link.' );
+				$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+				check( ! preg_match( '~other\.jpg|one\.jpg|two\.jpg|fixture-private~', $out ), 'Redact backtick-delimited filenames and adjacent paths with signatures.' );
+			}
+		}
+		reset_case();
+		$request->input = array( 'question' => 'Compress image #42 to WebP.' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && 1 === count( $GLOBALS['calls'] ), 'An enabled pilot cannot fall back to the old local text selector.' );
+		reset_case();
+		$request->input = array( 'question' => 'Does #42 explain what I saw?' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], '42' ), 'An unqualified numeric locator stays private without selecting the comparison route.' );
+		reset_case();
+		$request->input = array( 'question' => 'Inspect site health near @team/media/photo.jpg?sig=fixture-private today.' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'An unselected @-prefixed path keeps the ordinary answer route.' );
+		$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+		check( ! str_contains( $out, '@team' ) && ! str_contains( $out, 'fixture-private' ), 'Redact the complete @-prefixed path without a selection.' );
+		reset_case();
+		$request->input = array( 'question' => 'Inspect https://example.test/one.jpg?sig=fixture-private today.' );
+		$previous_limit = ini_set( 'pcre.backtrack_limit', '1' );
+		try {
+			check( false === \Npcink_Toolbox\Smart_Ask_Image_Pilot::prepare( array( $request->input['question'] ), 0 ), 'A redaction regex failure is distinct from no locator.' );
+			check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'A redaction failure cannot dispatch any text to Cloud.' );
+		} finally {
+			ini_set( 'pcre.backtrack_limit', $previous_limit );
+		}
+		reset_case();
+		$request->input = array( 'question' => 'What is the policy for image/png on example.test?view=fixture-private ?' );
+		$data = $controller->smart_ask( $request )->get_data();
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true )['question'];
+		check( 'site_summary' === $data['answer_basis'] && str_contains( $out, 'image/png' ) && ! str_contains( $out, 'fixture-private' ), 'Redact schemeless links without discarding MIME types in ordinary questions.' );
+		reset_case();
+		$request->input = array( 'question' => "Recheck site health near $parenthesized?x=(fixture-private)", 'details' => array( 'Still occurs after refreshing.' ), 'recheck' => true );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'Rechecks keep their existing evidence route.' );
+		$out = json_decode( $GLOBALS['calls'][0][0]['input']['messages'][1]['content'], true );
+		check( true === $out['recheck'] && $out['details'] === $request->input['details'] && ! str_contains( $out['question'], 'fixture-private' ) && ! str_contains( $out['question'], 'example.test' ), 'The recheck keeps its context but does not send the image URL.' );
+		foreach ( array( 'https://other.test/wp-content/uploads/one.jpg', 'https://example.test:8443/wp-content/uploads/one.jpg', 'https://example.test/private/one.jpg', 'https://example.test/wp-content/uploads/%2e%2e/one.jpg', "$image_url https://example.test/wp-content/uploads/two.jpg", "图片 #43 $image_url", '#43 or attachment #42' ) as $reference ) {
+			$pilot_reply();
+			$request->input = array( 'question' => "Can I convert $reference to WebP?" );
+			$data = $controller->smart_ask( $request )->get_data();
+			check( 0 === $data['media_review']['attachment_id'] && ! $data['media_review']['context_bound'] && ! $GLOBALS['dispatch'], 'Unverified and conflicting references open the picker, never a site summary.' );
+		}
+		$request->input = array( 'question' => "Can I convert $image_url to WebP?" );
+		foreach ( array( array( 'action' => 'route', 'format' => '' ), array( 'action' => 'compare_image', 'format' => 'exe' ), array( 'action' => 'compare_image', 'format' => 'webp', 'attachment_id' => 42 ) ) as $decision ) {
+			$pilot_reply( $decision );
+			check( is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'Unknown decisions, model IDs and formats fail closed without lookup or fallback.' );
+		}
+		$request->input = array( 'question' => 'What is the site health near //example.test/wp-content/uploads/one.jpg?sig=fixture-private today?' );
+		foreach ( array( true, false ) as $can_upload ) {
+			reset_case();
+			$GLOBALS['allow_images'] = $can_upload;
+			$data = $controller->smart_ask( $request )->get_data();
+			check( 'site_summary' === $data['answer_basis'] && 1 === count( $GLOBALS['calls'] ) && 1 === count( $GLOBALS['dispatch'] ), 'An incidental image link must not take over the existing answer path or require upload permission.' );
+			$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+			check( ! str_contains( $out, 'fixture-private' ) && ! str_contains( $out, 'example.test' ), 'Redact protocol-relative locators even on ordinary routes.' );
+		}
+		$pilot_reply();
+		$GLOBALS['allow_images'] = false;
+		check( is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'Reject a comparison decision without upload permission before an evidence path.' );
+		reset_case();
+		$request->input = array( 'question' => 'Where is the article #42 (ID:42) about caching?' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && count( $GLOBALS['dispatch'] ) === 1, 'A normal site question without media context keeps its existing route.' );
+		reset_case();
+		$request->input = array( 'question' => "Where is article #42 or post (ID: 17)? Related link: $image_url" );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'], 'An incidental image URL leaves the ordinary question on its own route.' );
+		$out = $GLOBALS['calls'][0][0]['input']['messages'][1]['content'];
+		check( str_contains( $out, 'article #42' ) && str_contains( $out, 'post (ID: 17)' ) && ! str_contains( $out, 'one.jpg' ), 'Do not remove an explicit non-media ID while redacting an incidental image reference.' );
+		$pilot_reply();
+		$request->input = array( 'question' => "Compare the image from post (ID: 17) <$image_url>." );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'A post ID and an image URL cannot select media.' );
+		reset_case();
+		$request->input = array( 'question' => '<span data-padding="' . str_repeat( 'a', 8001 ) . '">Compare this photo.</span>' );
+		check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Raw input hidden by sanitization is bounded before locator scanning.' );
+		define( 'NPCINK_TOOLBOX_SMART_ASK_READ_PREVIEW', true );
+		$pilot_reply();
+		foreach ( array( 'npcink-abilities-toolkit/search-posts', 'npcink-abilities-toolkit/get-article-publish-preflight-context' ) as $name ) {
+			$GLOBALS['read_abilities'][ $name ] = new WP_Ability( $name, static fn() => array() );
+		}
+		$request->input = array( 'question' => "Compare <$image_url> as WebP." );
+		check( 0 === $controller->smart_ask( $request )->get_data()['media_review']['attachment_id'], 'Opting into the article read preview does not bind or suppress an image comparison.' );
+		check( ! str_contains( $GLOBALS['calls'][0][0]['input']['messages'][0]['content'], 'npcink-abilities-toolkit/search-posts' ), 'Do not advertise the article read-tool composition instructions on an image comparison turn.' );
+		reset_case();
+		$request->input = array( 'question' => 'Where is my public article about caching?' );
+		check( 'site_summary' === $controller->smart_ask( $request )->get_data()['answer_basis'] && str_contains( $GLOBALS['calls'][0][0]['input']['messages'][0]['content'], 'npcink-abilities-toolkit/search-posts' ), 'A non-image question can still use the opted-in article read-tool path.' );
+		echo "Smart Ask image: explicit selection, sanitization and fail-closed comparison passed.\n";
+		return;
+	}
 	define( 'NPCINK_TOOLBOX_SMART_ASK_UPLOAD_LIMIT_PILOT', true );
 	$upload_question = 'Why does my 3 MiB image upload fail in the Media Library?';
 	$request->input = array( 'question' => $upload_question );
@@ -698,4 +1017,5 @@ namespace {
 		if ( 'post_changed' === $case ) check( ! str_contains( json_encode( $data ), 'TITLE_CANARY' ), 'A post changed to draft is not rendered or checked.' );
 	}
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
+
 }

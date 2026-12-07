@@ -82,6 +82,7 @@ final class Rest_Media_Derivative_Previews {
 		}
 
 		$source_fingerprint = 'sha256:' . hash_file( 'sha256', $source_artifact['path'] );
+		$source_bytes       = '' !== $processing_purpose ? wp_filesize( $source_artifact['path'] ) : 0;
 		$trace_id           = sanitize_text_field( (string) ( $request->get_param( 'trace_id' ) ?: wp_generate_uuid4() ) );
 		$dispatch           = npcink_cloud_addon_dispatch_media_derivative_cloud_request(
 			$ability_response,
@@ -110,7 +111,7 @@ final class Rest_Media_Derivative_Previews {
 				'write_posture'            => 'preview_only',
 				'direct_wordpress_write'   => false,
 				'core_proposal_created'    => false,
-			),
+			) + ( '' !== $processing_purpose ? array( 'source_filesize_bytes' => $source_bytes ) : array() ),
 			202
 		);
 	}

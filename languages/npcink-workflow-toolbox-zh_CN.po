@@ -12023,3 +12023,18 @@ msgstr "值"
 #: includes/Smart_Ask_Diagnostics.php
 msgid "The selected site information is unavailable."
 msgstr "暂时无法读取这项站点信息。"
+
+msgid "Which format would you like to compare for this image?"
+msgstr "你想对比这张图转换成哪种格式后的体积？"
+
+msgid "This image request is outside single-image conversion. For a separate site question, start a new question without the image reference."
+msgstr "这个请求不属于单图转换。要问其他站点问题，请新建一个不带图片引用的提问。"
+
+msgid "Generate a preview to compare the actual file sizes. The original will stay unchanged."
+msgstr "生成预览后可对比实际文件大小，原图不会改变。"
+
+msgid "This reference could not be matched to one editable image. Choose the image from the Media Library to compare it."
+msgstr "这个引用无法匹配到一张可编辑的图片。请从媒体库选择要对比的图片。"
+
+msgid "Authorize one read for this image"
+msgstr "授权读取此图片一次"

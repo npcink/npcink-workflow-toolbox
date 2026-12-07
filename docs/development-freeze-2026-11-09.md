@@ -297,6 +297,19 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-12-02, approved Smart Ask follow-up:** Allow the development-only
+single-image preview to offer an unchecked Core replacement proposal, and
+repair the existing recovery UI's explicit one-time Core read handoff. Restore
+still requires separate approval. See [the pilot and its evidence](smart-ask-image-pilot-2026-12-03.md).
+
+**2026-12-02, approved Smart Ask single-image decision pilot:** In local or
+development environments only, opt in to one bounded Cloud text decision for
+a referenced WordPress image. Reuse the existing signed text and single-image
+preview paths, preceded by a separate preview click. The existing reviewed
+save-as-new path stays under Adapter/Core/Toolkit. No model access to image URLs,
+additional Q&A source, write authority, production rollout or other unfreeze.
+See the [pilot contract](smart-ask-image-pilot-2026-12-03.md).
+
 **2026-12-01, approved Smart Ask action exception:** Restore the dedicated site
 time zone action and single-image preview and save-as-new in the conversation.
 Continue to use the existing Adapter, Core, and Toolkit execution checks. No

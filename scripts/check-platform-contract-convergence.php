@@ -114,7 +114,7 @@ foreach ( array( 'assets', 'includes' ) as $source_dir ) {
 			if ( false === strpos( $content, $marker ) ) {
 				continue;
 			}
-			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 1 === substr_count( $content, $marker ) && preg_match( '~if \(receipt\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content ) ) {
+			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 1 === substr_count( $content, $marker ) && preg_match( '~if \(receipt && !replacing\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content ) ) {
 				continue; // Explicit save click in the administrator's single-image chat form.
 			}
 			npcink_contract_check( false, "Legacy editor execution marker {$marker} is absent from {$relative}" );

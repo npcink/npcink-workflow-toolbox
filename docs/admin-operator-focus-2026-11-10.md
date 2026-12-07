@@ -105,6 +105,10 @@ Toolbox 不重新发起请求、不猜测来源、不轮询。浏览器源码中
 `proposal_created=false`，HTTP `Cache-Control: no-store`。问答请求不会提交或批准 Core、
 写入 WordPress 或新增后台任务。
 
+本地和开发环境可显式启用[单图决策试点](smart-ask-image-pilot-2026-12-03.md)。
+它复用同一次 Cloud 文本判断，不发送图片；只有另行点击才生成预览。替换默认不勾选，
+提交后仍须经 Core 审批；恢复状态读取需要单独明确授权。
+
 ## WordPress 设置预览与保存
 
 「哪些站点设置可以修改？」按当前权限展示 Toolkit 设置目录。明确的单项请求直接在本站
