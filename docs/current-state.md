@@ -1,6 +1,6 @@
 # Current State
 
-Reviewed: 2026-11-27. This is the session map, not a behavior contract or a
+Reviewed: 2026-12-08. This is the session map, not a behavior contract or a
 release ledger. Follow [AGENTS.md](../AGENTS.md) for startup, read
 [Boundary](boundary.md) before editing, and apply the
 [development freeze](development-freeze-2026-11-09.md) before selecting work.
@@ -61,8 +61,9 @@ Use the owning contract below when summaries disagree.
 
 [Known Issues](known-issues.md#open) is the open-debt ledger. Read only the
 relevant entry and its evidence. In particular, Smart Ask's representative
-production API acceptance is open; see the
-[live acceptance blocker](smart-ask-audit-closeout-2026-11-26.md#live-api-acceptance-follow-up).
+production API acceptance remains open even though one isolated named-public-article
+case passed; see the [live acceptance blocker](smart-ask-audit-closeout-2026-11-26.md#live-api-acceptance-follow-up)
+and the [December closeout matrix](smart-ask-closeout-2026-12-08.md).
 The visual audit's bounded fixes are merged; the
 [disposition](visual-audit-maintenance-2026-11-27.md) identifies deferred or
 unverified states. Neither outstanding acceptance nor file size authorizes
