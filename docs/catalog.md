@@ -10,6 +10,7 @@ not current instructions. The previous long-form orientation is retained in
 
 - [智能提问剩余事项复核（2026-12-07）](smart-ask-remaining-acceptance-2026-12-07.md) — 502 双端取证、代表性 API 预检、隔离图片替换与恢复、旧候选处置。
 - [智能提问阶段交接（2026-12-06）](smart-ask-stage-handoff-2026-12-06.md) — 已验收范围、历史模型基线、保留事项和后续开发约定。
+- [MAIA 能力参考与 Toolbox 取舍（2026-12-03）](maia-capability-reference-2026-12-03.md) — 保留可复用的交互经验，不重复建设现有能力。
 - [能力与权限收尾（2026-12-03）](ability-governance-closeout-2026-12-03.md) — 跨仓库合并、设置权限与文章回收边界、隔离验收和保留事项。
 - [Visual audit maintenance: 2026-11-27](visual-audit-maintenance-2026-11-27.md) — scoped presentation repairs, deferred findings and acceptance limits.
 - [Smart Ask audit closeout — 2026-11-26](smart-ask-audit-closeout-2026-11-26.md) — review dispositions, #431 installed evidence, blocked live API acceptance, and safe local snapshot and branch cleanup procedures.
@@ -306,5 +307,5 @@ afterwards an archived record is edited only to fix link targets.
 
 - [Processed image save as new v1](processed-image-save-as-new-v1.md) — single-image preview, governed save/replacement and seven-day recovery policy.
 - [Smart Ask image decision pilot (2026-12-03)](smart-ask-image-pilot-2026-12-03.md) — development-only redacted image decision, preview-only conversion, Core proposal and one-time recovery read authorization.
-- [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — separates completed isolated evidence from production/shared-environment gates and preserves the unmerged primary-workspace candidate.
+- [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — isolated and local target evidence, reusable QA procedure, production/shared-environment gates, and unmerged candidate disposition.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.

@@ -53,14 +53,22 @@ and repeated research stay frozen under the decision's restart rules.
   the live selector timed out on its only provider attempt, before the answer
   stage. Category usefulness remains unverified.
 
-- **Smart Ask late reply and single-image pilot (Toolbox / Addon, 2026-12-07).**
+- **Smart Ask historical late reply (Toolbox / Addon / Cloud, updated 2026-12-08).**
   Cloud completed both segments of the historical upload request; WordPress
   did not receive the second complete reply before returning its failure.
-  The exact transport error is unconfirmed. The explicit Media Library
-  selection passed an isolated browser replacement and restore with separate
-  approvals and was merged as the default-off development pilot in #462
-  (`301e852`). This is not target-site installation or acceptance.
-  [Evidence and remaining gates](smart-ask-remaining-acceptance-2026-12-07.md).
+  The exact transport error is unconfirmed. Do not replay the old request;
+  on a new controlled recurrence, collect the exact timestamp, Cloud run IDs,
+  actual HTTP attempts, and transport, edge and origin evidence.
+  [Evidence](smart-ask-remaining-acceptance-2026-12-07.md).
+
+- **Smart Ask image pilot release and expiry (Toolbox / Toolkit, 2026-12-08).**
+  The #462 default-off pilot passed explicit Media Library selection, real
+  Cloud conversion, separately approved replacement and restore on one local
+  target with a temporary installation and synthetic image. The installation
+  was reverted. The operator owns any activation decision; a later release
+  requires target-version evidence, not another isolated regression by default.
+  Toolkit owns retention and deletion; expiry simulation is not a real
+  seven-day target receipt. [Local evidence and limits](smart-ask-closeout-2026-12-08.md#12-月-8-日原站单图验收).
 
 - **Remaining audit maintenance (Toolbox tooling).** The PHPStan baseline has
   46 rules after [#427](https://github.com/npcink/npcink-workflow-toolbox/pull/427).
