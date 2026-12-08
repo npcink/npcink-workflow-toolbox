@@ -48,14 +48,18 @@ and repeated research stay frozen under the decision's restart rules.
   click; this closes that single isolated case only. Shared configuration, the
   existing-site installation, production API acceptance, retrieval coverage and
   representative usefulness remain open. See the [follow-up receipt](smart-ask-remaining-acceptance-2026-12-07.md)
-  and the [December closeout matrix](smart-ask-closeout-2026-12-08.md).
+  and the [December closeout matrix](smart-ask-closeout-2026-12-08.md). A single
+  isolated category follow-up on 2026-12-08 passed its no-egress browser control;
+  the live selector timed out on its only provider attempt, before the answer
+  stage. Category usefulness remains unverified.
 
 - **Smart Ask late reply and single-image pilot (Toolbox / Addon, 2026-12-07).**
   Cloud completed both segments of the historical upload request; WordPress
   did not receive the second complete reply before returning its failure.
   The exact transport error is unconfirmed. The explicit Media Library
-  selection candidate passed an isolated, controlled-Cloud browser replacement
-  and restore with independent approvals; it is not integrated on `master`.
+  selection passed an isolated browser replacement and restore with separate
+  approvals and was merged as the default-off development pilot in #462
+  (`301e852`). This is not target-site installation or acceptance.
   [Evidence and remaining gates](smart-ask-remaining-acceptance-2026-12-07.md).
 
 - **Remaining audit maintenance (Toolbox tooling).** The PHPStan baseline has
