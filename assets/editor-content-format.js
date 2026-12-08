@@ -322,7 +322,7 @@
 				undo ? h(Button, { variant: 'tertiary', icon: 'undo', label: t('Undo this text formatting'), showTooltip: true, disabled: busy, onClick: restore }) : null),
 			h(Description, { text: t('Adjust spacing and layout only.') }),
 			notice ? h(Feedback, { notice, onRemove: () => setNotice(null) }) : null,
-			window.NpcinkToolboxEditorSupport?.codeFormatPilot === '1' ? h(CodeFormat, { disabled: disabled || busy }) : null,
+			window.NpcinkToolboxEditorSupport?.codeFormatWorkerUrl ? h(CodeFormat, { disabled: disabled || busy }) : null,
 			// Keep the live region mounted before its text changes. It occupies no row.
 			h('span', { className: 'screen-reader-text', role: 'status', 'aria-live': 'polite', 'aria-atomic': true },
 				notice?.compact ? notice.text + (notice.skipped && notice.metrics?.length ? ' ' + t('Protected content was skipped.') : '') : ''));
@@ -403,25 +403,29 @@
 			setBusy(true);
 			setResult(null);
 			setMessage('');
-			const timeout = window.setTimeout(() => controller.abort(), 15000);
+			const timeout = window.setTimeout(() => controller.abort(), 5000);
+			let worker;
 			try {
-				const config = window.NpcinkToolboxEditorSupport;
-				const next = await wp.apiFetch({
-					url: config.restUrl.replace(/\/$/, '') + '/editor/content-support', method: 'POST',
-					headers: { 'X-WP-Nonce': config.nonce }, signal: controller.signal,
-					data: { intent: 'format_code_block', post_id: target.postId, language, code },
+				const url = new URL(window.NpcinkToolboxEditorSupport.codeFormatWorkerUrl, window.location.href);
+				if (url.origin !== window.location.origin) throw new Error();
+				worker = new window.Worker(url, { type: 'module' });
+				const next = await new Promise((resolve, reject) => {
+					controller.signal.addEventListener('abort', () => reject(new Error()), { once: true });
+					worker.onmessage = ({ data }) => resolve(data);
+					worker.onerror = () => reject(new Error());
+					worker.postMessage({ code, language });
 				});
 				if (active.current !== controller || !isCurrent()) return;
-				if (controller.signal.aborted) throw new Error();
-				if (next?.contract_version !== 'code_format_candidate.v1' || next.language !== language
-					|| next.persisted !== false || next.direct_wordpress_write !== false || typeof next.candidate !== 'string'
-					|| !next.candidate.trim() || next.candidate.includes('\0') || new TextEncoder().encode(next.candidate).length > 65536
-					|| (next.candidate === code ? !['UNCHANGED', 'SKIPPED'].includes(next.status) : next.status !== 'CHANGED')) throw new Error();
-				if (next.status === 'CHANGED') setResult(next.candidate);
-				else setMessage(next.status === 'UNCHANGED' ? t('This code is already formatted.') : t('This code could not be formatted safely. It was not changed.'));
+				const candidate = next?.candidate;
+				if (candidate === null) setMessage(t('This code could not be formatted safely. It was not changed.'));
+				else if (typeof candidate !== 'string' || !candidate.trim() || candidate.includes('\0')
+					|| new TextEncoder().encode(candidate).length > 65536) throw new Error();
+				else if (candidate === code) setMessage(t('This code is already formatted.'));
+				else setResult(candidate);
 			} catch {
 				if (active.current === controller) setMessage(t('The code preview is unavailable. The original code is unchanged.'));
 			} finally {
+				worker?.terminate();
 				window.clearTimeout(timeout);
 				if (active.current === controller) { active.current = null; setBusy(false); }
 			}
@@ -446,7 +450,7 @@
 		return h(Modal, { title: t('Format this code block'), onRequestClose: close },
 			h(SelectControl, {
 				label: t('Code language'), value: language, disabled: busy,
-				help: t('Only this code block is sent to Npcink Cloud. Do not send secrets.'),
+				help: t('Formatting runs in this browser. The code is not sent to Cloud.'),
 				options: [{ value: '', label: t('Select a language') }, ...['JavaScript', 'CSS', 'JSON'].map((label, i) => ({ label, value: codeLanguages[i] }))],
 				onChange: (value) => { setLanguage(value); setMessage(''); setResult(null); },
 			}),
@@ -456,7 +460,7 @@
 				h('strong', null, t('Before formatting')), h('pre', { style: compareStyle, tabIndex: 0, 'aria-label': t('Before formatting') }, h('code', null, code)),
 				h('strong', null, t('After formatting')), h('pre', { style: compareStyle, tabIndex: 0, 'aria-label': t('After formatting') }, h('code', null, result))) : null,
 			h(Button, { variant: 'secondary', onClick: close }, t('Cancel')), ' ',
-			result === null ? h(Button, { variant: 'primary', isBusy: busy, disabled: busy || !eligible || !language, onClick: preview }, t('Preview with Cloud'))
+			result === null ? h(Button, { variant: 'primary', isBusy: busy, disabled: busy || !eligible || !language, onClick: preview }, t('Preview code formatting'))
 				: h(Button, { variant: 'primary', onClick: applyCode }, t('Apply to this code block')));
 	}
 

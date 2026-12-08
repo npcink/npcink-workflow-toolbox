@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
     (source / 'includes/Admin_Page.php').write_text(package.MARKDOWN_ENTRY)
     (source / 'assets').mkdir()
     (source / 'assets/editor.js').write_text('/* runtime */')
-    for name in package.MARKDOWN_FILES:
+    for name in {*package.MARKDOWN_FILES, *package.CODE_FORMAT_VENDOR, package.CODE_FORMAT_ENTRY}:
         path = source / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         path.write_text('development fixture must not ship')
     subprocess.run(['rsync', '-a', '--exclude-from=' + str(ROOT / '.distignore'),
                     str(source) + '/', str(target) + '/'], check=True)
-    expected_count = 5 + len(package.MARKDOWN_FILES) + len(package.ATTACHMENT_FILES) + len(pdf_files)
+    expected_count = 5 + len(package.MARKDOWN_FILES) + len(package.ATTACHMENT_FILES) + len(pdf_files) + len(package.CODE_FORMAT_VENDOR) + 1
     assert package.verify(target) == expected_count
     archive = Path(temp) / 'plugin.zip'
     with zipfile.ZipFile(archive, 'w') as output:
@@ -68,6 +68,17 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         raise AssertionError('Accepted WordPress enqueue that points to a missing Markdown runtime')
     for name in package.MARKDOWN_FILES:
         (target / name).write_bytes((source / name).read_bytes())
+    for name in (package.CODE_FORMAT_ENTRY, next(iter(package.CODE_FORMAT_VENDOR))):
+        code_file = target / name
+        for tamper in (code_file.unlink, lambda: code_file.write_text('changed code formatter')):
+            tamper()
+            try:
+                package.verify(target)
+            except ValueError as error:
+                assert 'Missing or modified code formatter runtime files' in str(error)
+            else:
+                raise AssertionError('Accepted missing or modified code formatter: ' + name)
+            code_file.write_bytes((source / name).read_bytes())
     model = target / package.ATTACHMENTS / 'lib/ocr/eng.traineddata.gz'
     model.unlink()
     try:
@@ -94,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix='toolbox-release-test-') as temp:
         raise AssertionError('Accepted modified PDF runtime')
     pdf_asset.write_bytes((ROOT / package.ATTACHMENTS / min(pdf_files)).read_bytes())
     for name in ['output/article.png', 'assets/debug.log', 'includes/secret.json',
-                 'assets/unrelated.mjs', package.ATTACHMENTS + 'lib/unknown.gz',
+                 'assets/unrelated.mjs', package.CODE_FORMAT + 'extra.js', package.ATTACHMENTS + 'lib/unknown.gz',
                  'modules/local-automation-runtime/tests/fixture.php', 'unexpected.php']:
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)

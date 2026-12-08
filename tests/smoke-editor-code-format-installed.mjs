@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { previewCode } from '../assets/editor-code-format/preview-worker.mjs';
 
 // This smoke signs into a disposable WordPress site. Do not point it at shared content.
 const require = createRequire(import.meta.url);
@@ -20,11 +21,12 @@ const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 
 try {
 	const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
 	page.setDefaultTimeout(12000);
-	const codeResponses = [];
-	page.on('response', (response) => {
-		if (response.request().method() === 'POST' && response.url().includes('/editor/content-support')) {
-			const data = response.request().postDataJSON();
-			if (data.intent === 'format_code_block') codeResponses.push(response);
+	const codeRequests = [];
+	page.context().on('request', (request) => {
+		const url = new URL(request.url());
+		if (request.method() === 'POST' && (url.pathname.endsWith('/editor/content-support') || url.searchParams.get('rest_route')?.endsWith('/editor/content-support'))) {
+			const data = request.postDataJSON();
+			if (data.intent === 'format_code_block') codeRequests.push(request);
 		}
 	});
 	await page.goto(new URL('/wp-login.php', base).href);
@@ -39,6 +41,7 @@ try {
 		const open = wp.data.dispatch('core/editor').openGeneralSidebar || wp.data.dispatch('core/edit-post').openGeneralSidebar;
 		open(id);
 	});
+	await page.getByText('Body formatting', { exact: true }).waitFor();
 	const readState = () => page.evaluate(() => ({
 		blocks: wp.data.select('core/block-editor').getBlocks().map(({ name, attributes }) => [name, wp.richText.create({ html: attributes.content }).text]),
 		dirty: wp.data.select('core/editor').isEditedPostDirty(),
@@ -51,25 +54,23 @@ try {
 	const original = await readState();
 	assert.deepEqual(original.blocks, [['core/code', source], ['core/paragraph', 'Untouched adjacent paragraph']]);
 	const saved = await persisted();
+	const serialized = () => page.evaluate(() => wp.blocks.serialize(wp.data.select('core/block-editor').getBlocks()));
+	const originalBlocks = await serialized();
 	const open = page.getByRole('button', { name: 'Format this code block…' });
 	await selectBlock(1);
 	await open.waitFor({ state: 'hidden' });
 	await selectBlock(0);
 	await open.click();
 	await page.getByRole('combobox', { name: 'Code language' }).selectOption(language);
-	await page.getByRole('button', { name: 'Preview with Cloud' }).click();
-	await page.waitForFunction(() => !!document.querySelector('[aria-label="After formatting"]') || Array.from(document.querySelectorAll('[role="status"]')).some((node) => /code preview is unavailable/i.test(node.textContent)));
-	assert.equal(codeResponses.length, 1);
-	const response = codeResponses[0];
-	assert.equal(response.status(), 200, await response.text());
-	assert.ok(response.headers()['cache-control']?.split(',').some((directive) => directive.trim() === 'no-store'));
-	assert.deepEqual(response.request().postDataJSON(), { intent: 'format_code_block', post_id: postId, language, code: source });
-	const candidate = await response.json();
-	assert.equal(candidate.persisted, false);
-	assert.equal(candidate.status, 'CHANGED');
-	assert.equal(candidate.language, language);
-	const expected = sourceFile ? candidate.candidate : 'const z = (x) => x < 3 && x > 0;\n';
-	assert.notEqual(expected, source);
+	const workerResponse = page.context().waitForEvent('response', { predicate: (response) => new URL(response.url()).pathname.endsWith('/editor-code-format/preview-worker.mjs') });
+	await page.getByRole('button', { name: 'Preview code formatting' }).click();
+	await page.getByLabel('After formatting').waitFor();
+	const worker = await workerResponse;
+	assert.equal(new URL(worker.url()).origin, base.origin);
+	assert.equal(worker.status(), 200);
+	assert.deepEqual(codeRequests, []);
+	const expected = sourceFile ? await previewCode(source, language) : 'const z = (x) => x < 3 && x > 0;\n';
+	assert.ok(expected && expected !== source);
 	assert.equal(await page.getByLabel('Before formatting').textContent(), source);
 	assert.equal(await page.getByLabel('After formatting').textContent(), expected);
 	assert.deepEqual(await readState(), original);
@@ -80,8 +81,11 @@ try {
 	assert.deepEqual(await readState(), { blocks: [['core/code', expected], original.blocks[1]], dirty: true });
 	assert.equal(await persisted(), saved);
 	await page.getByRole('button', { name: 'Undo', exact: true }).click();
-	await page.waitForFunction(() => !wp.data.select('core/editor').isEditedPostDirty());
-	assert.deepEqual(await readState(), original);
+	// WordPress may canonicalize the persisted block delimiters and keep a noncanonical
+	// fixture dirty. Compare its live serialization and the database independently.
+	assert.equal(await serialized(), originalBlocks);
+	assert.deepEqual((await readState()).blocks, original.blocks);
 	assert.equal(await persisted(), saved);
-	console.log('PASS: installed WordPress, signed Addon and Cloud preview, selected-block application, native Undo and no saved mutation.');
+	assert.deepEqual(codeRequests, []);
+	console.log('PASS: installed WordPress, same-origin worker and no code REST; single-block apply, native Undo and no saved mutation.');
 } finally { await browser.close(); }
