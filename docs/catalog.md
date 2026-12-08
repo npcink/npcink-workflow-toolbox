@@ -306,4 +306,5 @@ afterwards an archived record is edited only to fix link targets.
 
 - [Processed image save as new v1](processed-image-save-as-new-v1.md) — single-image preview, governed save/replacement and seven-day recovery policy.
 - [Smart Ask image decision pilot (2026-12-03)](smart-ask-image-pilot-2026-12-03.md) — development-only redacted image decision, preview-only conversion, Core proposal and one-time recovery read authorization.
+- [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — separates completed isolated evidence from production/shared-environment gates and preserves the unmerged primary-workspace candidate.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.

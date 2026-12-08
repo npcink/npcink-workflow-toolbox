@@ -42,8 +42,13 @@ and repeated research stay frozen under the decision's restart rules.
   question failed before a usable answer or `run_id`, and the second was not
   sent. Do not retry until the owner restores the runtime and can provide
   request-level Cloud evidence; then replay only those two questions once each.
-  On 2026-12-07 a temporary tunnel passed the existing site's signed preflight;
-  no representative question was submitted. See the [follow-up receipt](smart-ask-remaining-acceptance-2026-12-07.md).
+  On 2026-12-07 a temporary tunnel passed the existing site's signed preflight.
+  A separate disposable fixture then completed one named-public-article question
+  with effective-route verification, two exact citations and a browser source-link
+  click; this closes that single isolated case only. Shared configuration, the
+  existing-site installation, production API acceptance, retrieval coverage and
+  representative usefulness remain open. See the [follow-up receipt](smart-ask-remaining-acceptance-2026-12-07.md)
+  and the [December closeout matrix](smart-ask-closeout-2026-12-08.md).
 
 - **Smart Ask late reply and single-image pilot (Toolbox / Addon, 2026-12-07).**
   Cloud completed both segments of the historical upload request; WordPress
