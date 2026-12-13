@@ -636,12 +636,17 @@ PROMPT;
 		// Do not mistake a number quoted from the limit notice for the file's own size.
 		$context = preg_replace( '/(?:上限|限制|最大(?:上传)?(?:文件)?大小|\blimit|\bmaximum(?: upload size)?)[\s:：=]*(?:(?:为|是|of|is)\s*)?[0-9]+(?:\.[0-9]+)?\s*(?:[KMG]i?B?|兆字节|兆)/iu', '', $context ) ?? $context;
 		preg_match_all( '/(?<![a-z0-9_.,+\-])([0-9]{1,9}(?:\.[0-9]+)?)\s*(?:([KMG])(i?B)?|兆字节|兆)(?![a-z0-9兆字])/iu', $context, $matches, PREG_SET_ORDER );
-		$units = array(
+		$units         = array(
 			'K' => KB_IN_BYTES,
 			'M' => MB_IN_BYTES,
 			'G' => GB_IN_BYTES,
 		);
-		$sizes = array();
+		$decimal_units = array(
+			'K' => 1000,
+			'M' => 1000000,
+			'G' => 1000000000,
+		);
+		$sizes         = array();
 		foreach ( $matches as $match ) {
 			$suffix = strtolower( $match[3] ?? '' );
 			if ( $pilot && '' === $suffix ) {
@@ -649,7 +654,7 @@ PROMPT;
 				break;
 			}
 			$prefix = strtoupper( $match[2] ?? '' );
-			$unit   = $pilot && 'b' === $suffix ? array( 'K' => 1000, 'M' => 1000000, 'G' => 1000000000 )[ $prefix ] : ( $units[ $prefix ] ?? MB_IN_BYTES );
+			$unit   = $pilot && 'b' === $suffix ? $decimal_units[ $prefix ] : ( $units[ $prefix ] ?? MB_IN_BYTES );
 			$size   = (int) round( (float) $match[1] * $unit );
 			if ( $size > 0 ) {
 				$sizes[ (string) $size ] = $size;
@@ -672,9 +677,11 @@ PROMPT;
 				: number_format_i18n( $limit, 0 ) . ' B';
 		}
 		if ( $pilot && 1 !== count( $sizes ) && $limit > 0 ) {
+			/* translators: %s: The file upload limit reported by WordPress. */
+			$maximum = sprintf( __( 'Maximum upload file size: %s.', 'npcink-workflow-toolbox' ), $label );
 			return array(
 				'action'  => 'clarify',
-				'message' => sprintf( __( 'Maximum upload file size: %s.' ), $label ) . "\n\n" . __( 'If an upload failed, reply with the actual file size (for example, 18 MB) to compare it with this limit.', 'npcink-workflow-toolbox' ),
+				'message' => $maximum . "\n\n" . __( 'If an upload failed, reply with the actual file size (for example, 18 MB) to compare it with this limit.', 'npcink-workflow-toolbox' ),
 				'run_id'  => $run_id,
 			);
 		}
