@@ -45,6 +45,10 @@ msgstr "直接读取本站数据，未使用 AI。"
 msgid "How large is the image that failed to upload? You can reply with a size such as 18 MB."
 msgstr "上传失败的图片有多大？可以回复文件大小，例如 18 MB。"
 
+#, php-format
+msgid "Maximum upload file size: %s."
+msgstr "最大上传文件大小：%s。"
+
 msgid "If an upload failed, reply with the actual file size (for example, 18 MB) to compare it with this limit."
 msgstr "如果文件上传失败，可以回复实际文件大小（例如 18 MB），再和这个上限比较。"
 
