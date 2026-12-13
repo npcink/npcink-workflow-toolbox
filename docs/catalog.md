@@ -307,5 +307,7 @@ afterwards an archived record is edited only to fix link targets.
 
 - [Processed image save as new v1](processed-image-save-as-new-v1.md) — single-image preview, governed save/replacement and seven-day recovery policy.
 - [Smart Ask image decision pilot (2026-12-03)](smart-ask-image-pilot-2026-12-03.md) — development-only redacted image decision, preview-only conversion, Core proposal and one-time recovery read authorization.
+- [ADR-021: bounded Agent direction](decisions/ADR-021-agent-as-product-north-star-and-bounded-mvp.md) — tool composition, governance boundaries and read-only acceptance before expansion.
+- [Smart Ask / Agent stage handoff (2026-12-13)](smart-ask-agent-handoff-2026-12-13.md) — merged-source map, isolated signed proof, retained candidates and open acceptance gates.
 - [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — isolated and local target evidence, reusable QA procedure, production/shared-environment gates, and unmerged candidate disposition.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.
