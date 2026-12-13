@@ -29,6 +29,11 @@ and repeated research stay frozen under the decision's restart rules.
   and restore ownership stay in their existing contracts; the freeze does not
   authorize reactivation or a new live audit. [Source and dispositions](visual-audit-maintenance-2026-11-27.md).
 
+- **Formal Agent read-only task acceptance (Toolbox / Cloud / Toolkit).** The
+  isolated signed proof used a fixture, not the formal tool composition path.
+  Resume only for an agreed real read-only scenario on its target revision;
+  [handoff and completion evidence](smart-ask-agent-handoff-2026-12-13.md).
+
 - **Smart Ask representative usefulness / production API acceptance (Toolbox / Cloud, 2026-11-10).**
   The old routing blocker is closed below. Two bounded developer checks establish
   existing content/environment wiring, not arbitrary-question source selection

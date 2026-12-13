@@ -64,6 +64,9 @@ relevant entry and its evidence. In particular, Smart Ask's representative
 production API acceptance remains open even though one isolated named-public-article
 case passed; see the [live acceptance blocker](smart-ask-audit-closeout-2026-11-26.md#live-api-acceptance-follow-up)
 and the [December closeout matrix](smart-ask-closeout-2026-12-08.md).
+The [Agent direction](decisions/ADR-021-agent-as-product-north-star-and-bounded-mvp.md)
+and [December 13 handoff](smart-ask-agent-handoff-2026-12-13.md) distinguish
+read-only tool composition from experiments, deployment and user acceptance.
 The visual audit's bounded fixes are merged; the
 [disposition](visual-audit-maintenance-2026-11-27.md) identifies deferred or
 unverified states. Neither outstanding acceptance nor file size authorizes

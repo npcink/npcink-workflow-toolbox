@@ -15,6 +15,7 @@
 | Check ownership or compatibility | [Architecture](architecture.md), [route boundary table](route-boundary-table.json), [platform standards](platform/README.md) |
 | Run verification or prepare a PR or release | [Development Workflow](development-workflow.md), [version and evidence identities](version-and-evidence-identities.md), [WordPress.org release gate](wordpress-org-release-gate.md) |
 | Check outstanding work | [Known Issues](known-issues.md#open) and [Roadmap](roadmap.md); neither overrides the freeze |
+| Find the Smart Ask / Agent stage handoff | [Scope, accepted evidence and open gates](smart-ask-agent-handoff-2026-12-13.md) |
 | Find the December 3 ability and permission handoff | [Merged changes, acceptance and retained work](ability-governance-closeout-2026-12-03.md) |
 
 The [complete documentation catalog](catalog.md) indexes contracts, decisions,
