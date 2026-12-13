@@ -847,25 +847,27 @@ namespace {
 		$GLOBALS['environment_type'] = 300 === $mib ? 'development' : 'local';
 		$GLOBALS['upload_limit'] = $mib * MB_IN_BYTES;
 		$request->input['recheck'] = 300 === $mib;
-		$answer = 2 === $mib ? '3 MiB exceeds 2 MiB.' : ( 300 === $mib ? '3 MiB fits under 300 MiB; check the error.' : 'The reported limit is unknown.' );
-		$GLOBALS['runtime'] = static function ( $payload, $request_id, $idempotency_key ) use ( $mib, $answer, $upload_question ) {
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $upload_question ) {
 			$input = json_decode( $payload['input']['messages'][1]['content'], true );
-			check( $upload_question === $input['question'] && ! $GLOBALS['dispatch'], 'Each completion gets the same question and no other evidence source runs.' );
-			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retention_ttl'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Both calls retain the bounded no-store policy.' );
-			if ( 1 === count( $GLOBALS['calls'] ) ) {
-				check( 0 === $GLOBALS['limit_reads'] && ! isset( $input['evidence'] ), 'No limit read or site facts before the model choice.' );
-				check( str_contains( $payload['input']['messages'][0]['content'], 'takes no arguments' ), 'The upload tool is offered with a constrained contract.' );
-				return $GLOBALS['reply'];
-			}
-			check( 1 === $GLOBALS['limit_reads'] && $input['evidence'] === array( 'source' => 'wp_max_upload_size', 'wp_upload_limit_bytes' => $mib ? $mib * MB_IN_BYTES : null ), 'Only the fresh WordPress upload limit reaches the answer call.' );
-			check( $idempotency_key !== $GLOBALS['calls'][0][2] && $request_id !== $GLOBALS['calls'][0][1], 'The answer is a distinct Cloud run.' );
-			return array( 'data' => array( 'status' => 'completed', 'run_id' => 'run_fact_answer', 'result' => array( 'output_text' => $answer ) ) );
+			check( $upload_question === $input['question'] && ! $GLOBALS['dispatch'] && 0 === $GLOBALS['limit_reads'] && ! isset( $input['evidence'] ), 'The model chooses before reading or disclosing any site facts.' );
+			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retention_ttl'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'The choice retains the bounded no-store policy.' );
+			check( str_contains( $payload['input']['messages'][0]['content'], 'takes no arguments' ), 'The upload tool is offered with a constrained contract.' );
+			return $GLOBALS['reply'];
 		};
 		$response = $controller->smart_ask( $request );
 		$data = $response->get_data();
-		check( $answer === $data['answer'] && 'upload_limit' === $data['answer_basis'] && 'run_decision' === $data['decision_run_id'] && 'run_fact_answer' === $data['run_id'], 'The model answer and both real correlation IDs are returned together.' );
-		check( 2 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && 'no-store' === $response->headers['Cache-Control'], 'Only two Cloud calls and one read, with no write or proposal.' );
+		$expected = 2 === $mib ? 'larger than the 2 MiB' : ( 300 === $mib ? 'within the 300 MiB' : 'did not report a usable upload limit' );
+		check( str_contains( $data['answer'], $expected ) && 'upload_limit' === $data['answer_basis'] && 'run_decision' === $data['run_id'] && ! isset( $data['decision_run_id'] ), 'WordPress compares exact units locally; only the real decision run ID is returned.' );
+		check( 1 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && 'no-store' === $response->headers['Cache-Control'], 'Only one Cloud choice and one read, with no write or proposal.' );
 	}
+	foreach ( array( '310 MB' => 'within', '310 MiB' => 'larger than', 'not sure' => 'reply with the actual file size', '310 MiB or 310 MB' => 'reply with the actual file size', '310 MiB or 300兆' => 'reply with the actual file size' ) as $detail => $expected ) {
+		reset_case( 'route', 'upload_limit' );
+		$GLOBALS['upload_limit'] = 300 * MB_IN_BYTES;
+		$request->input = array( 'question' => 'This file failed to upload. Is it above the limit?', 'details' => array( $detail ) );
+		$data = $controller->smart_ask( $request )->get_data();
+		check( str_contains( $data['answer'], $expected ) && str_contains( $data['answer'], '300 MiB' ) && ( 'reply with the actual file size' === $expected ? 'clarification' : 'upload_limit' ) === $data['answer_basis'] && 1 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'], 'Decimal and binary sizes compare differently; missing or ambiguous sizes return the fact and an actionable question.' );
+	}
+	$request->input = array( 'question' => $upload_question );
 	unset( $request->input['recheck'] );
 	foreach ( array( array( 'args' => array() ), array( 'message' => 'exec' ), array( 'source' => 'upload_max_filesize' ), array( 'action' => 'write' ) ) as $invalid ) {
 		reset_case();
@@ -891,15 +893,15 @@ namespace {
 	$GLOBALS['runtime'] = static function ( $payload ) {
 		$prompt = $payload['input']['messages'][1]['content'];
 		foreach ( array( 'fixture-marker', '/home/user', '192.0.2.42' ) as $private ) {
-			check( ! str_contains( $prompt, $private ), 'Private URL, path and IP examples are removed from both model calls.' );
+			check( ! str_contains( $prompt, $private ), 'Private URL, path and IP examples are removed from the selection call.' );
 		}
-		return 1 === count( $GLOBALS['calls'] ) ? $GLOBALS['reply'] : new WP_Error( 'upstream_error', 'Unsafe raw error', array( 'status' => 503, 'run_id' => 'run_answer_failed' ) );
+		return $GLOBALS['reply'];
 	};
-	$error = $controller->smart_ask( $request );
-	check( is_wp_error( $error ) && 503 === $error->get_error_data()['status'] && 'run_answer_failed' === $error->get_error_data()['run_id'] && 1 === $GLOBALS['limit_reads'], 'Cloud answer failure is not a local success or general guidance.' );
+	$data = $controller->smart_ask( $request )->get_data();
+	check( 'upload_limit' === $data['answer_basis'] && 1 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'], 'The local answer neither requires nor sends a second Cloud call.' );
 	reset_case( 'route', 'upload_limit' );
 	$request->input['details'] = array( 'password=FixtureValue00000' );
-	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'] && 0 === $GLOBALS['limit_reads'], 'Recognized credentials stop the pilot before either call.' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'] && 0 === $GLOBALS['limit_reads'], 'Recognized credentials stop the pilot before selection.' );
 	reset_case( 'route', 'upload_limit' );
 	$request->input = array( 'question' => $upload_question );
 	$GLOBALS['reply'] = new WP_Error( 'upstream_error', '', array( 'status' => 503 ) );

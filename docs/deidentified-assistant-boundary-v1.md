@@ -35,11 +35,12 @@
 服务端显式设置 `NPCINK_TOOLBOX_SMART_ASK_UPLOAD_LIMIT_PILOT` 为 `true` 时，
 管理员的无附件、无绑定图片、非 `local_only` 问答可由 Cloud 选择 `upload_limit`。
 不以问法命中作为试验开关，不读数据再选工具。引导模型从现有来源中择一；只有
-返回经 Toolbox 校验的无参数 `upload_limit` 路由，才读取一次 `wp_max_upload_size()`，
-并把这项字节值（不可用时为 `null`）交给第二次调用。两次沿用已签名的 `no_store`、
-零重试、无候选回退运行；失败明确报错。答复仍只表示与 WordPress 报告上限的比较，
-不代表真实上传、环境检测或确诊。默认关闭，不改变生产、附件和本地专用路径，不
-新增能力注册表、提案、写入或后台执行。
+返回经 Toolbox 校验的无参数 `upload_limit` 路由，才读取一次 `wp_max_upload_size()`。
+只发一次已签名的 `no_store` 选择请求，零重试、无候选回退；上限字节数不发回 Cloud。
+WordPress 本地按明确单位比较（MB 与 MiB 不混用）；文件大小不明时显示已知上限，
+提示如果遇到上传失败，可补充实际文件大小。选择失败不会读取或猜测。答复不代表已上传、
+环境检测或确诊。默认关闭，不改变生产、附件和本地专用路径，不新增能力注册表、提案、
+写入或后台执行。
 
 同一开发验收另有独立默认关闭的 `NPCINK_TOOLBOX_SMART_ASK_ARTICLE_CHECK_PILOT`。
 模型可选择 `article_check`，但不能传参。明确提供的一个 `#文章ID` 只在本地保留，
