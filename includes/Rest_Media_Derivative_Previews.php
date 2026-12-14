@@ -174,9 +174,9 @@ final class Rest_Media_Derivative_Previews {
 
 	/** Verify an internal, signed-result projection against the current local original. */
 	public static function verify_dialogue_webp_artifact( array $artifact, int $attachment_id ): array {
-		$facts    = $artifact['transform_facts'] ?? array();
-		$source   = $facts['source_checksum'] ?? null;
-		$bytes    = $facts['source_filesize_bytes'] ?? null;
+		$facts  = $artifact['transform_facts'] ?? array();
+		$source = $facts['source_checksum'] ?? null;
+		$bytes  = $facts['source_filesize_bytes'] ?? null;
 		if ( 'webp' !== ( $artifact['format'] ?? null ) || ! is_string( $source ) || 1 !== preg_match( '/\Asha256:[0-9a-f]{64}\z/', $source )
 			|| ! is_int( $bytes ) || $bytes < 1 || true !== ( $facts['decodable'] ?? null )
 			|| ! is_string( $artifact['sha256'] ?? null ) || 1 !== preg_match( '/\A[0-9a-f]{64}\z/', $artifact['sha256'] )
@@ -187,10 +187,10 @@ final class Rest_Media_Derivative_Previews {
 			return array( 'status' => 'result_unavailable' );
 		}
 
-		$path = get_attached_file( $attachment_id );
+		$path    = get_attached_file( $attachment_id );
 		$uploads = wp_get_upload_dir();
-		$root = realpath( (string) ( $uploads['basedir'] ?? '' ) );
-		$real = is_string( $path ) ? realpath( $path ) : false;
+		$root    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		$real    = is_string( $path ) ? realpath( $path ) : false;
 		if ( false === $root || false === $real || ! str_starts_with( $real, trailingslashit( $root ) ) || ! is_file( $real ) || ! is_readable( $real ) || $bytes !== wp_filesize( $real ) ) {
 			return array( 'status' => 'source_changed' );
 		}

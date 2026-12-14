@@ -3,6 +3,15 @@
 Status: accepted by the operator on 2026-11-09 (Asia/Shanghai); active until a
 specific later operator decision changes the scope. No automatic expiry.
 
+## Smart Ask read-only continuation in the existing dialog — 2026-12-14
+
+Operator approved a bounded follow-up in the existing Smart Ask route. When both
+existing local/development upload and read-preview flags are on, an in-limit
+comparison may lead to a single existing Toolkit environment read or one focused
+clarification. The default, existing article-read preview and paused features
+stay unchanged. No new ability, public route, workflow runtime or write path.
+See the [projection and stop conditions](deidentified-assistant-boundary-v1.md#当前-ui-覆盖决议--2026-11-10).
+
 ## Smart Ask isolated browser read-tool preview — 2026-12-04
 
 The operator approved one extension to the CLI-only trial: connect the existing

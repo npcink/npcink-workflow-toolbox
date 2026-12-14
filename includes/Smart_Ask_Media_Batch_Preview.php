@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Smart_Ask_Media_Batch_Preview {
 	private const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
-	private const MIME_TYPES = array( 'image/jpeg', 'image/png' );
+	private const MIME_TYPES       = array( 'image/jpeg', 'image/png' );
 
 	public static function requested(): bool {
 		return defined( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT;
@@ -45,11 +45,20 @@ final class Smart_Ask_Media_Batch_Preview {
 		}
 		$scope = self::scope( $conversation, $review['operation'], $review['article_id'], implode( ',', $ids ) );
 		return array(
-			'operation'       => $review['operation'],
-			'article_id'      => $review['article_id'],
-			'items'           => array_map( static fn( $item ) => array_intersect_key( $item, array( 'attachment_id' => true, 'fingerprint' => true ) ), $review['items'] ),
+			'operation'         => $review['operation'],
+			'article_id'        => $review['article_id'],
+			'items'             => array_map(
+				static fn( $item ) => array_intersect_key(
+					$item,
+					array(
+						'attachment_id' => true,
+						'fingerprint'   => true,
+					)
+				),
+				$review['items']
+			),
 			'cloud_batch_scope' => $scope,
-			'manifest_digest' => self::manifest_digest( $scope, array_column( $review['items'], 'fingerprint' ) ),
+			'manifest_digest'   => self::manifest_digest( $scope, array_column( $review['items'], 'fingerprint' ) ),
 		);
 	}
 
@@ -68,8 +77,8 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( is_wp_error( $bound ) ) {
 			return $bound;
 		}
-		$ids = $bound['ids'];
-		$scope = $bound['scope'];
+		$ids          = $bound['ids'];
+		$scope        = $bound['scope'];
 		$fingerprints = $input['fingerprints'] ?? null;
 		$digest       = $input['manifest_digest'] ?? null;
 		if ( $dispatch && ( ! is_array( $fingerprints ) || array( 0, 1 ) !== array_keys( $fingerprints )
@@ -105,7 +114,11 @@ final class Smart_Ask_Media_Batch_Preview {
 				|| ( ( @getimagesizefromstring( $bytes ) ?: array() )['mime'] ?? null ) !== $mime ) {
 				return self::response( 'source_changed' );
 			}
-			$files[] = array( 'contents' => $bytes, 'mime_type' => $mime, 'filename' => 'source-' . ( $index + 1 ) . ( 'image/jpeg' === $mime ? '.jpg' : '.png' ) );
+			$files[] = array(
+				'contents'  => $bytes,
+				'mime_type' => $mime,
+				'filename'  => 'source-' . ( $index + 1 ) . ( 'image/jpeg' === $mime ? '.jpg' : '.png' ),
+			);
 		}
 		$sources = array();
 		foreach ( $files as $index => $file ) {
@@ -138,10 +151,10 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( is_wp_error( $receipt ) || 'succeeded' !== $receipt['status'] || 'complete' !== $receipt['outcome'] ) {
 			return self::error( 'replacement_not_ready', 409 );
 		}
-		$items = array();
+		$items     = array();
 		$artifacts = array();
 		foreach ( $bound['ids'] as $index => $id ) {
-			$item = $receipt['items'][ $index ] ?? array();
+			$item     = $receipt['items'][ $index ] ?? array();
 			$artifact = $item['derivative_artifact'] ?? null;
 			if ( $index + 1 !== ( $item['position'] ?? null ) || 'succeeded' !== ( $item['status'] ?? null ) || true !== ( $item['artifact_available'] ?? null ) || ! is_array( $artifact ) ) {
 				return self::error( 'replacement_not_ready', 409 );
@@ -151,7 +164,10 @@ final class Smart_Ask_Media_Batch_Preview {
 				return self::error( 'replacement_not_ready', 409 );
 			}
 			$artifacts[] = $artifact['artifact_id'];
-			$items[] = array( 'attachment_id' => $id, 'derivative_artifact' => $verified['derivative_artifact'] );
+			$items[]     = array(
+				'attachment_id'       => $id,
+				'derivative_artifact' => $verified['derivative_artifact'],
+			);
 		}
 		return $bound + array( 'items' => $items );
 	}
@@ -174,7 +190,11 @@ final class Smart_Ask_Media_Batch_Preview {
 			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
 			return self::error( 'unavailable', 403 );
 		}
-		return array( 'article' => (int) $article, 'ids' => $ids, 'scope' => $scope );
+		return array(
+			'article' => (int) $article,
+			'ids'     => $ids,
+			'scope'   => $scope,
+		);
 	}
 
 	private static function valid_conversation( $value ): bool {
@@ -205,18 +225,38 @@ final class Smart_Ask_Media_Batch_Preview {
 			$output = array();
 			if ( 'succeeded' === $status ) {
 				if ( $item['artifact_available'] ) {
-					$output = array_intersect_key( $item['artifact'], array( 'format' => true, 'width' => true, 'height' => true, 'filesize_bytes' => true ) );
+					$output = array_intersect_key(
+						$item['artifact'],
+						array(
+							'format'         => true,
+							'width'          => true,
+							'height'         => true,
+							'filesize_bytes' => true,
+						)
+					);
 				} else {
 					$status = 'result_unavailable';
 				}
 			}
 			$items[] = array( 'status' => $status ) + ( $output ? array( 'output' => $output ) : array() );
 		}
-		return self::response( $receipt['status'], array( 'run_id' => $receipt['run_id'], 'outcome' => $receipt['outcome'], 'items' => $items ) );
+		return self::response(
+			$receipt['status'],
+			array(
+				'run_id'  => $receipt['run_id'],
+				'outcome' => $receipt['outcome'],
+				'items'   => $items,
+			)
+		);
 	}
 
 	private static function response( string $status, array $data = array() ): WP_REST_Response {
-		$response = new WP_REST_Response( array( 'status' => $status, 'direct_wordpress_write' => false ) + $data );
+		$response = new WP_REST_Response(
+			array(
+				'status'                 => $status,
+				'direct_wordpress_write' => false,
+			) + $data
+		);
 		$response->header( 'Cache-Control', 'no-store' );
 		return $response;
 	}

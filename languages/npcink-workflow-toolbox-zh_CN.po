@@ -12184,3 +12184,29 @@ msgstr "记录中的备份目前不可用于恢复。"
 #: assets/admin.js
 msgid "Request separate restore review"
 msgstr "申请单独审核恢复"
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "The file is larger than the %s upload limit WordPress currently reports. Try a smaller file. This comparison does not establish whether any other issues are present."
+msgstr "这个文件超过了 WordPress 当前报告的 %s 上传上限。可以先试较小的文件；这项比较不能判断是否还有其他问题。"
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "The file is within the %s upload limit WordPress currently reports. This limit does not explain a failed upload."
+msgstr "这个文件没有超过 WordPress 当前报告的 %s 上传上限。单看这个限额，无法解释上传失败。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "What exact error appeared when the upload failed?"
+msgstr "上传失败时，页面显示的具体报错是什么？"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The request-serving PHP process cannot write to the WordPress uploads base directory. Ask the site host to check its permissions. This observation does not by itself prove the cause of the failed upload."
+msgstr "处理请求的 PHP 进程无法写入 WordPress 上传根目录。请联系站点运维检查权限；仅凭这项结果，还不能确认本次上传失败的原因。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The WordPress uploads base directory is writable, but that does not verify the whole upload path."
+msgstr "WordPress 上传根目录可写，但这不代表整条上传路径都正常。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The additional upload-environment check did not complete."
+msgstr "未能完成进一步的上传环境检查。"

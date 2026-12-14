@@ -430,7 +430,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $response;
 	}
 
-	/** One decision and at most one existing read-only answer; no Toolbox replay or writes. */
+	/** Bounded read-only answers and opt-in continuation; no Toolbox replay or writes. */
 	public function smart_ask( WP_REST_Request $request ) {
 		// Keep the JSON key set and explicit nulls so the resolver can reject invalid input.
 		$input = $request->get_json_params();
