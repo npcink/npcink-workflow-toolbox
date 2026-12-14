@@ -115,10 +115,17 @@ final class Smart_Ask_Media_Preview {
 
 	/** Creates a pending Core review only. The browser supplies no plan, Cloud run or artifact. */
 	public static function replacement_review( WP_REST_Request $request, Rest_Media_Derivative_Previews $bridge ): WP_REST_Response|WP_Error {
-		if ( ! self::replacement_enabled() || ! function_exists( 'npcink_cloud_addon_get_media_derivative_dispatch_receipt' ) || ! is_user_logged_in() || ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
+		if ( ! self::replacement_enabled() || ! is_user_logged_in() || ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
 			return self::error( 'unavailable', 403 );
 		}
-		$input     = $request->get_json_params();
+		$input = $request->get_json_params();
+		if ( is_array( $input ) && array_key_exists( 'cloud_batch_scope', $input ) ) {
+			$manifest = Smart_Ask_Media_Batch_Preview::replacement_manifest( $input );
+			return is_wp_error( $manifest ) ? $manifest : self::propose_replacement( $request, $manifest['article'], $manifest['ids'], $manifest['items'] );
+		}
+		if ( ! function_exists( 'npcink_cloud_addon_get_media_derivative_dispatch_receipt' ) ) {
+			return self::error( 'unavailable', 403 );
+		}
 		$operation = $input['operation'] ?? null;
 		$article   = self::id( $input['article_id'] ?? null, true );
 		$ids       = $input['attachment_ids'] ?? null;
@@ -160,6 +167,10 @@ final class Smart_Ask_Media_Preview {
 				'derivative_artifact' => $verified['derivative_artifact'],
 			);
 		}
+		return self::propose_replacement( $request, $article, $ids, $items );
+	}
+
+	private static function propose_replacement( WP_REST_Request $request, int $article, array $ids, array $items ): WP_REST_Response|WP_Error {
 		$planner = function_exists( 'wp_get_ability' ) ? wp_get_ability( self::REPLACEMENT_PLANNER ) : null;
 		if ( ! $planner ) {
 			return self::error( 'unavailable', 403 );
@@ -230,12 +241,12 @@ final class Smart_Ask_Media_Preview {
 		return is_int( $value ) && $value > 0 ? $value : 0;
 	}
 
-	private static function can_read_article( int $id ): bool {
+	public static function can_read_article( int $id ): bool {
 		$post = get_post( $id );
 		return $post instanceof \WP_Post && 'post' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password && current_user_can( 'read_post', $id );
 	}
 
-	private static function can_use_attachment( int $id ): bool {
+	public static function can_use_attachment( int $id ): bool {
 		return Smart_Ask::can_use_image_context( $id ) && current_user_can( 'edit_post', $id );
 	}
 

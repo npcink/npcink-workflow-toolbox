@@ -1253,6 +1253,7 @@
       "This browser could not save the task reference. No images were sent.": ["浏览器无法保存任务引用，未发送任何图片。"],
       "Image changed after review": ["图片在核对后发生了变化"],
       "Cloud capacity limit; task not accepted": ["云端达到处理上限，未受理此任务"],
+      "Images exceed this site’s preview limit. Choose smaller images; nothing was sent.": ["图片超出本站预览大小限制。请改选较小的图片；没有发送任何图片。"],
       "Cloud finished, but the preview could not be verified": ["云端已处理，但无法核验预览产物"],
       "bytes": ["字节"],
       "Review replacement for all images": ["审核全部图片的替换"],

@@ -181,6 +181,8 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/processed-image-preview', 'create_processed_image_preview' );
 		$this->post( '/smart-ask/media-preview', 'smart_ask_media_preview' );
 		$this->get( '/smart-ask/media-preview', 'smart_ask_media_preview' );
+		$this->post( '/smart-ask/media-batch-preview', 'smart_ask_media_batch_preview' );
+		$this->get( '/smart-ask/media-batch-preview', 'smart_ask_media_batch_preview' );
 		$this->post( '/smart-ask/media-replacement-review', 'smart_ask_media_replacement_review' );
 		$this->post( '/media-derivative-preview', 'create_media_derivative_preview' );
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)', 'get_media_derivative_preview' );
@@ -341,6 +343,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/site-knowledge/answers'                  => 'cap.toolbox.admin',
 			'/smart-ask'                               => 'cap.toolbox.admin',
 			'/smart-ask/media-preview'                 => 'cap.toolbox.admin',
+			'/smart-ask/media-batch-preview'           => 'cap.toolbox.admin',
 			'/smart-ask/media-replacement-review'      => 'cap.toolbox.admin',
 			'/site-knowledge/search'                   => 'cap.toolbox.knowledge.search',
 			'/site-knowledge/sync'                     => 'cap.toolbox.knowledge.sync',
@@ -427,7 +430,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $response;
 	}
 
-	/** One decision and at most one existing read-only answer; no Toolbox replay or writes. */
+	/** Bounded read-only answers and opt-in continuation; no Toolbox replay or writes. */
 	public function smart_ask( WP_REST_Request $request ) {
 		// Keep the JSON key set and explicit nulls so the resolver can reject invalid input.
 		$input = $request->get_json_params();
@@ -438,9 +441,17 @@ final class Rest_Controller extends Rest_Controller_Support {
 				}
 			}
 		}
+		$conversation = null;
+		if ( is_array( $input ) && Smart_Ask_Media_Batch_Preview::requested() ) {
+			$conversation = $input['conversation_id'] ?? null;
+			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
+		}
 		$decision = Smart_Ask::resolve( $input );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
+		}
+		if ( isset( $decision['media_preview_review'] ) && Smart_Ask_Media_Batch_Preview::requested() ) {
+			$decision['media_preview_review'] = Smart_Ask_Media_Batch_Preview::bind_review( $decision['media_preview_review'], $conversation );
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
@@ -715,6 +726,10 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	public function smart_ask_media_preview( WP_REST_Request $request ) {
 		return Smart_Ask_Media_Preview::request( $request, $this->media_derivative_previews );
+	}
+
+	public function smart_ask_media_batch_preview( WP_REST_Request $request ) {
+		return Smart_Ask_Media_Batch_Preview::request( $request );
 	}
 
 	public function smart_ask_media_replacement_review( WP_REST_Request $request ) {

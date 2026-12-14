@@ -11577,3 +11577,29 @@ msgstr ""
 #: assets/admin.js
 msgid "Search results are available, but there is no publish preflight result."
 msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "The file is larger than the %s upload limit WordPress currently reports. Try a smaller file. This comparison does not establish whether any other issues are present."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "The file is within the %s upload limit WordPress currently reports. This limit does not explain a failed upload."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "What exact error appeared when the upload failed?"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The request-serving PHP process cannot write to the WordPress uploads base directory. Ask the site host to check its permissions. This observation does not by itself prove the cause of the failed upload."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The WordPress uploads base directory is writable, but that does not verify the whole upload path."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The additional upload-environment check did not complete."
+msgstr ""

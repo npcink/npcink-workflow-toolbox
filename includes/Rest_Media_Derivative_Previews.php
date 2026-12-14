@@ -169,12 +169,17 @@ final class Rest_Media_Derivative_Previews {
 		if ( ! is_array( $result ) || $run_id !== ( $result['run_id'] ?? null ) || 'succeeded' !== ( $result['status'] ?? null ) ) {
 			return array( 'status' => 'result_unavailable' );
 		}
-		$artifact = $this->media_derivative_local_review_projection( $result )['artifact'] ?? array();
-		$facts    = $artifact['transform_facts'] ?? array();
-		$source   = $facts['source_checksum'] ?? null;
-		$bytes    = $facts['source_filesize_bytes'] ?? null;
+		return self::verify_dialogue_webp_artifact( $this->media_derivative_local_review_projection( $result )['artifact'] ?? array(), $attachment_id );
+	}
+
+	/** Verify an internal, signed-result projection against the current local original. */
+	public static function verify_dialogue_webp_artifact( array $artifact, int $attachment_id ): array {
+		$facts  = $artifact['transform_facts'] ?? array();
+		$source = $facts['source_checksum'] ?? null;
+		$bytes  = $facts['source_filesize_bytes'] ?? null;
 		if ( 'webp' !== ( $artifact['format'] ?? null ) || ! is_string( $source ) || 1 !== preg_match( '/\Asha256:[0-9a-f]{64}\z/', $source )
 			|| ! is_int( $bytes ) || $bytes < 1 || true !== ( $facts['decodable'] ?? null )
+			|| ! is_string( $artifact['sha256'] ?? null ) || 1 !== preg_match( '/\A[0-9a-f]{64}\z/', $artifact['sha256'] )
 			|| 'sha256:' . $artifact['sha256'] !== ( $facts['output_checksum'] ?? null )
 			|| $artifact['format'] !== ( $facts['output_format'] ?? null ) || $artifact['mime_type'] !== ( $facts['output_mime_type'] ?? null )
 			|| $artifact['width'] !== ( $facts['output_width'] ?? null ) || $artifact['height'] !== ( $facts['output_height'] ?? null )
@@ -182,9 +187,21 @@ final class Rest_Media_Derivative_Previews {
 			return array( 'status' => 'result_unavailable' );
 		}
 
-		$path = get_attached_file( $attachment_id );
-		$hash = is_string( $path ) && is_file( $path ) && is_readable( $path ) ? hash_file( 'sha256', $path ) : false;
-		if ( ! $hash || $source !== 'sha256:' . $hash || $bytes !== wp_filesize( $path ) ) {
+		$path    = get_attached_file( $attachment_id );
+		$uploads = wp_get_upload_dir();
+		$root    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		$real    = is_string( $path ) ? realpath( $path ) : false;
+		// Normalize Windows only: a backslash is a literal filename character on Unix.
+		if ( '\\' === DIRECTORY_SEPARATOR && false !== $root && false !== $real ) {
+			$root = wp_normalize_path( $root );
+			$real = wp_normalize_path( $real );
+		}
+		$prefix = false === $root ? '' : rtrim( $root, '/' ) . '/';
+		if ( false === $root || false === $real || ! str_starts_with( $real, $prefix ) || ! is_file( $real ) || ! is_readable( $real ) || $bytes !== wp_filesize( $real ) ) {
+			return array( 'status' => 'source_changed' );
+		}
+		$hash = hash_file( 'sha256', $real );
+		if ( ! $hash || $source !== 'sha256:' . $hash ) {
 			return array( 'status' => 'source_changed' );
 		}
 

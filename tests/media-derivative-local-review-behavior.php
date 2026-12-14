@@ -325,6 +325,14 @@ function get_attached_file( int $id ) {
 	return 42 === $id ? $GLOBALS['npcink_toolbox_cloud_dialogue_source'] : false;
 }
 
+function wp_get_upload_dir(): array {
+	return array( 'basedir' => $GLOBALS['npcink_toolbox_review_upload_root'] ?? sys_get_temp_dir() );
+}
+
+function wp_normalize_path( string $path ): string {
+	return str_replace( '\\', '/', $path );
+}
+
 function wp_filesize( string $path ): int {
 	clearstatcache( true, $path );
 	return (int) filesize( $path );
@@ -363,6 +371,26 @@ try {
 	$GLOBALS['npcink_toolbox_cloud_dialogue_result']['artifact']['expires_at'] = '2020-01-01T00:00:00Z';
 	npcink_toolbox_local_review_assert( array( 'status' => 'result_unavailable' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects expired artifacts.' );
 	$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = $valid_result;
+	// A canonical sibling whose name contains a literal backslash is not a descendant on Unix.
+	if ( '/' === DIRECTORY_SEPARATOR ) {
+		$root    = $source_file . '-uploads';
+		$sibling = $root . '\\outside';
+		mkdir( $root );
+		mkdir( $sibling );
+		try {
+			$outside = $sibling . '/source';
+			copy( $source_file, $outside );
+			$GLOBALS['npcink_toolbox_review_upload_root'] = $root;
+			$GLOBALS['npcink_toolbox_cloud_dialogue_source'] = $outside;
+			npcink_toolbox_local_review_assert( array( 'status' => 'source_changed' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'A sibling is outside uploads even when normalizing its literal backslash would make it appear inside.' );
+		} finally {
+			unset( $GLOBALS['npcink_toolbox_review_upload_root'] );
+			$GLOBALS['npcink_toolbox_cloud_dialogue_source'] = $source_file;
+			unlink( $sibling . '/source' );
+			rmdir( $sibling );
+			rmdir( $root );
+		}
+	}
 	file_put_contents( $source_file, 'replaced bytes!' );
 	npcink_toolbox_local_review_assert( array( 'status' => 'source_changed' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects changed source even with same filesize.' );
 } finally {

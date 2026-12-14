@@ -144,6 +144,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Read_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Preview.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Batch_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Image_Pilot.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
@@ -1081,6 +1082,55 @@ namespace {
 			check( str_contains( json_encode( $data ), 'Image #42' ) && str_contains( json_encode( $data ), 'The scan was incomplete.' ) && str_contains( json_encode( $data ), 'No images were sent, converted, or changed.' ), 'Local observation clearly marks scope, incomplete scan, and lack of mutations.' );
 		}
 	}
+	// Exercise the same normal REST path after the existing article composition cases.
+	$tool = 'npcink-abilities-toolkit/get-environment-snapshot';
+	$call = array( 'action' => 'call', 'tool' => $tool, 'args' => array( 'sections' => array( 'runtime' ) ) );
+	foreach ( array( 'blocked', 'writable', 'finish', 'clarify', 'missing_fact', 'invalid_args', 'wrong_tool', 'timeout', 'replay_id', 'over_limit', 'unknown_limit', 'recheck', 'write_ability', 'no_ability' ) as $case ) {
+		reset_case( 'route', 'upload_limit' );
+		$GLOBALS['read_abilities'] = array();
+		$GLOBALS['ability_calls']  = array();
+		$GLOBALS['upload_limit']   = 'over_limit' === $case ? 2 * MB_IN_BYTES : ( 'unknown_limit' === $case ? 0 : 8 * MB_IN_BYTES );
+		$GLOBALS['environment_ability'] = 'no_ability' === $case ? null : new WP_Ability(
+			$tool,
+			static fn() => array( 'runtime' => array( 'uploads_dir_writable' => 'missing_fact' === $case ? null : 'blocked' !== $case, 'host_path' => 'CANARY_LOCAL_FACT' ) ),
+			'write_ability' !== $case
+		);
+		$followup = match ( $case ) {
+			'finish', 'clarify' => array( 'action' => $case ),
+			'invalid_args'      => array_replace( $call, array( 'args' => array( 'sections' => array( 'plugins' ) ) ) ),
+			'wrong_tool'        => array_replace( $call, array( 'tool' => 'anything/else' ) ),
+			default             => $call,
+		};
+		$request->input = array( 'question' => 'A 3 MiB file still fails to upload.', 'details' => array( 'See https://private.example.test/path' ), 'recheck' => 'recheck' === $case );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $case, $followup ) {
+			if ( 1 === count( $GLOBALS['calls'] ) ) {
+				check( 0 === $GLOBALS['limit_reads'], 'No evidence is read before initial selection.' );
+				return $GLOBALS['reply'];
+			}
+			$input = json_decode( $payload['input']['messages'][1]['content'], true );
+			check( 1 === $GLOBALS['limit_reads'] && ! $GLOBALS['ability_calls'], 'Compare locally before asking for a second decision.' );
+			check( array( 'file_size_within_wp_limit' => true ) === $input['observation'] && ! str_contains( json_encode( $input ), 'private.example.test' ), 'Only the projected boolean and redacted input reach the continuation.' );
+			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'The second decision inherits the existing no-store budget.' );
+			if ( 'timeout' === $case ) {
+				return new WP_Error( 'transport_fault', 'private error', array( 'run_id' => 'run_late' ) );
+			}
+			return array( 'data' => array( 'status' => 'completed', 'run_id' => 'replay_id' === $case ? 'run_decision' : 'run_next', 'result' => array( 'output_text' => json_encode( $followup ) ) ) );
+		};
+		$response = $controller->smart_ask( $request );
+		$data = $response->get_data();
+		$continuation = ! in_array( $case, array( 'over_limit', 'unknown_limit', 'recheck', 'write_ability', 'no_ability' ), true );
+		$reads = in_array( $case, array( 'blocked', 'writable', 'missing_fact' ), true );
+		check( ( $continuation ? 2 : 1 ) === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['limit_reads'] && ! $GLOBALS['dispatch'], 'No third call or alternate source: ' . $case );
+		check( ( $reads ? array( array( $tool, array( 'sections' => array( 'runtime' ) ) ) ) : array() ) === $GLOBALS['ability_calls'], 'Only the allowed second decision reads runtime: ' . $case );
+		check( ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && 'no-store' === $response->headers['Cache-Control'] && ! str_contains( json_encode( $data ), 'CANARY_LOCAL_FACT' ), 'No write, private tool data or cache: ' . $case );
+		check( $continuation === isset( $data['decision_run_id'] ) && ( ! $continuation || 'run_decision' === $data['decision_run_id'] ), 'Correlate the original decision only when there is a continuation: ' . $case );
+		if ( 'blocked' === $case ) check( 'upload_limit' === $data['answer_basis'] && str_contains( $data['answer'], 'cannot write' ) && str_contains( $data['answer'], 'does not by itself prove' ), 'An observed obstacle is not a complete diagnosis.' );
+		if ( in_array( $case, array( 'writable', 'clarify' ), true ) ) check( 'clarification' === $data['answer_basis'] && str_contains( $data['answer'], 'What exact error' ), 'Ask for the on-screen symptom where appropriate.' );
+		if ( 'finish' === $case ) check( 'upload_limit' === $data['answer_basis'] && ! str_contains( $data['answer'], 'What exact error' ), 'A completed comparison stops without probing.' );
+		if ( in_array( $case, array( 'missing_fact', 'invalid_args', 'wrong_tool', 'timeout', 'replay_id' ), true ) ) check( 'clarification' === $data['answer_basis'] && str_contains( $data['answer'], 'did not complete' ) && ! str_contains( $data['answer'], 'private error' ), 'Invalid, missing and failed follow-ups preserve the comparison: ' . $case );
+		if ( 'timeout' === $case ) check( 'transport_fault' === $data['diagnostic_code'] && 'run_late' === $data['run_id'], 'Keep sanitized transport correlation on partial results.' );
+	}
+
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
 
 }

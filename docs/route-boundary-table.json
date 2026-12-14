@@ -710,6 +710,19 @@
       "boundary_note": "Development-only operator-started WebP preview; signed site/operator-scoped receipt and verified output lookup never dispatches. No WordPress mutation or Core approval."
     },
     {
+      "route": "/smart-ask/media-batch-preview",
+      "documented_route": "/smart-ask/media-batch-preview",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "scope": "cap.toolbox.admin",
+      "owner": "toolbox_smart_ask_surface",
+      "write_posture": "preview_only",
+      "direct_wordpress_write": false,
+      "boundary_note": "Development-only operator-started two-image WebP Cloud batch. Site/operator/conversation-bound signed lookup is read-only; no local task runtime, Core approval or WordPress media write."
+    },
+    {
       "route": "/smart-ask/media-replacement-review",
       "documented_route": "/smart-ask/media-replacement-review",
       "methods": [

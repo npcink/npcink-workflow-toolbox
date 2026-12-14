@@ -167,3 +167,97 @@ not durable batch admission or automatic retry on the user's behalf.
 [Reproducible isolated acceptance receipt](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-dialog-handoff.M84C0e/receipt.md)
 records the exact inputs, local composition, run IDs and evidence. No deployment
 or change to the shared test site.
+
+## Durable Cloud batch pilot: two sources, one receipt
+
+In addition to the existing inventory and preview flags, explicitly enable
+`NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT` and the matching Addon and Cloud
+batch flags on an isolated development environment. The new review appears
+only for a complete two-item JPEG/PNG inventory picked by the existing tool
+loop. The browser conversation identifier is local transport context and is
+stripped before model selection. The old independent-run path remains
+separate and unchanged.
+
+`POST /smart-ask/media-batch-preview` requires a logged-in administrator, a
+REST nonce, current article/media object access, one ordered reviewed set and
+its source fingerprints. The backend rechecks the bytes under the site's
+uploads directory, uses neutral upload names, completes both signed uploads,
+then asks Cloud to admit a single batch. This WordPress preview allows up to
+16 MiB total source bytes, reduced when PHP memory headroom is low. If the
+limit is exceeded, it stops before sending either source. It does not lower
+the Cloud worker’s own independent admission limits. The browser saves the scoped operation
+before `POST`. A lost admission response is uncertain, not a failed admission.
+
+`GET /smart-ask/media-batch-preview` checks the same administrator, permissions,
+site, conversation and source scope, derives the original key, and resolves the
+Cloud receipt without any dispatch. It accepts no Cloud IDs from the browser.
+The card reports per-item states, result dimensions and size, and the one run
+ID. No credentials, Cloud artifact descriptors, source fingerprints or output
+are persisted in conversation history. Successful items are checked against
+the current local original before showing a usable result. Parent success does
+not hide failed, stale or expired items. Only a Cloud-accepted run is resumable after closing the tab.
+
+### Batch replacement and restore review (development only)
+
+When the separate `NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT` is also
+on, a completed batch can be explicitly submitted for a **pending** Core
+review through the existing `POST /smart-ask/media-replacement-review`.
+The batch request uses the same conversation, operation, article ID, ordered
+attachment IDs and scope proof as the conversion status read. It accepts no
+Cloud run IDs, artifacts, fingerprints, write inputs or approval from the
+browser; the proof is not an approval. The site, operator, article, attachment
+permissions and bytes are rechecked, and the signed receipt must be complete
+with both positions and a live verified WebP result for each current original.
+A partial, expired, stale, or swapped item stops the review. Toolkit then
+plans the full set (including other affected articles) and Adapter creates a
+single pending Core review. The existing operator approval and execution
+remain separate actions. Recovery uses only actual Toolkit backup pointers
+from the execution record and needs its own Core approval; conversion alone
+never changes WordPress. Only proposal references, not internal descriptors,
+are kept in conversation history. This does not enable legacy batch routes
+or increase the two-image WordPress pilot limit.
+
+## Candidate acceptance and stopping point — 2026-12-14
+
+The purpose is to verify the Agent loop: decide what evidence is missing,
+choose existing tools, continue after observation, ask or request approval
+where required, then verify the outcome. Media is one proving case, not a
+new editor or workflow platform.
+
+- **Durable batch:** one admission/receipt, recoverable without a replay,
+  fenced per-item processing and per-item usage. The isolated loopback
+  Cloud tests covered 20, 100, and 1,000 items. At 1,000, two execution slots
+  finished the processing stage in 57.26 seconds; allowed transfer pacing
+  added roughly 24 minutes. The test verified every delivered output and
+  that another site's small run could proceed. It was not WAN/object-store
+  acceptance, a customer forecast, or a thousand-item WordPress test.
+- **Dialogue and write:** live DeepSeek Flash validated inventory-only,
+  missing-target clarification and conversion-only. In a separate offline
+  model fixture, the very same durable-batch workflow reached a single
+  pending Core proposal. Two outputs were delivered only after approval;
+  shared references were verified and the two originals recovered through
+  separately approved backup actions. Disabled, stale, partial and expired
+  cases did not create a review or mutate originals.
+- **Non-media reuse:** with the same candidate, an actual 8 MiB upload
+  limit did not explain a 3 MiB failure. DeepSeek Flash chose the existing
+  Toolkit runtime snapshot as a second read. A non-writable uploads base
+  directory was reported as an observed obstacle; a writable directory
+  led to a request for the exact error, not a guessed cause. Article search
+  followed by publish preflight also passed, without modifying content.
+
+Runtime tested: Toolbox `72b6dfa7`, Addon `2b63b1b`, Cloud `c489cd73`
+(exact revisions are recorded in the operator's local acceptance receipts).
+The four receipts cover signed scaling, live dialogue, approval/restore and
+non-media read continuation. Run the Cloud repository's
+`scripts/media-derivative-batch-pilot-proof.sh` for the isolated signed worker
+gate; keep site, provider and fixture details out of the source repository.
+
+Keep the candidate default-off. The local sources and acceptance receipts
+are not proof of a push, merge, deployment, or human acceptance on the shared
+site. If a pilot release is approved, promote Cloud → Addon → Toolbox
+through the exact-source and compatibility gates, then recheck on one
+named development site. Before proposing a larger WordPress batch, measure
+staging, delivery, progress and expiration in the actual environment; do
+not add workers to compensate for transfer limits. Prefer adding small,
+reusable read tools driven by real operator questions to adding image
+formats, prompt branches, or another scheduler.
