@@ -89,7 +89,7 @@ final class Smart_Ask_Media_Batch_Preview {
 		$key     = 'ask_media_batch_v1_' . $scope;
 		$receipt = Cloud_Batch::recover( $key );
 		if ( ! is_wp_error( $receipt ) ) {
-			return self::receipt( $receipt );
+			return self::receipt( $receipt, $ids );
 		}
 		$failure = $receipt->get_error_data();
 		if ( ! is_array( $failure ) || 404 !== ( $failure['cloud_http_status'] ?? null ) || 'runtime.run_not_found' !== ( $failure['cloud_error_code'] ?? null ) ) {
@@ -129,7 +129,7 @@ final class Smart_Ask_Media_Batch_Preview {
 			$sources[] = $source;
 		}
 		$receipt = Cloud_Batch::submit( $sources, $key );
-		return is_wp_error( $receipt ) ? self::dispatch_error( $receipt ) : self::receipt( $receipt );
+		return is_wp_error( $receipt ) ? self::dispatch_error( $receipt ) : self::receipt( $receipt, $ids );
 	}
 
 	/** Resolve all artifacts of the admitted batch for a new Core review. Never dispatch. */
@@ -218,15 +218,22 @@ final class Smart_Ask_Media_Batch_Preview {
 		return self::response( is_array( $data ) && 429 === ( $data['cloud_http_status'] ?? null ) ? 'capacity_limited' : 'not_observed' );
 	}
 
-	private static function receipt( array $receipt ): WP_REST_Response {
+	/** @param list<int> $ids Reviewed attachments in the same order as the Cloud receipt. */
+	private static function receipt( array $receipt, array $ids ): WP_REST_Response {
 		$items = array();
-		foreach ( $receipt['items'] as $item ) {
-			$status = $item['status'];
+		foreach ( $ids as $index => $id ) {
+			$item   = $receipt['items'][ $index ] ?? array();
+			$status = $index + 1 === ( $item['position'] ?? null ) ? $item['status'] : 'result_unavailable';
 			$output = array();
 			if ( 'succeeded' === $status ) {
-				if ( $item['artifact_available'] ) {
+				$artifact = $item['derivative_artifact'] ?? null;
+				$verified = true === ( $item['artifact_available'] ?? null ) && is_array( $artifact )
+					? Rest_Media_Derivative_Previews::verify_dialogue_webp_artifact( $artifact, $id )
+					: array( 'status' => 'result_unavailable' );
+				$status   = $verified['status'];
+				if ( 'succeeded' === $status ) {
 					$output = array_intersect_key(
-						$item['artifact'],
+						$verified['output'],
 						array(
 							'format'         => true,
 							'width'          => true,
@@ -234,8 +241,6 @@ final class Smart_Ask_Media_Batch_Preview {
 							'filesize_bytes' => true,
 						)
 					);
-				} else {
-					$status = 'result_unavailable';
 				}
 			}
 			$items[] = array( 'status' => $status ) + ( $output ? array( 'output' => $output ) : array() );

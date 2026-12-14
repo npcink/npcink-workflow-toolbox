@@ -190,8 +190,9 @@ site, conversation and source scope, derives the original key, and resolves the
 Cloud receipt without any dispatch. It accepts no Cloud IDs from the browser.
 The card reports per-item states, result dimensions and size, and the one run
 ID. No credentials, Cloud artifact descriptors, source fingerprints or output
-are persisted in conversation history. Parent success does not hide failed or
-expired items. Only a Cloud-accepted run is resumable after closing the tab.
+are persisted in conversation history. Successful items are checked against
+the current local original before showing a usable result. Parent success does
+not hide failed, stale or expired items. Only a Cloud-accepted run is resumable after closing the tab.
 
 ### Batch replacement and restore review (development only)
 
