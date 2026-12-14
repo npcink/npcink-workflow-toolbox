@@ -2716,6 +2716,8 @@
 	margin-top: var(--npcink-ui-space-4);
 }
 
+.npcink-toolbox__ask [data-smart-ask-media-replacement-review][hidden],
+.npcink-toolbox__ask [data-smart-ask-media-recovery-check][hidden],
 .npcink-toolbox__ask [data-toolbox-smart-ask-settings-shortcut][hidden],
 .npcink-toolbox__ask [data-toolbox-smart-ask-submit][hidden] {
 	display: none;

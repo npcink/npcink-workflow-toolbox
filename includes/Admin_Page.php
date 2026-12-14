@@ -210,18 +210,19 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			'npcink-toolbox-admin',
 			'NpcinkToolbox',
 			array(
-				'restUrl'        => esc_url_raw( rest_url( Plugin::REST_NAMESPACE ) ),
-				'adapterRestUrl' => esc_url_raw( rest_url( 'npcink-openclaw-adapter/v1' ) ),
-				'coreRestUrl'    => esc_url_raw( rest_url( 'npcink-governance-core/v1' ) ),
-				'coreAdminUrl'   => esc_url_raw( admin_url( 'admin.php?page=npcink-governance-core' ) ),
-				'nonce'          => wp_create_nonce( 'wp_rest' ),
-				'dateTime'       => $this->datetime_display_config(),
-				'contextOption'  => Plugin::CONTEXT_OPTION_NAME,
-				'contextDrafts'  => array(
+				'restUrl'                       => esc_url_raw( rest_url( Plugin::REST_NAMESPACE ) ),
+				'adapterRestUrl'                => esc_url_raw( rest_url( 'npcink-openclaw-adapter/v1' ) ),
+				'smartAskMediaReplacementPilot' => Smart_Ask_Media_Preview::replacement_enabled(),
+				'coreRestUrl'                   => esc_url_raw( rest_url( 'npcink-governance-core/v1' ) ),
+				'coreAdminUrl'                  => esc_url_raw( admin_url( 'admin.php?page=npcink-governance-core' ) ),
+				'nonce'                         => wp_create_nonce( 'wp_rest' ),
+				'dateTime'                      => $this->datetime_display_config(),
+				'contextOption'                 => Plugin::CONTEXT_OPTION_NAME,
+				'contextDrafts'                 => array(
 					'aiBlog' => $this->get_ai_blog_context_template(),
 					'site'   => $this->get_site_content_context_suggestion(),
 				),
-				'labels'         => array(
+				'labels'                        => array(
 					'running' => __( 'Running...', 'npcink-workflow-toolbox' ),
 					'error'   => __( 'Request failed.', 'npcink-workflow-toolbox' ),
 				),

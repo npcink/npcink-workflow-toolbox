@@ -243,6 +243,8 @@ cannot submit adoption, metadata-apply, or other `/flows/*` handoffs in the
 first scoped version; those actions stay administrator-facing.
 
 - `/status`
+- `/smart-ask/media-preview` — development-only dispatch of reviewed WebP previews and site/operator-scoped receipt and validated result reads. No final approval, WordPress write, or local queue.
+- `/smart-ask/media-replacement-review` — development-only exact-batch handoff to Toolkit planning and pending Core review through Adapter. No direct file delivery, write, approval, queue, or runtime ownership.
 - `/smart-ask` — administrator-only question-to-evidence selection; one no-store
   question decision and at most one existing read-only answer path, or one
   local Toolkit setting preview. A separate explicit click calls the existing

@@ -432,6 +432,8 @@ grant narrower access without treating every Toolbox action as one permission.
 
 ## REST Surface
 
+- `POST` / `GET /wp-json/npcink-toolbox/v1/smart-ask/media-preview` projects existing Addon/Cloud preview receipts and checks completed WebP result descriptors. The POST is an operator click; the GET is read-only and leaves Cloud as the task owner.
+- `POST /wp-json/npcink-toolbox/v1/smart-ask/media-replacement-review` passes a server-resolved complete batch to Toolkit planning and Adapter/Core review. Separate Adapter calls carry explicit human approval and execution; Toolbox is not a writer.
 - `POST /wp-json/npcink-toolbox/v1/smart-ask` uses a bounded question-only
   no-store decision, then at most one existing read-only answer path. Ambiguous
   questions request clarification; general guidance is labeled without site

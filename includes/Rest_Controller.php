@@ -179,6 +179,9 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/editor/content-support', 'editor_content_support' );
 		$this->post( '/media-derivative-handoff', 'media_derivative_handoff' );
 		$this->post( '/processed-image-preview', 'create_processed_image_preview' );
+		$this->post( '/smart-ask/media-preview', 'smart_ask_media_preview' );
+		$this->get( '/smart-ask/media-preview', 'smart_ask_media_preview' );
+		$this->post( '/smart-ask/media-replacement-review', 'smart_ask_media_replacement_review' );
 		$this->post( '/media-derivative-preview', 'create_media_derivative_preview' );
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)', 'get_media_derivative_preview' );
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'get_media_derivative_preview_result' );
@@ -337,6 +340,8 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/site-knowledge/status'                   => 'cap.toolbox.knowledge.read',
 			'/site-knowledge/answers'                  => 'cap.toolbox.admin',
 			'/smart-ask'                               => 'cap.toolbox.admin',
+			'/smart-ask/media-preview'                 => 'cap.toolbox.admin',
+			'/smart-ask/media-replacement-review'      => 'cap.toolbox.admin',
 			'/site-knowledge/search'                   => 'cap.toolbox.knowledge.search',
 			'/site-knowledge/sync'                     => 'cap.toolbox.knowledge.sync',
 			'/site-media/index-batch'                  => 'cap.toolbox.knowledge.sync',
@@ -446,6 +451,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'clarify_article_search' => 'article_search_clarification',
 				'partial_article_search' => 'article_search_partial',
 				'local_preflight'        => 'article_preflight',
+				'local_article_images'   => 'article_image_inventory',
 				'local_environment'      => 'local_environment',
 				'local_settings'         => 'local_settings',
 				'local_media_action'     => 'local_media_action',
@@ -458,7 +464,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'decision_run_id', 'diagnostic_code' ) as $key ) {
+			foreach ( array( 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'media_preview_review', 'decision_run_id', 'diagnostic_code' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}
@@ -705,6 +711,14 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	public function media_derivative_handoff( WP_REST_Request $request ) {
 		return $this->media_derivative_previews->media_derivative_handoff( $request );
+	}
+
+	public function smart_ask_media_preview( WP_REST_Request $request ) {
+		return Smart_Ask_Media_Preview::request( $request, $this->media_derivative_previews );
+	}
+
+	public function smart_ask_media_replacement_review( WP_REST_Request $request ) {
+		return Smart_Ask_Media_Preview::replacement_review( $request, $this->media_derivative_previews );
 	}
 
 	public function create_processed_image_preview( WP_REST_Request $request ) {

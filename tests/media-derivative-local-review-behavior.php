@@ -316,4 +316,57 @@ $invalid_cloud_artifact = $cloud_artifact;
 $invalid_cloud_artifact['transform_facts'] = array();
 npcink_toolbox_local_review_assert( array() === $projection_method->invoke( $previews, array( 'artifact' => $invalid_cloud_artifact ) ), 'Projection rejects a v3 artifact without structured transform facts.' );
 
+function npcink_cloud_addon_get_media_derivative_run_result( string $run_id ): array {
+	$GLOBALS['npcink_toolbox_requested_result_run_id'] = $run_id;
+	return $GLOBALS['npcink_toolbox_cloud_dialogue_result'];
+}
+
+function get_attached_file( int $id ) {
+	return 42 === $id ? $GLOBALS['npcink_toolbox_cloud_dialogue_source'] : false;
+}
+
+function wp_filesize( string $path ): int {
+	clearstatcache( true, $path );
+	return (int) filesize( $path );
+}
+
+$source_file = tempnam( sys_get_temp_dir(), 'toolbox-dialogue-source-' );
+try {
+	$GLOBALS['npcink_toolbox_cloud_dialogue_source'] = $source_file;
+	file_put_contents( $source_file, 'reviewed source' );
+	$run_id = 'run_' . str_repeat( 'c', 32 );
+	$cloud_artifact['transform_facts'] = array(
+		'source_checksum'       => 'sha256:' . hash_file( 'sha256', $source_file ),
+		'source_filesize_bytes' => wp_filesize( $source_file ),
+		'output_checksum'       => $cloud_artifact['checksum'],
+		'output_format'         => 'webp',
+		'output_mime_type'      => 'image/webp',
+		'output_width'          => 320,
+		'output_height'         => 180,
+		'output_filesize_bytes' => 1024,
+		'decodable'             => true,
+	);
+	$valid_result = array( 'run_id' => $run_id, 'status' => 'succeeded', 'artifact' => $cloud_artifact );
+	$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = $valid_result;
+	$verified = $previews->read_dialogue_webp_result( $run_id, 42 );
+	npcink_toolbox_local_review_assert( $run_id === $GLOBALS['npcink_toolbox_requested_result_run_id'], 'Dialogue reads the receipt run passed by the route.' );
+	npcink_toolbox_local_review_assert( 'succeeded' === $verified['status'] && array( 'artifact_id' => $artifact_id, 'format' => 'webp', 'width' => 320, 'height' => 180, 'filesize_bytes' => 1024, 'source_filesize_bytes' => 15 ) === $verified['output'], 'Dialogue UI projection contains only verified artifact display facts.' );
+	npcink_toolbox_local_review_assert( $artifact_id === $verified['derivative_artifact']['artifact_id'] && $cloud_artifact['transform_facts'] === $verified['derivative_artifact']['transform_facts'], 'Internal planner result preserves the canonical verified descriptor.' );
+	foreach ( array( 'output_checksum' => 'sha256:' . str_repeat( 'a', 64 ), 'output_width' => 321, 'output_filesize_bytes' => 1, 'decodable' => false, 'output_mime_type' => 'image/png' ) as $key => $value ) {
+		$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = $valid_result;
+		$GLOBALS['npcink_toolbox_cloud_dialogue_result']['artifact']['transform_facts'][ $key ] = $value;
+		npcink_toolbox_local_review_assert( array( 'status' => 'result_unavailable' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects mismatched output ' . $key );
+	}
+	$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = array_replace( $valid_result, array( 'run_id' => 'run_' . str_repeat( 'd', 32 ) ) );
+	npcink_toolbox_local_review_assert( array( 'status' => 'result_unavailable' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects a different result run.' );
+	$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = $valid_result;
+	$GLOBALS['npcink_toolbox_cloud_dialogue_result']['artifact']['expires_at'] = '2020-01-01T00:00:00Z';
+	npcink_toolbox_local_review_assert( array( 'status' => 'result_unavailable' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects expired artifacts.' );
+	$GLOBALS['npcink_toolbox_cloud_dialogue_result'] = $valid_result;
+	file_put_contents( $source_file, 'replaced bytes!' );
+	npcink_toolbox_local_review_assert( array( 'status' => 'source_changed' ) === $previews->read_dialogue_webp_result( $run_id, 42 ), 'Dialogue rejects changed source even with same filesize.' );
+} finally {
+	unlink( $source_file );
+}
+
 echo "Media derivative local review behavior checks passed.\n";

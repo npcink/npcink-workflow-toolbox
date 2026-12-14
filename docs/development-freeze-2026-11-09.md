@@ -297,6 +297,27 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-12-14, approved isolated Smart Ask media replacement handoff:**
+The separate `NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT` local/development
+opt-in permits reviewing a complete batch of at most five verified WebP outputs.
+Cloud converts only; Toolkit plans and writes; Core holds approvals; Adapter
+executes only after the administrator approves the exact review. Backup recovery
+uses the recorded Toolkit backup in a separate governed review. This does not
+resume the old media batch entry, add scheduling or enable production use.
+
+**2026-12-14, approved isolated Smart Ask media preview receipt increment:**
+A separate opt-in permits one bounded WebP preview for the complete reviewed
+inventory, started explicitly by the operator. Reuse `save_as_new.v1` Cloud
+processing and only read the same receipt and verified result on resume. Keep replacement, restore,
+the older batch route and default availability unchanged.
+
+**2026-12-14, approved isolated Smart Ask media Agent proof (read increment):**
+Use the existing normal dialogue and search-to-read preview to validate one
+published article's saved image inventory in disposable WordPress only. The
+separate development opt-in remains off by default. Do not send images, dispatch
+conversion, perform a WordPress write, or resume the old batch entry. Follow
+[the isolated interaction and read contract](smart-ask-media-dialog-proof-2026-12-14.md).
+
 **2026-12-02, approved Smart Ask follow-up:** Allow the development-only
 single-image preview to offer an unchecked Core replacement proposal, and
 repair the existing recovery UI's explicit one-time Core read handoff. Restore

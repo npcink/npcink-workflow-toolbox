@@ -1,0 +1,169 @@
+# Smart Ask media dialogue — local proof contract
+
+## Product interaction
+
+Keep the current media surface as the shortcut when the operator already knows
+which images to convert. Use Smart Ask when the operator describes an outcome
+and the model needs to find targets or combine tools. Both surfaces should
+consume the same vetted media abilities. For writes show a scoped, exact
+review and request one explicit authorization through Core, not a second
+unrelated confirmation page. Offer recovery from the actual replacement record
+independently of chat history as well as discoverable from dialogue. Recovery
+is another governed change, not a model instruction to infer a prior file.
+
+## First increment: one read-only inventory
+
+- Off by default. In a disposable `local` / `development` site set both
+  `NPCINK_TOOLBOX_SMART_ASK_READ_PREVIEW` and
+  `NPCINK_TOOLBOX_SMART_ASK_MEDIA_INVENTORY_PILOT` to `true`. Existing admin,
+  post and upload permission gates remain. No use in production or release.
+- The normal authenticated Smart Ask message uses the already-supported signed
+  no-store model selector to choose the existing `search-posts` tool. A named
+  article must resolve to one eligible published, unprotected post without
+  ambiguity or truncation. Once search is verified, a second model decision can
+  choose `list-post-image-references` with the single-use opaque reference for
+  that turn, or stop. No fixed phrasing table, REST ability exposure, or new
+  tool registry. Existing media-library and selected-image flows are unchanged.
+- WordPress supplies the article ID and maximum result count (five). The model
+  may express source MIME, featured exclusion and a lower size bound. It copies
+  the explicit size literal and decides strict/inclusive comparison; WordPress
+  computes the bytes from the original question/details, distinguishing MB and
+  MiB, and rejects invented literals or an omitted filter when a supported size
+  was present. A released write path must bind the actual reviewed manifest;
+  inventory and model-supplied read filters are not authorization.
+- The model receives redacted operator input, and only count/truncation/opaque
+  reference from the search. No server-derived post titles, ids, media files,
+  media locations or inventory output are sent to the model. The same turn
+  renders the verified scope, filters, rows, unknowns and partial status in
+  the existing local report UI. No automatic replay, extra model call, media
+  dispatch, proposal, replacement or restore. If the user asks for conversion
+  and replacement, this increment can **only** prepare candidates, and must
+  say that it sent, converted and changed no images.
+
+## Remaining proof
+
+Reuse the existing Cloud media worker and signed receipt lookup. Before issuing
+an approved submission, bind its opaque reference to the site, operator and
+conversation. Restore progress from the same authorized receipt after closing
+or refreshing the page without re-dispatch. Then run one exact approved list of
+successful replacement outputs through Core/Toolkit; confirm source freshness,
+read back the actual changes and references, and recover a replacement from
+its record. Neither the old batch route nor a direct admin shortcut is an Agent
+execution path. No new page, local task queue or second approval store.
+
+## Isolated acceptance (2026-12-14)
+
+Two normal dialogue requests passed offline and against DeepSeek Flash:
+list the matching JPEGs, and prepare the same JPEGs for WebP replacement.
+Both chose article search then image inventory; the second explicitly stopped
+at preparation. The stricter byte-boundary fixtures passed (exact 1 MB excluded,
+1,024,000 bytes included), and no image data left WordPress. See the
+[local validation receipt](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-dialog-read.BZNuHp/receipt.md)
+for browser and source evidence. This proof is not a shared-site deployment or
+acceptance of the remaining execution steps.
+
+## Second increment: start WebP preview and reopen progress
+
+Also opt in to `NPCINK_TOOLBOX_SMART_ASK_MEDIA_PREVIEW_PILOT` in a disposable
+site. The preceding read flags and the Addon dispatch-receipt facade are still
+required. An explicit WebP intent can offer one complete inventory of at most
+five editable images. The reviewed source fingerprints stay tied to the
+operation; they are freshness evidence, not a write grant. The separate Start
+button discloses the outbound transfer and sends only those reviewed sources.
+Model output, a list-only request, a partial inventory, or opening history
+cannot dispatch. Conversion uses the media workbench's `save_as_new.v1`
+processing transport without importing an attachment or creating a proposal.
+
+Before sending, save only the operation and object references in the existing
+site/account browser history. Reopening a stored conversation reconstructs the
+site/operator-scoped dispatch key on the server after the nonce and object
+checks. The Addon reads the existing Cloud receipt using its original job key.
+This never replays an upload or submit. An absent receipt is not proof of
+failure or permission to dispatch. Resume is for already accepted tasks in
+that browser; it is not cross-device task history or a guarantee that requests
+cut off before acceptance will resume. Deleting local history removes that
+browser's shortcut and does not cancel Cloud work.
+
+The isolated browser plus DeepSeek Flash proof exercised two real Cloud worker
+jobs. One browser POST response was discarded. After closing and reopening the
+tab, the same two Cloud run IDs progressed from queued to succeeded using only
+reads. A different administrator could not recover an accepted receipt; a
+changed review digest was rejected. Under the isolated default one-active-run
+policy, the second job was rejected by Cloud with HTTP 429 and did not become a
+success, even though its source upload had succeeded. Do not increase shared
+limits, add an implicit retry, or represent that item as queued. This narrow
+preview is not yet an all-items-accepted batch for a single-slot site.
+
+[Local conversion and reopen receipt](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-preview-resume.mCch84/receipt.md)
+has the exact run IDs and verification gates. No changes were deployed.
+
+## Third increment: read and verify completed previews
+
+A `succeeded` run receipt alone no longer renders “Preview ready.” Once the
+receipt is resolved, WordPress reads the signed Cloud result for that run (never
+for a caller-supplied run ID). The existing artifact projection rejects expired,
+malformed or oversized descriptors. The dialogue verifies WebP MIME/format,
+output checksum, dimensions and size against the Cloud transform facts and
+checks the source checksum and byte size against the current attachment file.
+The card shows each ready image's dimensions and original → output bytes; a
+missing/invalid result or changed source is not a ready preview. No image bytes
+are downloaded or acknowledged in this read, and no digest or artifact descriptor
+is stored in browser history. This checks descriptor consistency; Toolkit must
+still verify the delivered bytes before applying any future replacement.
+
+[Result-read fixture evidence](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-result-read.K2qwBm/receipt.md):
+2/2 real worker artifacts verified with two slots; 1/2 verified with one slot and
+the other job explicitly not accepted (429). Reopening used only GET; neither
+WordPress data nor uploads changed. The model selector was stubbed in this
+retest; the earlier DeepSeek run remains the model-selection evidence.
+
+## Fourth increment: governed replacement and recorded recovery
+
+This is a local/development candidate, not released. In addition to the earlier
+preview flags, set `NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT=true` on an
+isolated site only. The inventory and replacement planner must both be present
+in Toolkit, alongside the matching Core and Adapter contracts and Addon return
+transport. The default remains off. This does not restore the legacy bulk tool.
+
+- The model chooses from the available read tools and can select WebP preview;
+  user intent does not authorize uploads, replacement, or recovery. The host
+  offers one exact WebP batch for at most five verified attachments. The model
+  sees only projected selector context, not filenames, artifact URLs or bytes.
+- After **all** Cloud results are verified, the operator opens the replacement
+  review. The browser supplies operation, article, ordered attachment IDs and an
+  opaque batch-integrity proof, not run IDs, descriptors or write inputs. The
+  proof is bound to site and user and cannot approve or execute any proposal.
+  The host re-reads the accepted receipts and source bytes, calls Toolkit's
+  `build-media-replacement-plan`, then uses Adapter/Core `/proposals/from-plan`.
+  No output download, approval or WordPress media change happens at intake.
+- Review displays the exact Core rows, including affected article IDs and URL
+  counts outside the named article. An explicit admin click uses Adapter's
+  `approve-and-execute`. The proposal ID in history is only a convenience;
+  returning reads Adapter/Core state without executing or resubmitting. If the
+  browser loses the proposal response, check Core before trying again; this is
+  not durable intake idempotency. The batch is not a transaction: inspect each
+  actual result and do not silently retry or apply only a successful subset.
+- Use the persisted execution record's `{attachment_id, backup_id}` for each
+  verified item. The operator's recovery-check click requests a one-use sensitive
+  read through Core. Expired/unavailable backups or a different current media
+  path do not produce a restore review. Restoration is a **separate** governed
+  action. Toolkit's recorded temporary restore no longer guesses that a numeric
+  suffix can be removed to find an alias; a similarly named file can be another
+  attachment. This is not generalized byte-exact undo for every legacy URL form.
+
+The isolated browser proof used online DeepSeek Flash to choose `search-posts`
+then `list-post-image-references`, two real Cloud worker jobs, signed result
+reads, real Addon downloads and delivery acknowledgements, and one administrator
+approval for two exact WordPress replacements. A shared image also updated the
+second referencing article; excluded images and cover did not change. Reopening
+read persisted proposal results. Separate approved restores from those recorded
+backups returned both original hashes, attachment pointers and both article
+bodies to the exact fixture baseline. Rejection checks included mismatched
+scope, another administrator, browser-supplied run ID, source drift and execution
+before approval or after completion. In the one-slot fixture the extra job was
+not accepted (429) and the complete-batch review was unavailable; this is still
+not durable batch admission or automatic retry on the user's behalf.
+
+[Reproducible isolated acceptance receipt](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-dialog-handoff.M84C0e/receipt.md)
+records the exact inputs, local composition, run IDs and evidence. No deployment
+or change to the shared test site.

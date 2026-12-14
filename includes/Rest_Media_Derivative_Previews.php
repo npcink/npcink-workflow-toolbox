@@ -49,7 +49,7 @@ final class Rest_Media_Derivative_Previews {
 		return $this->dispatch_media_derivative_preview( $request );
 	}
 
-	private function dispatch_media_derivative_preview( WP_REST_Request $request, string $processing_purpose = '' ) {
+	private function dispatch_media_derivative_preview( WP_REST_Request $request, string $processing_purpose = '', string $expected_fingerprint = '' ) {
 		$preview_input = $this->media_derivative_preview_input( $request );
 		if ( is_wp_error( $preview_input ) ) {
 			return $preview_input;
@@ -82,9 +82,12 @@ final class Rest_Media_Derivative_Previews {
 		}
 
 		$source_fingerprint = 'sha256:' . hash_file( 'sha256', $source_artifact['path'] );
-		$source_bytes       = '' !== $processing_purpose ? wp_filesize( $source_artifact['path'] ) : 0;
-		$trace_id           = sanitize_text_field( (string) ( $request->get_param( 'trace_id' ) ?: wp_generate_uuid4() ) );
-		$dispatch           = npcink_cloud_addon_dispatch_media_derivative_cloud_request(
+		if ( '' !== $expected_fingerprint && $expected_fingerprint !== $source_fingerprint ) {
+			return new WP_Error( 'npcink_toolbox_ask_media_source_changed', __( 'The selected image changed after the review.', 'npcink-workflow-toolbox' ), array( 'status' => 409 ) );
+		}
+		$source_bytes = '' !== $processing_purpose ? wp_filesize( $source_artifact['path'] ) : 0;
+		$trace_id     = sanitize_text_field( (string) ( $request->get_param( 'trace_id' ) ?: wp_generate_uuid4() ) );
+		$dispatch     = npcink_cloud_addon_dispatch_media_derivative_cloud_request(
 			$ability_response,
 			$source_artifact,
 			$trace_id,
@@ -138,6 +141,65 @@ final class Rest_Media_Derivative_Previews {
 		$preview->set_param( 'input', $input );
 		$preview->set_param( 'idempotency_key', sanitize_text_field( (string) $request->get_param( 'idempotency_key' ) ) );
 		return $this->dispatch_media_derivative_preview( $preview, 'save_as_new.v1' );
+	}
+
+	/** Reuse the same preview transport as the media page, with the reviewed source fingerprint. */
+	public function dispatch_dialogue_webp( int $attachment_id, string $key, string $fingerprint ) {
+		$preview = new WP_REST_Request( 'POST' );
+		$preview->set_param(
+			'input',
+			array(
+				'attachment_id'     => $attachment_id,
+				'preferred_format'  => 'webp',
+				'optimization_mode' => 'manual',
+				'resize_mode'       => 'preserve',
+			)
+		);
+		$preview->set_param( 'idempotency_key', $key );
+		$response = $this->dispatch_media_derivative_preview( $preview, 'save_as_new.v1', $fingerprint );
+		return is_wp_error( $response ) ? $response : $response->get_data()['cloud_run'];
+	}
+
+	/** Read result facts for a run resolved from the operator-scoped receipt; no download or delivery acknowledgement. */
+	public function read_dialogue_webp_result( string $run_id, int $attachment_id ): array {
+		if ( ! function_exists( 'npcink_cloud_addon_get_media_derivative_run_result' ) ) {
+			return array( 'status' => 'result_unavailable' );
+		}
+		$result = npcink_cloud_addon_get_media_derivative_run_result( $run_id );
+		if ( ! is_array( $result ) || $run_id !== ( $result['run_id'] ?? null ) || 'succeeded' !== ( $result['status'] ?? null ) ) {
+			return array( 'status' => 'result_unavailable' );
+		}
+		$artifact = $this->media_derivative_local_review_projection( $result )['artifact'] ?? array();
+		$facts    = $artifact['transform_facts'] ?? array();
+		$source   = $facts['source_checksum'] ?? null;
+		$bytes    = $facts['source_filesize_bytes'] ?? null;
+		if ( 'webp' !== ( $artifact['format'] ?? null ) || ! is_string( $source ) || 1 !== preg_match( '/\Asha256:[0-9a-f]{64}\z/', $source )
+			|| ! is_int( $bytes ) || $bytes < 1 || true !== ( $facts['decodable'] ?? null )
+			|| 'sha256:' . $artifact['sha256'] !== ( $facts['output_checksum'] ?? null )
+			|| $artifact['format'] !== ( $facts['output_format'] ?? null ) || $artifact['mime_type'] !== ( $facts['output_mime_type'] ?? null )
+			|| $artifact['width'] !== ( $facts['output_width'] ?? null ) || $artifact['height'] !== ( $facts['output_height'] ?? null )
+			|| $artifact['filesize_bytes'] !== ( $facts['output_filesize_bytes'] ?? null ) ) {
+			return array( 'status' => 'result_unavailable' );
+		}
+
+		$path = get_attached_file( $attachment_id );
+		$hash = is_string( $path ) && is_file( $path ) && is_readable( $path ) ? hash_file( 'sha256', $path ) : false;
+		if ( ! $hash || $source !== 'sha256:' . $hash || $bytes !== wp_filesize( $path ) ) {
+			return array( 'status' => 'source_changed' );
+		}
+
+		return array(
+			'status'              => 'succeeded',
+			'derivative_artifact' => $artifact, // Internal only; the receipt REST response projects output facts.
+			'output'              => array(
+				'artifact_id'           => $artifact['artifact_id'],
+				'format'                => $artifact['format'],
+				'width'                 => $artifact['width'],
+				'height'                => $artifact['height'],
+				'filesize_bytes'        => $artifact['filesize_bytes'],
+				'source_filesize_bytes' => $bytes,
+			),
+		);
 	}
 
 	public function get_media_derivative_preview( WP_REST_Request $request ) {
