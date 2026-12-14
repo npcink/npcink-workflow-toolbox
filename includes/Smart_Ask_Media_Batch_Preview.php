@@ -64,22 +64,12 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array_merge( $allowed, $dispatch ? array( 'fingerprints', 'manifest_digest' ) : array( 'rest_route' ) ) ) ) {
 			return self::error( 'invalid', 400 );
 		}
-		$operation    = $input['operation'] ?? null;
-		$conversation = $input['conversation'] ?? null;
-		$id_list      = $input['attachment_ids'] ?? null;
-		$article      = $input['article_id'] ?? null;
-		$scope        = $input['cloud_batch_scope'] ?? null;
-		if ( ! self::valid_conversation( $conversation ) || ! is_string( $operation ) || ! preg_match( '/\A[0-9a-f-]{36}\z/', $operation )
-			|| ! is_string( $id_list ) || ! preg_match( '/\A[1-9][0-9]{0,14},[1-9][0-9]{0,14}\z/', $id_list )
-			|| ! ( is_int( $article ) || ( is_string( $article ) && preg_match( '/\A[1-9][0-9]{0,14}\z/', $article ) ) ) || $article <= 0
-			|| ! is_string( $scope ) || ! hash_equals( self::scope( $conversation, $operation, (int) $article, $id_list ), $scope ) ) {
-			return self::error( 'invalid_review', 400 );
+		$bound = self::resolve_scope( $input );
+		if ( is_wp_error( $bound ) ) {
+			return $bound;
 		}
-		$ids = array_map( 'intval', explode( ',', $id_list ) );
-		if ( $ids[0] === $ids[1] || ! Smart_Ask_Media_Preview::can_read_article( (int) $article )
-			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
-			return self::error( 'unavailable', 403 );
-		}
+		$ids = $bound['ids'];
+		$scope = $bound['scope'];
 		$fingerprints = $input['fingerprints'] ?? null;
 		$digest       = $input['manifest_digest'] ?? null;
 		if ( $dispatch && ( ! is_array( $fingerprints ) || array( 0, 1 ) !== array_keys( $fingerprints )
@@ -127,6 +117,64 @@ final class Smart_Ask_Media_Batch_Preview {
 		}
 		$receipt = Cloud_Batch::submit( $sources, $key );
 		return is_wp_error( $receipt ) ? self::dispatch_error( $receipt ) : self::receipt( $receipt );
+	}
+
+	/** Resolve all artifacts of the admitted batch for a new Core review. Never dispatch. */
+	public static function replacement_manifest( array $input ): array|WP_Error {
+		if ( ! self::enabled() ) {
+			return self::error( 'unavailable', 403 );
+		}
+		if ( array_diff( array_keys( $input ), array( 'conversation', 'operation', 'article_id', 'attachment_ids', 'cloud_batch_scope' ) ) ) {
+			return self::error( 'invalid_review', 400 );
+		}
+		$bound = self::resolve_scope( $input );
+		if ( is_wp_error( $bound ) ) {
+			return $bound;
+		}
+		if ( ! current_user_can( 'edit_post', $bound['article'] ) ) {
+			return self::error( 'unavailable', 403 );
+		}
+		$receipt = Cloud_Batch::recover( 'ask_media_batch_v1_' . $bound['scope'] );
+		if ( is_wp_error( $receipt ) || 'succeeded' !== $receipt['status'] || 'complete' !== $receipt['outcome'] ) {
+			return self::error( 'replacement_not_ready', 409 );
+		}
+		$items = array();
+		$artifacts = array();
+		foreach ( $bound['ids'] as $index => $id ) {
+			$item = $receipt['items'][ $index ] ?? array();
+			$artifact = $item['derivative_artifact'] ?? null;
+			if ( $index + 1 !== ( $item['position'] ?? null ) || 'succeeded' !== ( $item['status'] ?? null ) || true !== ( $item['artifact_available'] ?? null ) || ! is_array( $artifact ) ) {
+				return self::error( 'replacement_not_ready', 409 );
+			}
+			$verified = Rest_Media_Derivative_Previews::verify_dialogue_webp_artifact( $artifact, $id );
+			if ( 'succeeded' !== $verified['status'] || in_array( $artifact['artifact_id'], $artifacts, true ) ) {
+				return self::error( 'replacement_not_ready', 409 );
+			}
+			$artifacts[] = $artifact['artifact_id'];
+			$items[] = array( 'attachment_id' => $id, 'derivative_artifact' => $verified['derivative_artifact'] );
+		}
+		return $bound + array( 'items' => $items );
+	}
+
+	/** @return array{article:int,ids:list<int>,scope:string}|WP_Error */
+	private static function resolve_scope( array $input ): array|WP_Error {
+		$operation    = $input['operation'] ?? null;
+		$conversation = $input['conversation'] ?? null;
+		$id_list      = $input['attachment_ids'] ?? null;
+		$article      = $input['article_id'] ?? null;
+		$scope        = $input['cloud_batch_scope'] ?? null;
+		if ( ! self::valid_conversation( $conversation ) || ! is_string( $operation ) || ! preg_match( '/\A[0-9a-f-]{36}\z/', $operation )
+			|| ! is_string( $id_list ) || ! preg_match( '/\A[1-9][0-9]{0,14},[1-9][0-9]{0,14}\z/', $id_list )
+			|| ! ( is_int( $article ) || ( is_string( $article ) && preg_match( '/\A[1-9][0-9]{0,14}\z/', $article ) ) ) || $article <= 0
+			|| ! is_string( $scope ) || ! hash_equals( self::scope( $conversation, $operation, (int) $article, $id_list ), $scope ) ) {
+			return self::error( 'invalid_review', 400 );
+		}
+		$ids = array_map( 'intval', explode( ',', $id_list ) );
+		if ( $ids[0] === $ids[1] || ! Smart_Ask_Media_Preview::can_read_article( (int) $article )
+			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
+			return self::error( 'unavailable', 403 );
+		}
+		return array( 'article' => (int) $article, 'ids' => $ids, 'scope' => $scope );
 	}
 
 	private static function valid_conversation( $value ): bool {

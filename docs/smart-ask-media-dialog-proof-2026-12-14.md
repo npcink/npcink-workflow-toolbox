@@ -175,8 +175,8 @@ In addition to the existing inventory and preview flags, explicitly enable
 batch flags on an isolated development environment. The new review appears
 only for a complete two-item JPEG/PNG inventory picked by the existing tool
 loop. The browser conversation identifier is local transport context and is
-stripped before model selection. The old preview and governance flows remain
-separate; the new card cannot generate a replacement proposal.
+stripped before model selection. The old independent-run path remains
+separate and unchanged.
 
 `POST /smart-ask/media-batch-preview` requires a logged-in administrator, a
 REST nonce, current article/media object access, one ordered reviewed set and
@@ -192,3 +192,23 @@ The card reports per-item states, result dimensions and size, and the one run
 ID. No credentials, Cloud artifact descriptors, source fingerprints or output
 are persisted in conversation history. Parent success does not hide failed or
 expired items. Only a Cloud-accepted run is resumable after closing the tab.
+
+### Batch replacement and restore review (development only)
+
+When the separate `NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT` is also
+on, a completed batch can be explicitly submitted for a **pending** Core
+review through the existing `POST /smart-ask/media-replacement-review`.
+The batch request uses the same conversation, operation, article ID, ordered
+attachment IDs and scope proof as the conversion status read. It accepts no
+Cloud run IDs, artifacts, fingerprints, write inputs or approval from the
+browser; the proof is not an approval. The site, operator, article, attachment
+permissions and bytes are rechecked, and the signed receipt must be complete
+with both positions and a live verified WebP result for each current original.
+A partial, expired, stale, or swapped item stops the review. Toolkit then
+plans the full set (including other affected articles) and Adapter creates a
+single pending Core review. The existing operator approval and execution
+remain separate actions. Recovery uses only actual Toolkit backup pointers
+from the execution record and needs its own Core approval; conversion alone
+never changes WordPress. Only proposal references, not internal descriptors,
+are kept in conversation history. This does not enable legacy batch routes
+or increase the two-image WordPress pilot limit.

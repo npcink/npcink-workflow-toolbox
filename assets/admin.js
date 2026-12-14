@@ -8765,7 +8765,7 @@
 				local_settings: t('Read directly from this site. No AI was used.'),
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
-			const renderMediaReplacement = (block, task) => {
+			const renderMediaReplacement = (block, task, batchFields) => {
 				const review = el('button', 'button', t('Review replacement for all images'));
 				const section = el('section');
 				const details = el('div');
@@ -8779,7 +8779,7 @@
 				const ids = task.items.map(item => item.attachment_id);
 				let busy = false;
 				let batchReady = false;
-				const canReview = () => batchReady && config.smartAskMediaReplacementPilot && task.batch_proof && !task.proposal_id && !task.review_initiated;
+				const canReview = () => batchReady && config.smartAskMediaReplacementPilot && (batchFields || task.batch_proof) && !task.proposal_id && !task.review_initiated;
 				const linkToCore = (id) => createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), t('Open in Core review'));
 				const proposalPath = () => 'proposals/' + encodeURIComponent(task.proposal_id);
 				const load = async () => {
@@ -8853,7 +8853,7 @@
 					review.hidden = true;
 					status.textContent = t('Checking exact replacement scope…');
 					try {
-						const receipt = await postJson(config.restUrl, 'smart-ask/media-replacement-review', { operation: task.operation, article_id: task.article_id, attachment_ids: ids, batch_proof: task.batch_proof });
+						const receipt = await postJson(config.restUrl, 'smart-ask/media-replacement-review', batchFields ? batchFields() : { operation: task.operation, article_id: task.article_id, attachment_ids: ids, batch_proof: task.batch_proof });
 						if (!validProposalId(receipt?.proposal_id)) throw new Error(t('The replacement review could not be verified.'));
 						task.proposal_id = receipt.proposal_id;
 						persistConversation();
@@ -9010,9 +9010,9 @@
 				block.append(note);
 				if (cloudBatch) block.append(batchRun);
 				block.append(list, control);
-				if (!cloudBatch && config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && task.batch_proof))) {
+				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && (cloudBatch || task.batch_proof)))) {
 					if (started) body.media_preview_task = task;
-					showReview = renderMediaReplacement(block, task);
+					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null);
 				}
 				element.append(block);
 				if (started) window.setTimeout(() => refresh(), 0);

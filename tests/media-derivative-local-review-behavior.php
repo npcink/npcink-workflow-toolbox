@@ -325,6 +325,14 @@ function get_attached_file( int $id ) {
 	return 42 === $id ? $GLOBALS['npcink_toolbox_cloud_dialogue_source'] : false;
 }
 
+function wp_get_upload_dir(): array {
+	return array( 'basedir' => sys_get_temp_dir() );
+}
+
+function trailingslashit( string $path ): string {
+	return rtrim( $path, '/\\' ) . '/';
+}
+
 function wp_filesize( string $path ): int {
 	clearstatcache( true, $path );
 	return (int) filesize( $path );
