@@ -8455,6 +8455,7 @@
 				if (ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) return null;
 				const task = { operation: value.operation, article_id: value.article_id, items: ids.map(attachment_id => ({ attachment_id })) };
 				if (/^[0-9a-f]{64}$/.test(value.batch_proof || '')) task.batch_proof = value.batch_proof;
+				if (ids.length === 2 && /^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
 				if (validProposalId(value.proposal_id)) task.proposal_id = value.proposal_id;
 				if (value.review_initiated === true) task.review_initiated = true;
 				return task;
@@ -8936,12 +8937,23 @@
 				const control = el('button', 'button', started ? t('Refresh conversion progress') : t('Start conversion preview'));
 				control.type = 'button';
 				const fields = (item) => ({ operation: task.operation, article_id: task.article_id, attachment_id: item.attachment_id });
+				const cloudBatch = Boolean(task.cloud_batch_scope);
+				const batchFields = () => ({
+					conversation: conversationId, operation: task.operation, article_id: task.article_id,
+					attachment_ids: task.items.map(item => item.attachment_id).join(','), cloud_batch_scope: task.cloud_batch_scope,
+				});
+				const batchRun = el('p', 'description');
+				const batchStates = ({ run_id, items, status }) => {
+					if (/^run_[0-9a-f]{32}$/.test(run_id || '')) batchRun.textContent = 'run_id: ' + run_id;
+					return Array.isArray(items) && items.length === rows.length ? items : rows.map(() => ({ status }));
+				};
 				let showReview = () => {};
 				const show = (results) => {
 					showReview(results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'));
 					results.forEach(({ status, output }, index) => {
-						const facts = status === 'succeeded' && output?.format === 'webp'
-							? ' · WebP ' + output.width + ' × ' + output.height + ' · ' + output.source_filesize_bytes.toLocaleString() + ' → ' + output.filesize_bytes.toLocaleString() + ' ' + t('bytes') : '';
+						const source = Number.isSafeInteger(output?.source_filesize_bytes) ? output.source_filesize_bytes.toLocaleString() + ' → ' : '';
+						const facts = status === 'succeeded' && output?.format === 'webp' && Number.isSafeInteger(output.filesize_bytes)
+							? ' · WebP ' + output.width + ' × ' + output.height + ' · ' + source + output.filesize_bytes.toLocaleString() + ' ' + t('bytes') : '';
 						rows[index].textContent = '#' + task.items[index].attachment_id + ' · ' + (labels[status] || labels.unavailable) + facts;
 					});
 				};
@@ -8953,7 +8965,9 @@
 					control.disabled = true;
 					try {
 						for (let count = 0; count < attempts && block.isConnected; count++) {
-							const states = await Promise.all(task.items.map((item, index) => {
+							const states = cloudBatch
+								? batchStates(await getJson(config.restUrl, 'smart-ask/media-batch-preview?' + new URLSearchParams(batchFields())).catch(unavailable))
+								: await Promise.all(task.items.map((item, index) => {
 								if (settled[index]) return settled[index];
 								const query = new URLSearchParams(fields(item));
 								return getJson(config.restUrl, 'smart-ask/media-preview?' + query).catch(unavailable);
@@ -8982,15 +8996,21 @@
 					delete body.media_preview_review;
 					control.textContent = t('Refresh conversion progress');
 					control.disabled = true;
-					const states = await Promise.all(review.items.map(item => postJson(config.restUrl, 'smart-ask/media-preview', { ...item, ...fields(item) }).catch(unavailable)));
+					const states = cloudBatch
+						? batchStates(await postJson(config.restUrl, 'smart-ask/media-batch-preview', {
+							...batchFields(), fingerprints: review.items.map(item => item.fingerprint), manifest_digest: review.manifest_digest,
+						}).catch(unavailable))
+						: await Promise.all(review.items.map(item => postJson(config.restUrl, 'smart-ask/media-preview', { ...item, ...fields(item) }).catch(unavailable)));
 					if (!block.isConnected) return;
 					show(states);
 					rejected = states.map(result => ['source_changed', 'capacity_limited'].includes(result.status) ? result : null);
 					if (states.some(result => pending(result) || result.status === 'unavailable')) await refresh(5);
 					else control.disabled = false;
 				});
-				block.append(note, list, control);
-				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && task.batch_proof))) {
+				block.append(note);
+				if (cloudBatch) block.append(batchRun);
+				block.append(list, control);
+				if (!cloudBatch && config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && task.batch_proof))) {
 					if (started) body.media_preview_task = task;
 					showReview = renderMediaReplacement(block, task);
 				}
@@ -9374,6 +9394,10 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
+					if (config.smartAskMediaBatchPilot) {
+						if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+						payload.conversation_id = conversationId;
+					}
 					if (localOnly || (recheck && !nextDetails.length && messages.at(-1)?.body?.answer_basis === 'local_environment')) payload.local_only = true;
 					if (!recheck) {
 						if (imageId) payload.image_context_id = imageId;

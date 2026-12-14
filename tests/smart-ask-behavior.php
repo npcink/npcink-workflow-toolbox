@@ -144,6 +144,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Read_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Preview.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Batch_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Image_Pilot.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';

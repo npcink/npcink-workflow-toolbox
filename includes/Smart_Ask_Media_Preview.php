@@ -230,12 +230,12 @@ final class Smart_Ask_Media_Preview {
 		return is_int( $value ) && $value > 0 ? $value : 0;
 	}
 
-	private static function can_read_article( int $id ): bool {
+	public static function can_read_article( int $id ): bool {
 		$post = get_post( $id );
 		return $post instanceof \WP_Post && 'post' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password && current_user_can( 'read_post', $id );
 	}
 
-	private static function can_use_attachment( int $id ): bool {
+	public static function can_use_attachment( int $id ): bool {
 		return Smart_Ask::can_use_image_context( $id ) && current_user_can( 'edit_post', $id );
 	}
 

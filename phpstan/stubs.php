@@ -55,3 +55,33 @@ if ( ! defined( 'NPCINK_TOOLBOX_DIR' ) ) {
 if ( ! defined( 'NPCINK_TOOLBOX_URL' ) ) {
 	define( 'NPCINK_TOOLBOX_URL', 'http://example.test/wp-content/plugins/npcink-workflow-toolbox/' );
 }
+
+// Optional two-source development transport provided by Cloud Addon.
+if ( ! class_exists( 'Npcink_Cloud_Media_Batch_Transport' ) ) {
+	final class Npcink_Cloud_Media_Batch_Transport {
+		public static function is_enabled(): bool {
+			return false;
+		}
+
+		/** @return array<string,mixed>|WP_Error */
+		public static function recover( string $key, string $trace_id = '' ) {
+			return array();
+		}
+
+		/**
+		 * @param array<string,mixed> $file Source bytes and MIME.
+		 * @return array{artifact_id:string,sha256:string}|WP_Error
+		 */
+		public static function upload_source( array $file, string $upload_key, string $trace_id = '' ) {
+			return array( 'artifact_id' => '', 'sha256' => '' );
+		}
+
+		/**
+		 * @param array<mixed> $sources Ordered source references.
+		 * @return array<string,mixed>|WP_Error
+		 */
+		public static function submit( array $sources, string $key, int $quality = 82, string $trace_id = '' ) {
+			return array();
+		}
+	}
+}

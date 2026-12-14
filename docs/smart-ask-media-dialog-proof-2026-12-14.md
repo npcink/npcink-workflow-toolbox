@@ -167,3 +167,28 @@ not durable batch admission or automatic retry on the user's behalf.
 [Reproducible isolated acceptance receipt](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-dialog-handoff.M84C0e/receipt.md)
 records the exact inputs, local composition, run IDs and evidence. No deployment
 or change to the shared test site.
+
+## Durable Cloud batch pilot: two sources, one receipt
+
+In addition to the existing inventory and preview flags, explicitly enable
+`NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT` and the matching Addon and Cloud
+batch flags on an isolated development environment. The new review appears
+only for a complete two-item JPEG/PNG inventory picked by the existing tool
+loop. The browser conversation identifier is local transport context and is
+stripped before model selection. The old preview and governance flows remain
+separate; the new card cannot generate a replacement proposal.
+
+`POST /smart-ask/media-batch-preview` requires a logged-in administrator, a
+REST nonce, current article/media object access, one ordered reviewed set and
+its source fingerprints. The backend rechecks the bytes under the site's
+uploads directory, uses neutral upload names, completes both signed uploads,
+then asks Cloud to admit a single batch. The browser saves the scoped operation
+before `POST`. A lost admission response is uncertain, not a failed admission.
+
+`GET /smart-ask/media-batch-preview` checks the same administrator, permissions,
+site, conversation and source scope, derives the original key, and resolves the
+Cloud receipt without any dispatch. It accepts no Cloud IDs from the browser.
+The card reports per-item states, result dimensions and size, and the one run
+ID. No credentials, Cloud artifact descriptors, source fingerprints or output
+are persisted in conversation history. Parent success does not hide failed or
+expired items. Only a Cloud-accepted run is resumable after closing the tab.

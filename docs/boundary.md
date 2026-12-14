@@ -244,6 +244,7 @@ first scoped version; those actions stay administrator-facing.
 
 - `/status`
 - `/smart-ask/media-preview` — development-only dispatch of reviewed WebP previews and site/operator-scoped receipt and validated result reads. No final approval, WordPress write, or local queue.
+- `/smart-ask/media-batch-preview` — separate development-only two-source Cloud preview; explicit start and site/operator/conversation-bound receipt reads. No Toolbox queue or direct WordPress write.
 - `/smart-ask/media-replacement-review` — development-only exact-batch handoff to Toolkit planning and pending Core review through Adapter. No direct file delivery, write, approval, queue, or runtime ownership.
 - `/smart-ask` — administrator-only question-to-evidence selection; one no-store
   question decision and at most one existing read-only answer path, or one

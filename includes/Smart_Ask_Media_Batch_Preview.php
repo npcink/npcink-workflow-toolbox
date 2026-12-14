@@ -1,0 +1,179 @@
+<?php
+/**
+ * Bind a reviewed Smart Ask preview to one Cloud batch, without local runtime state.
+ *
+ * @package Npcink_Toolbox
+ */
+
+namespace Npcink_Toolbox;
+
+use Npcink_Cloud_Media_Batch_Transport as Cloud_Batch;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Smart_Ask_Media_Batch_Preview {
+	private const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
+	private const MIME_TYPES = array( 'image/jpeg', 'image/png' );
+
+	public static function requested(): bool {
+		return defined( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT;
+	}
+
+	public static function enabled(): bool {
+		return self::requested() && Smart_Ask_Media_Preview::enabled() && class_exists( Cloud_Batch::class ) && Cloud_Batch::is_enabled();
+	}
+
+	/**
+	 * Project the already reviewed Toolkit inventory for this conversation only.
+	 * These integrity proofs cannot authorize or execute a WordPress write.
+	 */
+	public static function bind_review( array $review, $conversation ): ?array {
+		if ( ! self::enabled() || ! self::valid_conversation( $conversation ) || 2 !== count( $review['items'] ) ) {
+			return null;
+		}
+		$ids = array_column( $review['items'], 'attachment_id' );
+		if ( 2 !== count( array_unique( $ids ) ) ) {
+			return null;
+		}
+		foreach ( $ids as $id ) {
+			if ( ! in_array( get_post_mime_type( $id ), self::MIME_TYPES, true ) ) {
+				return null;
+			}
+		}
+		$scope = self::scope( $conversation, $review['operation'], $review['article_id'], implode( ',', $ids ) );
+		return array(
+			'operation'       => $review['operation'],
+			'article_id'      => $review['article_id'],
+			'items'           => array_map( static fn( $item ) => array_intersect_key( $item, array( 'attachment_id' => true, 'fingerprint' => true ) ), $review['items'] ),
+			'cloud_batch_scope' => $scope,
+			'manifest_digest' => self::manifest_digest( $scope, array_column( $review['items'], 'fingerprint' ) ),
+		);
+	}
+
+	/** @return WP_REST_Response|WP_Error */
+	public static function request( WP_REST_Request $request ) {
+		if ( ! self::enabled() || ! is_user_logged_in() || ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
+			return self::error( 'unavailable', 403 );
+		}
+		$dispatch = 'POST' === $request->get_method();
+		$input    = $dispatch ? $request->get_json_params() : $request->get_query_params();
+		$allowed  = array( 'conversation', 'operation', 'article_id', 'attachment_ids', 'cloud_batch_scope' );
+		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array_merge( $allowed, $dispatch ? array( 'fingerprints', 'manifest_digest' ) : array( 'rest_route' ) ) ) ) {
+			return self::error( 'invalid', 400 );
+		}
+		$operation    = $input['operation'] ?? null;
+		$conversation = $input['conversation'] ?? null;
+		$id_list      = $input['attachment_ids'] ?? null;
+		$article      = $input['article_id'] ?? null;
+		$scope        = $input['cloud_batch_scope'] ?? null;
+		if ( ! self::valid_conversation( $conversation ) || ! is_string( $operation ) || ! preg_match( '/\A[0-9a-f-]{36}\z/', $operation )
+			|| ! is_string( $id_list ) || ! preg_match( '/\A[1-9][0-9]{0,14},[1-9][0-9]{0,14}\z/', $id_list )
+			|| ! ( is_int( $article ) || ( is_string( $article ) && preg_match( '/\A[1-9][0-9]{0,14}\z/', $article ) ) ) || $article <= 0
+			|| ! is_string( $scope ) || ! hash_equals( self::scope( $conversation, $operation, (int) $article, $id_list ), $scope ) ) {
+			return self::error( 'invalid_review', 400 );
+		}
+		$ids = array_map( 'intval', explode( ',', $id_list ) );
+		if ( $ids[0] === $ids[1] || ! Smart_Ask_Media_Preview::can_read_article( (int) $article )
+			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
+			return self::error( 'unavailable', 403 );
+		}
+		$fingerprints = $input['fingerprints'] ?? null;
+		$digest       = $input['manifest_digest'] ?? null;
+		if ( $dispatch && ( ! is_array( $fingerprints ) || array( 0, 1 ) !== array_keys( $fingerprints )
+			|| ! self::valid_fingerprint( $fingerprints[0] ) || ! self::valid_fingerprint( $fingerprints[1] )
+			|| ! is_string( $digest ) || ! hash_equals( self::manifest_digest( $scope, $fingerprints ), $digest ) ) ) {
+			return self::error( 'invalid_review', 400 );
+		}
+		$key     = 'ask_media_batch_v1_' . $scope;
+		$receipt = Cloud_Batch::recover( $key );
+		if ( ! is_wp_error( $receipt ) ) {
+			return self::receipt( $receipt );
+		}
+		$failure = $receipt->get_error_data();
+		if ( ! is_array( $failure ) || 404 !== ( $failure['cloud_http_status'] ?? null ) || 'runtime.run_not_found' !== ( $failure['cloud_error_code'] ?? null ) ) {
+			return self::error( 'lookup_failed', 502 );
+		}
+		if ( ! $dispatch || ! is_array( $fingerprints ) ) {
+			return self::response( 'not_observed' );
+		}
+		$uploads = wp_get_upload_dir();
+		$root    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		$files   = array();
+		foreach ( $ids as $index => $id ) {
+			$path = get_attached_file( $id );
+			$real = is_string( $path ) ? realpath( $path ) : false;
+			$mime = get_post_mime_type( $id );
+			if ( false === $root || false === $real || ! str_starts_with( $real, trailingslashit( $root ) ) || ! is_file( $real ) || ! is_readable( $real ) || ! in_array( $mime, self::MIME_TYPES, true ) ) {
+				return self::response( 'source_changed' );
+			}
+			$bytes = @file_get_contents( $real, false, null, 0, self::MAX_SOURCE_BYTES + 1 ); // Treat a disappearing source as a stale preview.
+			if ( ! is_string( $bytes ) || '' === $bytes || strlen( $bytes ) > self::MAX_SOURCE_BYTES
+				|| ! hash_equals( $fingerprints[ $index ], 'sha256:' . hash( 'sha256', $bytes ) )
+				|| ( ( @getimagesizefromstring( $bytes ) ?: array() )['mime'] ?? null ) !== $mime ) {
+				return self::response( 'source_changed' );
+			}
+			$files[] = array( 'contents' => $bytes, 'mime_type' => $mime, 'filename' => 'source-' . ( $index + 1 ) . ( 'image/jpeg' === $mime ? '.jpg' : '.png' ) );
+		}
+		$sources = array();
+		foreach ( $files as $index => $file ) {
+			$source = Cloud_Batch::upload_source( $file, $key . '_source_' . ( $index + 1 ) );
+			if ( is_wp_error( $source ) ) {
+				return self::dispatch_error( $source );
+			}
+			$sources[] = $source;
+		}
+		$receipt = Cloud_Batch::submit( $sources, $key );
+		return is_wp_error( $receipt ) ? self::dispatch_error( $receipt ) : self::receipt( $receipt );
+	}
+
+	private static function valid_conversation( $value ): bool {
+		return is_string( $value ) && 1 === preg_match( '/\A[a-z0-9-]{12,64}\z/', $value );
+	}
+
+	private static function valid_fingerprint( $value ): bool {
+		return is_string( $value ) && 1 === preg_match( '/\Asha256:[0-9a-f]{64}\z/', $value );
+	}
+
+	private static function scope( string $conversation, string $operation, int $article, string $id_list ): string {
+		return hash_hmac( 'sha256', implode( '|', array( 'ask_media_batch_v1', get_current_blog_id(), get_current_user_id(), $conversation, $operation, $article, $id_list ) ), wp_salt( 'auth' ) );
+	}
+
+	private static function manifest_digest( string $scope, array $fingerprints ): string {
+		return hash_hmac( 'sha256', 'ask_media_batch_manifest_v1|' . $scope . '|' . implode( '|', $fingerprints ), wp_salt( 'auth' ) );
+	}
+
+	private static function dispatch_error( WP_Error $error ): WP_REST_Response {
+		$data = $error->get_error_data();
+		return self::response( is_array( $data ) && 429 === ( $data['cloud_http_status'] ?? null ) ? 'capacity_limited' : 'not_observed' );
+	}
+
+	private static function receipt( array $receipt ): WP_REST_Response {
+		$items = array();
+		foreach ( $receipt['items'] as $item ) {
+			$status = $item['status'];
+			$output = array();
+			if ( 'succeeded' === $status ) {
+				if ( $item['artifact_available'] ) {
+					$output = array_intersect_key( $item['artifact'], array( 'format' => true, 'width' => true, 'height' => true, 'filesize_bytes' => true ) );
+				} else {
+					$status = 'result_unavailable';
+				}
+			}
+			$items[] = array( 'status' => $status ) + ( $output ? array( 'output' => $output ) : array() );
+		}
+		return self::response( $receipt['status'], array( 'run_id' => $receipt['run_id'], 'outcome' => $receipt['outcome'], 'items' => $items ) );
+	}
+
+	private static function response( string $status, array $data = array() ): WP_REST_Response {
+		$response = new WP_REST_Response( array( 'status' => $status, 'direct_wordpress_write' => false ) + $data );
+		$response->header( 'Cache-Control', 'no-store' );
+		return $response;
+	}
+
+	private static function error( string $reason, int $status ): WP_Error {
+		return new WP_Error( 'npcink_toolbox_ask_media_batch_' . $reason, __( 'The media task could not be verified.', 'npcink-workflow-toolbox' ), array( 'status' => $status ) );
+	}
+}

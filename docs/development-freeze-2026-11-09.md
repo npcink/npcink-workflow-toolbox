@@ -297,6 +297,12 @@ sibling repositories have adopted a new policy.
 
 ## Work Admission And Restart Rules
 
+**2026-12-14, approved isolated Smart Ask durable Cloud batch proof:** The
+separate batch flag admits exactly two reviewed JPEG/PNG sources to one Cloud
+WebP preview in a disposable site, with GET-only conversation recovery. No
+commercial policy change, local queue, legacy batch restoration, or new batch
+replacement/restore in this increment. See the [dialogue contract](smart-ask-media-dialog-proof-2026-12-14.md).
+
 **2026-12-14, approved isolated Smart Ask media replacement handoff:**
 The separate `NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT` local/development
 opt-in permits reviewing a complete batch of at most five verified WebP outputs.

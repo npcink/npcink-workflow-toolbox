@@ -212,6 +212,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			array(
 				'restUrl'                       => esc_url_raw( rest_url( Plugin::REST_NAMESPACE ) ),
 				'adapterRestUrl'                => esc_url_raw( rest_url( 'npcink-openclaw-adapter/v1' ) ),
+				'smartAskMediaBatchPilot'       => Smart_Ask_Media_Batch_Preview::enabled(),
 				'smartAskMediaReplacementPilot' => Smart_Ask_Media_Preview::replacement_enabled(),
 				'coreRestUrl'                   => esc_url_raw( rest_url( 'npcink-governance-core/v1' ) ),
 				'coreAdminUrl'                  => esc_url_raw( admin_url( 'admin.php?page=npcink-governance-core' ) ),
