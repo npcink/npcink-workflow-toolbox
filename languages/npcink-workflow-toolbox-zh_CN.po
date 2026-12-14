@@ -12045,3 +12045,142 @@ msgstr "这个引用无法匹配到一张可编辑的图片。请从媒体库选
 
 msgid "Authorize one read for this image"
 msgstr "授权读取此图片一次"
+
+msgid "The media task could not be verified."
+msgstr "无法验证此媒体任务。"
+
+msgid "The selected image changed after the review."
+msgstr "所选图片在核对后发生了变化。"
+
+msgid "Article image inventory"
+msgstr "文章配图清单"
+
+msgid "No images were sent, converted, or changed."
+msgstr "未发送、转换或修改任何图片。"
+
+msgid "Inventory scope"
+msgstr "筛选范围"
+
+msgid "At least %s bytes"
+msgstr "至少 %s 字节"
+
+msgid "Featured image excluded"
+msgstr "已排除封面"
+
+msgid "Saved image references and featured image"
+msgstr "已保存的正文配图和封面"
+
+msgid "Image #%d"
+msgstr "图片 #%d"
+
+msgid "Size unknown"
+msgstr "大小未知"
+
+msgid "In article"
+msgstr "正文配图"
+
+msgid "Observed matches: %d."
+msgstr "检索到 %d 张匹配图片。"
+
+msgid "The scan was incomplete."
+msgstr "未完成全部扫描。"
+
+msgid "Only the first matching images are shown."
+msgstr "只显示前几张匹配的图片。"
+
+msgid "Unknown sizes: %1$d; unresolved references: %2$d."
+msgstr "%1$d 张图片大小未知；%2$d 个引用无法识别。"
+
+msgid "Inventory result"
+msgstr "查图结果"
+
+msgid "The image inventory could not be completed safely. No images were sent, converted, or changed."
+msgstr "未能安全地完成查图。未发送、转换或修改任何图片。"
+
+#: assets/admin.js
+msgid "Cloud finished, but the preview could not be verified"
+msgstr "云端已处理，但无法核验预览产物"
+
+#: assets/admin.js
+msgid "bytes"
+msgstr "字节"
+
+#: assets/admin.js
+msgid "Review replacement for all images"
+msgstr "审核全部图片的替换"
+
+#: assets/admin.js
+msgid "The replacement review could not be verified."
+msgstr "无法验证替换审核。"
+
+#: assets/admin.js
+msgid "Replacement record: completed / failed"
+msgstr "替换记录：已完成 / 失败"
+
+#: assets/admin.js
+msgid "Review all affected images and articles before replacing. A file change can affect other uses of that image."
+msgstr "替换前请核对所有受影响的图片和文章。修改一个文件可能影响该图片的其他引用。"
+
+#: assets/admin.js
+msgid "Article IDs:"
+msgstr "文章 ID："
+
+#: assets/admin.js
+msgid "URL replacements:"
+msgstr "URL 替换数："
+
+#: assets/admin.js
+msgid "Replacement verified"
+msgstr "替换已验证"
+
+#: assets/admin.js
+msgid "Replacement failed"
+msgstr "替换失败"
+
+#: assets/admin.js
+msgid "No verified replacement for this image"
+msgstr "未验证此图片的替换"
+
+#: assets/admin.js
+msgid "Approve and replace these images"
+msgstr "批准并替换这些图片"
+
+#: assets/admin.js
+msgid "Execute this approved replacement"
+msgstr "执行已批准的替换"
+
+#: assets/admin.js
+msgid "Replacing reviewed images in WordPress…"
+msgstr "正在 WordPress 中替换已审核的图片…"
+
+#: assets/admin.js
+msgid "The replacement review could not be verified. No replacement is reported."
+msgstr "无法核实替换审核，目前没有已确认的替换结果。"
+
+#: assets/admin.js
+msgid "Refresh replacement status"
+msgstr "刷新替换状态"
+
+#: assets/admin.js
+msgid "Checking exact replacement scope…"
+msgstr "正在核对实际替换范围…"
+
+#: assets/admin.js
+msgid "Check Core before requesting another replacement review."
+msgstr "重新申请前，请先到 Core 核查是否已有替换审核。"
+
+#: assets/admin.js
+msgid "The review receipt was not recorded here. Check Core before requesting another replacement review."
+msgstr "此处未记录审核回执，请先到 Core 核查，再申请替换审核。"
+
+#: assets/admin.js
+msgid "Check recovery for this image"
+msgstr "检查此图片能否恢复"
+
+#: assets/admin.js
+msgid "The recorded backup is not available for recovery."
+msgstr "记录中的备份目前不可用于恢复。"
+
+#: assets/admin.js
+msgid "Request separate restore review"
+msgstr "申请单独审核恢复"

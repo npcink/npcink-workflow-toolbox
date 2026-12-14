@@ -8447,6 +8447,18 @@
 				return title && sections.length ? { title, sample_time: text(report.sample_time, 160), sections } : null;
 			};
 			const reportText = (report) => [report.title, report.sample_time, ...report.sections.map(part => [part.title, part.summary].filter(Boolean).join(': '))].filter(Boolean).join('\n');
+			const validProposalId = (id) => typeof id === 'string' && /^[0-9a-z_-]{1,100}$/i.test(id);
+			const mediaTask = (value) => {
+				const items = value?.items;
+				if (!/^[0-9a-f-]{36}$/.test(value?.operation || '') || !Number.isSafeInteger(value.article_id) || value.article_id < 1 || !Array.isArray(items) || !items.length || items.length > 5) return null;
+				const ids = items.map(item => item?.attachment_id);
+				if (ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) return null;
+				const task = { operation: value.operation, article_id: value.article_id, items: ids.map(attachment_id => ({ attachment_id })) };
+				if (/^[0-9a-f]{64}$/.test(value.batch_proof || '')) task.batch_proof = value.batch_proof;
+				if (validProposalId(value.proposal_id)) task.proposal_id = value.proposal_id;
+				if (value.review_initiated === true) task.review_initiated = true;
+				return task;
+			};
 			const snapshot = (body, legacyReceipt, live = false) => {
 				const result = { answer: live ? String(body.answer ?? '') : text(body.answer, 12000), answer_basis: text(body.answer_basis, 40) };
 				const report = reportSnapshot(body.local_report, live);
@@ -8465,6 +8477,9 @@
 					};
 					result.citations = list(body.citations).map((citation) => ({ id: text(citation.id, 80), quote: text(citation.quote, 600) }));
 				}
+				const task = mediaTask(body.media_preview_task);
+				if (task) result.media_preview_task = task;
+				if (live && mediaTask(body.media_preview_review)) result.media_preview_review = body.media_preview_review;
 				const receipt = body.actionReceipt || legacyReceipt;
 				const receiptText = text(typeof receipt === 'string' ? receipt : receipt?.text, 1400);
 				if (receiptText) result.actionReceipt = { text: receiptText, at: answerTime(receipt?.at) };
@@ -8749,6 +8764,239 @@
 				local_settings: t('Read directly from this site. No AI was used.'),
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
+			const renderMediaReplacement = (block, task) => {
+				const review = el('button', 'button', t('Review replacement for all images'));
+				const section = el('section');
+				const details = el('div');
+				const status = el('p', 'description');
+				status.setAttribute('role', 'status');
+				review.type = 'button';
+				review.dataset.smartAskMediaReplacementReview = '';
+				review.hidden = true;
+				section.append(review, status, details);
+				block.append(section);
+				const ids = task.items.map(item => item.attachment_id);
+				let busy = false;
+				let batchReady = false;
+				const canReview = () => batchReady && config.smartAskMediaReplacementPilot && task.batch_proof && !task.proposal_id && !task.review_initiated;
+				const linkToCore = (id) => createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), t('Open in Core review'));
+				const proposalPath = () => 'proposals/' + encodeURIComponent(task.proposal_id);
+				const load = async () => {
+					details.replaceChildren();
+					try {
+						const proposal = await getJson(config.adapterRestUrl, proposalPath());
+						const rows = proposal?.preview?.media_replacement;
+						if (proposal.proposal_id !== task.proposal_id || !Array.isArray(rows) || rows.length !== ids.length || rows.some((row, i) => row.attachment_id !== ids[i] || row.format !== 'webp' || !Array.isArray(row.reference_posts) || !row.reference_posts.includes(task.article_id))) throw new Error(t('The replacement review could not be verified.'));
+						const state = proposal.adapter_status;
+						const record = state?.execution_record;
+						const finished = ['succeeded', 'failed'].includes(state?.execution_status);
+						const verified = record?.verification?.items || [];
+						status.textContent = finished
+							? t('Replacement record: completed / failed') + ' ' + record.executed_count + ' / ' + record.failed_count
+							: t('Review all affected images and articles before replacing. A file change can affect other uses of that image.');
+						const list = el('ul');
+						for (let i = 0; i < rows.length; i++) {
+							const row = rows[i];
+							const entry = el('li', '', '#' + row.attachment_id + ' · WebP ' + row.width + ' × ' + row.height + ' · ' + row.filesize_bytes + ' ' + t('bytes') + ' · ' + t('Article IDs:') + ' ' + row.reference_posts.join(', ') + ' · ' + t('URL replacements:') + ' ' + row.reference_count);
+							if (finished) {
+								const applied = verified.find(item => item.recovery_pointer?.attachment_id === row.attachment_id);
+								if (applied) {
+									entry.append(document.createTextNode(' · ' + t('Replacement verified')));
+									if (config.smartAskMediaReplacementPilot) renderMediaRecovery(entry, applied.recovery_pointer, linkToCore);
+								} else {
+									entry.append(document.createTextNode(' · ' + (record.failed_action_index === i && record.failed_action_id ? t('Replacement failed') : t('No verified replacement for this image'))));
+								}
+							}
+							list.append(entry);
+						}
+						details.append(list, linkToCore(task.proposal_id));
+						if (config.smartAskMediaReplacementPilot && !finished && ['pending', 'approved'].includes(proposal.status) && proposal?.media_replacement_readiness?.ready && rows.every(row => Date.parse(row.expires_at) > Date.now()) && (proposal.status !== 'approved' || state?.executable)) {
+							const approve = el('button', 'button button-primary', proposal.status === 'pending' ? t('Approve and replace these images') : t('Execute this approved replacement'));
+							approve.type = 'button';
+							approve.dataset.smartAskMediaReplacementApply = '';
+							approve.addEventListener('click', async () => {
+								if (busy) return;
+								busy = true;
+								approve.disabled = true;
+								status.textContent = t('Replacing reviewed images in WordPress…');
+								let error;
+								try {
+									await postJson(config.adapterRestUrl, proposalPath() + (proposal.status === 'pending' ? '/approve-and-execute' : '/execute'), {});
+								} catch (failure) { error = failure; }
+								if (section.isConnected) {
+									await load();
+									if (error) status.textContent += ' ' + formatErrorMessage(error);
+								}
+								busy = false;
+							});
+							details.prepend(approve);
+						}
+					} catch (_) {
+						status.textContent = t('The replacement review could not be verified. No replacement is reported.');
+						details.append(linkToCore(task.proposal_id));
+					}
+					const refresh = el('button', 'button', t('Refresh replacement status'));
+					refresh.type = 'button';
+					refresh.addEventListener('click', async () => {
+						if (busy) return;
+						busy = true;
+						try { await load(); } finally { busy = false; }
+					});
+					details.append(refresh);
+				};
+				review.addEventListener('click', async () => {
+					if (busy || !canReview()) return;
+					busy = true;
+					task.review_initiated = true;
+					persistConversation();
+					review.hidden = true;
+					status.textContent = t('Checking exact replacement scope…');
+					try {
+						const receipt = await postJson(config.restUrl, 'smart-ask/media-replacement-review', { operation: task.operation, article_id: task.article_id, attachment_ids: ids, batch_proof: task.batch_proof });
+						if (!validProposalId(receipt?.proposal_id)) throw new Error(t('The replacement review could not be verified.'));
+						task.proposal_id = receipt.proposal_id;
+						persistConversation();
+						if (section.isConnected) await load();
+					} catch (error) {
+						status.textContent = formatErrorMessage(error) + ' ' + t('Check Core before requesting another replacement review.');
+					} finally { busy = false; }
+				});
+				if (task.proposal_id) void load();
+				else if (task.review_initiated) status.textContent = t('The review receipt was not recorded here. Check Core before requesting another replacement review.');
+				return (ready) => { batchReady = ready; review.hidden = !canReview(); };
+			};
+			const renderMediaRecovery = (entry, pointer, linkToCore) => {
+				if (!config.coreRestUrl || !Number.isSafeInteger(pointer.attachment_id) || !/^cloud_media_replace_[a-zA-Z0-9_-]{1,80}$/.test(pointer.backup_id || '')) return;
+				const check = el('button', 'button', t('Check recovery for this image'));
+				check.type = 'button';
+				check.dataset.smartAskMediaRecoveryCheck = '';
+				const status = el('span');
+				status.setAttribute('role', 'status');
+				entry.append(' ', check, ' ', status);
+				check.addEventListener('click', async () => {
+					check.disabled = true;
+					try {
+						// The operator's check click explicitly initiates one sensitive read, not a restore.
+						const read = { ability_id: 'npcink-abilities-toolkit/list-media-backups', input: { attachment_id: pointer.attachment_id, include_rolled_back: false } };
+						const grant = await postJson(config.adapterRestUrl, 'read-requests', {
+							...read, data_classes: ['media'], bounds: { one_time: true }, purpose: t('Read the recovery status of the selected image only.'),
+						});
+						if (!validProposalId(grant?.request_id)) throw new Error(t('Original image recovery status is unavailable.'));
+						await postJson(config.coreRestUrl, 'read-requests/' + encodeURIComponent(grant.request_id) + '/approve', {});
+						const response = await postJson(config.adapterRestUrl, 'run-read-ability', { ...read, read_request_id: grant.request_id });
+						const data = planDataFromEnvelope(response);
+						const backup = data?.backups?.find(row => row.backup_id === pointer.backup_id);
+						const file = data?.current_file;
+						if (!backup?.file_exists || backup.status !== 'active' || !backup.temporary_backup?.restorable || !file?.relative_file || file.mime_type !== 'image/webp' || file.relative_file !== backup.after?.relative_file) {
+							status.textContent = t('The recorded backup is not available for recovery.');
+							return;
+						}
+						const request = el('button', 'button', t('Request separate restore review'));
+						request.type = 'button';
+						request.dataset.smartAskMediaRecoveryReview = '';
+						request.addEventListener('click', async () => {
+							request.disabled = true;
+							try {
+								const response = await postJson(config.adapterRestUrl, 'proposals', {
+									ability_id: 'npcink-abilities-toolkit/restore-media-backup', title: t('Restore original image'),
+									input: { ...pointer, expected_current_relative_file: file.relative_file, expected_current_mime_type: file.mime_type, target_conflict_mode: 'fail', dry_run: true, commit: false },
+								});
+								const id = proposalIdFromResponse(proposalFromPlanResponse(response));
+								if (!validProposalId(id)) throw new Error(t('The save request did not return a review reference.'));
+								status.replaceChildren(document.createTextNode(t('Restore request submitted. The image is unchanged until approval.') + ' '), linkToCore(id));
+							} catch (error) { status.textContent = formatErrorMessage(error); }
+						});
+						status.replaceChildren(request);
+						check.hidden = true;
+					} catch (error) { status.textContent = formatErrorMessage(error); }
+					finally { check.disabled = false; }
+				});
+			};
+			const renderMediaPreview = (element, body) => {
+				const review = body.media_preview_review;
+				const started = mediaTask(body.media_preview_task);
+				const task = started || mediaTask(review);
+				if (!task) return;
+				const block = el('section');
+				block.dataset.smartAskMediaPreview = '';
+				block.append(el('h4', '', t('WebP conversion preview')));
+				const note = el('p', 'description', started ? t('Conversion alone does not replace images in WordPress.') : t('Starting sends these image files to Cloud for conversion; it does not replace them.'));
+				const list = el('ul');
+				list.setAttribute('aria-live', 'polite');
+				const labels = {
+					queued: t('Queued'), running: t('Processing'), succeeded: t('Preview ready'), failed: t('Conversion failed'), canceled: t('Canceled'),
+					not_observed: t('No confirmed task receipt yet'), unavailable: t('Status unavailable'), source_changed: t('Image changed after review'), capacity_limited: t('Cloud capacity limit; task not accepted'),
+					result_unavailable: t('Cloud finished, but the preview could not be verified'),
+				};
+				const rows = task.items.map((item) => {
+					const row = el('li', '', '#' + item.attachment_id);
+					list.append(row);
+					return row;
+				});
+				const control = el('button', 'button', started ? t('Refresh conversion progress') : t('Start conversion preview'));
+				control.type = 'button';
+				const fields = (item) => ({ operation: task.operation, article_id: task.article_id, attachment_id: item.attachment_id });
+				let showReview = () => {};
+				const show = (results) => {
+					showReview(results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'));
+					results.forEach(({ status, output }, index) => {
+						const facts = status === 'succeeded' && output?.format === 'webp'
+							? ' · WebP ' + output.width + ' × ' + output.height + ' · ' + output.source_filesize_bytes.toLocaleString() + ' → ' + output.filesize_bytes.toLocaleString() + ' ' + t('bytes') : '';
+						rows[index].textContent = '#' + task.items[index].attachment_id + ' · ' + (labels[status] || labels.unavailable) + facts;
+					});
+				};
+				const unavailable = () => ({ status: 'unavailable' });
+				const pending = ({ status }) => ['queued', 'running', 'not_observed'].includes(status);
+				let rejected = [];
+				const refresh = async (attempts = 1, settled = rejected.slice()) => {
+					if (!block.isConnected) return;
+					control.disabled = true;
+					try {
+						for (let count = 0; count < attempts && block.isConnected; count++) {
+							const states = await Promise.all(task.items.map((item, index) => {
+								if (settled[index]) return settled[index];
+								const query = new URLSearchParams(fields(item));
+								return getJson(config.restUrl, 'smart-ask/media-preview?' + query).catch(unavailable);
+							}));
+							if (!block.isConnected) break;
+							show(states);
+							if (!states.some(pending) || count + 1 === attempts) break;
+							settled = states.map(result => pending(result) ? null : result);
+							await sleep(5000);
+						}
+					} finally { control.disabled = false; }
+				};
+				let dispatched = Boolean(started);
+				control.addEventListener('click', async () => {
+					if (control.disabled) return;
+					if (dispatched) { await refresh(); return; }
+					body.media_preview_task = task;
+					persistConversation();
+					const saved = storage && readHistory().find(record => record.id === conversationId)?.messages.some(entry => entry.body?.media_preview_task?.operation === task.operation);
+					if (!saved) {
+						delete body.media_preview_task;
+						note.textContent = t('This browser could not save the task reference. No images were sent.');
+						return;
+					}
+					dispatched = true;
+					delete body.media_preview_review;
+					control.textContent = t('Refresh conversion progress');
+					control.disabled = true;
+					const states = await Promise.all(review.items.map(item => postJson(config.restUrl, 'smart-ask/media-preview', { ...item, ...fields(item) }).catch(unavailable)));
+					if (!block.isConnected) return;
+					show(states);
+					rejected = states.map(result => ['source_changed', 'capacity_limited'].includes(result.status) ? result : null);
+					if (states.some(result => pending(result) || result.status === 'unavailable')) await refresh(5);
+					else control.disabled = false;
+				});
+				block.append(note, list, control);
+				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && task.batch_proof))) {
+					if (started) body.media_preview_task = task;
+					showReview = renderMediaReplacement(block, task);
+				}
+				element.append(block);
+				if (started) window.setTimeout(() => refresh(), 0);
+			};
 			const renderAnswer = (element, body) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
 				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
@@ -8778,6 +9026,7 @@
 					if (body.actionReceipt.at) receipt.append(document.createTextNode(' · ' + formatDateTime(body.actionReceipt.at)));
 					element.append(receipt);
 				}
+				renderMediaPreview(element, body);
 			};
 			const answerRetryKind = (basis) => {
 				if (['site_summary', 'upload_limit', 'local_environment'].includes(basis)) return 'recheck';

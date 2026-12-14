@@ -326,6 +326,8 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/web-search/diagnostics`
 - `GET /wp-json/npcink-toolbox/v1/site-knowledge/status`
 - `GET /wp-json/npcink-toolbox/v1/site-ops/insight-pack` (local `site_ops_insight_pack.v1` only; `manage_options`; no Cloud analysis, no WordPress writes)
+- `POST` / `GET /wp-json/npcink-toolbox/v1/smart-ask/media-preview` (opt-in development WebP preview, receipt and verified output facts; no replacement or WordPress write).
+- `POST /wp-json/npcink-toolbox/v1/smart-ask/media-replacement-review` (opt-in development only; resolve the complete verified batch to a pending Core review, without modifying WordPress media).
 - `POST /wp-json/npcink-toolbox/v1/smart-ask` (single operator question; question-only no-store source decision, then at most one existing read-only answer or clarification/general guidance; `manage_options`; no writes; see [contract](docs/admin-operator-focus-2026-11-10.md))
 - `POST /wp-json/npcink-toolbox/v1/site-ops/insight-pack-qa` (MVP Ask UI: local pack + hosted_ai_content_support.v1; `manage_options`; suggestion-only, no WordPress writes)
 - `GET /wp-json/npcink-toolbox/v1/content-structure/insight-pack` (local `content_structure_insight_pack.v1` only; `manage_options`; no post bodies, no Cloud call, no WordPress writes)

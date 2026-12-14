@@ -60,7 +60,7 @@ namespace {
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
 	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
 	function wp_date( $format, $timestamp ) { return ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( new DateTimeZone( '+05:45' ) )->format( $format ); }
-	function number_format_i18n( $number, $decimals ) { return number_format( $number, $decimals ); }
+	function number_format_i18n( $number, $decimals = 0 ) { return number_format( $number, $decimals ); }
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }
 	function rest_ensure_response( $value ) { return $value instanceof WP_REST_Response || is_wp_error( $value ) ? $value : new WP_REST_Response( $value ); }
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['routes'][$route] = $args; }
@@ -143,6 +143,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Settings.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Diagnostics.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Read_Preview.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Image_Pilot.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
@@ -1017,6 +1018,68 @@ namespace {
 		if ( 'compose' === $case ) check( 'Body content' === $data['local_report']['sections'][1]['summary'], 'Publish checklist has the local finding, not model prose.' );
 		if ( 'partial' === $case ) check( 'run_partial' === $data['run_id'] && 'run_search' === $data['decision_run_id'] && 'transport_fault' === $data['diagnostic_code'] && str_contains( json_encode( $data ), 'Publish preflight was not run.' ), 'Partial result retains safe correlation data and does not claim preflight.' );
 		if ( 'post_changed' === $case ) check( ! str_contains( json_encode( $data ), 'TITLE_CANARY' ), 'A post changed to draft is not rendered or checked.' );
+	}
+	$image_tool = 'npcink-abilities-toolkit/list-post-image-references';
+	foreach ( array( 'off', 'list', 'convert_goal', 'raw_id', 'invented', 'unexpected_arg', 'invalid_threshold', 'invented_size', 'size_omitted', 'binary_inclusive', 'ambiguous', 'ineligible_duplicate', 'unexpected_write', 'tool_error', 'changed_target', 'no_attachment_permission', 'finished' ) as $case ) {
+		if ( 'list' === $case ) {
+			define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_INVENTORY_PILOT', true );
+		}
+		reset_case();
+		$GLOBALS['environment_type'] = 'local';
+		$GLOBALS['ability_calls'] = array();
+		$GLOBALS['posts'][8] = new WP_Post( 8, 'ARTICLE_TITLE_ONLY_IN_WORDPRESS', 'ARTICLE_BODY_ONLY_IN_WORDPRESS' );
+		$GLOBALS['posts'][9] = new WP_Post( 9, 'OTHER_POST', 'NONE', 'publish', 'ineligible_duplicate' === $case ? 'protected' : '' );
+		$rows = in_array( $case, array( 'ambiguous', 'ineligible_duplicate' ), true ) ? array( array( 'id' => 8 ), array( 'id' => 9 ) ) : array( array( 'id' => 8 ) );
+		$GLOBALS['read_abilities'] = array(
+			$search_name => new WP_Ability( $search_name, static fn() => array( 'total' => count( $rows ), 'items' => $rows ) ),
+			$check_name => new WP_Ability( $check_name, static fn() => array() ),
+			$image_tool => new WP_Ability( $image_tool, static fn() => 'tool_error' === $case ? new WP_Error( 'inventory_failed' ) : array(
+				'post_ids' => array( 8 ), 'items' => array( array( 'attachment_id' => 'no_attachment_permission' === $case ? 43 : 42, 'mime_type' => 'image/jpeg', 'body_post_ids' => array( 8 ), 'featured_post_ids' => array(), 'bytes' => 2048000 ) ),
+				'matched_count' => 1, 'unknown_size_count' => 1, 'unresolved_count' => 2, 'scan_truncated' => true, 'items_truncated' => false,
+			) ),
+		);
+		$request->input = array( 'question' => 'convert_goal' === $case ? '把《花园测试笔记》里大于 1 MB 的非封面 JPEG 转成 WebP 并替换原图' : '只列出《花园测试笔记》中大于 1 MB 的 JPEG，别算封面。' );
+		if ( 'binary_inclusive' === $case ) {
+			$request->input['question'] = '只列出《花园测试笔记》中至少 1 MiB 的 JPEG，别算封面。';
+		}
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $case, $search_name, $image_tool, $model_response ) {
+			$messages = $payload['input']['messages'];
+			$user = json_decode( $messages[1]['content'], true );
+			check( 'no_store' === $payload['storage_mode'] && 0 === $payload['retry_max'] && ! str_contains( json_encode( $payload ), 'ONLY_IN_WORDPRESS' ), 'Media pilot uses the existing no-store transport without replay or result fields.' );
+			if ( ! isset( $user['observation'] ) ) {
+				check( ( 'off' !== $case ) === str_contains( $messages[0]['content'], 'gather candidate images' ), 'Only an eligible opted-in turn advertises media inventory.' );
+				return $model_response( array( 'action' => 'call', 'tool' => $search_name, 'args' => array( 'search' => '花园测试笔记' ) ), 'run_media_search' );
+			}
+			$observation = $user['observation'];
+			check( ! array_diff( array_keys( $observation ), array( 'matches', 'truncated', 'reference' ) ), 'Follow-up sees only search projection, not article fields.' );
+			if ( 'finished' === $case ) {
+				return $model_response( array( 'action' => 'finish' ), 'run_media_finish' );
+			}
+			if ( 'changed_target' === $case ) {
+				$GLOBALS['posts'][8]->post_status = 'draft';
+			}
+			$args = array( 'reference' => $observation['reference'] ?? 'missing', 'mime_type' => 'image/jpeg', 'minimum' => array( 'literal' => 'binary_inclusive' === $case ? '1 MiB' : '1 MB', 'comparison' => 'binary_inclusive' === $case ? 'at_least' : 'above' ), 'exclude_featured' => true );
+			if ( 'invented' === $case ) $args['reference'] = 'invented';
+			if ( 'raw_id' === $case ) $args['post_ids'] = array( 8 );
+			if ( 'unexpected_arg' === $case ) $args['output_format'] = 'webp';
+			if ( 'invalid_threshold' === $case ) $args['minimum']['comparison'] = 'less';
+			if ( 'invented_size' === $case ) $args['minimum']['literal'] = '1 MiB';
+			if ( 'size_omitted' === $case ) unset( $args['minimum'] );
+			return $model_response( array( 'action' => 'call', 'tool' => 'unexpected_write' === $case ? 'npcink-abilities-toolkit/adopt-cloud-media-derivative' : $image_tool, 'args' => $args ), 'run_media_follow' );
+		};
+		$result = $controller->smart_ask( $request );
+		check( ! is_wp_error( $result ), 'Media workflow retains a local answer: ' . $case );
+		$data = $result->get_data();
+		$success = in_array( $case, array( 'list', 'convert_goal', 'binary_inclusive' ), true );
+		$invoked = $success || in_array( $case, array( 'tool_error', 'no_attachment_permission' ), true );
+		check( false === $data['direct_wordpress_write'] && false === $data['proposal_created'] && 2 === count( $GLOBALS['calls'] ) && $invoked === ( 2 === count( $GLOBALS['ability_calls'] ) ), 'Media inventory does not dispatch or write: ' . $case );
+		check( $success === ( 'article_image_inventory' === $data['answer_basis'] ), 'Inventory presentation requires a validated report: ' . $case );
+		if ( $invoked ) {
+			check( $image_tool === $GLOBALS['ability_calls'][1][0] && array( 'post_ids' => array( 8 ), 'limit' => 5, 'mime_type' => 'image/jpeg', 'min_bytes' => 'binary_inclusive' === $case ? 1048576 : 1000001, 'exclude_featured' => true ) == $GLOBALS['ability_calls'][1][1], 'Only the local resolved post ID and typed filters reach Toolkit.' );
+		}
+		if ( $success ) {
+			check( str_contains( json_encode( $data ), 'Image #42' ) && str_contains( json_encode( $data ), 'The scan was incomplete.' ) && str_contains( json_encode( $data ), 'No images were sent, converted, or changed.' ), 'Local observation clearly marks scope, incomplete scan, and lack of mutations.' );
+		}
 	}
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
 

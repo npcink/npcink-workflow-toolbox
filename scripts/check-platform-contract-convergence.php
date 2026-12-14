@@ -114,8 +114,12 @@ foreach ( array( 'assets', 'includes' ) as $source_dir ) {
 			if ( false === strpos( $content, $marker ) ) {
 				continue;
 			}
-			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 1 === substr_count( $content, $marker ) && preg_match( '~if \(receipt && !replacing\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content ) ) {
-				continue; // Explicit save click in the administrator's single-image chat form.
+			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 2 === substr_count( $content, $marker ) ) {
+				$single = preg_match( '~if \(receipt && !replacing\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content );
+				$batch = preg_match( '~approve\.dataset\.smartAskMediaReplacementApply = \'\';\s*approve\.addEventListener\(\'click\', async \(\) => \{\s*if \(busy\) return;\s*busy = true;\s*approve\.disabled = true;[^}]*await postJson\(config\.adapterRestUrl, proposalPath\(\) \+ \(proposal\.status === \'pending\' \? \'/approve-and-execute\' : \'/execute\'\), \{\}\);~', $content );
+				if ( 1 === $single && 1 === $batch ) {
+					continue; // Exact administrator click handlers only; never an editor save or a status read.
+				}
 			}
 			npcink_contract_check( false, "Legacy editor execution marker {$marker} is absent from {$relative}" );
 		}
