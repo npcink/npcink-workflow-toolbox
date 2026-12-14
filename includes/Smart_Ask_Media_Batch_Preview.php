@@ -15,8 +15,8 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 
 final class Smart_Ask_Media_Batch_Preview {
-	private const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
-	private const MIME_TYPES       = array( 'image/jpeg', 'image/png' );
+	private const MAX_BATCH_BYTES = 16 * 1024 * 1024;
+	private const MIME_TYPES      = array( 'image/jpeg', 'image/png' );
 
 	public static function requested(): bool {
 		return defined( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT;
@@ -98,9 +98,10 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( ! $dispatch || ! is_array( $fingerprints ) ) {
 			return self::response( 'not_observed' );
 		}
-		$uploads = wp_get_upload_dir();
-		$root    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
-		$files   = array();
+		$uploads   = wp_get_upload_dir();
+		$root      = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		$files     = array();
+		$remaining = self::source_byte_budget();
 		foreach ( $ids as $index => $id ) {
 			$path = get_attached_file( $id );
 			$real = is_string( $path ) ? realpath( $path ) : false;
@@ -114,13 +115,20 @@ final class Smart_Ask_Media_Batch_Preview {
 			if ( false === $root || false === $real || ! str_starts_with( $real, $prefix ) || ! is_file( $real ) || ! is_readable( $real ) || ! in_array( $mime, self::MIME_TYPES, true ) ) {
 				return self::response( 'source_changed' );
 			}
-			$bytes = @file_get_contents( $real, false, null, 0, self::MAX_SOURCE_BYTES + 1 ); // Treat a disappearing source as a stale preview.
-			if ( ! is_string( $bytes ) || '' === $bytes || strlen( $bytes ) > self::MAX_SOURCE_BYTES
+			if ( wp_filesize( $real ) > $remaining || $remaining < 1 ) {
+				return self::response( 'source_budget_exceeded' );
+			}
+			$bytes = @file_get_contents( $real, false, null, 0, $remaining + 1 ); // Bound the read even if the file grows after the stat.
+			if ( is_string( $bytes ) && strlen( $bytes ) > $remaining ) {
+				return self::response( 'source_budget_exceeded' );
+			}
+			if ( ! is_string( $bytes ) || '' === $bytes
 				|| ! hash_equals( $fingerprints[ $index ], 'sha256:' . hash( 'sha256', $bytes ) )
 				|| ( ( @getimagesizefromstring( $bytes ) ?: array() )['mime'] ?? null ) !== $mime ) {
 				return self::response( 'source_changed' );
 			}
-			$files[] = array(
+			$remaining -= strlen( $bytes );
+			$files[]    = array(
 				'contents'  => $bytes,
 				'mime_type' => $mime,
 				'filename'  => 'source-' . ( $index + 1 ) . ( 'image/jpeg' === $mime ? '.jpg' : '.png' ),
@@ -136,6 +144,16 @@ final class Smart_Ask_Media_Batch_Preview {
 		}
 		$receipt = Cloud_Batch::submit( $sources, $key );
 		return is_wp_error( $receipt ) ? self::dispatch_error( $receipt ) : self::receipt( $receipt, $ids );
+	}
+
+	/** Leave room for multipart and HTTP buffers; never raise the site's PHP limit. */
+	private static function source_byte_budget(): int {
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+		if ( $limit < 0 ) {
+			return self::MAX_BATCH_BYTES;
+		}
+		$available = max( 0, $limit - memory_get_usage( true ) - 16 * 1024 * 1024 );
+		return min( self::MAX_BATCH_BYTES, intdiv( $available, 4 ) );
 	}
 
 	/** Resolve all artifacts of the admitted batch for a new Core review. Never dispatch. */

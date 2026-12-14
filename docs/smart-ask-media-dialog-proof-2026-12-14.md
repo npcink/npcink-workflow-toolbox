@@ -182,7 +182,10 @@ separate and unchanged.
 REST nonce, current article/media object access, one ordered reviewed set and
 its source fingerprints. The backend rechecks the bytes under the site's
 uploads directory, uses neutral upload names, completes both signed uploads,
-then asks Cloud to admit a single batch. The browser saves the scoped operation
+then asks Cloud to admit a single batch. This WordPress preview allows up to
+16 MiB total source bytes, reduced when PHP memory headroom is low. If the
+limit is exceeded, it stops before sending either source. It does not lower
+the Cloud worker’s own independent admission limits. The browser saves the scoped operation
 before `POST`. A lost admission response is uncertain, not a failed admission.
 
 `GET /smart-ask/media-batch-preview` checks the same administrator, permissions,

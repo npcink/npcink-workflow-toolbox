@@ -8927,6 +8927,7 @@
 				const labels = {
 					queued: t('Queued'), running: t('Processing'), succeeded: t('Preview ready'), failed: t('Conversion failed'), canceled: t('Canceled'),
 					not_observed: t('No confirmed task receipt yet'), unavailable: t('Status unavailable'), source_changed: t('Image changed after review'), capacity_limited: t('Cloud capacity limit; task not accepted'),
+					source_budget_exceeded: t('Images exceed this site’s preview limit. Choose smaller images; nothing was sent.'),
 					result_unavailable: t('Cloud finished, but the preview could not be verified'),
 				};
 				const rows = task.items.map((item) => {
