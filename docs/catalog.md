@@ -8,6 +8,8 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [Smart Ask agent tool loop discussion — 2026-12-14](smart-ask-agent-tool-loop-discussion-2026-12-14.md) — AI decision-making, bounded tool composition, human authorization, progress and long-running task boundaries.
+
 - [智能提问剩余事项复核（2026-12-07）](smart-ask-remaining-acceptance-2026-12-07.md) — 502 双端取证、代表性 API 预检、隔离图片替换与恢复、旧候选处置。
 - [智能提问阶段交接（2026-12-06）](smart-ask-stage-handoff-2026-12-06.md) — 已验收范围、历史模型基线、保留事项和后续开发约定。
 - [MAIA 能力参考与 Toolbox 取舍（2026-12-03）](maia-capability-reference-2026-12-03.md) — 保留可复用的交互经验，不重复建设现有能力。
