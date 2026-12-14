@@ -242,9 +242,11 @@ new editor or workflow platform.
   followed by publish preflight also passed, without modifying content.
 
 Runtime tested: Toolbox `72b6dfa7`, Addon `2b63b1b`, Cloud `c489cd73`
-(exact revisions in the receipts). [Scale](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-scale1000.hi9iHX/receipt.md) ·
-[Dialogue](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-dialog.BGKlme/receipt.md) · [Approval and restore](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-governance.DDzzBa/receipt.md) ·
-[Read-only follow-up](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-agent-read-continuation-exact.EPtC2X/receipt.md).
+(exact revisions are recorded in the operator's local acceptance receipts).
+The four receipts cover signed scaling, live dialogue, approval/restore and
+non-media read continuation. Run the Cloud repository's
+`scripts/media-derivative-batch-pilot-proof.sh` for the isolated signed worker
+gate; keep site, provider and fixture details out of the source repository.
 
 Keep the candidate default-off. The local sources and acceptance receipts
 are not proof of a push, merge, deployment, or human acceptance on the shared
