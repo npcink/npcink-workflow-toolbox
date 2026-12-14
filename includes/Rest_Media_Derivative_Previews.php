@@ -191,7 +191,13 @@ final class Rest_Media_Derivative_Previews {
 		$uploads = wp_get_upload_dir();
 		$root    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
 		$real    = is_string( $path ) ? realpath( $path ) : false;
-		if ( false === $root || false === $real || ! str_starts_with( $real, trailingslashit( $root ) ) || ! is_file( $real ) || ! is_readable( $real ) || $bytes !== wp_filesize( $real ) ) {
+		// Normalize Windows only: a backslash is a literal filename character on Unix.
+		if ( '\\' === DIRECTORY_SEPARATOR && false !== $root && false !== $real ) {
+			$root = wp_normalize_path( $root );
+			$real = wp_normalize_path( $real );
+		}
+		$prefix = false === $root ? '' : rtrim( $root, '/' ) . '/';
+		if ( false === $root || false === $real || ! str_starts_with( $real, $prefix ) || ! is_file( $real ) || ! is_readable( $real ) || $bytes !== wp_filesize( $real ) ) {
 			return array( 'status' => 'source_changed' );
 		}
 		$hash = hash_file( 'sha256', $real );

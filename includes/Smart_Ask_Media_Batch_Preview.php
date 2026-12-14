@@ -105,7 +105,13 @@ final class Smart_Ask_Media_Batch_Preview {
 			$path = get_attached_file( $id );
 			$real = is_string( $path ) ? realpath( $path ) : false;
 			$mime = get_post_mime_type( $id );
-			if ( false === $root || false === $real || ! str_starts_with( $real, trailingslashit( $root ) ) || ! is_file( $real ) || ! is_readable( $real ) || ! in_array( $mime, self::MIME_TYPES, true ) ) {
+			// Normalize Windows only: a backslash is a literal filename character on Unix.
+			if ( '\\' === DIRECTORY_SEPARATOR && false !== $root && false !== $real ) {
+				$root = wp_normalize_path( $root );
+				$real = wp_normalize_path( $real );
+			}
+			$prefix = false === $root ? '' : rtrim( $root, '/' ) . '/';
+			if ( false === $root || false === $real || ! str_starts_with( $real, $prefix ) || ! is_file( $real ) || ! is_readable( $real ) || ! in_array( $mime, self::MIME_TYPES, true ) ) {
 				return self::response( 'source_changed' );
 			}
 			$bytes = @file_get_contents( $real, false, null, 0, self::MAX_SOURCE_BYTES + 1 ); // Treat a disappearing source as a stale preview.
