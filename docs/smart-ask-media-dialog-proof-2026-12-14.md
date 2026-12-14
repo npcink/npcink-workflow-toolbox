@@ -212,3 +212,46 @@ from the execution record and needs its own Core approval; conversion alone
 never changes WordPress. Only proposal references, not internal descriptors,
 are kept in conversation history. This does not enable legacy batch routes
 or increase the two-image WordPress pilot limit.
+
+## Candidate acceptance and stopping point — 2026-12-14
+
+The purpose is to verify the Agent loop: decide what evidence is missing,
+choose existing tools, continue after observation, ask or request approval
+where required, then verify the outcome. Media is one proving case, not a
+new editor or workflow platform.
+
+- **Durable batch:** one admission/receipt, recoverable without a replay,
+  fenced per-item processing and per-item usage. The isolated loopback
+  Cloud tests covered 20, 100, and 1,000 items. At 1,000, two execution slots
+  finished the processing stage in 57.26 seconds; allowed transfer pacing
+  added roughly 24 minutes. The test verified every delivered output and
+  that another site's small run could proceed. It was not WAN/object-store
+  acceptance, a customer forecast, or a thousand-item WordPress test.
+- **Dialogue and write:** live DeepSeek Flash validated inventory-only,
+  missing-target clarification and conversion-only. In a separate offline
+  model fixture, the very same durable-batch workflow reached a single
+  pending Core proposal. Two outputs were delivered only after approval;
+  shared references were verified and the two originals recovered through
+  separately approved backup actions. Disabled, stale, partial and expired
+  cases did not create a review or mutate originals.
+- **Non-media reuse:** with the same candidate, an actual 8 MiB upload
+  limit did not explain a 3 MiB failure. DeepSeek Flash chose the existing
+  Toolkit runtime snapshot as a second read. A non-writable uploads base
+  directory was reported as an observed obstacle; a writable directory
+  led to a request for the exact error, not a guessed cause. Article search
+  followed by publish preflight also passed, without modifying content.
+
+Runtime tested: Toolbox `72b6dfa7`, Addon `2b63b1b`, Cloud `c489cd73`
+(exact revisions in the receipts). [Scale](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-scale1000.hi9iHX/receipt.md) ·
+[Dialogue](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-dialog.BGKlme/receipt.md) · [Approval and restore](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-media-batch-governance.DDzzBa/receipt.md) ·
+[Read-only follow-up](/Users/muze/.codex/task-receipts/npcink-workflow-toolbox/smart-ask-testing/2026-12-14-agent-read-continuation-exact.EPtC2X/receipt.md).
+
+Keep the candidate default-off. The local sources and acceptance receipts
+are not proof of a push, merge, deployment, or human acceptance on the shared
+site. If a pilot release is approved, promote Cloud → Addon → Toolbox
+through the exact-source and compatibility gates, then recheck on one
+named development site. Before proposing a larger WordPress batch, measure
+staging, delivery, progress and expiration in the actual environment; do
+not add workers to compensate for transfer limits. Prefer adding small,
+reusable read tools driven by real operator questions to adding image
+formats, prompt branches, or another scheduler.
