@@ -8,6 +8,11 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [Smart Ask 按需取证试点（2026-12-15）](smart-ask-evidence-pilot.md) — 开发开关、实际调用顺序与隔离 Flash 验收边界。
+- [智能提问联调复盘与最小验收清单](smart-ask-integration-lessons.md) — 协议配对、出站边界和分层验收。
+- [智能提问本地取证主线（方案 C）](smart-ask-data-mainline.md) — 现行职责、范围和证据。
+
+- [Smart Ask 只读能力与出站字段清单](smart-ask-evidence-inventory.md) — WordPress、Toolkit 和 Cloud 候选筛选与未开放项。
 - [Smart Ask agent tool loop discussion — 2026-12-14](smart-ask-agent-tool-loop-discussion-2026-12-14.md) — AI decision-making, bounded tool composition, human authorization, progress and long-running task boundaries.
 
 - [智能提问：约束权限，释放分析能力](smart-ask-autonomy-2026-12-16.md) — 回答与追问边界、验收和并行集成。
