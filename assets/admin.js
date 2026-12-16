@@ -8431,7 +8431,15 @@
 			};
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
-			const canContinue = () => rounds > 0 && rounds < 3 && Boolean(question);
+			// Keep the original question and a rolling pair of operator observations. Never replay stored answers.
+			const ordinaryAnswer = (body) => ['general_guidance', 'site_summary', 'clarification'].includes(body?.answer_basis) && !body.local_report && !body.media_preview_review && !body.actionReceipt;
+			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
+			const followUpDetails = (value) => [...details.slice(-1), value];
+			const answerReference = (entry) => {
+				if (!entry?.live || !ordinaryAnswer(entry.body)) return '';
+				const answer = entry.body.answer.trim();
+				return new TextEncoder().encode(answer).length <= 6000 ? answer : '';
+			};
 			const followsLocalSettings = () => messages.at(-1)?.body?.answer_basis === 'local_settings';
 			const canAddDetail = () => canContinue() && !followsLocalSettings();
 			const storageScope = root.getAttribute('data-history-scope');
@@ -8514,7 +8522,7 @@
 						const request = record.request;
 						const q = text(request?.question, 4000).trim();
 						const more = Array.isArray(request?.details) ? request.details.slice(0, 2).map((detail) => text(detail, 4000).trim()).filter(Boolean) : [];
-						const accepted = Number.isInteger(request?.rounds) && request.rounds >= 1 && request.rounds <= 3 && entries.filter((entry) => entry.body).length <= request.rounds;
+						const accepted = Number.isSafeInteger(request?.rounds) && request.rounds >= 1 && entries.filter((entry) => entry.body).length <= request.rounds;
 						const resumable = accepted && q && withinBudget([q, ...more].join('\n\n'));
 						return [{ id: text(record.id, 80), title: titleFor(text(record.title, 400) || q), messages: entries, request: resumable ? { question: q, details: more, rounds: request.rounds, hint: text(request.hint, 64), hadAttachments: request.hadAttachments === true } : null }];
 					}) : [];
@@ -8587,7 +8595,7 @@
 					removeImage.disabled = inFlight;
 				}
 				if (attach) {
-					attach.hidden = Boolean(imageId) || (rounds > 0 && !canContinue());
+					attach.hidden = Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -8638,7 +8646,7 @@
 					labelEl.textContent = addingDetail ? t('Additional detail') : t('Question');
 				}
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
-				if (continueButton) continueButton.hidden = !canAddDetail() || addingDetail || !withinBudget([question, ...details, 'x'].join('\n\n'));
+				if (continueButton) continueButton.hidden = !canAddDetail() || addingDetail || !withinBudget([question, ...followUpDetails('x')].join('\n\n'));
 				if (recheckButton) {
 					recheckButton.hidden = !canContinue() || !retryKind || Boolean(imageId) || attachments.length > 0 || hadAttachments;
 					recheckButton.disabled = inFlight || Boolean(questionField.value.trim());
@@ -9324,7 +9332,7 @@
 			const persistConversation = () => {
 				const records = readHistory();
 				const title = records.find((record) => record.id === conversationId)?.title || conversationTitle || titleFor(question);
-				const storedMessages = messages.map((entry) => entry.body
+				const storedMessages = messages.slice(-16).map((entry) => entry.body
 					? { body: snapshot(entry.body), answeredAt: entry.answeredAt }
 					: { text: text(entry.text, 4000) });
 				storeHistory([{ id: conversationId, title, request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
@@ -9367,7 +9375,7 @@
 				// Local settings resolve standalone questions; keep earlier turns only in the transcript.
 				const independent = !recheck && followsLocalSettings();
 				const nextQuestion = rounds && !independent ? question : typed;
-				const nextDetails = independent ? [] : rounds && !recheck ? [...details, typed] : details;
+				const nextDetails = independent ? [] : rounds && !recheck ? followUpDetails(typed) : details;
 				const nextHint = independent ? '' : sourceHint;
 				if (!withinBudget([nextQuestion, ...nextDetails].join('\n\n'))) {
 					setStatus(t('Keep the question and details within 2000 characters.'), 'is-warning');
@@ -9395,6 +9403,10 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
+					if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
+						const reference = answerReference(messages.at(-1));
+						if (reference) payload.previous_answer = reference;
+					}
 					if (config.smartAskMediaBatchPilot) {
 						if (!conversationId) conversationId = window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 						payload.conversation_id = conversationId;
@@ -9415,7 +9427,7 @@
 					}
 					const packRunId = String((body && body.pack_run_id) || '');
 					const elapsed = body && body.elapsed_ms != null ? String(body.elapsed_ms) + 'ms' : '';
-					const entry = { body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
+					const entry = { live: !imageId && !attachments.length && !localOnly && (body.answer_basis !== 'site_summary' || Boolean(body.decision_run_id)), body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
 					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), body.diagnostic_code && 'diagnostic_code: ' + String(body.diagnostic_code), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
 					const retried = retryKind === 'retry';

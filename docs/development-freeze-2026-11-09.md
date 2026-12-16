@@ -1,5 +1,7 @@
 # Development Freeze And Maintenance Scope — 2026-11-09
 
+**2026-12-16 限定修订**：[智能提问回答与追问](smart-ask-autonomy-2026-12-16.md)覆盖下文普通只读三轮上限及固定文风；允许在原有 no_store 判断中使用当页上一条普通回答作为不可信指代信息。既有资料权限、写入、暂停和试点开关不变。
+
 Status: accepted by the operator on 2026-11-09 (Asia/Shanghai); active until a
 specific later operator decision changes the scope. No automatic expiry.
 
