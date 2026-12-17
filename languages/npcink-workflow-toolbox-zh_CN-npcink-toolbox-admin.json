@@ -225,7 +225,6 @@
       "Final write path": ["最终写入路径"],
       "Cloud runtime": ["Cloud 运行时"],
       "Provider mode": ["提供方模式"],
-      "Auto strategy": ["自动策略"],
       "Resolved provider": ["解析后的提供方"],
       "Candidate contract": ["候选契约"],
       "Active sources": ["活跃来源"],

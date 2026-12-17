@@ -134,7 +134,7 @@ msgid "Search intent hint such as article_background, fact_check, competitor_res
 msgstr ""
 
 #: includes/Abilities.php:153
-msgid "Optional Cloud-managed source lane such as zhihu_hot_topics for a cached topic pool, zhihu_research, zhihu_global_search, zhida_simple, zhida_deep, or zhida_deepsearch."
+msgid "Optional managed source: zhihu_research for content or zhihu_hot_topics for the hot list."
 msgstr ""
 
 #: includes/Abilities.php:159

@@ -36,56 +36,105 @@ assert.equal(buttons(render({}, {...controls, selection:{}}))[0].props.disabled,
 assert.equal(buttons(render({}, {...controls, running:true}))[0].props.disabled, true);
 console.log('Metadata guidance: author fallback, fail-closed configuration and administrator proposal controls passed.');
 
+// Run the picker preference and cache code without WordPress or network access.
+{
+ const storage = new Map();
+ const window = {localStorage:{getItem:k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)}};
+ const preference = source.slice(source.indexOf('const stockProviders ='), source.indexOf('function imageRefreshVariant('));
+ const change = source.slice(source.indexOf('function changeStockProvider('), source.indexOf('async function runImageSearch('));
+ let selected = 'pexels';
+ const cleared = [];
+ const noop = ()=>{};
+ const deps = {window,config:{},normalizeImagePickerOptions:x=>x,imageRequestContext:x=>x,truncateText:x=>x,
+  stockProvider:selected,imageRunning:'',imageSourceRequestSeqRef:{current:0},setStockProvider:id=>{selected=id;},
+  setImageResultForSearchMode:(...args)=>cleared.push(args),setSelectedImage:noop,setSelectedImageSeo:noop,
+  setImagePreviewLightbox:noop,setImageSelectionError:noop,setImageError:noop,setImageGuidance:noop};
+ const api = new Function(...Object.keys(deps), preference + change + 'return {readStockProvider,changeStockProvider,imageSearchCacheKey};')(...Object.values(deps));
+ assert.equal(api.readStockProvider(),'pexels');
+ api.changeStockProvider('auto');
+ assert.equal(storage.size,0);
+ api.changeStockProvider('pixabay');
+ assert.equal(api.readStockProvider(),'pixabay');
+ assert.deepEqual(cleared,[['source',null]]);
+ assert.equal(new Set(['pexels','unsplash','pixabay','site_media'].map(id=>api.imageSearchCacheKey(id,{},'coffee',{}))).size,4);
+ storage.set([...storage.keys()][0],'invalid');
+ assert.equal(api.readStockProvider(),'pexels');
+ Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});
+ assert.equal(api.readStockProvider(),'pexels');
+ api.changeStockProvider('unsplash');
+ assert.equal(selected,'unsplash');
+}
+
+// Opening a prefilled picker must not dispatch, even for legacy auto_search callers.
+{
+ const open = source.slice(source.indexOf('function openImageSourcePicker('), source.indexOf('function openImageRecommendations('));
+ const state = {};
+ const setters = [...open.matchAll(/\b(set\w+)\(/g)].map(([,name])=>[name,value=>{state[name]=value;}]);
+ const deps = {...Object.fromEntries(setters), normalizeImagePickerOptions:value=>value,
+  imageSearchModeRef:{current:''},imageSourceRequestSeqRef:{current:0}};
+ const picker = new Function(...Object.keys(deps),open+'return openImageSourcePicker;')(...Object.values(deps));
+ picker({mode:'featured',initialQuery:'coffee',initialSearchMode:'source',autoSearch:true,auto_search:true});
+ assert.equal(state.setImageQuery,'coffee');
+ assert.equal(state.setImageSourceResult,null);
+ assert.equal(state.setImageRunning,'');
+}
+
 // Execute the installed handlers' real try/catch/finally paths. A declaration
 // inside try previously threw ReferenceError in finally on every search.
-for (const name of ['runAutoImageRecommendations', 'runImageSearch']) {
+for (const provider of ['pexels','pixabay','unsplash','site_media']) {
+ const name = 'runImageSearch';
  const begin = source.indexOf(`\t\tasync function ${name}(`);
  const finish = source.indexOf('\n\t\tasync function ', begin + 10);
  assert.ok(begin >= 0 && finish > begin);
- for (const scenario of ['success', 'failure', 'cancelled', 'superseded', 'stale']) {
+ for (const scenario of ['success', 'empty', 'failure', 'cancelled', 'superseded', 'stale', 'blank', 'cached', 'refresh']) {
   const signal = new AbortController().signal;
   const ended = [];
   const sequence = {current:0};
   let starts = 0;
+  const sent = [];
+  const shown = [];
   const noOp = () => {};
-  const deps = Object.fromEntries(['setImageRetryAction', 'setImageRunning', 'setImageCompletionRunning', 'setImageError', 'setImageGuidance', 'setImageResultForSearchMode', 'setImagePreviewLightbox', 'setImageSelectionError', 'setImageQuery', 'submitImplicitAgentFeedback', 'writeCachedImageResult'].map(key => [key, noOp]));
+  const deps = Object.fromEntries(['setImageRetryAction', 'setImageRunning', 'setImageError', 'setImageGuidance', 'setImageResultForSearchMode', 'setImagePreviewLightbox', 'setImageSelectionError', 'setImageQuery', 'submitImplicitAgentFeedback', 'writeCachedImageResult'].map(key => [key, noOp]));
   Object.assign(deps, {
-   imagePicker:null, imageMode:'featured', postContext:{}, imageQuery:'coffee',
-   imageSearchModeRef:{current:'source'}, imageSourceRequestSeqRef:sequence,
+   imagePicker:null, imageMode:'featured', imageRunning:'', postContext:{}, imageQuery:scenario === 'blank' ? ' ' : 'coffee', stockProvider:provider === 'site_media' ? 'pexels' : provider,
+   setImageResultForSearchMode:(_mode,result)=>{if(result) shown.push(result);},
+   imageSearchModeRef:{current:provider === 'site_media' ? 'library' : 'source'}, imageSourceRequestSeqRef:sequence,
    normalizeImagePickerOptions:()=>({mode:'featured',context:{},imageUse:'featured_image'}),
    imagePickerRequestContext:()=>({}), mediaQualitySessionId:()=>'synthetic-session',
-   imageSearchCacheKey:()=>'synthetic-key', readCachedImageResult:()=>null,
-   hasScopedImageContext:()=>true, imageResultForSearchMode:()=>null,
-   imageFastSearchQuery:()=>'coffee', imageRefreshVariant:()=>'',
+   imageResultCache:{'synthetic-key':{}}, imageSearchCacheKey:()=>'synthetic-key', readCachedImageResult:()=>['cached','refresh'].includes(scenario) ? {images:[{}]} : null,
+   imageResultForSearchMode:()=>null,
+   imageRefreshVariant:()=>'',
    buildImageVisualContext:()=>({}), imagePickerContextOverride:()=>({}),
    beginContentRequest:()=>{ starts++; return signal; },
    endContentRequest:value=>ended.push(value),
    postImageCandidatesFastFirst:async (_payload, actualSignal)=>{
-    assert.equal(actualSignal, signal);
+    sent.push([_payload.provider,_payload.latency_mode,actualSignal]);
     if (scenario === 'stale') sequence.current++;
     if (scenario === 'failure') throw new Error('Synthetic provider failure');
     if (['cancelled','superseded'].includes(scenario)) throw {code:`npcink_toolbox_request_${scenario}`};
-    return {images:[{}]};
+    return {images:scenario === 'empty' ? [] : [{}]};
    },
    withMediaQualitySession:value=>value, extractImageCandidates:value=>value.images,
-   imageAutoFallbackQueries:()=>[], IMAGE_SOURCE_AUTO_FALLBACK_MAX_ATTEMPTS:2,
-   imageCandidateResultNeedsCompletion:()=>false, completeImageSourceCandidates:async()=>{},
    editorMediaSearchFeedbackPayload:()=>({}), formatImageErrorMessage:()=>'', __:text=>text,
   });
   const handler = new Function(...Object.keys(deps), source.slice(begin, finish) + `\nreturn ${name};`)(...Object.values(deps));
-  await handler();
-  assert.equal(starts, 1, `${name}/${scenario}: one request starts.`);
-  assert.deepEqual(ended, [signal], `${name}/${scenario}: finally releases the same request without throwing.`);
+  await handler(null,null,scenario === 'refresh');
+  if(scenario === 'refresh') assert.equal(deps.imageResultCache['synthetic-key'],undefined);
+  const dispatch = !['blank','cached'].includes(scenario);
+  assert.deepEqual(sent, dispatch ? [[provider,'fast_first',signal]] : []);
+  assert.equal(shown.length, ['success','empty','cached','refresh'].includes(scenario) ? 1 : 0);
+  assert.equal(starts, Number(dispatch), `${name}/${scenario}: one request starts.`);
+  assert.deepEqual(ended, dispatch ? [signal] : [], `${name}/${scenario}: finally releases the same request without throwing.`);
  }
 }
-console.log('Image search lifecycle: automatic/manual success, failure, cancellation, supersession and stale responses release their request.');
+console.log('Image search lifecycle: manual single-source success, failure, cancellation, supersession and stale responses release their request.');
 
 // The external fast-source deadline used to abort valid 15-second semantic
 // media retrieval. Exercise the real timeout helper with a deterministic clock.
 const timeoutStart = source.indexOf('\tasync function postJsonWithTimeout(');
 const timeoutEnd = source.indexOf('\n\tfunction ', source.indexOf('\tasync function postImageCandidatesFastFirst('));
 assert.ok(timeoutStart >= 0 && timeoutEnd > timeoutStart);
-for (const provider of ['auto', 'site_media']) {
+for (const provider of ['pexels', 'site_media']) {
  const timers = [];
  let request;
  const clock = {AbortController, setTimeout:(callback,delay)=>{ timers.push({callback,delay}); return timers.length; }, clearTimeout:()=>{}};

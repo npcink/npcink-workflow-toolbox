@@ -1475,7 +1475,6 @@
 		const meta = el('div', 'npcink-toolbox__result-meta');
 		appendMeta(meta, t('Cloud runtime'), payload.cloud_runtime || 'npcink_cloud_addon');
 		appendMeta(meta, t('Provider mode'), payload.provider_mode ? formatLabel(payload.provider_mode) : '');
-		appendMeta(meta, t('Auto strategy'), payload.auto_strategy ? formatLabel(payload.auto_strategy) : '');
 		appendMeta(meta, t('Resolved provider'), payload.resolved_provider ? formatLabel(payload.resolved_provider) : '');
 		appendMeta(meta, t('Candidate contract'), payload.candidate_contract_version);
 		if (Array.isArray(payload.active_sources) && payload.active_sources.length) {
