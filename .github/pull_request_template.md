@@ -21,14 +21,16 @@
 
 ## Risk
 
+<!-- Replace the line below with exactly one classification. High: billing, permissions,
+secrets, migrations, irreversible writes, architecture, review gates or uncertainty. -->
+Review risk: ordinary|high
 - Residual risk:
 - Rollback plan:
 
 ## AI Review Triage
 
-Filled in after the local AI review (Qwen or DeepSeek) of the exact committed diff;
-`composer pr:publish` verifies this section before requesting auto-merge.
-Use `--local-review <receipt.json>` when publishing. Record the model and receipt hash.
+Ordinary without review: record not requested. High risk or production: supply
+`--local-review`, record the model and receipt hash, and triage every finding.
 One line per finding id from the local review:
 
 - [ ] <finding-id> fix: <what changed>

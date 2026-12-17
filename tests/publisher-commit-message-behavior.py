@@ -143,5 +143,97 @@ class PublisherMessageTest(unittest.TestCase):
         self.replay([b"No final LF"], corrupt=True)
 
 
+class PublisherReviewTest(unittest.TestCase):
+    def test_risk_and_live_contract(self):
+        # Only a temporary filesystem remote and a stub gh; no user configuration.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / 'topic'
+            repo.mkdir()
+            env = dict(PATH=tmp + os.pathsep + os.environ['PATH'], HOME=tmp,
+                       GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                       GIT_ALLOW_PROTOCOL='file', HTTP_PROXY='http://127.0.0.1:1')
+
+            def local(*args):
+                return git(*args, cwd=repo, env=env)
+
+            local('init', '-q', '-b', 'master')
+            local('config', 'user.name', 'Test')
+            local('config', 'user.email', 'test@example.invalid')
+            local('commit', '-qm', 'base', '--allow-empty')
+            local('init', '-q', '--bare', str(root / 'remote.git'))
+            local('remote', 'add', 'origin', str(root / 'remote.git'))
+            local('push', '-q', 'origin', 'master', 'master:production')
+            local('checkout', '-qb', 'codex/topic')
+            (repo / 'scripts').mkdir()
+            verifier = PUBLISHER.with_name('local-qwen-review.py')
+            (repo / 'scripts' / verifier.name).write_bytes(verifier.read_bytes())
+            local('add', 'scripts/' + verifier.name)
+            local('commit', '-qm', 'topic')
+            head = local('rev-parse', 'HEAD')
+            gh = root / 'gh'
+            gh.write_text('''#!/bin/sh
+case "$*" in
+  'pr list '*) echo "$EXISTING";;
+  'api '*) git rev-parse HEAD;;
+  'pr create '*) echo https://example.invalid/pull/1;;
+  *'--json autoMergeRequest '*) echo armed;;
+  *'--disable-auto') echo disarm >> "$HOME/log";;
+  *'--json body '*) cat "$HOME/live";;
+  *'--json baseRefName,baseRefOid,headRefOid '*) printf '%s\\t%s\\t%s\\n' "$TARGET" "$BASE_OID" "$LIVE_HEAD";;
+  *'--json title '*) echo test;;
+  'pr merge '*) echo "$*" >> "$HOME/log";;
+  *) exit 2;;
+esac
+''')
+            gh.chmod(0o700)
+            body = '## Scope\n## Boundary\n## Verification\n## Risk\nReview risk: ordinary\n'
+            high = body.replace('ordinary', 'high')
+            log = root / 'log'
+
+            def publish(text, *args, live=None, existing='', remote=head, ok=False,
+                        target='master', base_oid=local('rev-parse', 'master')):
+                (root / 'body').write_text(text)
+                (root / 'live').write_text(text if live is None else live)
+                log.write_text('')
+                result = subprocess.run(['bash', str(PUBLISHER), '--title', 'test', '--body-file',
+                                         str(root / 'body'), *args], cwd=repo, text=True,
+                                        env=dict(env, LIVE_HEAD=remote, EXISTING=existing,
+                                                 TARGET=target, BASE_OID=base_oid),
+                                        capture_output=True, timeout=15)
+                self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                self.assertEqual('--match-head-commit ' + head in log.read_text(), ok)
+                return result.stdout + result.stderr
+
+            self.assertIn('not_requested', publish(body, ok=True))
+            publish(high)
+            publish(body.split('Review risk:')[0])
+            publish(body + 'Review risk: high\n')
+            publish(body, '--no-review-because', 'timeout')
+            publish(body + 'Approved for production validation by operator.\n', '--base', 'production')
+            publish(body, live=high, existing='https://example.invalid/pull/1')
+            self.assertEqual(log.read_text(), 'disarm\n')
+            publish(body, remote='stale')
+            self.assertIn('PR target branch', publish(body, target='production'))
+            receipt = root / 'test.json'
+            receipt.write_text('{}')
+            args = ('--local-review', str(receipt))
+            publish(body, *args)
+            import hashlib
+            diff = subprocess.check_output(['git', 'diff', '--binary', 'master', 'HEAD'], cwd=repo, env=env)
+            data = dict(contract='local_qwen_code_review.v1', model='qwen-test', success=True,
+                        base_sha=local('rev-parse', 'master'), head_sha=head,
+                        diff_sha256=hashlib.sha256(diff).hexdigest(),
+                        review=dict(summary='fixture', findings=[dict(id='F1', priority='P2',
+                                    file='fixture', problem='fixture', fix='fixture')]))
+            receipt.write_text(json.dumps(data))
+            triaged = high + '## AI Review Triage\n- F1 accept: fixture\n'
+            publish(triaged, *args, live=high)
+            self.assertIn('ai_review_gate=passed', publish(triaged, *args, ok=True))
+            self.assertIn('PR target branch', publish(triaged, *args, base_oid='a' * 40))
+            receipt.write_text(json.dumps(dict(data, base_sha=head, diff_sha256=hashlib.sha256(b'').hexdigest())))
+            publish(triaged, *args)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

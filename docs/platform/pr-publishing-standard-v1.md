@@ -56,17 +56,17 @@ The publishing command rejects a production body that does not contain that
 exact operator approval sentence. This does not grant approval; it only
 preserves the existing human release gate.
 
-## Local AI review policy — 2026-11-03
+## Toolbox review policy — 2026-12-17
 
-The operator retired cloud AI review. Toolbox now requires a local AI review
-receipt (Qwen or DeepSeek) via `--local-review <path>`; include that option in the preview and publish
-commands below. See the active policy in
-[AI Code Review Standard](ai-code-review-standard-v1.md). Local receipt and
-finding triage replace cloud delivery polling; required CI is unchanged.
-The inventory hash identifies the updated Toolbox publisher. Other enrolled
-publishers retain their checked-in revisions until their focused adoption;
-use their explicit exception option with local AI review evidence during transition,
-never retry or wait for a cloud review.
+Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
+Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
+irreversible writes, major architecture and review-gate changes are high risk;
+when unsure, choose high. High risk and production require independent AI review
+with `--local-review <receipt.json>`. Ordinary changes need no external call.
+Any supplied receipt must pass exact-diff and finding checks. Required CI,
+branch protection and operator approvals are unchanged.
+See [review policy](ai-code-review-standard-v1.md). Other repositories retain
+their checked-in rules until separately updated. Do not revive cloud review.
 
 ## Standard Flow
 
@@ -115,11 +115,7 @@ requests:
 squash auto-merge + exact head commit match
 ```
 
-On repositories enrolled in the advisory AI review publisher gate (see
-[ai-code-review-standard-v1.md](ai-code-review-standard-v1.md)), the
-auto-merge request additionally waits until the gate passes: a delivered
-OpenCodeReview round for the exact head SHA plus a fix:/accept: triage
-line for every finding, or a recorded `--no-review-because` exception.
+The Toolbox publisher checks the risk classification on both local and live PR bodies.
 
 Required checks and branch protection remain the merge authority. Auto-merge
 waits; it does not bypass checks or conversation resolution.

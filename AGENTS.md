@@ -165,8 +165,14 @@ Default gate:
 composer test:all
 ```
 
-Local AI review uses the configured operator-approved model: Qwen, DeepSeek,
-or exact `gpt-6.1-sol` or `gpt-6.2-sol`. The legacy script path remains compatible.
+Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
+Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
+irreversible writes, major architecture and review-gate changes are high risk;
+when unsure, choose high. High risk and production require independent AI review
+with `--local-review <receipt.json>`. Ordinary changes need no external call.
+Any supplied receipt must pass exact-diff and finding checks. Required CI,
+branch protection and operator approvals are unchanged.
+For requested reviews use Qwen, DeepSeek or exact `gpt-6.1-sol` / `gpt-6.2-sol`.
 Do not wait for or rerun cloud AI review. Use
 `python3 scripts/local-qwen-review.py --base origin/master --head HEAD --output <new-local-receipt.json>`
 and publish with `--local-review <receipt.json>`. Bind the exact committed diff,

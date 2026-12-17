@@ -154,16 +154,20 @@ or publishing gate. This observation does not change either configuration.
 
 ## Local AI Review
 
-The [active review policy](platform/ai-code-review-standard-v1.md) authorizes
-the configured Qwen, DeepSeek or exact `gpt-6.1-sol` model for local advisory
-review. Required deterministic checks remain mandatory. Cloud AI review and
-the earlier OpenCodeReview lane are retired.
+Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
+Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
+irreversible writes, major architecture and review-gate changes are high risk;
+when unsure, choose high. High risk and production require independent AI review
+with `--local-review <receipt.json>`. Ordinary changes need no external call.
+Any supplied receipt must pass exact-diff and finding checks. Required CI,
+branch protection and operator approvals are unchanged.
+See the [active review policy](platform/ai-code-review-standard-v1.md).
 
 On 2026-11-27, GitHub Actions reported `.github/workflows/ocr-review.yml` as
 `disabled_manually`. Its source is retained as a historical template, not an
 active gate. Do not re-enable, rerun or configure its secrets for current PRs.
 
-After committing the focused diff, run one bounded review using a new receipt
+When review applies, run one bounded review after committing using a new receipt
 path outside the tracked source tree:
 
 ```bash
@@ -179,7 +183,7 @@ configured review endpoint may be hosted. The script path and v1 receipt
 contract names retain their original Qwen spelling for compatibility; each
 receipt records the actual model used.
 
-Publish with `--local-review <receipt.json>`. Do not wait for or rerun cloud AI
+For reviewed changes publish with `--local-review <receipt.json>`. Do not wait for or rerun cloud AI
 review, re-enable its workflow, or synchronize CI model secrets for this lane.
 
 ## Commit Scope Gate
@@ -383,8 +387,7 @@ and publish with a completed copy of the checked-in PR template:
 ```bash
 composer pr:publish -- \
   --title "fix: describe the focused change" \
-  --body-file /absolute/path/to/completed-pr-body.md \
-  --local-review /absolute/path/to/local-qwen-review.json
+  --body-file /absolute/path/to/completed-pr-body.md
 ```
 
 The command validates the shared `Scope`, `Boundary`, `Verification`, and
