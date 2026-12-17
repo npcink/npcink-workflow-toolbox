@@ -6,11 +6,11 @@ usage() {
 	cat <<'EOF'
 Usage:
   scripts/publish-pr.sh --title TITLE --body-file PATH [--base BRANCH] [--dry-run]
-                        [--local-review PATH] [--no-review-because REASON]
+                        [--local-review PATH]
 
 Publishes the current clean topic branch, creates a pull request from a
 completed body contract, and requests squash auto-merge after required checks
-and local AI exact-diff review + finding triage.
+and risk-based review (high risk requires --local-review).
 EOF
 }
 
@@ -29,7 +29,6 @@ title=''
 body_file=''
 base_branch='master'
 dry_run=0
-review_exception=''
 local_review=''
 invocation_dir="${PWD}"
 
@@ -55,16 +54,8 @@ while [ "$#" -gt 0 ]; do
 			;;
 		--local-review)
 			[ "$#" -ge 2 ] || fail '--local-review requires a path'
-			local_review="$2"
-			shift 2
-			;;
-		--no-review-because)
-			[ "$#" -ge 2 ] || fail '--no-review-because requires a value'
-			[ -n "$(printf '%s' "$2" | tr -d '[:space:]')" ] || fail '--no-review-because requires a non-whitespace value'
-			case "$2" in
-				*$'\n'*) fail '--no-review-because must be a single line' ;;
-			esac
-			review_exception="$2"
+			[ -f "$2" ] && [ -s "$2" ] || fail 'nonempty local review receipt required'
+			local_review="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 			shift 2
 			;;
 		--dry-run)
@@ -83,17 +74,11 @@ done
 
 [ -n "${title}" ] || fail '--title is required'
 [ -n "${body_file}" ] || fail '--body-file is required'
-[ -n "${local_review}" ] || fail '--local-review PATH is required; cloud AI review is retired'
-local_review="$(cd "$(dirname "$local_review")" && pwd)/$(basename "$local_review")"
-
 command -v git >/dev/null 2>&1 || fail 'git is required'
 command -v gh >/dev/null 2>&1 || fail 'GitHub CLI (gh) is required'
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || fail 'run inside a Git worktree'
 cd "${repo_root}"
-
-[ -f scripts/local-qwen-review.py ] \
-	|| fail 'local AI review script not found'
 
 # Publishing reaches github.com over the network. When a local VPN exposes an
 # HTTP proxy on a moving port, detect the working port instead of failing on
@@ -162,15 +147,19 @@ esac
 
 [ -f "${body_path}" ] || fail "body file not found: ${body_path}"
 
-for required_heading in Scope Boundary Verification Risk; do
-	grep -Eiq "^#{1,6}[[:space:]]+(.*[^A-Za-z])?${required_heading}([^A-Za-z]|$)" "${body_path}" \
-		|| fail "body file is missing the ${required_heading} heading"
-done
+validate_body() {
+	local body_path="$1"
+	for required_heading in Scope Boundary Verification Risk; do
+		grep -Eiq "^#{1,6}[[:space:]]+(.*[^A-Za-z])?${required_heading}([^A-Za-z]|$)" "${body_path}" \
+			|| fail "body file is missing the ${required_heading} heading"
+	done
 
-if [ "${base_branch}" = 'production' ]; then
-	grep -Fq 'Approved for production validation by operator.' "${body_path}" \
-		|| fail 'production PR body is missing operator approval'
-fi
+	if [ "${base_branch}" = 'production' ]; then
+		grep -Fq 'Approved for production validation by operator.' "${body_path}" \
+			|| fail 'production PR body is missing operator approval'
+	fi
+}
+validate_body "$body_path"
 
 branch="$(git branch --show-current)"
 [ -n "${branch}" ] || fail 'detached HEAD is not publishable'
@@ -179,7 +168,7 @@ branch="$(git branch --show-current)"
 [ -z "$(git status --porcelain)" ] || fail 'worktree must be clean before publishing'
 
 retry_network git fetch origin "${base_branch}"
-git rev-parse --verify "origin/${base_branch}" >/dev/null 2>&1 \
+base_sha="$(git rev-parse --verify "origin/${base_branch}^{commit}")" \
 	|| fail "origin/${base_branch} is unavailable"
 git merge-base --is-ancestor "origin/${base_branch}" HEAD \
 	|| fail "branch must include the latest origin/${base_branch}"
@@ -189,10 +178,26 @@ commit_count="$(git rev-list --count "origin/${base_branch}..HEAD")"
 
 head_sha="$(git rev-parse HEAD)"
 
+# Require one explicit classification in Risk, never infer low risk from a missing receipt.
+review_risk() {
+	awk '/^## / { risk = ($0 == "## Risk") }
+	     /^Review risk:/ { if (!risk || ++n != 1 || $0 !~ /^Review risk: (ordinary|high)$/) exit 1; level=$3 }
+	     END { if (!level) exit 1; print level }' "$1"
+}
+risk="$(review_risk "$body_path")" || fail 'set Review risk: ordinary or Review risk: high under ## Risk'
+review_status=not_requested
+if [ -n "$local_review" ]; then
+	python3 scripts/local-qwen-review.py --verify "$local_review" --base "$base_sha" --head "$head_sha" --body-file "$body_path" \
+		|| fail 'local review or triage is invalid'
+	review_status=passed
+elif [ "$risk" = high ] || [ "$base_branch" = production ]; then
+	fail 'high risk or production requires --local-review'
+fi
+
 if [ "${dry_run}" = '1' ]; then
 	quote_command git push -u origin "${branch}"
 	quote_command gh pr create --base "${base_branch}" --head "${branch}" --title "${title}" --body-file "${body_path}"
-	quote_command python3 scripts/local-qwen-review.py --verify "$local_review" --head "$head_sha" --body-file "$body_path"
+	echo "[pr-publish] ai_review_gate=$review_status"
 	quote_command gh pr merge '<created-pr-url>' --auto --squash --subject '<title> (#<pr-number>)' --match-head-commit "${head_sha}"
 	echo '[pr-publish] dry-run passed'
 	exit 0
@@ -347,34 +352,7 @@ PY
 	[ "$remote_sha" = "$head_sha" ] || fail 'the fallback could not update the remote branch'
 }
 
-push_and_verify
-if [ -z "${existing_pr}" ]; then
-	pr_url="$(
-		retry_network gh pr create \
-			--base "${base_branch}" \
-			--head "${branch}" \
-			--title "${title}" \
-			--body-file "${body_path}"
-	)"
-else
-	pr_url="${existing_pr}"
-fi
-pr_number="${pr_url##*/}"
-case "${pr_number}" in
-	''|*[!0-9]*) fail "could not parse pull request number from ${pr_url}" ;;
-esac
-
-# Disarm an auto-merge armed by an earlier publisher run BEFORE the review
-# gate waits: GitHub keeps auto-merge enabled across head pushes and
-# --match-head-commit is only checked when the merge is requested, so a
-# stale armed auto-merge could otherwise merge the newer, untriaged head
-# while the gate polls (the AI review workflow is advisory and never a
-# required check, so it cannot block that merge). The final auto-merge
-# request below re-arms it only after the gate passes. The state read is
-# retried like every other gh call; an armed merge that cannot be disabled
-# FAILS the run (the warning would scroll away during the gate's wait);
-# an unreadable state after retries warns on ordinary bases and fails on
-# production, where an unnoticed armed merge is unacceptable.
+# Disarm existing auto-merge before pushing a new, not-yet-verified head.
 disarm_auto_merge() {
 	local armed out attempt delay
 	armed=unknown
@@ -393,13 +371,7 @@ disarm_auto_merge() {
 		[ "${attempt}" -eq 4 ] || sleep "${delay}"
 		delay=$(( delay * 2 ))
 	done
-	if [ "${armed}" = 'unknown' ]; then
-		if [ "${base_branch}" = 'production' ]; then
-			fail 'could not read the auto-merge state on a production pull request; an armed merge cannot be ruled out - resolve connectivity and re-run composer pr:publish'
-		fi
-		echo '[pr-publish] note: could not read the auto-merge state; proceeding without disabling' >&2
-		return 0
-	fi
+	[ "$armed" != unknown ] || fail 'cannot verify auto-merge state before push'
 	if [ "${armed}" != 'armed' ]; then
 		return 0
 	fi
@@ -415,44 +387,40 @@ disarm_auto_merge() {
 	fail "an armed auto-merge could not be disabled; it could merge this head once required checks pass - disable it on the pull request and re-run composer pr:publish"
 }
 
-# Disarm runs before the body re-verification: every fail below exits
-# immediately, and a run that aborts on a drifted body must not leave a
-# stale armed auto-merge live against the untriaged head.
-if [ -n "${existing_pr}" ]; then
+if [ -n "$existing_pr" ]; then
+	pr_number="${existing_pr##*/}"
+	case "$pr_number" in ''|*[!0-9]*) fail 'invalid existing PR number' ;; esac
 	disarm_auto_merge
 fi
 
-# On reuse, the live pull request body is the artifact that merges, and it
-# can drift from the validated local --body-file between runs (triage edits,
-# gh pr edit). Re-verify the body contract against the live body: the four
-# shared headings, plus the operator approval line for production PRs. The
-# checks read the body through a herestring rather than a printf pipe:
-# grep -q short-circuits a pipe producer, and under pipefail a body larger
-# than the pipe buffer would kill printf with SIGPIPE and fail the check.
-if [ -n "${existing_pr}" ]; then
-	live_body="$(retry_network gh pr view "${pr_number}" --json body --jq '.body // ""')" \
-		|| fail 'could not read the existing pull request body for contract re-verification'
-	for required_heading in Scope Boundary Verification Risk; do
-		grep -Eiq "^#{1,6}[[:space:]]+(.*[^A-Za-z])?${required_heading}([^A-Za-z]|$)" <<< "${live_body}" \
-			|| fail "the live pull request body is missing the ${required_heading} heading; edit the body with gh pr edit"
-	done
-	if [ "${base_branch}" = 'production' ]; then
-		grep -Fq 'Approved for production validation by operator.' <<< "${live_body}" \
-			|| fail 'the live production pull request body lost the operator approval line; restore it with gh pr edit'
-	fi
+push_and_verify
+if [ -z "${existing_pr}" ]; then
+	pr_url="$(
+		retry_network gh pr create \
+			--base "${base_branch}" \
+			--head "${branch}" \
+			--title "${title}" \
+			--body-file "${body_path}"
+	)"
+else
+	pr_url="${existing_pr}"
 fi
+pr_number="${pr_url##*/}"
+case "${pr_number}" in
+	''|*[!0-9]*) fail "could not parse pull request number from ${pr_url}" ;;
+esac
 
-
-# Local AI is authoritative for advisory review. Never discover/rerun Cloud
-# reviews. Read the live PR body and bind both review and PR to this exact head.
+# Verify the live body on new and reused PRs before arming auto-merge.
 review_body="$(mktemp)"
 trap 'rm -f "$review_body"' EXIT
 retry_network gh pr view "${pr_number}" --json body --jq '.body // ""' > "$review_body"
-python3 scripts/local-qwen-review.py --verify "$local_review" --head "$head_sha" --body-file "$review_body" \
-    || fail 'local AI review or finding triage is incomplete; auto-merge NOT requested'
-[ "$(gh pr view "$pr_number" --json headRefOid --jq .headRefOid)" = "$head_sha" ] \
-    || fail 'PR head changed after local AI review'
-
+validate_body "$review_body"
+live_risk="$(review_risk "$review_body")" || fail 'invalid live review risk'
+[ "$live_risk" = "$risk" ] || fail 'live review risk changed'
+if [ -n "$local_review" ]; then
+	python3 scripts/local-qwen-review.py --verify "$local_review" --base "$base_sha" --head "$head_sha" --body-file "$review_body" \
+		|| fail 'local AI review or finding triage is incomplete; auto-merge NOT requested'
+fi
 # The squash subject is pinned to "<title> (#<number>)" so the merged commit
 # message always derives from the pull request's own live title, never from
 # repository squash defaults or fallback tooling state (2026-10-09: PR #238
@@ -461,7 +429,16 @@ python3 scripts/local-qwen-review.py --verify "$local_review" --head "$head_sha"
 # may have been retitled by the triage loop's `gh pr edit`.
 merge_title="$(retry_network gh pr view "${pr_number}" --json title --jq '.title')"
 [ -n "${merge_title}" ] || fail 'could not read the live pull request title for the merge subject'
-retry_network gh pr merge "${pr_url}" --auto --squash --subject "${merge_title} (#${pr_number})" --match-head-commit "${head_sha}"
+# Recheck all three refs together before each attempt, including network retries.
+request_auto_merge() {
+	local refs
+	refs="$(gh pr view "$pr_number" --json baseRefName,baseRefOid,headRefOid \
+		--jq '[.baseRefName,.baseRefOid,.headRefOid] | @tsv')" || return 1
+	[ "$refs" = "$base_branch"$'\t'"$base_sha"$'\t'"$head_sha" ] \
+		|| fail 'PR target branch, base SHA or head SHA changed before auto-merge'
+	gh pr merge "${pr_url}" --auto --squash --subject "${merge_title} (#${pr_number})" --match-head-commit "${head_sha}"
+}
+retry_network request_auto_merge
 
 echo "[pr-publish] pull_request=${pr_url}"
-echo '[pr-publish] ai_review_gate=passed'
+echo "[pr-publish] ai_review_gate=$review_status"

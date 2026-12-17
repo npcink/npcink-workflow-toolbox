@@ -317,7 +317,10 @@ def main():
         if not args.body_file:
             p.error('--verify requires --body-file')
         head = git('rev-parse', '--verify', args.head + '^{commit}').decode().strip()
-        verify(json.loads(args.verify.read_text()), args.body_file.read_text(), head)
+        receipt = json.loads(args.verify.read_text())
+        if args.base and receipt.get('base_sha') != git('rev-parse', '--verify', args.base + '^{commit}').decode().strip():
+            raise ValueError('review base does not match target branch')
+        verify(receipt, args.body_file.read_text(), head)
         print('Local AI exact-diff review and triage verified')
     else:
         if not args.base or not args.output:

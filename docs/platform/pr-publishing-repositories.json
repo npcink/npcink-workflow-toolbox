@@ -1,6 +1,6 @@
 {
   "schema_version": "npcink_pr_publishing_repositories.v1",
-  "publisher_sha256": "ac45884ef968fb856705b54fc07ece6bfd5b4192c86d6033b7ffea73ba608471",
+  "publisher_sha256": "d5be32de87635977bd6190c015aada4cc7dc156073c4da1430ec3be7e8497394",
   "required_sections": [
     "Scope",
     "Boundary",

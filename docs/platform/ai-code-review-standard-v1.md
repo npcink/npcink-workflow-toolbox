@@ -2,6 +2,18 @@
 
 Status: active.
 
+## Toolbox risk-based review — 2026-12-17
+
+Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
+Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
+irreversible writes, major architecture and review-gate changes are high risk;
+when unsure, choose high. High risk and production require independent AI review
+with `--local-review <receipt.json>`. Ordinary changes need no external call.
+Any supplied receipt must pass exact-diff and finding checks. Required CI,
+branch protection and operator approvals are unchanged.
+This supersedes earlier mandatory-review language. The following model and
+receipt rules apply when review is requested or required.
+
 ## Authorized review model amendment — 2026-12-03
 
 The operator explicitly authorized exact `gpt-6.2-sol` for locally initiated
