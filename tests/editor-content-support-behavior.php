@@ -199,6 +199,9 @@ function get_option( string $key, $default = false ) {
 }
 
 function apply_filters( string $hook, $value, ...$args ) {
+	if ( 'npcink_toolbox_image_source_cloud_request' === $hook ) {
+		$GLOBALS['image_dispatches'][] = $args[0];
+	}
 	if ( in_array( $hook, array( 'npcink_toolbox_web_search_runtime_payload', 'npcink_toolbox_site_knowledge_runtime_payload', 'npcink_toolbox_hosted_ai_runtime_payload', 'npcink_toolbox_cloud_data_classification' ), true ) ) {
 		return $value;
 	}
@@ -848,10 +851,16 @@ unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolb
 $npcink_toolbox_progressive_transients = $reading_transients;
 
 // 7. Image candidates fail closed when Cloud transport is unavailable.
+$GLOBALS['image_dispatches'] = array();
 $images = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'image_candidates' ) + $npcink_toolbox_editor_flow_draft );
 npcink_toolbox_editor_flow_assert( isset( $images['data'] ), 'Image candidates return a flow response even when Cloud is unavailable.' );
 npcink_toolbox_editor_flow_assert_flow_contract( $images['data'], 'image_candidates', 'Image candidates' );
 npcink_toolbox_editor_flow_assert( isset( $images['data']['sections']['image_candidates'] ) && is_array( $images['data']['sections']['image_candidates'] ), 'Image candidates fill their section without a fatal.' );
+npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'image_candidates', 'provider' => 'pixabay' ) + $npcink_toolbox_editor_flow_draft );
+npcink_toolbox_editor_flow_assert( array( 'pexels', 'pixabay' ) === array_column( array_column( $GLOBALS['image_dispatches'], 'input' ), 'provider' ), 'Editor defaults to Pexels and forwards an explicit choice exactly once.' );
+foreach ( $GLOBALS['image_dispatches'] as $dispatch ) {
+	npcink_toolbox_editor_flow_assert( false === $dispatch['policy']['allow_fallback'] && 0 === $dispatch['retry_max'], 'Explicit sources disallow fallback and retries.' );
+}
 
 // 8. Publish preflight stays advisory with Cloud-dependent sections degraded.
 $preflight_run = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'publish_preflight' ) + $npcink_toolbox_editor_flow_draft );

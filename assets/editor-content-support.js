@@ -70,6 +70,7 @@
 	const PROGRESSIVE_RECOMMENDATION_TIMEOUT_MS = 2500;
 	const PROGRESSIVE_RECOMMENDATION_DEBOUNCE_MS = 1600;
 	const IMAGE_SOURCE_FAST_TIMEOUT_MS = 8000;
+	const DEFAULT_AI_IMAGE_COUNT = 1;
 	// Site media runs a 20-second semantic query and an optional 20-second
 	// evidence read. Keep a small transport margin outside those server budgets.
 	const SITE_MEDIA_SEARCH_TIMEOUT_MS = 45000;
@@ -77,7 +78,6 @@
 	// briefs: long enough for legitimate processing, low enough that a hung
 	// Cloud call can never pin the sidebar spinner forever.
 	const CONTENT_SUPPORT_LONG_TIMEOUT_MS = 120000;
-	const IMAGE_SOURCE_AUTO_FALLBACK_MAX_ATTEMPTS = 2;
 	const IMAGE_RESULT_CACHE_TTL = 5 * 60 * 1000;
 	const IMAGE_RESULT_CACHE_MAX_ENTRIES = 20;
 	const IMAGE_CANDIDATE_TARGET_COUNT = 9;
@@ -202,7 +202,6 @@
 			selectionMode: 'review_only',
 			contextScope: 'article',
 			initialSearchMode: 'library',
-			autoSearch: false,
 			allowGeneration: true,
 			allowImagePlan: true,
 			title: __('Article images', 'npcink-workflow-toolbox'),
@@ -211,7 +210,6 @@
 			sourceModeLabel: __('External image library', 'npcink-workflow-toolbox'),
 			libraryModeLabel: __('Site media library', 'npcink-workflow-toolbox'),
 			generateModeLabel: __('AI generation', 'npcink-workflow-toolbox'),
-			searchPlaceholder: __('Enter a scene, or leave blank to use article context', 'npcink-workflow-toolbox'),
 			generatePlaceholder: __('Describe the scene you want to generate', 'npcink-workflow-toolbox'),
 			searchButtonLabel: __('Refresh recommendations', 'npcink-workflow-toolbox'),
 			searchBusyLabel: __('Recommending', 'npcink-workflow-toolbox'),
@@ -225,7 +223,6 @@
 			selectionMode: 'existing_media_insert',
 			contextScope: 'paragraph',
 			initialSearchMode: 'library',
-			autoSearch: false,
 			allowGeneration: false,
 			allowImagePlan: false,
 			title: __('Paragraph image suggestions', 'npcink-workflow-toolbox'),
@@ -233,7 +230,6 @@
 			emptyTitle: __('Select an image for this paragraph', 'npcink-workflow-toolbox'),
 			sourceModeLabel: __('External image library', 'npcink-workflow-toolbox'),
 			libraryModeLabel: __('Site media library', 'npcink-workflow-toolbox'),
-			searchPlaceholder: __('Enter a scene, or leave blank to use the selected paragraph', 'npcink-workflow-toolbox'),
 			searchButtonLabel: __('Refresh recommendations', 'npcink-workflow-toolbox'),
 			searchBusyLabel: __('Recommending', 'npcink-workflow-toolbox'),
 			autoButtonLabel: __('Use selected paragraph', 'npcink-workflow-toolbox'),
@@ -244,7 +240,6 @@
 			selectionMode: 'existing_media_insert',
 			contextScope: 'paragraph',
 			initialSearchMode: 'library',
-			autoSearch: false,
 			allowGeneration: false,
 			allowImagePlan: false,
 			title: __('Inline image suggestions', 'npcink-workflow-toolbox'),
@@ -257,7 +252,6 @@
 			selectionMode: 'select_only',
 			contextScope: 'setting',
 			initialSearchMode: 'library',
-			autoSearch: false,
 			allowGeneration: false,
 			allowImagePlan: false,
 			title: __('Setting image suggestions', 'npcink-workflow-toolbox'),
@@ -1503,11 +1497,6 @@
 			return imageCandidateResultWithCandidates(Object.assign({}, primary || {}, secondary || {}), mergedCandidates);
 		}
 
-		function imageCandidateResultNeedsCompletion(result) {
-			const count = extractImageCandidates(result).length;
-			return count < IMAGE_CANDIDATE_TARGET_COUNT;
-		}
-
 	function imageTitle(image) {
 		return image.title || image.alt_description || image.description || image.prompt || image.id || __('Image candidate', 'npcink-workflow-toolbox');
 	}
@@ -1882,12 +1871,24 @@
 		return String(value || 'interaction').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'interaction';
 	}
 
-	function imageSearchCacheKey(type, picker, query, context) {
+	const stockProviders = ['pexels', 'unsplash', 'pixabay'];
+	const stockProviderKey = 'npcink.toolbox.image-provider';
+
+	function readStockProvider() {
+		try {
+			const stored = window.localStorage.getItem(stockProviderKey);
+			return stockProviders.includes(stored) ? stored : 'pexels';
+		} catch {
+			return 'pexels';
+		}
+	}
+
+	function imageSearchCacheKey(provider, picker, query, context) {
 		const cachePicker = normalizeImagePickerOptions(picker || {});
 		const cacheContext = imageRequestContext(context || {}, cachePicker.context);
 		return [
-			'image_grid_9_auto_retry',
-			type || 'image',
+			'image_grid_9_single',
+			provider,
 			cachePicker.imageUse,
 			String(query || '').trim().toLowerCase(),
 			truncateText(cacheContext.title, 90),
@@ -1966,32 +1967,6 @@
 		};
 	}
 
-	function hasDraftImageContext(postContext) {
-		return Boolean(String(postContext.selected_text || postContext.selected_block_text || postContext.title || postContext.excerpt || postContext.content || '').trim());
-	}
-
-	function hasScopedImageContext(context, picker) {
-		const activePicker = normalizeImagePickerOptions(picker || {});
-		if (activePicker.contextScope === 'paragraph') {
-			return Boolean(String(context.selected_text || context.selected_block_text || '').trim());
-		}
-		if (activePicker.contextScope === 'setting') {
-			return hasDraftImageContext(context);
-		}
-		return Boolean(String(context.title || context.excerpt || context.content || '').trim());
-	}
-
-	function imageMissingContextMessage(picker) {
-		const activePicker = normalizeImagePickerOptions(picker || {});
-		if (activePicker.contextScope === 'paragraph') {
-			return __('Select a paragraph with text before asking for paragraph image recommendations, or enter a manual image search query.', 'npcink-workflow-toolbox');
-		}
-		if (activePicker.contextScope === 'setting') {
-			return __('Enter a short image search query or provide setting context before searching.', 'npcink-workflow-toolbox');
-		}
-		return __('Add a title, excerpt, or body text to use article-level featured image recommendations, or enter a manual search query.', 'npcink-workflow-toolbox');
-	}
-
 	function normalizeImagePickerOptions(options) {
 		const source = options && typeof options === 'object' ? options : {};
 		const requestedMode = String(source.mode || source.image_mode || '').replace(/_image$/, '') || 'featured';
@@ -2012,7 +1987,6 @@
 			emptyTitle: source.empty_title || source.emptyTitle || preset.emptyTitle,
 			context,
 			initialQuery: source.query || source.manual_query || source.initialQuery || '',
-			autoSearch: source.auto_search !== undefined ? Boolean(source.auto_search) : Boolean(preset.autoSearch),
 			allowGeneration,
 			allowImagePlan: source.allow_image_plan !== undefined ? Boolean(source.allow_image_plan) : (source.allowImagePlan !== undefined ? Boolean(source.allowImagePlan) : Boolean(preset.allowImagePlan)),
 			sourceModeLabel: source.source_mode_label || source.sourceModeLabel || preset.sourceModeLabel || __('External image library', 'npcink-workflow-toolbox'),
@@ -2081,35 +2055,6 @@
 			visualContext.refresh_variant = refreshVariant;
 		}
 		return visualContext;
-	}
-
-	function imageFastSearchQuery(postContext, manualQuery, contextOverride, picker) {
-		const activePicker = normalizeImagePickerOptions(picker || {});
-		const context = imagePickerRequestContext(postContext, activePicker, contextOverride);
-		const query = String(manualQuery || '').trim();
-		if (query) {
-			return truncateText(query, 180);
-		}
-
-		if (activePicker.contextScope === 'paragraph') {
-			const selected = [context.selected_text, context.selected_block_text]
-				.map((value) => String(value || '').trim())
-				.filter(Boolean)
-				.join(' ');
-			if (selected) {
-				return truncateText(selected, 180);
-			}
-		}
-
-		const summary = [context.title, context.excerpt]
-			.map((value) => String(value || '').trim())
-			.filter(Boolean)
-			.join(' ');
-		if (summary) {
-			return truncateText(summary, 180);
-		}
-
-		return truncateText(plainTextFromHtml(context.content), 180);
 	}
 
 	function formatMetaLabel(value) {
@@ -2544,27 +2489,6 @@
 			return String(suggestion.query || suggestion.label || '').trim();
 		}
 		return String(suggestion || '').trim();
-	}
-
-	function imageAutoFallbackQueries(payload, originalQuery, picker) {
-		const original = String(originalQuery || '').trim().toLowerCase();
-		const suggestions = extractImageSearchSuggestions(payload)
-			.concat(fallbackImageSearchSuggestions(picker));
-		const seen = {};
-		const queries = [];
-		for (let index = 0; index < suggestions.length; index += 1) {
-			const query = imageSuggestionQuery(suggestions[index]);
-			const key = query.toLowerCase();
-			if (query && key !== original && !seen[key]) {
-				seen[key] = true;
-				queries.push(query);
-			}
-		}
-		return queries.slice(0, 4);
-	}
-
-	function imageAutoFallbackQuery(payload, originalQuery, picker) {
-		return imageAutoFallbackQueries(payload, originalQuery, picker)[0] || '';
 	}
 
 	function renderImageSuggestionButtons(suggestions, onUseSuggestion) {
@@ -7116,7 +7040,6 @@
 		const [activeFlowIntent, setActiveFlowIntent] = useState('');
 		const [imageModalOpen, setImageModalOpen] = useState(false);
 			const [imageRunning, setImageRunning] = useState('');
-			const [imageCompletionRunning, setImageCompletionRunning] = useState(false);
 			const [imageResult, setImageResult] = useState(null);
 			const [imageSourceResult, setImageSourceResult] = useState(null);
 			const [imageLibraryResult, setImageLibraryResult] = useState(null);
@@ -7124,6 +7047,7 @@
 			const [imageDirectionResult, setImageDirectionResult] = useState(null);
 			const [imageError, setImageError] = useState('');
 		const [imageGuidance, setImageGuidance] = useState('');
+			const [stockProvider, setStockProvider] = useState(readStockProvider);
 			const [imageQuery, setImageQuery] = useState('');
 			const [aiImageProviderPrompt, setAiImageProviderPrompt] = useState('');
 			const [aiImageDisplayPromptBaseline, setAiImageDisplayPromptBaseline] = useState('');
@@ -7179,7 +7103,7 @@
 			const [imageMode, setImageMode] = useState('featured');
 		const [aiImageAspectRatio, setAiImageAspectRatio] = useState('16:9');
 		const [aiImageResolution, setAiImageResolution] = useState('high');
-		const [aiImageCandidateCount, setAiImageCandidateCount] = useState('2');
+		const [aiImageCandidateCount, setAiImageCandidateCount] = useState(String(DEFAULT_AI_IMAGE_COUNT));
 		const [imagePicker, setImagePicker] = useState(() => normalizeImagePickerOptions({ mode: 'featured' }));
 		const [selectedImage, setSelectedImage] = useState(null);
 		const [selectedImageSeo, setSelectedImageSeo] = useState(null);
@@ -7375,7 +7299,7 @@
 
 			useEffect(() => {
 				const images = extractImageCandidates(imageResult);
-				if (!imageModalOpen || imageRunning || imageCompletionRunning) {
+				if (!imageModalOpen || imageRunning) {
 					return;
 				}
 				if (!images.length) {
@@ -7403,7 +7327,7 @@
 				setSelectedImage(firstImage);
 				setSelectedImageSeo(buildImageSeoFields(firstImage, seoContext));
 				setImageSelectionError('');
-			}, [imageResult, imageModalOpen, imageRunning, imageCompletionRunning, selectedImage, imagePicker, imageMode, postContext]);
+			}, [imageResult, imageModalOpen, imageRunning, selectedImage, imagePicker, imageMode, postContext]);
 
 				useEffect(() => {
 					function handleParagraphImageRequest(event) {
@@ -8424,296 +8348,110 @@
 					return mode === 'generate' ? imageGenerationResult : (mode === 'library' ? imageLibraryResult : imageSourceResult);
 				}
 
-				async function completeImageSourceCandidates(requestPayload, cacheKey, initialResult, requestSeq, externalSignal) {
-					if (!imageCandidateResultNeedsCompletion(initialResult)) {
-						if (extractImageCandidates(initialResult).length >= IMAGE_CANDIDATE_TARGET_COUNT) {
-							writeCachedImageResult(cacheKey, initialResult);
-						}
-						setImageCompletionRunning(false);
-						return;
-					}
-					setImageCompletionRunning(true);
-					try {
-						const completeResult = await postImageCandidatesFastFirst(Object.assign({}, requestPayload, {
-						latency_mode: 'complete',
-						}), externalSignal);
-						if (imageSourceRequestSeqRef.current !== requestSeq) {
-							return;
-						}
-						const mergedResult = mergeImageCandidateResults(initialResult, completeResult);
-						writeCachedImageResult(cacheKey, mergedResult);
-						setImageResultForSearchMode('source', mergedResult);
-					} catch (error) {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							writeCachedImageResult(cacheKey, initialResult);
-						}
-					} finally {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							setImageCompletionRunning(false);
-						}
-					}
-				}
-
-		async function runAutoImageRecommendations(modeOverride, contextOverride, pickerOverride, forceRefresh) {
-			setImageRetryAction('search');
-			const activePicker = normalizeImagePickerOptions(pickerOverride || imagePicker || { mode: imageMode });
-			const activeImageMode = modeOverride || activePicker.mode;
-			const imageContext = imagePickerRequestContext(postContext, activePicker, contextOverride || activePicker.context);
-				const targetSearchMode = imageSearchModeRef.current === 'library' ? 'library' : 'source';
-				const qualitySessionId = mediaQualitySessionId('media_search');
-				const operatorInstruction = String(imageQuery || '').trim();
-				const cacheKey = imageSearchCacheKey(targetSearchMode === 'library' ? 'library_auto' : 'auto', activePicker, operatorInstruction, imageContext);
-				const cachedResult = forceRefresh ? null : readCachedImageResult(cacheKey);
-					if (!hasScopedImageContext(imageContext, activePicker)) {
-						imageSourceRequestSeqRef.current += 1;
-						setImageRunning('');
-						setImageCompletionRunning(false);
-						setImageResultForSearchMode(targetSearchMode, null, true);
-						setImageError('');
-						setImageGuidance(imageMissingContextMessage(activePicker));
-						return;
-					}
-					if (cachedResult) {
-						setImageRunning('');
-						setImageCompletionRunning(false);
-						setImageError('');
-						setImageGuidance('');
-						const displayedResult = withMediaQualitySession(cachedResult, qualitySessionId);
-						setImageResultForSearchMode(targetSearchMode, displayedResult, true);
-						setImagePreviewLightbox(null);
-						setImageSelectionError('');
-						const resultCount = extractImageCandidates(displayedResult).length;
-						submitImplicitAgentFeedback(
-							editorMediaSearchFeedbackPayload(
-								displayedResult,
-								activePicker,
-								'media_search_completed',
-								resultCount > 0 ? 'accepted' : 'rejected',
-								[resultCount > 0 ? 'media_search_has_results' : 'media_search_no_results'],
-								resultCount
-							)
-						);
-						return;
-					}
-					const requestSeq = imageSourceRequestSeqRef.current + 1;
-					imageSourceRequestSeqRef.current = requestSeq;
-					setImageRunning('auto');
-					setImageCompletionRunning(false);
-					setImageError('');
-					setImageGuidance('');
-					setImageResultForSearchMode(targetSearchMode, imageResultForSearchMode(targetSearchMode) || null, true);
+		function changeStockProvider(provider) {
+			if (!stockProviders.includes(provider) || provider === stockProvider || imageRunning) {
+				return;
+			}
+			imageSourceRequestSeqRef.current += 1;
+			setStockProvider(provider);
+			try {
+				window.localStorage.setItem(stockProviderKey, provider);
+			} catch {
+				// Storage may be blocked; keep the selection for this editor session.
+			}
+			setImageResultForSearchMode('source', null);
+			setSelectedImage(null);
+			setSelectedImageSeo(null);
 			setImagePreviewLightbox(null);
 			setImageSelectionError('');
-				const requestSignal = beginContentRequest();
-				try {
-					const query = imageFastSearchQuery(postContext, operatorInstruction, activePicker.context, activePicker);
-					const refreshVariant = forceRefresh ? imageRefreshVariant() : '';
-					let requestPayload = {
-						query,
-						provider: targetSearchMode === 'library' ? 'site_media' : 'auto',
-					per_page: 9,
-					latency_mode: 'fast_first',
-					image_mode: activePicker.imageUse,
-						user_instruction: operatorInstruction,
-						refresh_variant: refreshVariant,
-						visual_context: buildImageVisualContext(postContext, activeImageMode, operatorInstruction, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
-					};
-					let result = await postImageCandidatesFastFirst(requestPayload, requestSignal);
-					const fallbackQueries = targetSearchMode === 'source' && !extractImageCandidates(result).length
-						? imageAutoFallbackQueries(result, query, activePicker).slice(0, IMAGE_SOURCE_AUTO_FALLBACK_MAX_ATTEMPTS)
-						: [];
-					for (let fallbackIndex = 0; fallbackIndex < fallbackQueries.length; fallbackIndex += 1) {
-						const fallbackQuery = fallbackQueries[fallbackIndex];
-						if (!fallbackQuery) {
-							continue;
-						}
-						const fallbackPayload = {
-							query: fallbackQuery,
-							provider: 'auto',
-							per_page: 9,
-						latency_mode: 'fast_first',
-						image_mode: activePicker.imageUse,
-							user_instruction: operatorInstruction,
-							refresh_variant: refreshVariant,
-							visual_context: buildImageVisualContext(postContext, activeImageMode, fallbackQuery, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
-						};
-						const fallbackResult = await postImageCandidatesFastFirst(fallbackPayload, requestSignal);
-						if (extractImageCandidates(fallbackResult).length) {
-							result = fallbackResult;
-							requestPayload = fallbackPayload;
-							break;
-						}
-						}
-						if (imageSourceRequestSeqRef.current !== requestSeq) {
-							return;
-						}
-						const displayedResult = withMediaQualitySession(result, qualitySessionId);
-						setImageResultForSearchMode(targetSearchMode, displayedResult);
-						if (targetSearchMode === 'source' && imageCandidateResultNeedsCompletion(displayedResult)) {
-							setImageCompletionRunning(true);
-						}
-					setImageRunning('');
-						if (targetSearchMode === 'source') {
-							await completeImageSourceCandidates(requestPayload, cacheKey, displayedResult, requestSeq, requestSignal);
-						} else {
-							writeCachedImageResult(cacheKey, displayedResult);
-						}
-						const resultCount = extractImageCandidates(displayedResult).length;
-						submitImplicitAgentFeedback(
-							editorMediaSearchFeedbackPayload(
-								displayedResult,
-								activePicker,
-								'media_search_completed',
-								resultCount > 0 ? 'accepted' : 'rejected',
-								[resultCount > 0 ? 'media_search_has_results' : 'media_search_no_results'],
-								resultCount
-							)
-						);
-					} catch (requestError) {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							if (requestError && (requestError.code === 'npcink_toolbox_request_cancelled' || requestError.code === 'npcink_toolbox_request_superseded')) {
-								return;
-							}
-							setImageError(formatImageErrorMessage(requestError, __('Cloud image recommendation failed.', 'npcink-workflow-toolbox')));
-							submitImplicitAgentFeedback(
-								editorMediaSearchFeedbackPayload(
-									withMediaQualitySession({ provider_mode: targetSearchMode === 'library' ? 'site_media' : 'auto' }, qualitySessionId),
-									activePicker,
-									'media_search_runtime_error',
-									'ignored',
-									['media_search_runtime_error'],
-									0
-								)
-							);
-						}
-					} finally {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							setImageRunning('');
-						}
-					endContentRequest(requestSignal);
-				}
-			}
+			setImageError('');
+			setImageGuidance('');
+		}
 
 		async function runImageSearch(event, suggestedQuery, forceRefresh) {
-			setImageRetryAction('search');
 			if (event && event.preventDefault) {
 				event.preventDefault();
 			}
+			if (imageRunning) {
+				return;
+			}
 			const activePicker = normalizeImagePickerOptions(imagePicker || { mode: imageMode });
+			setImageRetryAction('search');
 			const query = String(suggestedQuery || imageQuery || '').trim();
 			if (!query) {
 				if (imageSearchModeRef.current === 'library') {
 					setImageError(__('Enter a natural-language description before searching the site media library.', 'npcink-workflow-toolbox'));
 					return;
 				}
-				runAutoImageRecommendations(activePicker.mode, activePicker.context, activePicker, forceRefresh);
+				setImageError(__('Search or describe image needs', 'npcink-workflow-toolbox'));
 				return;
 			}
 			const targetSearchMode = imageSearchModeRef.current === 'library' ? 'library' : 'source';
 			const qualitySessionId = mediaQualitySessionId('media_search');
 			const imageContext = imagePickerRequestContext(postContext, activePicker);
-			const cacheKey = imageSearchCacheKey(targetSearchMode === 'library' ? 'library' : 'manual', activePicker, query, imageContext);
+			const provider = targetSearchMode === 'library' ? 'site_media' : stockProvider;
+			const cacheKey = imageSearchCacheKey(provider, activePicker, query, imageContext);
 			const cachedResult = forceRefresh ? null : readCachedImageResult(cacheKey);
+			const requestSeq = ++imageSourceRequestSeqRef.current;
 			setImageQuery(query);
-					if (cachedResult) {
-						const displayedResult = withMediaQualitySession(cachedResult, qualitySessionId);
-						setImageRunning('');
-						setImageCompletionRunning(false);
-						setImageError('');
-						setImageGuidance('');
-						setImageResultForSearchMode(targetSearchMode, displayedResult, true);
-					setImagePreviewLightbox(null);
-					setImageSelectionError('');
-						const resultCount = extractImageCandidates(displayedResult).length;
-						submitImplicitAgentFeedback(
-							editorMediaSearchFeedbackPayload(
-								displayedResult,
-								activePicker,
-								'media_search_completed',
-								resultCount > 0 ? 'accepted' : 'rejected',
-								[resultCount > 0 ? 'media_search_has_results' : 'media_search_no_results'],
-								resultCount
-							)
-						);
-						return;
-					}
-					const requestSeq = imageSourceRequestSeqRef.current + 1;
-					imageSourceRequestSeqRef.current = requestSeq;
-					setImageRetryAction('search');
-					setImageRunning('search');
-					setImageCompletionRunning(false);
-					setImageError('');
-					setImageGuidance('');
-					setImageResultForSearchMode(targetSearchMode, imageResultForSearchMode(targetSearchMode) || null, true);
+			setImageError('');
+			setImageGuidance('');
 			setImagePreviewLightbox(null);
 			setImageSelectionError('');
-				const requestSignal = beginContentRequest();
-				try {
-					const refreshVariant = forceRefresh ? imageRefreshVariant() : '';
-					const requestPayload = {
-						query,
-						provider: targetSearchMode === 'library' ? 'site_media' : 'auto',
+
+			function showCandidates(result) {
+				const displayedResult = withMediaQualitySession(result, qualitySessionId);
+				setImageResultForSearchMode(targetSearchMode, displayedResult);
+				const resultCount = extractImageCandidates(displayedResult).length;
+				submitImplicitAgentFeedback(editorMediaSearchFeedbackPayload(
+					displayedResult, activePicker, 'media_search_completed',
+					resultCount > 0 ? 'accepted' : 'rejected',
+					[resultCount > 0 ? 'media_search_has_results' : 'media_search_no_results'],
+					resultCount
+				));
+			}
+
+			if (cachedResult) {
+				showCandidates(cachedResult);
+				return;
+			}
+			if (forceRefresh) {
+				delete imageResultCache[cacheKey];
+			}
+			setImageRunning('search');
+			const requestSignal = beginContentRequest();
+			try {
+				const refreshVariant = forceRefresh ? imageRefreshVariant() : '';
+				const result = await postImageCandidatesFastFirst({
+					query,
+					provider,
 					per_page: 9,
 					latency_mode: 'fast_first',
-						image_mode: activePicker.imageUse,
-						refresh_variant: refreshVariant,
-						visual_context: buildImageVisualContext(postContext, activePicker.mode, query, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
-					};
-					const result = await postImageCandidatesFastFirst(requestPayload, requestSignal);
-					if (imageSourceRequestSeqRef.current !== requestSeq) {
-						return;
-					}
-					const displayedResult = withMediaQualitySession(result, qualitySessionId);
-					setImageResultForSearchMode(targetSearchMode, displayedResult);
-					if (targetSearchMode === 'source' && imageCandidateResultNeedsCompletion(displayedResult)) {
-						setImageCompletionRunning(true);
-					}
-					setImageRunning('');
-					if (targetSearchMode === 'source') {
-					await completeImageSourceCandidates(requestPayload, cacheKey, displayedResult, requestSeq, requestSignal);
-					} else {
-						writeCachedImageResult(cacheKey, displayedResult);
-					}
-					const resultCount = extractImageCandidates(displayedResult).length;
-					submitImplicitAgentFeedback(
-						editorMediaSearchFeedbackPayload(
-							displayedResult,
-							activePicker,
-							'media_search_completed',
-							resultCount > 0 ? 'accepted' : 'rejected',
-							[resultCount > 0 ? 'media_search_has_results' : 'media_search_no_results'],
-							resultCount
-						)
-					);
-					} catch (requestError) {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							if (requestError && (requestError.code === 'npcink_toolbox_request_cancelled' || requestError.code === 'npcink_toolbox_request_superseded')) {
-								return;
-							}
-							setImageError(formatImageErrorMessage(requestError, __('Cloud image search failed.', 'npcink-workflow-toolbox')));
-							if (targetSearchMode === 'source' || targetSearchMode === 'library') {
-								submitImplicitAgentFeedback(
-									editorMediaSearchFeedbackPayload(
-										withMediaQualitySession(
-											{ provider_mode: targetSearchMode === 'library' ? 'site_media' : 'auto' },
-											qualitySessionId
-										),
-										activePicker,
-										'media_search_runtime_error',
-										'ignored',
-										['media_search_runtime_error'],
-										0
-									)
-								);
-							}
-						}
-					} finally {
-						if (imageSourceRequestSeqRef.current === requestSeq) {
-							setImageRunning('');
-						}
-					endContentRequest(requestSignal);
+					image_mode: activePicker.imageUse,
+					refresh_variant: refreshVariant,
+					visual_context: buildImageVisualContext(postContext, activePicker.mode, query, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
+				}, requestSignal);
+				if (imageSourceRequestSeqRef.current !== requestSeq) {
+					return;
 				}
+				writeCachedImageResult(cacheKey, result);
+				showCandidates(result);
+			} catch (requestError) {
+				if (imageSourceRequestSeqRef.current !== requestSeq || (requestError && (requestError.code === 'npcink_toolbox_request_cancelled' || requestError.code === 'npcink_toolbox_request_superseded'))) {
+					return;
+				}
+				setImageError(formatImageErrorMessage(requestError, __('Cloud image search failed.', 'npcink-workflow-toolbox')));
+				submitImplicitAgentFeedback(editorMediaSearchFeedbackPayload(
+					withMediaQualitySession({ provider_mode: provider }, qualitySessionId),
+					activePicker, 'media_search_runtime_error', 'ignored', ['media_search_runtime_error'], 0
+				));
+			} finally {
+				if (imageSourceRequestSeqRef.current === requestSeq) {
+					setImageRunning('');
+				}
+				endContentRequest(requestSignal);
 			}
+		}
 
 		async function runMediaBrief() {
 			setImageRetryAction('brief');
@@ -8802,7 +8540,7 @@
 				setImageError(__('Enter a visual description, or prepare one from the article first.', 'npcink-workflow-toolbox'));
 				return;
 			}
-			const candidateCount = Math.max(1, Math.min(4, parseInt(aiImageCandidateCount || '2', 10) || 2));
+			const candidateCount = Math.max(1, Math.min(4, parseInt(aiImageCandidateCount, 10) || DEFAULT_AI_IMAGE_COUNT));
 			const qualitySessionId = mediaQualitySessionId('ai_image_generation');
 			const promptReasonCodes = [
 				hasCjkText(sourcePrompt) ? 'prompt_locale_zh_cn' : 'prompt_locale_en',
@@ -8986,35 +8724,29 @@
 		}
 
 		function openImageSourcePicker(options) {
-					const activePicker = normalizeImagePickerOptions(options || { mode: 'featured' });
-					const initialSearchMode = activePicker.initialSearchMode || 'library';
-					imageSearchModeRef.current = initialSearchMode;
-					imageSourceRequestSeqRef.current += 1;
-				setImagePicker(activePicker);
-				setImageMode(activePicker.mode);
-				setImageSearchMode(initialSearchMode);
-				setImageModalOpen(true);
-					setImageQuery(activePicker.initialQuery || '');
-					setAiImageProviderPrompt('');
-					setAiImageDisplayPromptBaseline('');
-					setImageGuidance('');
-					setImageCompletionRunning(false);
-					setImageSourceResult(null);
-					setImageLibraryResult(null);
-					setImageGenerationResult(null);
-					setImageDirectionResult(null);
-				setSelectedImage(null);
+			const activePicker = normalizeImagePickerOptions(options || { mode: 'featured' });
+			const initialSearchMode = activePicker.initialSearchMode || 'library';
+			imageSearchModeRef.current = initialSearchMode;
+			imageSourceRequestSeqRef.current += 1;
+			setImagePicker(activePicker);
+			setImageMode(activePicker.mode);
+			setImageSearchMode(initialSearchMode);
+			setImageModalOpen(true);
+			setImageQuery(activePicker.initialQuery || '');
+			setAiImageProviderPrompt('');
+			setAiImageDisplayPromptBaseline('');
+			setImageGuidance('');
+			setImageSourceResult(null);
+			setImageLibraryResult(null);
+			setImageGenerationResult(null);
+			setImageDirectionResult(null);
+			setSelectedImage(null);
 			setSelectedImageSeo(null);
 			setImagePreviewLightbox(null);
 			setImageSelectionError('');
-			if (activePicker.autoSearch && initialSearchMode !== 'generate') {
-				runAutoImageRecommendations(activePicker.mode, activePicker.context, activePicker);
-					} else {
-						setImageRunning('');
-						setImageCompletionRunning(false);
-						setImageResult(null);
-						setImageError('');
-					}
+			setImageRunning('');
+			setImageResult(null);
+			setImageError('');
 		}
 
 		function openImageRecommendations(mode, contextOverride) {
@@ -9452,15 +9184,15 @@
 				: (activeSearchMode === 'library' ? imageLibraryResult : imageSourceResult);
 			const images = extractImageCandidates(visibleImageResult);
 			const imageQueryText = String(imageQuery || '').trim();
-			const sourceSubmitLabel = imageRunning === 'search' || imageRunning === 'auto'
+			const sourceSubmitLabel = imageRunning === 'search'
 				? activePicker.searchBusyLabel
 				: (activeSearchMode === 'library'
 					? __('Search site media', 'npcink-workflow-toolbox')
 					: (images.length ? __('Retry image search', 'npcink-workflow-toolbox') : __('Search image sources', 'npcink-workflow-toolbox')));
 			const inspectorSeoContext = imagePickerRequestContext(postContext, activePicker);
 			const selectedImageStillVisible = selectedImage && images.some((image, index) => imageStableKey(image, index) === imageStableKey(selectedImage, index));
-		const imageSearchBusy = imageRunning === 'search' || imageRunning === 'auto';
-		const selectedImageForInspector = selectedImage && (imageSearchBusy || imageCompletionRunning || selectedImageStillVisible) ? selectedImage : null;
+		const imageSearchBusy = imageRunning === 'search';
+		const selectedImageForInspector = selectedImage && (imageSearchBusy || selectedImageStillVisible) ? selectedImage : null;
 			const inspectorSeo = selectedImageForInspector ? Object.assign({}, buildImageSeoFields(selectedImageForInspector, inspectorSeoContext), selectedImageSeo || {}) : null;
 			const imagePromptId = 'npcink-toolbox-editor-support-image-prompt';
 			const canGenerateAiImage = activeSearchMode === 'generate' && Boolean(imageQueryText) && !Boolean(imageRunning);
@@ -9472,9 +9204,6 @@
 						: (imageRunning === 'keywords'
 							? __('Generating image search keywords...', 'npcink-workflow-toolbox')
 						: (imageRunning === 'index' ? __('Refreshing site media search index...', 'npcink-workflow-toolbox') : __('Loading cloud image candidates...', 'npcink-workflow-toolbox'))));
-			const imageCompletionNotice = activeSearchMode === 'source' && imageCompletionRunning && images.length < IMAGE_CANDIDATE_TARGET_COUNT
-				? createElement('div', { className: 'npcink-toolbox-editor-support__running npcink-toolbox-editor-support__image-completion-running' }, createElement(Spinner, null), createElement('span', null, __('Loading more image candidates...', 'npcink-workflow-toolbox')))
-				: null;
 		const retryImageRequest = () => {
 			if (imageRetryAction === 'brief') {
 				return runMediaBrief();
@@ -9486,12 +9215,11 @@
 		};
 		const closeImageModal = () => {
 			imageSourceRequestSeqRef.current += 1;
-			if (imageRunning || imageCompletionRunning) {
+			if (imageRunning) {
 				cancelActiveContentRequest();
 			}
 			setImageModalOpen(false);
 			setImageRunning('');
-			setImageCompletionRunning(false);
 			setImagePreviewLightbox(null);
 		};
 			const imageModeControl = createElement(
@@ -9533,7 +9261,13 @@
 			);
 			const sourceSearchForm = activeSearchMode === 'source' || activeSearchMode === 'library' ? createElement(
 				'form',
-				{ className: 'npcink-toolbox-editor-support__image-search', onSubmit: (event) => runImageSearch(event, null, true) },
+				{ className: 'npcink-toolbox-editor-support__image-search', onSubmit: (event) => runImageSearch(event, null, Boolean(visibleImageResult)) },
+				activeSearchMode === 'source' ? createElement('select', {
+					'aria-label': __('Image source', 'npcink-workflow-toolbox'),
+					value: stockProvider,
+					disabled: Boolean(imageRunning),
+					onChange: (event) => changeStockProvider(event.target.value),
+				}, stockProviders.map((id) => createElement('option', { key: id, value: id }, formatMetaLabel(id)))) : null,
 				createElement(
 					'div',
 					{ className: 'npcink-toolbox-editor-support__image-search-row' },
@@ -9551,8 +9285,8 @@
 							type: 'submit',
 							variant: 'secondary',
 							className: 'npcink-toolbox-editor-support__image-search-submit',
-							isBusy: imageRunning === 'search' || imageRunning === 'auto',
-							disabled: Boolean(imageRunning),
+							isBusy: imageRunning === 'search',
+							disabled: Boolean(imageRunning) || !imageQueryText,
 						},
 						sourceSubmitLabel
 					),
@@ -9713,7 +9447,6 @@
 								}, __('Cancel', 'npcink-workflow-toolbox')) : null) : null,
 								imageSearchBusy && activeSearchMode !== 'generate' ? renderImageLoadingGrid(images.length || 1) : null,
 								visibleImageResult && !imageSearchBusy ? renderImageCandidateCards(images, visibleImageResult, selectedImage, selectImageCandidate, setImagePreviewLightbox, useSuggestedImageQuery, activePicker) : null,
-								!imageRunning ? imageCompletionNotice : null
 							),
 						createElement(
 							'section',

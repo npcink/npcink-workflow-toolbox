@@ -72,15 +72,23 @@ final class Provider_Web_Search_Service extends Provider_Client_Support {
 			);
 		}
 
-		$intent = sanitize_key( (string) ( $input['intent'] ?? 'news' ) );
-		if ( ! in_array( $intent, array( 'general_research', 'article_background', 'fact_check', 'news', 'writing_context', 'competitor_research', 'pricing_snapshot', 'product_comparison', 'source_discovery', 'source_extraction_preview', 'external_links', 'zhihu_global_search', 'zhihu_research', 'zhihu_hot_topics', 'zhida_simple', 'zhida_deep', 'zhida_deepsearch' ), true ) ) {
-			$intent = 'news';
+		$managed_source = $input['managed_source'] ?? '';
+		$intent         = $input['intent'] ?? ( '' !== $managed_source ? $managed_source : 'news' );
+		$zhihu_sources  = array(
+			'zhihu_research'   => 'zhihu_search',
+			'zhihu_hot_topics' => 'zhihu_hot_list',
+		);
+		$general_intents = array( 'general_research', 'article_background', 'fact_check', 'news', 'writing_context', 'competitor_research', 'pricing_snapshot', 'product_comparison', 'source_discovery', 'source_extraction_preview', 'external_links' );
+		if ( ! is_string( $intent ) || ! is_string( $managed_source )
+			|| ( ! in_array( $intent, $general_intents, true ) && ! isset( $zhihu_sources[ $intent ] ) )
+			|| ( '' !== $managed_source && ( ! isset( $zhihu_sources[ $managed_source ] ) || $intent !== $managed_source ) )
+			|| '' !== ( $input['source_type'] ?? '' ) || ! in_array( $input['provider'] ?? '', array( '', 'auto' ), true ) ) {
+			return new WP_Error( 'npcink_toolbox_invalid_web_search_source', __( 'The web search runtime payload was not valid.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
 
-		$max_results    = max( 1, min( 5, absint( $input['max_results'] ?? 3 ) ) );
-		$recency_days   = max( 0, min( 30, absint( $input['recency_days'] ?? 7 ) ) );
-		$managed_source = sanitize_key( (string) ( $input['managed_source'] ?? '' ) );
-		$runtime_input  = array(
+		$max_results   = max( 1, min( 5, absint( $input['max_results'] ?? 3 ) ) );
+		$recency_days  = max( 0, min( 30, absint( $input['recency_days'] ?? 7 ) ) );
+		$runtime_input = array(
 			'contract_version' => 'web_search.v1',
 			'query'            => $query,
 			'intent'           => $intent,
@@ -102,22 +110,12 @@ final class Provider_Web_Search_Service extends Provider_Client_Support {
 		if ( ! empty( $input['enhance_with_reader'] ) ) {
 			$runtime_input['enhance_with_reader'] = true;
 		}
-		if ( 'zhihu_research' === $managed_source ) {
+		if ( isset( $zhihu_sources[ $intent ] ) ) {
 			$runtime_input['provider']    = 'zhihu';
-			$runtime_input['source_type'] = 'zhihu_research';
-		}
-		if ( 'zhihu_hot_topics' === $managed_source ) {
-			$runtime_input['provider']       = 'zhihu';
-			$runtime_input['managed_source'] = 'zhihu_hot_topics';
-			$runtime_input['source_type']    = 'zhihu_hot_list';
-		}
-		if ( 'zhihu_global_search' === $managed_source ) {
-			$runtime_input['provider']    = 'zhihu';
-			$runtime_input['source_type'] = 'zhihu_global_search';
-		}
-		if ( in_array( $managed_source, array( 'zhida_simple', 'zhida_deep', 'zhida_deepsearch' ), true ) ) {
-			$runtime_input['provider']    = 'zhihu';
-			$runtime_input['source_type'] = $managed_source;
+			$runtime_input['source_type'] = $zhihu_sources[ $intent ];
+			if ( 'zhihu_hot_topics' === $intent ) {
+				$runtime_input['managed_source'] = $intent;
+			}
 		}
 
 		$runtime_payload = array(
@@ -137,7 +135,7 @@ final class Provider_Web_Search_Service extends Provider_Client_Support {
 			'retry_max'               => 0,
 			'input'                   => $this->sanitize_payload( $runtime_input ),
 			'policy'                  => array(
-				'allow_fallback' => true,
+				'allow_fallback' => false,
 			),
 		);
 
@@ -188,7 +186,7 @@ final class Provider_Web_Search_Service extends Provider_Client_Support {
 		$input['retention_ttl']          = absint( $runtime_payload['retention_ttl'] ?? 3600 );
 		$input['write_posture']          = 'suggestion_only';
 		$input['direct_wordpress_write'] = false;
-		$input['allow_fallback']         = ! empty( $runtime_payload['policy']['allow_fallback'] );
+		$input['allow_fallback']         = false;
 
 		return $this->sanitize_payload( $input );
 	}

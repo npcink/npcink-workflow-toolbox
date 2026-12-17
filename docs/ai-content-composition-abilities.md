@@ -29,7 +29,7 @@ one kind of evidence:
   current public references, support context, source coverage, or article
   preparation. Npcink Cloud owns web search provider configuration and
   execution;
-- the fixed editor `zhihu_research` flow for Zhihu topic, question, viewpoint,
+- the managed `zhihu_research` ability lane for Zhihu topic, question, viewpoint,
   and objection signals before drafting. It is still Cloud-managed web search
   evidence for the current query, not a local Zhihu provider integration,
   article rewrite tool, or publish path;
@@ -114,16 +114,12 @@ inventing one-off result shapes:
 
 | Atomic capability | Expected contract | Toolbox use |
 | --- | --- | --- |
-| Global web search | `source_evidence.v1` | External facts, citation candidates, comparison material, and support evidence. Zhihu full-web search is available through `managed_source=zhihu_global_search` when Cloud config enables it. |
+| Global web search | `source_evidence.v1` | External facts, citation candidates, comparison material, and support evidence. |
 | Zhihu search | `source_evidence.v1` plus optional `topic_candidate.v1` | Audience questions, viewpoints, objections, and writing angles |
 | Hot list | `topic_candidate.v1` plus supporting `source_evidence.v1` | Daily topic pool before a draft exists |
-| Direct answer | `grounded_answer.v1` | Short answer preview or FAQ/AEO draft from `managed_source=zhida_simple`, `managed_source=zhida_deep`, or `managed_source=zhida_deepsearch`; never final article text |
 
-Toolbox should treat these as composable atoms. A higher-level flow may combine
-hot-list candidates, Zhihu research, web evidence, and a grounded answer preview,
-but the combination remains `suggestion_only`. The direct-answer atom must not
-be accepted as final article text, and any write-like outcome must still route
-through the existing local/Core review path.
+Historical `grounded_answer.v1` outputs are not an active search lane.
+Evidence is suggestion-only; writes still require the local/Core review path.
 
 ## Output Contract
 
@@ -165,10 +161,8 @@ Every AI caller should:
 - avoid inventing facts beyond the source candidates and supplied context;
 - send write-like outcomes to Core proposal flows.
 
-The editor `zhihu_research` button is a fixed productized use of this same
-runtime and should read Cloud `source_evidence.v1` / `topic_candidate.v1`
-projections when present. Toolbox sends `managed_source=zhihu_research`, which
-maps to Cloud runtime input `provider=zhihu` and `source_type=zhihu_research`.
+Toolbox accepts `managed_source=zhihu_research` or the matching `intent`.
+It sends `provider=zhihu` and `source_type=zhihu_search` for content search.
 The UI may show returned title, URL, source, author, content type, engagement
 counts, and authority metadata as review signals. It must not expose a generic
 provider picker, collect Zhihu credentials locally, mix global hot-list items
@@ -185,21 +179,13 @@ clients do not spend provider quota on each dashboard view. The UI should
 present these as "what might be worth researching today", not as facts, drafts,
 schedules, or publication instructions.
 
-For broader source discovery, a feature can call the same Cloud web-search seam
-with `managed_source=zhihu_global_search`, `intent=zhihu_global_search`, and a
-review query. Toolbox maps that to Cloud runtime input `provider=zhihu` and
-`source_type=zhihu_global_search`. The returned `source_evidence.v1` atom can
-feed fact checking, citation collection, product comparisons, FAQ/AEO research,
-or article background packs. It should not replace official-source review for
-claims that will be published.
-
-For short answers, a feature can call `managed_source=zhida_simple`,
-`managed_source=zhida_deep`, or `managed_source=zhida_deepsearch` with the same
-Cloud web-search seam. Cloud maps these to the Zhihu direct-answer lanes and
-returns `grounded_answer.v1` when configured. Toolbox may show that answer as a
-preview, FAQ/AEO candidate, or research conclusion candidate, but it must remain
-`suggestion_only`; inserting it into a post still requires the local/Core review
-path.
+B5: `web_search.v1` uses no retries or provider fallback. A removed or
+conflicting source must fail before dispatch, not become general research.
+Do not request `zhihu_global_search`, `zhida_simple`, `zhida_deep` or
+`zhida_deepsearch`. The Dashboard reads local snapshots; only an explicit
+administrator refresh contacts Cloud. Source drafting remains paused. No new
+provider controls or local pricing. Roll back both transport patches together
+only against a compatible Cloud contract; do not restore implicit fan-out.
 
 ## Image Usage
 

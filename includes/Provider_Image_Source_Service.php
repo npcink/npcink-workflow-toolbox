@@ -88,7 +88,7 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 			'connect_timeout_seconds' => self::HTTP_CONNECT_TIMEOUT,
 			'retry_max'               => 0,
 			'policy'                  => array(
-				'allow_fallback' => true,
+				'allow_fallback' => false,
 			),
 		);
 
@@ -357,7 +357,6 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 				'provider_mode'              => $provider_mode,
 				'requested_provider_mode'    => sanitize_key( (string) ( $result['requested_provider_mode'] ?? $provider_mode ) ),
 				'resolved_provider'          => $resolved_provider,
-				'auto_strategy'              => sanitize_key( (string) ( $result['auto_strategy'] ?? '' ) ),
 				'candidate_contract_version' => 'image_candidate.v1',
 				'cloud_ability'              => sanitize_text_field( (string) ( $runtime_payload['ability_name'] ?? 'npcink-toolbox/search-image-source' ) ),
 				'cloud_runtime'              => 'npcink_cloud_addon',

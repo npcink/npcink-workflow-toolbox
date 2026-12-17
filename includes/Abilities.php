@@ -184,7 +184,7 @@ final class Abilities {
 					),
 					'managed_source' => array(
 						'type'        => 'string',
-						'description' => __( 'Optional Cloud-managed source lane such as zhihu_hot_topics for a cached topic pool, zhihu_research, zhihu_global_search, zhida_simple, zhida_deep, or zhida_deepsearch.', 'npcink-workflow-toolbox' ),
+						'description' => __( 'Optional managed source: zhihu_research for content or zhihu_hot_topics for the hot list.', 'npcink-workflow-toolbox' ),
 					),
 					'max_results'    => array(
 						'type'        => 'integer',
@@ -410,8 +410,10 @@ final class Abilities {
 		return $this->client->test_cloud_web_search(
 			array(
 				'query'          => sanitize_textarea_field( (string) ( $input['query'] ?? '' ) ),
-				'intent'         => sanitize_key( (string) ( $input['intent'] ?? 'general_research' ) ),
-				'managed_source' => sanitize_key( (string) ( $input['managed_source'] ?? '' ) ),
+				'intent'         => $input['intent'] ?? ( ! empty( $input['managed_source'] ) ? $input['managed_source'] : 'general_research' ),
+				'managed_source' => $input['managed_source'] ?? '',
+				'provider'       => $input['provider'] ?? '',
+				'source_type'    => $input['source_type'] ?? '',
 				'max_results'    => (int) ( $input['max_results'] ?? 3 ),
 				'recency_days'   => (int) ( $input['recency_days'] ?? 7 ),
 			)

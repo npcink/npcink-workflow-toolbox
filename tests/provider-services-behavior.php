@@ -185,6 +185,14 @@ function get_current_user_id(): int {
 }
 
 function apply_filters( string $hook, $value, ...$args ) {
+	if ( 'npcink_toolbox_image_source_cloud_request' === $hook && isset( $GLOBALS['stock_requests'] ) ) {
+		$provider = $args[0]['input']['provider'];
+		$GLOBALS['stock_requests'][] = $provider;
+		return array( 'result' => array(
+			'resolved_provider' => $provider,
+			'images'            => array( array( 'id' => 'same-id', 'provider' => $provider, 'download_url' => 'https://example.test/image.jpg' ) ),
+		) );
+	}
 	if ( 'npcink_toolbox_image_source_cloud_request' === $hook && isset( $GLOBALS['npcink_toolbox_image_source_error'] ) ) {
 		return $GLOBALS['npcink_toolbox_image_source_error'];
 	}
@@ -194,6 +202,10 @@ function apply_filters( string $hook, $value, ...$args ) {
 
 	if ( in_array( $hook, array( 'npcink_toolbox_web_search_runtime_payload', 'npcink_toolbox_site_knowledge_runtime_payload', 'npcink_toolbox_hosted_ai_runtime_payload', 'npcink_toolbox_cloud_data_classification' ), true ) ) {
 		return $value;
+	}
+	if ( 'npcink_toolbox_web_search_cloud_request' === $hook && isset( $GLOBALS['search_dispatches'] ) ) {
+		$GLOBALS['search_dispatches'][] = $args[0];
+		return new WP_Error( 'fixture_dispatch', 'Mock search' );
 	}
 	if ( 'npcink_toolbox_web_search_cloud_request' === $hook ) {
 		global $npcink_toolbox_progressive_source_reader_calls, $npcink_toolbox_progressive_source_reader_mode;
@@ -887,6 +899,13 @@ $GLOBALS['npcink_toolbox_image_source_error'] = new WP_Error( 'fixture_image_sou
 $provider_error = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'diagram', 'refresh_variant' => 'failure' ) ) );
 npcink_toolbox_provider_services_assert( $provider_error instanceof WP_Error && 'fixture_image_source_unavailable' === $provider_error->get_error_code() && array( 'status' => 503, 'request_id' => 'fixture-safe-id' ) === $provider_error->get_error_data(), 'Provider failures stay errors and retain only safe diagnostics.' );
 unset( $GLOBALS['npcink_toolbox_image_source_error'] );
+$GLOBALS['stock_requests'] = array();
+foreach ( array( 'pexels', 'unsplash', 'pixabay', 'pexels' ) as $stock_provider ) {
+	$stock = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'same scene', 'provider' => $stock_provider, 'latency_mode' => 'fast_first' ) ) );
+	npcink_toolbox_provider_services_assert( $stock_provider === $stock->get_data()['resolved_provider'], 'Same-query image caches do not cross providers.' );
+}
+npcink_toolbox_provider_services_assert( array( 'pexels', 'unsplash', 'pixabay' ) === $GLOBALS['stock_requests'], 'Only an identical source and query can reuse the REST cache.' );
+unset( $GLOBALS['stock_requests'] );
 $successful_images = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'AI workflow diagram', 'provider' => 'site_media' ) ) );
 npcink_toolbox_provider_services_assert( $successful_images instanceof WP_REST_Response && ! empty( $successful_images->get_data()['images'] ), 'Successful image search returns a REST response with candidates.' );
 
@@ -973,6 +992,24 @@ foreach ( array(
 		npcink_toolbox_progressive_assert( 'object' === $field_schema['items']['type'] && $minimum === $field_schema['minItems'] && 5 === $field_schema['maxItems'], $slug . ' declares bounded object items.' );
 	}
 }
+
+$GLOBALS['search_dispatches'] = array();
+foreach ( array( 'zhida_simple', 'zhida_deep', 'zhida_deepsearch', 'zhihu_global_search', 'zhihu_unknown' ) as $retired ) {
+	foreach ( array( 'managed_source', 'intent', 'source_type' ) as $field ) {
+		$denied = $controller->web_search_test( new WP_REST_Request( array( 'query' => 'test', $field => $retired ) ) );
+		npcink_toolbox_progressive_assert( is_wp_error( $denied ) && 'npcink_toolbox_invalid_web_search_source' === $denied->get_error_code(), 'Reject retired search selector: ' . $field . '/' . $retired );
+	}
+}
+$denied = $pause_abilities->cloud_web_search( array( 'query' => 'test', 'intent' => 'zhihu_research', 'managed_source' => 'zhihu_hot_topics' ) );
+npcink_toolbox_progressive_assert( is_wp_error( $denied ) && ! $GLOBALS['search_dispatches'], 'Conflicting or removed search selectors never fall through to general search.' );
+$pause_abilities->cloud_web_search( array( 'query' => 'test', 'managed_source' => 'zhihu_research' ) );
+$controller->web_search_test( new WP_REST_Request( array( 'query' => 'test', 'intent' => 'zhihu_hot_topics' ) ) );
+$client->test_cloud_web_search( array( 'query' => 'test' ) );
+foreach ( array( 'zhihu_search', 'zhihu_hot_list', '' ) as $index => $type ) {
+	$dispatch = $GLOBALS['search_dispatches'][ $index ];
+	npcink_toolbox_progressive_assert( $type === ( $dispatch['input']['source_type'] ?? '' ) && ( $type ? 'zhihu' : '' ) === ( $dispatch['input']['provider'] ?? '' ) && false === $dispatch['policy']['allow_fallback'] && 0 === $dispatch['retry_max'], 'One search lane, no retry or fallback: ' . $type );
+}
+unset( $GLOBALS['search_dispatches'] );
 
 $search_ability = $pause_abilities->search_image_source( array( 'query' => 'diagram', 'provider' => 'ai_generated' ) );
 npcink_toolbox_progressive_assert( is_wp_error( $search_ability ) && 'npcink_toolbox_image_generation_not_a_source' === $search_ability->get_error_code(), 'The search ability refuses the retired generation provider.' );

@@ -554,6 +554,11 @@ the site-level media-library sample.
 reviewed prompt from an image-source handoff, calls Cloud Addon runtime, and
 returns `image_candidate.v1` evidence. It must not import media, set featured
 images, own model routing, or write WordPress data.
+The editor starts at one image and uses the same default for a missing count.
+The B3 Cloud CNY candidate accepts only single-image generation. An explicit
+choice of two to four is forwarded unchanged and may be rejected; never
+silently reduce it or split it into separate calls. Revisit the selector when
+Cloud supports priced batches or product policy retires multi-image requests.
 
 `/nightly-inspection/cloud-runtime-entitlement` reads Cloud
 `pro_cloud_runtime` quota detail through the Cloud Addon runtime client. It is
@@ -934,12 +939,13 @@ The result view keeps flow ownership and runtime detail in a collapsed footer
 disclosure. Publish preflight groups its primary full-review action beside the
 secondary rerun action and presents readiness as compact rows rather than
 repeating developer-facing ownership metadata in the main result.
-The image-source entry opens a Cloud recommendation modal that auto-searches
-from the selected paragraph or selected block when available, combines that
-focus with the current draft title/excerpt/body context, and also accepts a
-manual image query. The interactive path uses `latency_mode=fast_first`: the
-initial request sends a short visual query and bounded article context so Cloud
-can build a visual brief and return source candidates quickly, while
+See [ADR-022](decisions/ADR-022-editor-single-stock-source.md) for the single-source editor search decision and rollback criteria.
+The image picker waits for a manual query. External searches select one of
+Pexels (default), Unsplash or Pixabay. Browser storage remembers only the
+source ID when available. The result cache includes the source. Opening,
+switching or submitting a blank query never searches. Each uncached search
+uses one `latency_mode=fast_first` request with bounded article context and
+no fallback query or completion request. Site media and AI generation stay separate.
 Cloud-managed site context vectors, candidate rerank, and media SEO enrichment
 are treated as deferred enhancement work; in other words, site-context vectors,
 candidate rerank, and media SEO stay Cloud-owned. Toolbox only receives the normalized
