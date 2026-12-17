@@ -180,7 +180,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		}
 
 		if ( 'image_candidates' === $intent ) {
-			$provider = sanitize_key( (string) $request->get_param( 'provider' ) );
+			$provider                               = sanitize_key( (string) $request->get_param( 'provider' ) );
 			$result['sections']['image_candidates'] = $this->media_alt->editor_image_recommendation_section(
 				$this->editor_support_section(
 					$this->client->image_candidates(

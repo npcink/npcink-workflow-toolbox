@@ -72,9 +72,9 @@ final class Provider_Web_Search_Service extends Provider_Client_Support {
 			);
 		}
 
-		$managed_source = $input['managed_source'] ?? '';
-		$intent         = $input['intent'] ?? ( '' !== $managed_source ? $managed_source : 'news' );
-		$zhihu_sources  = array(
+		$managed_source  = $input['managed_source'] ?? '';
+		$intent          = $input['intent'] ?? ( '' !== $managed_source ? $managed_source : 'news' );
+		$zhihu_sources   = array(
 			'zhihu_research'   => 'zhihu_search',
 			'zhihu_hot_topics' => 'zhihu_hot_list',
 		);
