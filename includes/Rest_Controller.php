@@ -127,6 +127,11 @@ final class Rest_Controller extends Rest_Controller_Support {
 						'maxLength' => 2000,
 					),
 				),
+				'previous_answer'  => array(
+					'type'      => 'string',
+					'minLength' => 1,
+					'maxLength' => 6000,
+				),
 				'recheck'          => array( 'type' => 'boolean' ),
 				'local_only'       => array( 'type' => 'boolean' ),
 				'image_context_id' => array(
@@ -464,6 +469,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'local_preflight'        => 'article_preflight',
 				'local_article_images'   => 'article_image_inventory',
 				'local_environment'      => 'local_environment',
+				'selected_fact'          => 'site_summary',
 				'local_settings'         => 'local_settings',
 				'local_media_action'     => 'local_media_action',
 				'attachment_guidance'    => 'attachment_guidance',

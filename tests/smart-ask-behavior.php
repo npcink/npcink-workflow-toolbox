@@ -272,6 +272,23 @@ namespace {
 		check( str_contains( $data['answer'], '2026-11-29 02:40 (UTC+05:45)' ), 'Sampling time reflects the WordPress timezone and local date rollover.' );
 		check( '' === $data['run_id'] && ! $data['direct_wordpress_write'] && 'no-store' === $response->headers['Cache-Control'], 'The local answer preserves no-store and read-only status.' );
 	}
+	$semantic_probe = clone $probe;
+	$semantic_probe->calls = array();
+	foreach ( array( 'runtime' => 'Which PHP release are we running?', 'load' => '机器现在忙不忙？给我负载值', 'opcache' => '有没有开着 OPcache 呀？' ) as $section => $natural ) {
+		reset_case( 'fact', array( 'runtime' => 'php_version', 'load' => 'system_load', 'opcache' => 'opcache_enabled' )[ $section ] );
+		$GLOBALS['environment_ability'] = $semantic_probe;
+		$request->input = array( 'question' => $natural );
+		$data = $controller->smart_ask( $request )->get_data();
+		check( ! isset( $data['decision_run_id'] ), 'A selected local fact must not carry the delegated summary marker used for answer references.' );
+		check( 'site_summary' === $data['answer_basis'] && 'run_decision' === $data['run_id'] && array( 'sections' => array( $section ) ) === end( $semantic_probe->calls ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'A semantic fact decision reads one authorized section without returning local data to the model.' );
+	}
+	$semantic_probe->allow = false;
+	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code() && 3 === count( $semantic_probe->calls ), 'Model-selected facts retain permission checks.' );
+	reset_case( 'fact', 'plugins' );
+	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['dispatch'], 'Other sections cannot be selected.' );
+	reset_case();
+	$GLOBALS['configured'] = false;
+	$GLOBALS['environment_ability'] = $probe;
 	$diagnostic = new class {
 		public $allowed = true;
 		public $readonly = true;
@@ -488,13 +505,32 @@ namespace {
 	reset_case();
 	$request->input = array( 'question' => '😀', 'details' => array( str_repeat( '😀', 1997 ) ) );
 	check( ! is_wp_error( $controller->smart_ask( $request ) ) && 2000 === preg_match_all( '/./us', $GLOBALS['dispatch'][0][1]['question'] ), 'Exactly 2000 Unicode characters including separators reach the answer path intact.' );
+	reset_case( 'guidance', '', 'Explain internal links.' );
+	$follow = array( 'question' => 'Improve this site', 'details' => array( 'How about the second one?' ), 'previous_answer' => "1. ALT\n2. Internal links https://example.test/wp-admin/ person@example.test 192.0.2.1" );
+	$request->input = $follow;
+	$data = $controller->smart_ask( $request )->get_data();
+	$payload = $GLOBALS['calls'][0][0];
+	$context = json_decode( $payload['input']['messages'][1]['content'], true )['previous_answer'];
+	check( 'general_guidance' === $data['answer_basis'] && 'no_store' === $payload['storage_mode'] && 1200 === $payload['input']['params']['max_tokens'] && str_contains( $context, '2. Internal links' ) && ! str_contains( $context, 'example.test' ) && ! str_contains( $context, '192.0.2.1' ), 'Live answer references are bounded, scrubbed and no-store.' );
+	reset_case();
+	$controller->smart_ask( $request );
+	check( array( 'question' => "Improve this site\n\nHow about the second one?" ) === $GLOBALS['dispatch'][0][1], 'Prior answers never become evidence, pack input or tool arguments.' );
+	foreach ( array( array( 'previous_answer' => null ), array( 'previous_answer' => array() ), array( 'previous_answer' => str_repeat( 'x', 6001 ) ), array( 'previous_answer' => 'password=FixtureValue00000' ), array( 'details' => array() ), array( 'recheck' => true ), array( 'image_context_id' => 42 ), array( 'attachment_context' => array() ), array( 'local_only' => true ) ) as $bad ) {
+		reset_case();
+		$request->input = $bad + $follow;
+		check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Invalid or mixed answer context never leaves WordPress.' );
+	}
+	reset_case();
+	$request->input = array( 'question' => 'Site overview' );
+	$GLOBALS['reply']['data']['result']['output_text'] = "```json\n" . $GLOBALS['reply']['data']['result']['output_text'] . "\n```";
+	check( ! is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ) && 1 === count( $GLOBALS['dispatch'] ), 'Single JSON wrapper needs no paid retry.' );
 	$request->input = array( 'question' => 'How can I improve this site?' );
 	foreach ( array('clarify','guidance') as $action ) {
 		reset_case($action,'','A short clarification or general answer.');
 		$data=$controller->smart_ask($request)->get_data();
 		check( !$GLOBALS['dispatch'] && count($GLOBALS['calls'])===1 && $data['answer_basis']===($action==='clarify'?'clarification':'general_guidance'), 'Clarification/general guidance neither scans nor claims site evidence.' );
 	}
-	foreach ( array( '{bad json', '{"action":"route","source":"/publish","message":""}', '{"action":"route","source":"site_ops","message":"invented answer"}', '{"action":"execute","source":"site_ops","message":""}', '{"action":"route","source":"site_ops","message":"","endpoint":"/publish"}', '{"action":"clarify","source":"site_ops","message":"q"}', '{"action":"guidance","source":"","message":""}' ) as $output ) {
+	foreach ( array( '{bad json', '```json{"action":"execute","source":"site_ops","message":""}```', 'extra ```json{"action":"route","source":"site_ops","message":""}```', '{"action":"route","source":"/publish","message":""}', '{"action":"route","source":"site_ops","message":"invented answer"}', '{"action":"execute","source":"site_ops","message":""}', '{"action":"route","source":"site_ops","message":"","endpoint":"/publish"}', '{"action":"clarify","source":"site_ops","message":"q"}', '{"action":"guidance","source":"","message":""}' ) as $output ) {
 		reset_case(); $GLOBALS['reply']['data']['result']['output_text']=$output;
 		check( is_wp_error($controller->smart_ask($request)) && !$GLOBALS['dispatch'], 'Malformed/unknown/overbroad decisions never dispatch or fall back.' );
 	}

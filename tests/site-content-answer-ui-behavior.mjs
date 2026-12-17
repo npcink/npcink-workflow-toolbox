@@ -208,7 +208,7 @@ node('question').value = '18 MB in Media Library';
 node('question').handlers.input();
 reply = new Error('Unavailable'); reply.data = {run_id:'run_failed_followup'};
 await node('submit').handlers.click();
-assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:'', details:['18 MB in Media Library']});
+assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:'', details:['18 MB in Media Library'], previous_answer:'How large is the file?'});
 assert.equal(node('previous').hidden, false);
 assert.equal(node('answer').textContent, 'How large is the file?');
 assert.equal(node('question').value, '18 MB in Media Library');
@@ -528,6 +528,50 @@ assert.deepEqual(continuedSettings.messages.filter(entry => entry.text).map(entr
 await answerAction('Retry answer').handlers.click();
 assert.deepEqual(lastPayload, { question: secondSetting, source_hint: '', recheck: true }, 'A retry uses the latest independent question.');
 assert.equal(node('question').hidden, true, 'Independent settings questions still share the three-round limit.');
+
+// A model-selected local fact has a selector run_id, but no delegated decision_run_id.
+for (const reading of ['PHP 8.5.12', 'Load 3.77', 'OPcache is disabled']) {
+ newQuestion('Show the current value');
+ reply = {ok:true, answer:reading, answer_basis:'site_summary', run_id:'run_decision'};
+ await node('submit').handlers.click();
+ node('question').value = 'How do I interpret it?';
+ reply = {ok:true, answer:'General advice', answer_basis:'general_guidance'};
+ await node('submit').handlers.click();
+ assert.equal(lastPayload.previous_answer, undefined);
+ assert.ok(!JSON.stringify(lastPayload).includes(reading), 'The local reading stays in WordPress.');
+ assert.deepEqual(lastPayload.details, ['How do I interpret it?']);
+}
+
+newQuestion('How can I improve this site?');
+reply = {ok:true, answer:'1. ALT\n2. Internal links', answer_basis:'site_summary', decision_run_id:'run_selector'};
+await node('submit').handlers.click();
+for (let turn = 2; turn <= 10; turn++) {
+ if (turn === 4) {
+  assert.equal(node('attach').hidden, true, 'Extended text conversations do not extend the attachment budget.');
+  await selectFile();
+  assert.equal(node('file-list').children.length, 0);
+ }
+ assert.equal(node('question').hidden, false);
+ node('question').value = `Explain the second point ${turn}`;
+ reply = {ok:true, answer:`Advice ${turn}`, answer_basis:'general_guidance'};
+ await node('submit').handlers.click();
+ assert.equal(lastPayload.previous_answer, turn === 2 ? '1. ALT\n2. Internal links' : `Advice ${turn-1}`);
+ assert.equal(lastPayload.attachment_context, undefined);
+ assert.equal(lastPayload.details.at(-1), `Explain the second point ${turn}`);
+ assert.ok(lastPayload.details.length <= 2);
+}
+assert.equal(JSON.parse(saved.get(historyKey))[0].messages.length, 16);
+boot();
+openFirst();
+assert.equal(node('question').hidden, false);
+node('question').value = 'Continue after reload';
+await node('submit').handlers.click();
+assert.equal(lastPayload.previous_answer, undefined, 'Browser history is not automatically forwarded.');
+assert.deepEqual(lastPayload.details, ['Explain the second point 10', 'Continue after reload']);
+newQuestion('New topic');
+await node('submit').handlers.click();
+assert.equal(lastPayload.previous_answer, undefined);
+assert.equal(lastPayload.details, undefined);
 
 const transportStart = source.indexOf('\tasync function postJson(');
 const transportEnd = source.indexOf('\n\tasync function ', transportStart + 10);
