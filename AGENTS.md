@@ -17,6 +17,12 @@ Every new AI development session should start with:
 4. Briefly report the current module, relevant boundary, and intended focused
    gate before editing.
 
+**AI behavior changes:** First ask which existing constraint gets in the way of a
+real task. Optimize for natural conversation and successful work, not compliance
+with a script. Keep runtime changes small; put the harder cases in acceptance
+checks. Follow [AI behavior and conversation quality](docs/development-workflow.md#ai-behavior-and-conversation-quality).
+This does not relax hard boundaries or lift the freeze.
+
 **Active development freeze — 2026-11-09:** follow
 `docs/development-freeze-2026-11-09.md` before selecting work. Maintain the
 existing article editor loop and necessary safety/compatibility fixes; freeze
