@@ -458,6 +458,7 @@ namespace {
 			$state['expires'] = time() - 1;
 			$payload = json_encode( $state );
 			$sign = new ReflectionMethod( Smart_Ask_Evidence::class, 'signature' );
+			$sign->setAccessible( true );
 			$request->input['evidence_context'] = $sign->invoke( null, array( 'Which pages?' ), $payload ) . $payload;
 		}
 		$GLOBALS['runtime'] = static function ( $payload ) use ( $scenario ) {
