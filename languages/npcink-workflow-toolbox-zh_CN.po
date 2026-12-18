@@ -12228,3 +12228,39 @@ msgstr "请先移除隐私信息、凭据、地址和路径，再提问。"
 
 msgid "The read-only evidence service is unavailable. No changes were made."
 msgstr "只读查询服务当前不可用。未修改站点。"
+
+#: includes/Native_Article_Search.php
+msgid "Find by description"
+msgstr "按描述查找"
+
+#: includes/Native_Article_Search.php
+msgid "Cloud searches indexed public posts. Do not enter private information."
+msgstr "在已建立索引的公开文章中查找。描述会发送至 Cloud，请勿输入隐私信息。"
+
+#: includes/Native_Article_Search.php
+msgid "Find posts"
+msgstr "查找文章"
+
+#: includes/Native_Article_Search.php
+msgid "Looking for relevant posts…"
+msgstr "正在查找相关文章…"
+
+#: includes/Native_Article_Search.php
+msgid "No matching posts. Try another description or use keyword search."
+msgstr "没有找到匹配文章。请换个描述，或使用关键词搜索。"
+
+#: includes/Native_Article_Search.php
+msgid "Description search is unavailable. Try again later or use keyword search."
+msgstr "按描述查找暂不可用。请稍后再试，或使用关键词搜索。"
+
+#: includes/Native_Article_Search.php
+msgid "Check the description for credentials or excessive length. Nothing was sent to Cloud."
+msgstr "描述可能包含凭据或过长，请检查后再试。未发送到 Cloud。"
+
+#: includes/Native_Article_Search.php
+msgid "View post"
+msgstr "查看文章"
+
+#: includes/Native_Article_Search.php
+msgid "Reranking unavailable. Showing related posts in the original search order."
+msgstr "重排暂不可用，以下相关文章按原始检索顺序显示。"

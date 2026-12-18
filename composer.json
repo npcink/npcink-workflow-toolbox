@@ -163,6 +163,7 @@
             "@plugin-check:release"
         ],
         "test:all": [
+            "@php tests/native-article-search-behavior.php",
             "@lint:php",
             "@test",
             "@test:media-recognition-provider-error",

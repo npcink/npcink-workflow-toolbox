@@ -11621,3 +11621,39 @@ msgstr ""
 
 msgid "The read-only evidence service is unavailable. No changes were made."
 msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Find by description"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Cloud searches indexed public posts. Do not enter private information."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Find posts"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Looking for relevant posts…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "No matching posts. Try another description or use keyword search."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Description search is unavailable. Try again later or use keyword search."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Check the description for credentials or excessive length. Nothing was sent to Cloud."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "View post"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Reranking unavailable. Showing related posts in the original search order."
+msgstr ""
