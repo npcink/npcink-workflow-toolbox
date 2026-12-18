@@ -554,11 +554,10 @@ the site-level media-library sample.
 reviewed prompt from an image-source handoff, calls Cloud Addon runtime, and
 returns `image_candidate.v1` evidence. It must not import media, set featured
 images, own model routing, or write WordPress data.
-The editor starts at one image and uses the same default for a missing count.
-The B3 Cloud CNY candidate accepts only single-image generation. An explicit
-choice of two to four is forwarded unchanged and may be rejected; never
-silently reduce it or split it into separate calls. Revisit the selector when
-Cloud supports priced batches or product policy retires multi-image requests.
+The editor always requests one image (`n: 1`) per generation or regeneration.
+Aspect ratio and quality remain selectable. Status reports the hosted profile
+`wp-ai.image-generation`, not a provider model. Direct REST callers retain the
+existing count contract; Cloud may reject batches. Toolbox never splits them.
 
 `/nightly-inspection/cloud-runtime-entitlement` reads Cloud
 `pro_cloud_runtime` quota detail through the Cloud Addon runtime client. It is
