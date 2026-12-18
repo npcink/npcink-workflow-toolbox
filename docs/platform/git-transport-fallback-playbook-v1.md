@@ -71,9 +71,16 @@ Test all three paths before choosing a route:
    the GraphQL `resolveReviewThread` mutation using a freshly fetched
    thread id (reused ids silently resolve the wrong thread).
 
-## Addendum - 2026-10-07 (PR #210 outage round)
+## Addendum - 2026-10-07 (PR #210 outage round) — historical transport notes
 
-Three additions proven while publishing through the new AI-review
+The external review gate described below is retired. Keep only the Git transport
+fallback mechanics. Publishing must use the current independent Codex review
+policy; after any API replay changes the remote commit, rebind base/head/diff,
+repeat the independent review and stop if that cannot be completed.
+
+
+
+Three additions proven while publishing through the new review
 publisher gate with github.com HTTPS down (SSH fetch worked, but this
 machine's deploy key is read-only for this repository, and the
 publisher's `git fetch` retry budget does not survive a full outage):
