@@ -182,7 +182,7 @@ final class Smart_Ask_Evidence {
 		if ( 0 !== preg_match( '~https?://~i', $text ) ) {
 			return 'invalid_answer_link';
 		}
-		if ( Article_Credential_Rules::categories( $text ) || 0 !== preg_match( '~(?:[a-z]:\\\\|[\w.+-]+@[\w.-]+|(?:\d{1,3}\.){3}\d{1,3}\b|\b[\da-f:]*::[\da-f:]+|\b(?:[\da-f]{1,4}:){7}[\da-f]{1,4}|\bsk-[a-z0-9_-]{10,}|bearer\s+\S+|(?<!\d)(?:\+?\d{10,15}|\d{3}[- ]\d{3,4}[- ]\d{4})(?!\d))~i', $text ) ) {
+		if ( Article_Credential_Rules::categories( $text ) || 0 !== preg_match( '~(?:[a-z]:\\\\|[\w.+-]+@[\w.-]+|(?:\d{1,3}\.){3}\d{1,3}\b|\b[\da-f:]*::[\da-f:]+|\b(?:[\da-f]{1,4}:){7}[\da-f]{1,4}|\b[sp]k-[a-z0-9_-]{10,}|bearer\s+\S+|(?<!\d)(?:\+?\d{10,15}|\d{3}[- ]\d{3,4}[- ]\d{4})(?!\d))~i', $text ) ) {
 			return 'invalid_answer_sensitive';
 		}
 		if ( $answer ) {

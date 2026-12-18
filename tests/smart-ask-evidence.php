@@ -107,6 +107,12 @@ namespace {
 	reset_case();
 	$ability = new EvidenceRead( 'npcink-abilities-toolkit/count-posts' );
 	$GLOBALS['registered'] = array( $ability, new EvidenceRead( 'third-party/read' ) );
+	$pk_marker = 'pk-' . str_repeat( 'x', 48 );
+	foreach ( array( array( 'question' => $pk_marker ), array( 'question' => 'Check again', 'details' => array( $pk_marker ) ) ) as $input ) {
+		$request->input = $input;
+		$error = $controller->smart_ask( $request );
+		check( is_wp_error( $error ) && ! $GLOBALS['calls'] && ! str_contains( $error->get_error_message(), $pk_marker ), 'Bare credential in question or follow-up never reaches transport or diagnostics' );
+	}
 	$request->input = array( 'question' => 'password=secret123' );
 	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['calls'], 'Credentials stay local' );
 	$request->input = array( 'question' => 'PHP version', 'details' => array( 'Change topic: pages?' ) );
@@ -169,7 +175,7 @@ namespace {
 		'non_text'    => array( array( 'DO_NOT_SEND' ) ),
 		'length'      => array( str_repeat( '雨', 5334 ) ), // 16002 UTF-8 bytes, not characters.
 		'link'        => array( 'DO_NOT_SEND https://private.example.invalid/', 'DO_NOT_SEND https&#58;//private.example.invalid/', 'DO_NOT_SEND password=syntheticsecret https://private.example.invalid', ...$split_links ),
-		'sensitive'   => array( 'DO_NOT_SEND 密码 password=syntheticsecret', 'DO_NOT_SEND 127.0.0.1', ...$split_sensitive ),
+		'sensitive'   => array( 'DO_NOT_SEND 密码 password=syntheticsecret', 'DO_NOT_SEND 127.0.0.1', 'DO_NOT_SEND ' . $pk_marker, ...$split_sensitive ),
 		'empty'       => array( '  <b></b> %41 ', "\t\n" ),
 		'payload'     => array( 'DO_NOT_SEND malformed runtime result', array( 'messages' => 'DO_NOT_SEND' ), array( 'messages' => array( 'DO_NOT_SEND' ) ) ),
 	) as $suffix => $rejected_values ) {
@@ -636,6 +642,16 @@ namespace {
 		check( 'ok' === $partial['evidence'][1]['status'] && ( str_contains( $tags[0], '@' ) ? ! isset( $partial['evidence'][1]['data']['tags'] ) : $tags === $partial['evidence'][1]['data']['tags'] ) && ! isset( $partial['evidence'][1]['data']['body'] ), 'No restricted tags or source text on REST' );
 		unset( $GLOBALS['detail_fixture'] );
 	}
+	reset_case();
+	$GLOBALS['fixture_body'] = array( 'opaque_1' => 'Article text ' . $pk_marker );
+	$GLOBALS['registered'] = array( new EvidenceRead( 'npcink-abilities-toolkit/get-post' ), new EvidenceRead( 'npcink-abilities-toolkit/list-posts' ) );
+	$GLOBALS['runtime'] = static function ( $payload ) use ( $public_text_run, $pk_marker ) {
+		check( ! str_contains( json_encode( $payload ), $pk_marker ), 'Article credential stays outside model requests' );
+		return count( $GLOBALS['calls'] ) < 3 ? $public_text_run( $payload ) : evidence_reply( array(), 'Partial' );
+	};
+	$filtered = $controller->smart_ask( $request )->get_data();
+	check( 3 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['registered'][0]->executions && ! str_contains( json_encode( $filtered ), $pk_marker ), 'Article read exercised without credential disclosure' );
+	unset( $GLOBALS['fixture_body'] );
 	// Exercise the actual controller/payload loop. Toolkit separately verifies the real projection and UTF-8 slicing.
 	$references = array( 'opaque_1', 'post_876543219', 'post_876543218' );
 	foreach ( array( array( 10000 ), array( 5000, 5000, 5000 ), array( 39985 ), array( 16800, 18000, 23000 ), array( 22000, 22000, 22000 ) ) as $lengths ) {
