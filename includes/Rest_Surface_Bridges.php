@@ -50,7 +50,7 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 				'ai_image_generation'            => array(
 					'registered'             => true,
 					'available'              => $cloud_ready,
-					'hosted_profile'         => 'grok-imagine-image-quality',
+					'hosted_profile'         => 'wp-ai.image-generation',
 					'entry_surface'          => 'image_source_ai_generation_handoff',
 					'posture'                => 'candidate_only_core_approval_required',
 					'direct_wordpress_write' => false,

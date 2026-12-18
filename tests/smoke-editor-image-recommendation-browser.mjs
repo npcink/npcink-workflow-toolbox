@@ -190,7 +190,7 @@ function mediaBriefPayload() {
 }
 
 function generationPayload(requestBody, generationIndex) {
-	const count = Math.max(1, Math.min(4, parseInt(requestBody.n || '2', 10) || 2));
+	const count = 1;
 	const prefix = generationIndex === 1 ? 'Generated candidate' : 'Revised candidate';
 	const colors = generationIndex === 1 ? ['#bfdbfe', '#bbf7d0', '#fde68a', '#fecdd3'] : ['#c4b5fd', '#a5f3fc', '#fed7aa', '#fecaca'];
 	return {
@@ -416,7 +416,7 @@ try {
 	assert(await page.locator('.npcink-toolbox-editor-support__image-options').count() === 0, 'Generation options stay hidden until a visual description exists.');
 	await page.getByRole('button', { name: /Generate visual description|生成画面描述/ }).click();
 	await page.waitForFunction(() => document.querySelector('#npcink-toolbox-editor-support-image-prompt')?.value.includes('自然窗光'), null, { timeout: 10000 });
-	assert(await page.locator('.npcink-toolbox-editor-support__image-options').count() === 1, 'Generation options appear after a visual description is ready.');
+	assert(await page.locator('.npcink-toolbox-editor-support__image-options select').count() === 2, 'Only ratio and quality appear after a visual description is ready.');
 	const promptLabel = page.locator('label[for="npcink-toolbox-editor-support-image-prompt"]');
 	assert(/Visual description|画面描述/.test(await promptLabel.innerText()), 'The primary editable field is labeled as the visual description.');
 	const advancedPromptDetails = page.locator('details.npcink-toolbox-editor-support__cloud-details').filter({ hasText: /Advanced information|高级信息/ });
@@ -436,11 +436,11 @@ try {
 	assert(await page.getByRole('button', { name: /Site media library|站内媒体库/ }).isDisabled(), 'Image mode controls are disabled while a hosted image request is running.');
 	assert(await page.locator('.npcink-toolbox-editor-support__image-card').count() === 0, 'AI generation does not show stale source candidates while the hosted request is running.');
 	assert(await page.getByText(/No image-source candidates found|未找到图片来源候选/).count() === 0, 'AI generation never renders the image-source empty state.');
-	await page.waitForFunction(() => document.querySelectorAll('.npcink-toolbox-editor-support__image-card').length === 2, null, { timeout: 10000 });
+	await page.waitForFunction(() => document.querySelectorAll('.npcink-toolbox-editor-support__image-card').length === 1, null, { timeout: 10000 });
 
 	assert(generationRequests.length === 1, 'One reviewed hosted-image request is made.');
 	assert(generationRequests[0].prompt === prompt, 'The request contains the reviewed prompt.');
-	assert(generationRequests[0].n === 2, 'The default candidate count remains two.');
+	assert(generationRequests[0].n === 1, 'Generation requests one image.');
 	assert(generationRequests[0].prompt_reviewed_by_operator === true, 'The request records operator prompt review.');
 	assert(generationRequests[0].prompt_source_locale === 'zh_CN', 'The request records the reviewed source prompt locale.');
 	assert(generationRequests[0].prompt_translation_mode === 'required', 'A manually reviewed Chinese description requests one Cloud translation before image generation.');
@@ -473,14 +473,15 @@ try {
 	assert(await page.locator('.npcink-toolbox-editor-support__image-workspace').count() === 1, 'Closing the preview returns to the candidate selection.');
 
 	await page.getByRole('button', { name: /More specific|更具体/ }).click();
-	await page.waitForFunction(() => document.querySelectorAll('.npcink-toolbox-editor-support__image-card').length === 4, null, { timeout: 10000 });
+	await page.waitForFunction(() => document.querySelectorAll('.npcink-toolbox-editor-support__image-card').length === 2, null, { timeout: 10000 });
 	assert(generationRequests.length === 2, 'One explicit semantic regeneration request is made.');
+	assert(generationRequests[1].n === 1, 'Regeneration requests one image.');
 	assert(generationRequests[1].regeneration_mode === 'more_specific', 'The regeneration mode is sent to the existing image runtime.');
 	assert(generationRequests[1].prompt_translation_mode === 'preplanned_pair', 'The English regeneration prompt is treated as an already paired provider prompt.');
 	assert(generationRequests[1].provider_prompt_reviewed_by_operator === false, 'A generated English regeneration prompt is not falsely marked as operator-reviewed.');
 	assert(await promptInput.inputValue() === prompt, 'Semantic regeneration preserves the reviewed Chinese visual description.');
 	assert(!(await promptInput.inputValue()).includes('Regenerate this host-generated image'), 'The English regeneration prompt stays out of the primary visual-description field.');
-	assert(await page.locator('.npcink-toolbox-editor-support__image-card').count() === 4, 'Regeneration preserves the two existing candidates and adds two revised candidates.');
+	assert(await page.locator('.npcink-toolbox-editor-support__image-card').count() === 2, 'Regeneration preserves the original candidate and adds one revised candidate.');
 
 	await page.screenshot({ path: screenshotPath, fullPage: true });
 	pass(`Image recommendation browser smoke screenshot: ${screenshotPath}`);

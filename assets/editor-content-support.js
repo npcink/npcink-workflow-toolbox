@@ -70,7 +70,6 @@
 	const PROGRESSIVE_RECOMMENDATION_TIMEOUT_MS = 2500;
 	const PROGRESSIVE_RECOMMENDATION_DEBOUNCE_MS = 1600;
 	const IMAGE_SOURCE_FAST_TIMEOUT_MS = 8000;
-	const DEFAULT_AI_IMAGE_COUNT = 1;
 	// Site media runs a 20-second semantic query and an optional 20-second
 	// evidence read. Keep a small transport margin outside those server budgets.
 	const SITE_MEDIA_SEARCH_TIMEOUT_MS = 45000;
@@ -7103,7 +7102,6 @@
 			const [imageMode, setImageMode] = useState('featured');
 		const [aiImageAspectRatio, setAiImageAspectRatio] = useState('16:9');
 		const [aiImageResolution, setAiImageResolution] = useState('high');
-		const [aiImageCandidateCount, setAiImageCandidateCount] = useState(String(DEFAULT_AI_IMAGE_COUNT));
 		const [imagePicker, setImagePicker] = useState(() => normalizeImagePickerOptions({ mode: 'featured' }));
 		const [selectedImage, setSelectedImage] = useState(null);
 		const [selectedImageSeo, setSelectedImageSeo] = useState(null);
@@ -8540,13 +8538,12 @@
 				setImageError(__('Enter a visual description, or prepare one from the article first.', 'npcink-workflow-toolbox'));
 				return;
 			}
-			const candidateCount = Math.max(1, Math.min(4, parseInt(aiImageCandidateCount, 10) || DEFAULT_AI_IMAGE_COUNT));
 			const qualitySessionId = mediaQualitySessionId('ai_image_generation');
 			const promptReasonCodes = [
 				hasCjkText(sourcePrompt) ? 'prompt_locale_zh_cn' : 'prompt_locale_en',
 				hasReviewedPair ? 'prompt_translation_preplanned' : (translationRequired ? 'prompt_translation_required' : 'prompt_translation_none'),
 				displayBaseline && sourcePrompt !== displayBaseline ? 'prompt_operator_edited' : 'prompt_operator_unchanged',
-				'candidate_count_' + candidateCount,
+				'candidate_count_1',
 				'resolution_' + aiImageResolution,
 			];
 			setImageRunning('generate');
@@ -8570,7 +8567,7 @@
 					aspect_ratio: aiImageAspectRatio,
 					resolution: aiImageResolution,
 					response_format: 'url',
-					n: candidateCount,
+					n: 1,
 					purpose: 'editor_image_source_modal_generation',
 					prompt_reviewed_by_operator: true,
 					regeneration_mode: override.regenerationMode || '',
@@ -9388,13 +9385,7 @@
 							{ value: 'high', label: __('High', 'npcink-workflow-toolbox') },
 							{ value: 'medium', label: __('Medium', 'npcink-workflow-toolbox') },
 							{ value: 'low', label: __('Low', 'npcink-workflow-toolbox') },
-						]),
-						renderAiImageOption(__('Candidates', 'npcink-workflow-toolbox'), aiImageCandidateCount, setAiImageCandidateCount, [
-							{ value: '1', label: '1' },
-							{ value: '2', label: '2' },
-							{ value: '3', label: '3' },
-								{ value: '4', label: '4' },
-							])
+						])
 						) : null,
 					aiImageProviderPrompt && imageQueryText === aiImageDisplayPromptBaseline ? createElement(
 							'details',
