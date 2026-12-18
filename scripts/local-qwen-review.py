@@ -172,12 +172,18 @@ def verify(receipt, body, expected_head, receipt_hash=None):
     if any(receipt.get(k) != v for k, v in frozen.items()):
         raise ValueError('reviewed Git diff changed')
     ids = validate_review(receipt['review'])
-    sections = re.split(r'^## AI Review Triage\s*$', body, flags=re.M)
-    triage = re.split(r'^## ', sections[1], maxsplit=1, flags=re.M)[0] if len(sections) == 2 else ''
     if independent:
         expected = 'Independent Codex review SHA256: ' + receipt_hash
-        if [line for line in triage.splitlines() if line.startswith('Independent Codex review SHA256:')] != [expected]:
-            raise ValueError('missing or conflicting independent review digest in triage')
+        # Count even indented/hidden duplicates. A comment must not supply a
+        # digest, heading or disposition; reject ambiguous fenced PRs here.
+        if (body.count('Independent Codex review SHA256:') != 1
+                or re.search(r'^[ \t]*(?:```|~~~)', body, re.M)):
+            raise ValueError('missing or conflicting independent review digest')
+        body = re.sub(r'<!--.*?(?:-->|\Z)', '', body, flags=re.S)
+    sections = re.split(r'^## AI Review Triage\s*$', body, flags=re.M)
+    triage = re.split(r'^## ', sections[1], maxsplit=1, flags=re.M)[0] if len(sections) == 2 else ''
+    if independent and expected not in triage.splitlines():
+        raise ValueError('visible independent review digest required in triage')
     for finding in ids:
         if not re.search(r'^\s*[-*]\s*(?:\[[ xX]\]\s*)?' + re.escape(finding) + r'\s+(?:fix|accept):\s*\S', triage, flags=re.M):
             raise ValueError('untriaged finding: ' + finding)

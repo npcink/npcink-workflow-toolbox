@@ -246,6 +246,10 @@ esac
             publish(triaged + digest, *args, ok=True)
             publish(triaged + digest, *args, live=triaged)
             publish(triaged + digest + digest, *args)
+            publish(triaged + digest + '  Independent Codex review SHA256: ' + '0' * 64, *args)
+            publish(triaged + '<!--\n' + digest + '-->\n', *args)
+            publish(triaged + '```\n' + digest + '```\n', *args)
+            publish('<!-- template -->\n' + triaged + digest, *args, ok=True)
             publish(high + '## AI Review Triage\n' + digest, *args)
             publish(triaged + digest, *args, remote='stale')
             for change in (dict(reviewer_thread=independent['developer_thread']), dict(reviewer_thread=''),

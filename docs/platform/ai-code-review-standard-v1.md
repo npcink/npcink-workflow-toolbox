@@ -24,7 +24,8 @@ Keep high risk classified high. This amendment cannot authorize its own adoption
    check consistency, **not identity**. If the source cannot be confirmed, stop.
    In `## AI Review Triage` add exactly one standalone line
    `Independent Codex review SHA256: <lowercase SHA256 of raw record bytes>` and
-   one fix/accept line per finding. Pass `--local-review <record.json>` as usual.
+   one visible fix/accept line per finding. Use plain Markdown without fenced
+   code blocks for this fallback; do not hide review evidence in comments. Pass `--local-review <record.json>` as usual.
    Re-review after any change to base or head. All CI, production approvals,
    protected merge checks and the original provider lane remain in force.
 
