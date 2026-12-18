@@ -157,38 +157,17 @@ or publishing gate. This observation does not change either configuration.
 Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
 Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
 irreversible writes, major architecture and review-gate changes are high risk;
-when unsure, choose high. High risk and production require independent AI review
-with `--local-review <receipt.json>`. Ordinary changes need no external call.
+when unsure, choose high. High risk and production require independent Codex review
+with `--local-review <receipt.json>`. Ordinary changes may omit review.
 Any supplied receipt must pass exact-diff and finding checks. Required CI,
 branch protection and operator approvals are unchanged.
 See the [active review policy](platform/ai-code-review-standard-v1.md).
 
-On 2026-11-27, GitHub Actions reported `.github/workflows/ocr-review.yml` as
-`disabled_manually`. Its source is retained as a historical template, not an
-active gate. Do not re-enable, rerun or configure its secrets for current PRs.
-
-If the external reviewer is unavailable, follow the independent Codex fallback
-in the AI Code Review Standard. Verify the source conversation and independence,
-then pass its exact-diff record via `--local-review`; never waive review.
-
-When review applies, run one bounded review after committing using a new receipt
-path outside the tracked source tree:
-
-```bash
-python3 scripts/local-qwen-review.py --base origin/master --head HEAD --output /tmp/local-qwen-review.json
-```
-
-The receipt binds the base/head SHAs and diff hash. Triage every finding in the
-PR body with a `fix:` or `accept:` disposition and record the model and receipt
-hash. Material fixes require a fresh review of the final committed diff; failed,
-truncated, or stale responses do not pass. Keep credentials and raw receipts
-outside Git. Local describes where review is initiated and recorded; the
-configured review endpoint may be hosted. The script path and v1 receipt
-contract names retain their original Qwen spelling for compatibility; each
-receipt records the actual model used.
-
-For reviewed changes publish with `--local-review <receipt.json>`. Do not wait for or rerun cloud AI
-review, re-enable its workflow, or synchronize CI model secrets for this lane.
+Use only a separate Codex conversation that did not author the change. Never
+call third-party code reviewers or accept provider receipts. Verify the source
+conversation, bind the record to the exact base/head/diff and triage all findings.
+See `docs/platform/ai-code-review-standard-v1.md`. The legacy verifier filename
+is for Toolkit compatibility only. No provider configuration is needed.
 
 ## Commit Scope Gate
 

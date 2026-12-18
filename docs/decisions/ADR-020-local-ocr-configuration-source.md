@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded 2026-12-18. Historical record only; do not configure, mirror or run external code review. See [current policy](../platform/ai-code-review-standard-v1.md).
 
 ## Date
 
