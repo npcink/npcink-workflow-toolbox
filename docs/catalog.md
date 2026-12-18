@@ -8,6 +8,8 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [WordPress 原生搜索增强：验收与交接](native-search-enhancement-2026-12-17.md)
+
 - [Smart Ask 按需取证试点（2026-12-15）](smart-ask-evidence-pilot.md) — 开发开关、实际调用顺序与隔离 Flash 验收边界。
 - [智能提问联调复盘与最小验收清单](smart-ask-integration-lessons.md) — 协议配对、出站边界和分层验收。
 - [智能提问本地取证主线（方案 C）](smart-ask-data-mainline.md) — 现行职责、范围和证据。

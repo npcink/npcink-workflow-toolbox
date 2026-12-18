@@ -1,0 +1,191 @@
+<?php
+/** Read-only pilot for the Posts list. @package Npcink_Toolbox */
+
+namespace Npcink_Toolbox;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Native_Article_Search {
+	use Toolbox_Asset_Paths;
+
+	private const ACTION  = 'npcink_toolbox_native_article_search';
+	private const SURFACE = 'wordpress_native_articles_v1';
+	private const LIMIT   = 5;
+	private const TIMEOUT = 20;
+
+	public function register_hooks(): void {
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'ajax' ) );
+	}
+
+	private function allowed(): bool {
+		return current_user_can( 'manage_options' ) && current_user_can( 'edit_posts' )
+			&& function_exists( 'npcink_cloud_addon_dispatch_site_knowledge_runtime' )
+			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
+			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
+	}
+
+	public function enqueue( string $hook ): void {
+		if ( 'edit.php' !== $hook || 'edit-post' !== ( get_current_screen()->id ?? '' ) || ! $this->allowed() ) {
+			return;
+		}
+		$file = $this->asset_path( 'assets/native-article-search.js' );
+		wp_enqueue_script( self::ACTION, NPCINK_TOOLBOX_URL . $file, array(), $this->asset_version( $file ), true );
+		wp_localize_script(
+			self::ACTION,
+			'npcinkArticleSearch',
+			array(
+				'action'   => self::ACTION,
+				'timeout'  => self::TIMEOUT,
+				'nonce'    => wp_create_nonce( self::ACTION ),
+				'label'    => __( 'Find by description', 'npcink-workflow-toolbox' ),
+				'hint'     => __( 'Cloud searches indexed public posts. Do not enter private information.', 'npcink-workflow-toolbox' ),
+				'submit'   => __( 'Find posts', 'npcink-workflow-toolbox' ),
+				'busy'     => __( 'Looking for relevant posts…', 'npcink-workflow-toolbox' ),
+				'empty'    => __( 'No matching posts. Try another description or use keyword search.', 'npcink-workflow-toolbox' ),
+				'error'    => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
+				'blocked'  => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
+				'degraded' => __( 'Reranking unavailable. Showing related posts in the original search order.', 'npcink-workflow-toolbox' ),
+				'view'     => __( 'View post', 'npcink-workflow-toolbox' ),
+			)
+		);
+	}
+
+	public function ajax(): void {
+		if ( ! $this->allowed() || ! check_ajax_referer( self::ACTION, 'nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$raw   = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? wp_unslash( $_POST['query'] ) : '';
+		$query = sanitize_text_field( $raw );
+		if ( '' === $query || strlen( $raw ) > 800 ) {
+			wp_send_json_error( null, 422 );
+		}
+		// Unlike editor scans, block even advisory assignments in a short outbound query.
+		foreach ( array_unique( array( $raw, $query ) ) as $text ) {
+			$decoded = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			if ( Article_Credential_Rules::categories( $text ) || preg_match( '#\b(?:[sp]k-[a-z0-9_.-]{10,}|bearer\s+[a-z0-9._~+/-]{10,}=*)#i', $text . "\n" . $decoded ) ) {
+				wp_send_json_error( null, 422 );
+			}
+		}
+		// Use the Addon facade before generic normalization can drop evidence or rows.
+		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime(
+			array(
+				'ability_name'        => 'npcink-cloud/site-knowledge-search',
+				'contract_version'    => 'site_knowledge_search.v1',
+				'execution_pattern'   => 'inline',
+				'data_classification' => 'public_site_content',
+				'storage_mode'        => 'result_only',
+				'retention_ttl'       => 86400,
+				'timeout_seconds'     => self::TIMEOUT,
+				'retry_max'           => 0,
+				'policy'              => array( 'allow_fallback' => false ),
+				'input'               => array(
+					'contract_version'       => 'site_knowledge_search.v1',
+					'search_surface'         => self::SURFACE,
+					'query'                  => $query,
+					'intent'                 => 'site_search',
+					'result_granularity'     => 'document',
+					'max_results'            => self::LIMIT,
+					'filters'                => array(
+						'post_types'   => array( 'post' ),
+						'source_types' => array( 'post' ),
+						'status'       => array( 'publish' ),
+					),
+					'write_posture'          => 'suggestion_only',
+					'direct_wordpress_write' => false,
+				),
+			)
+		);
+		$verified = is_array( $response ) ? self::verify( $response ) : null;
+		if ( null === $verified ) {
+			wp_send_json_error( null, 503 );
+		}
+		$items = array();
+		foreach ( $verified['ids'] as $id ) {
+			$post = get_post( $id );
+			if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password || ! current_user_can( 'edit_post', $id ) ) {
+				continue;
+			}
+			$items[] = array(
+				'title' => $post->post_title,
+				'date'  => get_the_date( 'Y-m-d', $post ),
+				'edit'  => get_edit_post_link( $id, 'raw' ),
+				'view'  => esc_url_raw( get_permalink( $id ), array( 'http', 'https' ) ),
+			);
+		}
+		wp_send_json_success(
+			array(
+				'items'    => $items,
+				'degraded' => $verified['degraded'],
+			)
+		);
+	}
+
+	/** Validate the entire raw document list before reading even one local object. */
+	private static function verify( array $response ): ?array {
+		$data   = $response['data'] ?? null;
+		$result = $data['result'] ?? null;
+		if ( 'ok' !== ( $response['status'] ?? null ) || 'succeeded' !== ( $data['status'] ?? null )
+			|| ! is_string( $data['run_id'] ?? null ) || '' === trim( $data['run_id'] )
+			|| 'ready' !== ( $result['status'] ?? null ) || self::SURFACE !== ( $result['search_surface'] ?? null )
+			|| false !== ( $result['direct_wordpress_write'] ?? null ) || 'suggestion_only' !== ( $result['write_posture'] ?? null )
+			|| 'site_search' !== ( $result['intent'] ?? null ) || 'document' !== ( $result['result_granularity'] ?? null ) ) {
+			return null;
+		}
+		foreach ( array( $response, $data, $result ) as $level ) {
+			if ( ! empty( $level['error_code'] ) || ! empty( $level['error_message'] ) || ! empty( $level['error'] ) || ! empty( $level['fallback'] ) ) {
+				return null;
+			}
+		}
+		$rows = $result['results'] ?? null;
+		$rank = $result['rerank'] ?? null;
+		if ( ! is_array( $rows ) || count( $rows ) > self::LIMIT || array_values( $rows ) !== $rows || ! is_array( $rank )
+			|| ( isset( $result['retrieval_readiness'] ) && 'ready' !== ( $result['retrieval_readiness']['status'] ?? null ) )
+			|| ( isset( $result['result_grouping']['returned_count'] ) && count( $rows ) !== $result['result_grouping']['returned_count'] )
+			|| ( $rows && isset( $result['evidence_gate'] ) && 'passed' !== ( $result['evidence_gate']['status'] ?? null ) ) ) {
+			return null;
+		}
+		$ids = array();
+		foreach ( $rows as $row ) {
+			$id = $row['post_id'] ?? null;
+			if ( ! is_int( $id ) || $id < 1 || isset( $ids[ $id ] ) || 'post' !== ( $row['source_type'] ?? null )
+				|| $id !== ( $row['source_id'] ?? null ) || ! empty( $row['error'] ) || ! empty( $row['error_code'] ) || ! empty( $row['error_message'] ) ) {
+				return null;
+			}
+			$ids[ $id ] = $id;
+		}
+		if ( ! self::valid_rerank( $rank, count( $ids ) ) ) {
+			return null;
+		}
+		return array(
+			'ids'      => array_values( $ids ),
+			'degraded' => 'failed' === $rank['status'],
+		);
+	}
+
+	/** Cloud aggregates groups and counts distinct eligible documents before truncation. */
+	private static function valid_rerank( array $rank, int $returned ): bool {
+		$count    = $rank['candidate_count'] ?? null;
+		$status   = $rank['status'] ?? null;
+		$reason   = $rank['reason'] ?? '';
+		$fallback = $rank['fallback'] ?? '';
+		if ( ! is_int( $count ) || min( self::LIMIT, $count ) !== $returned || ! is_string( $reason ) || ! empty( $rank['abstained'] ) ) {
+			return false;
+		}
+		if ( 'failed' === $status ) {
+			return $count > 1 && 'vector_order' === $fallback && in_array( $reason, array( 'timeout', 'busy', 'invalid_response', 'provider_error' ), true );
+		}
+		if ( '' !== $fallback || ! empty( $rank['error_code'] ) || ! empty( $rank['error'] ) || ! empty( $rank['error_message'] ) ) {
+			return false;
+		}
+		if ( 0 === $returned ) {
+			return 0 === $count && 'skipped' === $status && 'no_candidates' === $reason;
+		}
+		return match ( $status ) {
+			'applied' => $count > 1 && '' === $reason && is_string( $rank['provider'] ?? null ) && '' !== trim( $rank['provider'] ),
+			'disabled' => '' === $reason,
+			'skipped' => 'not_enough_candidates' === $reason,
+			default => false,
+		};
+	}
+}

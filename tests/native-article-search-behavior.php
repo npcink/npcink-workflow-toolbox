@@ -1,0 +1,176 @@
+<?php
+/** Real native AJAX + in-memory Addon envelope. No credentials, site, or network. */
+namespace {
+	define( 'ABSPATH', __DIR__ );
+	function check_contract( $valid, $message ) {
+		if ( ! $valid ) {
+			throw new LogicException( $message );
+		}
+	}
+	$root = dirname( __DIR__ );
+	$plugin = (string) file_get_contents( $root . '/includes/Plugin.php' );
+	$native_search = (string) file_get_contents( $root . '/includes/Native_Article_Search.php' );
+	$native_script = (string) file_get_contents( $root . '/assets/native-article-search.js' );
+	check_contract( str_contains( $native_script, 'posts.before(panel)' ) && str_contains( $native_script, "panel.style.clear = 'both'" ), 'Native article search uses a separate form below the floated WordPress status filters.' );
+	check_contract( str_contains( $plugin, 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && str_contains( $plugin, "wp_get_environment_type(), array( 'local', 'development' )" ) && str_contains( $native_search, "'edit-post'" ), 'Native article search is an opt-in development Posts list pilot.' );
+	check_contract( str_contains( $native_search, "current_user_can( 'manage_options' )" ) && str_contains( $native_search, 'check_ajax_referer' ) && str_contains( $native_search, 'Article_Credential_Rules::categories' ) && str_contains( $native_search, 'is_site_knowledge_delivery_enabled' ), 'Native article search requires operator permission, consent, nonce and outbound screening.' );
+	check_contract( str_contains( $native_search, 'wordpress_native_articles_v1' ) && str_contains( $native_search, "'vector_order' ===" ) && ! str_contains( $native_search, "'ollama'" ) && str_contains( $native_search, "'succeeded' !==" ) && str_contains( $native_search, "current_user_can( 'edit_post'," ) && str_contains( $native_search, 'post_password' ) && ! str_contains( $native_script, 'innerHTML' ), 'Native article search excludes unverified fallback and projects only locally authorized objects.' );
+
+	function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload ) {
+		++$GLOBALS['calls'];
+		$input = $payload['input'];
+		if ( 'npcink-cloud/site-knowledge-search' !== $payload['ability_name'] || 'site_knowledge_search.v1' !== $payload['contract_version']
+			|| 'inline' !== $payload['execution_pattern']
+			|| false !== $payload['policy']['allow_fallback'] || 0 !== $payload['retry_max'] || $payload['contract_version'] !== $input['contract_version']
+			|| 'wordpress_native_articles_v1' !== $input['search_surface'] || 'document' !== $input['result_granularity']
+			|| 'site_search' !== $input['intent'] || 5 !== $input['max_results'] || 'suggestion_only' !== $input['write_posture']
+			|| false !== $input['direct_wordpress_write'] || $GLOBALS['expected_query'] !== $input['query']
+			|| array( 'post_types' => array( 'post' ), 'source_types' => array( 'post' ), 'status' => array( 'publish' ) ) !== $input['filters'] ) {
+			throw new LogicException( 'Scope changed' );
+		}
+		return $GLOBALS['envelope'];
+	}
+}
+namespace Npcink_Toolbox {
+	require_once dirname( __DIR__ ) . '/includes/Toolbox_Asset_Paths.php';
+	require_once dirname( __DIR__ ) . '/includes/Native_Article_Search.php';
+
+	final class Permission {
+		public static function is_site_knowledge_delivery_enabled(): bool { return 'consent' !== $GLOBALS['case']; }
+	}
+	class_alias( Permission::class, 'Npcink_Cloud_Addon_Settings' );
+	function current_user_can( $cap, $id = 0 ) { return $cap !== $GLOBALS['case'] && 6 !== $id; }
+	function check_ajax_referer() { return 'nonce' !== $GLOBALS['case']; }
+	function wp_unslash( $s ) { return $s; }
+	function sanitize_text_field( $s ) { return trim( strip_tags( $s ) ); }
+	function get_post( $id ) {
+		$GLOBALS['reads'][] = $id;
+		return 2 === $id ? null : (object) array(
+			'post_title' => 'Local title', 'post_type' => 3 === $id ? 'page' : 'post',
+			'post_status' => 4 === $id ? 'draft' : 'publish', 'post_password' => 5 === $id ? 'private' : '',
+		);
+	}
+	function get_the_date() { return '2026-01-01'; }
+	function get_edit_post_link( $id ) { return '/edit/' . $id; }
+	function get_permalink( $id ) { return '/post/' . $id; }
+	function esc_url_raw( $url ) { return $url; }
+	function wp_send_json_error( $data, $status ) { throw new \RuntimeException( json_encode( $data ), $status ); }
+	function wp_send_json_success( $items ) { throw new \RuntimeException( json_encode( $items ), 200 ); }
+	function __( $text ) { return $text; }
+	require_once dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
+
+	function check_ajax( $case, $envelope, $status, $read_ids = array(), $visible = array(), $degraded = false, $query = 'Find a post' ) {
+		$GLOBALS['case'] = $case;
+		$GLOBALS['envelope'] = $envelope;
+		$GLOBALS['reads'] = array();
+		$GLOBALS['calls'] = 0;
+		$GLOBALS['expected_query'] = $query;
+		$_POST = array( 'query' => $query, 'max_results' => 100, 'search_surface' => 'media' );
+		try {
+			( new Native_Article_Search() )->ajax();
+			throw new \LogicException( 'Expected termination' );
+		} catch ( \RuntimeException $e ) {
+			$items = array_map( static fn( $id ) => array( 'title' => 'Local title', 'date' => '2026-01-01', 'edit' => '/edit/' . $id, 'view' => '/post/' . $id ), $visible );
+			$expected = 200 === $status ? array( 'items' => $items, 'degraded' => $degraded ) : null;
+			if ( $status !== $e->getCode() || $expected !== json_decode( $e->getMessage(), true ) || $GLOBALS['reads'] !== $read_ids
+				|| $GLOBALS['calls'] !== ( in_array( $status, array( 403, 422 ), true ) ? 0 : 1 ) ) {
+				throw new \LogicException( 'Failed: ' . $case );
+			}
+		}
+		++$GLOBALS['checked'];
+	}
+	$GLOBALS['checked'] = 0;
+	foreach ( array( 'manage_options' => 403, 'edit_posts' => 403, 'consent' => 403, 'nonce' => 403 ) as $case => $expected ) {
+		check_ajax( $case, null, $expected );
+	}
+
+	$token = str_repeat( 'abcd', 12 );
+	foreach ( array(
+		'bare' => '查找 pk-' . $token, 'upper' => 'SK-' . $token,
+		'entity' => 'pk&#45;' . $token, 'joined' => 's<b>k</b>-' . $token,
+		'raw' => '<b title="pk-' . $token . '">Find a post</b>',
+		'password' => 'password=' . $token, 'bearer' => 'Bearer ' . $token,
+		'dot_sk' => 'sk-abcd.' . $token, 'dot_pk' => 'pk-abcd.' . $token,
+		'bearer_symbols' => 'Bearer abcd+/~efghijklmnop==', 'entity_prefix' => '&#65;sk-' . $token,
+		'private' => '-----BEGIN PRIVATE KEY-----',
+	) as $case => $query ) {
+		check_ajax( $case, null, 422, array(), array(), false, $query );
+	}
+
+	$fixture = static function ( array $ids, array $rank ): array {
+		$rows = array_map( static fn( $id ) => array( 'post_id' => $id, 'source_id' => $id, 'source_type' => 'post', 'title' => 'Remote', 'url' => 'https://remote.test/' ), $ids );
+		$result = array(
+			'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+			'status' => 'ready', 'intent' => 'site_search', 'search_surface' => 'wordpress_native_articles_v1',
+			'result_granularity' => 'document', 'results' => $rows, 'rerank' => $rank,
+		);
+		return array( 'status' => 'ok', 'data' => array( 'status' => 'succeeded', 'run_id' => 'run_mock', 'result' => $result ) );
+	};
+	$applied = array( 'status' => 'applied', 'provider' => 'siliconflow', 'candidate_count' => 2 );
+	$failed = array( 'status' => 'failed', 'fallback' => 'vector_order', 'candidate_count' => 2, 'reason' => 'timeout' );
+	$skip = array( 'status' => 'skipped', 'reason' => 'not_enough_candidates', 'candidate_count' => 1 );
+	$zero = array( 'status' => 'skipped', 'reason' => 'no_candidates', 'candidate_count' => 0 );
+	$ids = array( 9, 1 );
+	$base = $fixture( $ids, $applied );
+	check_ajax( 'valid', $base, 200, $ids, $ids );
+	check_ajax( 'other_provider', $fixture( $ids, array_replace( $applied, array( 'provider' => 'mock' ) ) ), 200, $ids, $ids );
+	check_ajax( 'short', $fixture( array(), $zero ), 200, array(), array(), false, '查找 PK-123 教程' );
+	check_ajax( 'zero', $fixture( array(), $zero ), 200 );
+	check_ajax( 'singleton', $fixture( array( 9 ), $skip ), 200, array( 9 ), array( 9 ) );
+	check_ajax( 'groups', $fixture( $ids, array_replace( $skip, array( 'candidate_count' => 2 ) ) ), 200, $ids, $ids );
+	check_ajax( 'disabled', $fixture( $ids, array( 'status' => 'disabled', 'candidate_count' => 2 ) ), 200, $ids, $ids );
+	check_ajax( 'degraded', $fixture( $ids, $failed ), 200, $ids, $ids, true );
+	check_ajax( 'filtered_order', $fixture( array( 9, 4, 1 ), array_replace( $failed, array( 'candidate_count' => 3 ) ) ), 200, array( 9, 4, 1 ), $ids, true );
+	check_ajax( 'stale', $fixture( range( 2, 6 ), array_replace( $applied, array( 'candidate_count' => 5 ) ) ), 200, range( 2, 6 ) );
+	$five = array( 10, 9, 8, 7, 1 );
+	check_ajax( 'truncated', $fixture( $five, array_replace( $applied, array( 'candidate_count' => 18 ) ) ), 200, $five, $five );
+	foreach ( array_keys( $base['data']['result'] ) as $key ) {
+		$bad = $base;
+		unset( $bad['data']['result'][ $key ] );
+		check_ajax( 'missing_' . $key, $bad, 503 );
+	}
+	foreach ( array( 'status' => 'not_ready', 'search_surface' => 'other', 'result_granularity' => 'chunk', 'intent' => 'internal_links',
+		'direct_wordpress_write' => true, 'write_posture' => 'write', 'error' => 'failed', 'results' => 'bad', 'retrieval_readiness' => array( 'status' => 'empty_index' ),
+		'evidence_gate' => array( 'status' => 'insufficient_evidence' ), 'result_grouping' => array( 'returned_count' => 1 ) ) as $key => $value ) {
+		$bad = $base;
+		$bad['data']['result'][ $key ] = $value;
+		check_ajax( 'wrong_' . $key, $bad, 503 );
+	}
+	foreach ( array( 'status' => 'failed', 'run_id' => ' ', 'error_code' => 'failure', 'result' => null ) as $key => $value ) {
+		$bad = $base;
+		$bad['data'][ $key ] = $value;
+		check_ajax( 'run_' . $key, $bad, 503 );
+	}
+	foreach ( array( 'source_type' => 'media', 'source_id' => 9, 'post_id' => '1', 'error' => 'bad', 'error_message' => 'bad' ) as $key => $value ) {
+		$bad = $base;
+		$bad['data']['result']['results'][1][ $key ] = $value;
+		check_ajax( 'bad_second_' . $key, $bad, 503 );
+	}
+	foreach ( array( 'provider' => ' ', 'candidate_count' => '2', 'reason' => 'abstained', 'abstained' => true, 'fallback' => 'vector_order', 'error_code' => 'timeout', 'error_message' => 'bad' ) as $key => $value ) {
+		check_ajax( 'bad_applied_' . $key, $fixture( $ids, array_replace( $applied, array( $key => $value ) ) ), 503 );
+	}
+	foreach ( array( 'fallback', 'timeout', 'failed', 'succeeded', 'skipped', 'unknown' ) as $status ) {
+		check_ajax( 'status_' . $status, $fixture( $ids, array_replace( $applied, array( 'status' => $status ) ) ), 503 );
+	}
+	foreach ( array( 'transport' => null, 'outer' => array_replace( $base, array( 'status' => 'error' ) ),
+		'duplicate' => $fixture( array( 9, 9 ), $applied ), 'too_many' => $fixture( range( 1, 6 ), array_replace( $applied, array( 'candidate_count' => 6 ) ) ),
+		'zero_with_rows' => $fixture( $ids, $zero ), 'failed_empty' => $fixture( array(), $failed ), 'disabled_empty' => $fixture( array(), array( 'status' => 'disabled', 'candidate_count' => 0 ) ),
+		'abstained' => $fixture( array(), array_replace( $applied, array( 'reason' => 'abstained' ) ) ), 'old' => $base['data']['result'],
+		'other_provider_fallback' => $fixture( $ids, array_replace( $failed, array( 'fallback' => 'other_provider' ) ) ),
+		'wrong_count' => $fixture( $ids, array_replace( $applied, array( 'candidate_count' => 3 ) ) ) ) as $name => $bad ) {
+		check_ajax( $name, $bad, 503 );
+	}
+
+	$bad = $base;
+	$bad['data']['result']['results'] = array_combine( $ids, $bad['data']['result']['results'] );
+	check_ajax( 'non_list', $bad, 503 );
+	check_ajax( 'contradictory_failure', $fixture( $ids, array_replace( $failed, array( 'reason' => 'no_candidates' ) ) ), 503 );
+	check_ajax( 'disabled_single', $fixture( array( 9 ), array( 'status' => 'disabled', 'candidate_count' => 1 ) ), 200, array( 9 ), array( 9 ) );
+	check_ajax( 'unknown_failure', $fixture( $ids, array_replace( $failed, array( 'reason' => 'unknown' ) ) ), 503 );
+	foreach ( array( 'write_posture', 'direct_wordpress_write' ) as $key ) {
+		$bad = $base;
+		$bad['data']['result'][ $key ] = null;
+		check_ajax( 'null_' . $key, $bad, 503 );
+	}
+	echo $GLOBALS['checked'] . " native AJAX cases passed: raw contract, permissions, local projection and ordering.\n";
+}

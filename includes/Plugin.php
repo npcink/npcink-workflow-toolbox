@@ -60,6 +60,10 @@ final class Plugin {
 	}
 
 	public function register_hooks(): void {
+		if ( defined( 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
+			require_once __DIR__ . '/Native_Article_Search.php';
+			( new Native_Article_Search() )->register_hooks();
+		}
 		( new Article_Credential_Check() )->register_hooks();
 		add_action( 'admin_init', array( $this->settings, 'register' ) );
 		add_action( 'admin_menu', array( $this->admin_page, 'register_navigation' ), 5 );
