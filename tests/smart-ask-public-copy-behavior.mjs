@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../assets/admin.js', import.meta.url), 'utf8');
+const code = (start, end) => {
+	const i = source.indexOf(`const ${start} = `);
+	const j = source.indexOf(end, i);
+	assert.ok(i >= 0 && j > i);
+	return source.slice(i, j);
+};
+const make = new Function('deps', `
+	const { window, el, text, t, reportSnapshot, reportText, mediaTask, setMarkdownContent, iconAction, retryKind } = deps;
+	${code('snapshot', '\n\t\t\tlet storage;')}
+	${code('evidencePublicLinks', '\n\t\t\tconst iconAction')}
+	${code('buildAnswerActions', '\n\t\t\tconst renderLast')}
+	return { snapshot, renderAnswer, buildAnswerActions };
+`);
+const el = (type, _classes = '', label = '') => ({
+	type, label, hidden: false, value: '', style: {}, children: [], attrs: {},
+	classList: { remove() {} }, append(...items) { this.children.push(...items); },
+	setAttribute(key, value) { this.attrs[key] = value; },
+	addEventListener(_type, cb) { this.click = cb; },
+	focus() { this.focused = true; }, select() { this.selected = true; },
+	querySelectorAll() { return []; },
+});
+const sent = [];
+let denyClipboard = false;
+const origin = 'https://fixture.invalid';
+const window = { location: new URL(origin + '/cms/wp-admin/admin.php'), navigator: { clipboard: { writeText: async value => {
+	if (denyClipboard) throw new Error('permission denied');
+	sent.push(value);
+} } } };
+const { snapshot, renderAnswer, buildAnswerActions } = make({
+	window, el, text: value => value, t: value => value, reportSnapshot: value => value,
+	reportText: report => report.text, mediaTask: () => null, setMarkdownContent: () => {}, iconAction: label => el('button', '', label), retryKind: '',
+});
+
+const post = origin + '/?p=42', page = origin + '/cms/?page_id=12';
+const admin = origin + '/cms/wp-admin/post.php?post=42&action=edit';
+const good = (url, extra = {}) => ({ source: 'npcink-abilities-toolkit/get-post', status: 'ok', data: { link: true }, public_link: { title: '合成原文', url }, ...extra });
+const body = {
+	answer_basis: 'evidence', evidence_stop: 'complete', answer: '第一段。\n\n第二段。', diagnostic_code: 'internal',
+	evidence: [good(post, { local_links: [{ number: 1, url: admin }] }), good(page), good(post),
+		good(origin + '/?p=91', { source: 'npcink-abilities-toolkit/list-posts' }),
+		good(origin + '/?p=92', { status: 'denied' }),
+		good(origin + '/?p=93', { data: {} }), good(origin + '/?p=94', { data: { link: 1 } }),
+		...['https://outside.invalid/?p=1', 'https://user@fixture.invalid/?p=2', 'https://@fixture.invalid/?p=6',
+			origin + '/?p=1#', origin + '/?p=1#part', origin + '/?p=1&p=2', origin + '/?page_id=1&x=1', origin + '/?p=0',
+			origin + '/?p=2\n', origin + '/wp-admin/?p=1', origin + '/cms/%77p-admin/?p=2', origin + '/wp-admin/../?p=3',
+			origin + '/cms%2fhidden/?p=2', origin + '/%252Fwp-admin/?p=2', origin + '/%xx/?p=2', 'https://[bad/?p=1',
+			'blob:' + origin + '/?p=1', 'javascript:alert(1)', '//fixture.invalid/?p=1', '/?p=1', null].map(url => good(url))],
+};
+const getActions = (value, support = '') => buildAnswerActions({ body: value }, false, support).children;
+const visibleLinks = value => {
+	const answer = el('div'); renderAnswer(answer, value);
+	return answer.children.filter(n => n.type === 'a').map(n => n.href);
+};
+const live = snapshot(body, undefined, true);
+assert.deepEqual(visibleLinks(live), [admin, post, page]);
+const [copyAnswer, copySupport, , fallback] = getActions(live, '仅排障摘要');
+const expected = body.answer + '\n\n' + post + '\n' + page;
+await copyAnswer.click();
+assert.equal(sent.pop(), expected);
+await copySupport.click();
+assert.equal(sent.pop(), '仅排障摘要');
+denyClipboard = true;
+await copyAnswer.click();
+assert.deepEqual([fallback.value, fallback.hidden, fallback.focused, fallback.selected], [expected, false, true, true]);
+await copySupport.click();
+assert.equal(fallback.value, '仅排障摘要');
+denyClipboard = false;
+
+const budget = snapshot({ ...body, evidence_stop: 'budget' }, undefined, true);
+const incompleteBudget = snapshot({ ...body, evidence_stop: 'budget', evidence_incomplete: true }, undefined, true);
+assert.equal(incompleteBudget.evidence_incomplete, true);
+assert.deepEqual(visibleLinks(budget), [admin, post, page]);
+await getActions(budget)[0].click();
+assert.equal(sent.pop(), expected);
+for (const value of [incompleteBudget, { ...live, evidence_incomplete: true }, { ...live, evidence_stop: 'invalid_answer' },
+	{ ...live, evidence_stop: 'runtime_error' }, { ...live, evidence_stop: undefined }, { ...live, answer: ' ' }]) {
+	assert.deepEqual(visibleLinks(value), value.evidence_incomplete || !['complete', 'budget'].includes(value.evidence_stop) ? [] : [admin]); // The existing edit locator remains display-only.
+	await getActions(value)[0].click();
+	assert.equal(sent.pop(), value.answer);
+}
+const stored = snapshot(live, undefined, false);
+assert.equal(stored.evidence, undefined);
+assert.equal(stored.evidence_incomplete, undefined);
+for (const value of [stored, { ...live, evidence: [] }, { ...live, answer_basis: 'site_content' }]) {
+	await getActions(value)[0].click();
+	assert.equal(sent.pop(), body.answer);
+}
+await getActions({ answer: 'legacy', local_report: { text: '普通报告' } })[0].click();
+assert.equal(sent.pop(), '普通报告');
+console.log('Smart Ask public copy: same validated sources as display, manual fallback, budget and privacy passed.');

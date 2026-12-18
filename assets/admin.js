@@ -8476,6 +8476,12 @@
 				}
 				if (live) {
 					result.grounded_evidence = body.grounded_evidence;
+					if (body.answer_basis === 'evidence') {
+						result.evidence = Array.isArray(body.evidence) ? body.evidence : [];
+						result.evidence_stop = body.evidence_stop;
+						result.evidence_incomplete = body.evidence_incomplete === true;
+						result.evidence_context = body.evidence_context;
+					}
 					result.citations = body.citations;
 				} else if (body.grounded_evidence) {
 					const list = (value) => Array.isArray(value) ? value.slice(0, 10).filter(Boolean) : [];
@@ -9025,9 +9031,69 @@
 				element.append(block);
 				if (started) window.setTimeout(() => refresh(), 0);
 			};
+			const evidencePublicLinks = (body) => {
+				if (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop)
+					|| typeof body.answer !== 'string' || !body.answer.trim()) return [];
+				const links = new Map();
+				for (const row of Array.isArray(body.evidence) ? body.evidence : []) {
+					if (row?.source !== 'npcink-abilities-toolkit/get-post' || row.status !== 'ok' || row.data?.link !== true) continue;
+					const raw = row.public_link?.url;
+					// WP supplies an absolute home_url, optionally with a subdirectory, and one canonical ID parameter.
+					const match = typeof raw === 'string' && /^https?:\/\/[^/?#@\\\s]+(\/[^?#\\\s]*)\?(?:p|page_id)=[1-9]\d*$/.exec(raw);
+					if (!match || match[0] !== raw || !match[1].endsWith('/') || /%2f|%5c/i.test(match[1])) continue;
+					try {
+						const pathname = decodeURIComponent(match[1]);
+						if (/[\s?#%\\\u0000-\u001f\u007f]/u.test(pathname) || /\/(?:wp-admin|wp-login\.php|wp-json|\.{1,2})(?:\/|$)/i.test(pathname)) continue;
+						const url = new URL(raw);
+						if (url.origin !== window.location.origin || url.username || url.password || url.hash || links.has(url.href)) continue;
+						links.set(url.href, { href: url.href, title: typeof row.public_link.title === 'string' ? row.public_link.title : '' });
+					} catch (_) { /* Malformed server-provided targets are not displayed or copied. */ }
+				}
+				return Array.from(links.values());
+			};
 			const renderAnswer = (element, body) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
-				element.style.whiteSpace = body.grounded_evidence ? 'pre-wrap' : '';
+				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
+				if (body.answer_basis === 'evidence') {
+					setMarkdownContent(element, body.answer);
+					for (const link of element.querySelectorAll('a')) link.replaceWith(link.textContent);
+					const details = el('details');
+					const rows = body.evidence || [];
+					const summary = rows.some(row => row.status === 'ok') ? t('Read-only observations') : t('No site data verified');
+					details.append(el('summary', '', summary + ' · ' + rows.length));
+					const shown = new Set();
+					for (const [index, row] of rows.entries()) {
+						for (const item of body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop) ? [] : (row.local_links || [])) {
+							if (!Number.isInteger(item.number) || item.number < 1 || shown.has(item.number)) continue;
+							let url;
+							try { url = new URL(item.url, window.location.href); } catch { continue; }
+							if (url.origin !== window.location.origin || url.username || url.password || url.hash || !url.pathname.endsWith('/wp-admin/post.php') || !/^\?post=[1-9]\d*&action=edit$/.test(url.search)) continue;
+							const link = el('a', '', `#${item.number} ${item.title || ''}`);
+							link.href = url.href;
+							link.target = '_blank';
+							link.rel = 'noopener noreferrer';
+							element.append(el('br'), link);
+							shown.add(item.number);
+						}
+						details.append(el('p', 'description', [`#${index + 1}`, row.source, row.status, row.coverage, row.observed_at].filter(Boolean).join(' · ')));
+						const data = el('pre', '', JSON.stringify({ scope: row.scope, see_read: row.see_read, meaning: row.meaning, data: row.data }, null, 2));
+						data.style.whiteSpace = 'pre-wrap';
+						data.style.overflowWrap = 'anywhere';
+						details.append(data);
+					}
+					for (const { href, title } of evidencePublicLinks(body)) {
+						const link = el('a', '', title || href);
+						link.href = href;
+						link.target = '_blank';
+						link.rel = 'noopener noreferrer';
+						element.append(el('br'), link);
+					}
+					if (body.evidence_stop && body.evidence_stop !== 'complete') {
+						details.append(el('p', 'description', t('Evidence collection stopped:') + ' ' + body.evidence_stop));
+					}
+					element.append(details);
+					return;
+				}
 				const report = reportSnapshot(body.local_report, true);
 				if (report) {
 					const heading = el('h3');
@@ -9099,7 +9165,9 @@
 				};
 				if (entry) {
 					const report = reportSnapshot(entry.body.local_report);
-					toolbar.append(copy(t('Copy answer'), 'admin-page', report ? reportText(report) : entry.body.answer));
+					const urls = evidencePublicLinks(entry.body).map(({ href }) => href);
+					const answer = report ? reportText(report) : entry.body.answer;
+					toolbar.append(copy(t('Copy answer'), 'admin-page', urls.length ? answer + '\n\n' + urls.join('\n') : answer));
 				}
 				if (entry && latest && retryKind) {
 					recheckButton = iconAction(retryKind === 'recheck' ? t('Recheck now') : t('Retry answer'), 'update');
@@ -9329,6 +9397,7 @@
 					if (focus) (questionField.hidden ? newAfterLimit : questionField)?.focus();
 			};
 			const persistConversation = () => {
+				if (messages.some(entry => entry.body?.answer_basis === 'evidence')) return;
 				const records = readHistory();
 				const title = records.find((record) => record.id === conversationId)?.title || conversationTitle || titleFor(question);
 				const storedMessages = messages.slice(-16).map((entry) => entry.body
@@ -9416,6 +9485,8 @@
 						else if (attachments.length) payload.attachment_context = selectAttachments(attachments.map(item => item.content), nextQuestion, typed);
 					}
 					if (nextDetails.length) payload.details = nextDetails;
+					const selection = messages.at(-1)?.body?.evidence_context;
+					if (selection && nextDetails.length && !recheck && !imageId && !attachments.length) payload.evidence_context = selection;
 					if (recheck) payload.recheck = true;
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
 					if (request.controller.signal.aborted) throw new Error('aborted');
@@ -9450,6 +9521,8 @@
 					renderHistory();
 					scrollToLatest();
 					const partialSearch = body.answer_basis === 'article_search_partial';
+					const incompleteEvidence = body.answer_basis === 'evidence'
+						&& (body.evidence_incomplete === true || body.evidence_stop === 'invalid_answer');
 					const clarify = body.answer_basis === 'clarification' || body.answer_basis === 'article_search_clarification';
 					let message = clarify ? t('Please add a little more detail.') : t('Suggestion ready (no WordPress write).');
 					if (recheck && retryKind === 'recheck') {
@@ -9459,7 +9532,9 @@
 					}
 					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
 					if (partialSearch) message = t('Search results are available, but there is no publish preflight result.');
-					setStatus(message, partialSearch ? 'is-warning' : (clarify ? 'is-pending' : 'is-ok'));
+					// The localized fallback answer already explains the failure; keep stop codes in details.
+					if (incompleteEvidence) message = body.evidence_stop === 'budget' ? t('Partial answer: some details could not be verified.') : '';
+					setStatus(message, partialSearch || incompleteEvidence ? 'is-warning' : (clarify ? 'is-pending' : 'is-ok'));
 					statusEl.classList.toggle('screen-reader-text', message === t('Suggestion ready (no WordPress write).'));
 				} catch (error) {
 					if (request.controller.signal.aborted) {
@@ -9474,7 +9549,10 @@
 					const message = formatAskError(error);
 					setStatus(message, busySlot ? 'is-warning' : 'is-error');
 					if (errorActions && failedRun) {
-						errorActions.replaceChildren(buildAnswerActions(null, false, message + '\n\nrun_id: ' + failedRun));
+						const diagnostic = error?.code === 'npcink_toolbox_ask_evidence_unavailable' && typeof errorData.diagnostic_code === 'string'
+							&& /^invalid_answer_(payload|non_text|length|link|sensitive|empty|reference)$/.test(errorData.diagnostic_code) ? errorData.diagnostic_code : '';
+						const support = [message, 'run_id: ' + failedRun, diagnostic && 'diagnostic_code: ' + diagnostic].filter(Boolean).join('\n\n');
+						errorActions.replaceChildren(buildAnswerActions(null, false, support));
 						errorActions.hidden = false;
 					}
 				} finally {

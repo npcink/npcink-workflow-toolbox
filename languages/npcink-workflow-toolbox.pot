@@ -11603,3 +11603,21 @@ msgstr ""
 #: includes/Smart_Ask_Read_Preview.php
 msgid "The additional upload-environment check did not complete."
 msgstr ""
+
+msgid "Read-only observations"
+msgstr ""
+
+msgid "No site data verified"
+msgstr ""
+
+msgid "Evidence collection stopped:"
+msgstr ""
+
+msgid "The answer could not be completed. Only the observations below were obtained; unavailable values are not zero."
+msgstr ""
+
+msgid "Remove private details, credentials, addresses and paths before asking."
+msgstr ""
+
+msgid "The read-only evidence service is unavailable. No changes were made."
+msgstr ""

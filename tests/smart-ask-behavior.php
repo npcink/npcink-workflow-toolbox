@@ -10,6 +10,7 @@ namespace {
 		public function get_error_code() { return $this->code; }
 		public function get_error_message() { return $this->message; }
 		public function get_error_data() { return $this->data; }
+		public function add_data( $data ) { $this->data = $data; }
 	}
 	class WP_REST_Response {
 		public array $headers = array();
@@ -147,6 +148,7 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Media_Batch_Preview.php';
 	require dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask_Image_Pilot.php';
+	require dirname( __DIR__ ) . '/includes/Smart_Ask_Evidence.php';
 	require dirname( __DIR__ ) . '/includes/Smart_Ask.php';
 	require dirname( __DIR__ ) . '/includes/Rest_Controller.php';
 	use Npcink_Toolbox\Rest_Controller;
@@ -1168,5 +1170,7 @@ namespace {
 	}
 
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
+
+	require __DIR__ . '/smart-ask-evidence.php';
 
 }
