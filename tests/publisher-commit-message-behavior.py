@@ -231,6 +231,28 @@ esac
             publish(triaged, *args, live=high)
             self.assertIn('ai_review_gate=passed', publish(triaged, *args, ok=True))
             self.assertIn('PR target branch', publish(triaged, *args, base_oid='a' * 40))
+            # Independent review uses a separate record, not a fictional provider model.
+            independent = dict(data, contract='independent_codex_review.v1',
+                               developer_thread='11111111-1111-1111-1111-111111111111',
+                               reviewer_thread='22222222-2222-2222-2222-222222222222',
+                               provider_unavailable='fixture timeout')
+            del independent['model']
+
+            def record(value):
+                receipt.write_text(json.dumps(value))
+                return 'Independent Codex review SHA256: ' + hashlib.sha256(receipt.read_bytes()).hexdigest() + '\n'
+
+            digest = record(independent)
+            publish(triaged + digest, *args, ok=True)
+            publish(triaged + digest, *args, live=triaged)
+            publish(triaged + digest + digest, *args)
+            publish(high + '## AI Review Triage\n' + digest, *args)
+            publish(triaged + digest, *args, remote='stale')
+            for change in (dict(reviewer_thread=independent['developer_thread']), dict(reviewer_thread=''),
+                           dict(model='qwen-test'), dict(provider_unavailable=' '), dict(success=False),
+                           dict(diff_sha256='0' * 64), dict(head_sha='a' * 40), dict(base_sha=head)):
+                with self.subTest(change=change):
+                    publish(triaged + record(dict(independent, **change)), *args)
             receipt.write_text(json.dumps(dict(data, base_sha=head, diff_sha256=hashlib.sha256(b'').hexdigest())))
             publish(triaged, *args)
 

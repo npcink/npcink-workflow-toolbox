@@ -68,6 +68,10 @@ branch protection and operator approvals are unchanged.
 See [review policy](ai-code-review-standard-v1.md). Other repositories retain
 their checked-in rules until separately updated. Do not revive cloud review.
 
+If the external reviewer is unavailable, follow the independent Codex fallback
+in the AI Code Review Standard. Verify the source conversation and independence,
+then pass its exact-diff record via `--local-review`; never waive review.
+
 ## Standard Flow
 
 1. Work in a focused `codex/<topic>` branch created from the current

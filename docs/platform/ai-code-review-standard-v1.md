@@ -2,6 +2,32 @@
 
 Status: active.
 
+## Independent Codex fallback — 2026-12-18
+
+When the external reviewer is unavailable, the operator allows a separate Codex
+conversation to review the final committed diff. This is not a waiver, a retry,
+or a model ID. Never use an earlier informal check or the developer's own review.
+Keep high risk classified high. This amendment cannot authorize its own adoption.
+
+1. The independent reviewer must not have authored or edited the change. Inspect
+   the complete base-to-head diff, binary changes separately, tests and relevant
+   boundaries. Report scope, limits, issues and evidence in the review thread.
+2. The reviewer writes a fresh private JSON record outside Git. Use
+   `contract: independent_codex_review.v1`, `success: true` for a completed review,
+   `developer_thread` and `reviewer_thread` (distinct lowercase UUIDs), a nonblank
+   diagnostic `provider_unavailable` without secrets, `base_sha`, `head_sha`,
+   `diff_sha256` from the existing snapshot function, and `review` with nonempty
+   `summary` and complete `findings` (same id/priority/file/problem/fix schema).
+   Do not include a provider `model`. Keep raw thread IDs out of the PR.
+3. The publisher must independently check the source conversation, actual authorship,
+   final SHAs and findings against the record before publishing. IDs and hashes
+   check consistency, **not identity**. If the source cannot be confirmed, stop.
+   In `## AI Review Triage` add exactly one standalone line
+   `Independent Codex review SHA256: <lowercase SHA256 of raw record bytes>` and
+   one fix/accept line per finding. Pass `--local-review <record.json>` as usual.
+   Re-review after any change to base or head. All CI, production approvals,
+   protected merge checks and the original provider lane remain in force.
+
 ## Toolbox risk-based review — 2026-12-17
 
 Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.

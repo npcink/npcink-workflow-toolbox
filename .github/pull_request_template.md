@@ -31,6 +31,8 @@ Review risk: ordinary|high
 
 Ordinary without review: record not requested. High risk or production: supply
 `--local-review`, record the model and receipt hash, and triage every finding.
+For independent Codex fallback, replace the model line with the exact
+`Independent Codex review SHA256: <digest>` line after checking the source thread.
 One line per finding id from the local review:
 
 - [ ] <finding-id> fix: <what changed>

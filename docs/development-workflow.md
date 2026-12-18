@@ -167,6 +167,10 @@ On 2026-11-27, GitHub Actions reported `.github/workflows/ocr-review.yml` as
 `disabled_manually`. Its source is retained as a historical template, not an
 active gate. Do not re-enable, rerun or configure its secrets for current PRs.
 
+If the external reviewer is unavailable, follow the independent Codex fallback
+in the AI Code Review Standard. Verify the source conversation and independence,
+then pass its exact-diff record via `--local-review`; never waive review.
+
 When review applies, run one bounded review after committing using a new receipt
 path outside the tracked source tree:
 

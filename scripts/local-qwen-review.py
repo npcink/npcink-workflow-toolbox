@@ -152,10 +152,21 @@ def supported_model(model):
     )
 
 
-def verify(receipt, body, expected_head):
-    if (receipt.get('contract') != 'local_qwen_code_review.v1' or receipt.get('success') is not True
-            or not supported_model(receipt.get('model'))
-            or receipt.get('head_sha') != expected_head):
+def verify(receipt, body, expected_head, receipt_hash=None):
+    if not isinstance(receipt, dict) or receipt.get('success') is not True or receipt.get('head_sha') != expected_head:
+        raise ValueError('successful AI review for exact head required')
+    independent = receipt.get('contract') == 'independent_codex_review.v1'
+    if independent:
+        # Structural evidence only. The publisher must also check the source thread.
+        threads = [receipt.get(key) for key in ('developer_thread', 'reviewer_thread')]
+        if (any(not isinstance(t, str) or not re.fullmatch(
+                r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', t) for t in threads)
+                or threads[0] == threads[1] or 'model' in receipt
+                or not isinstance(receipt.get('provider_unavailable'), str)
+                or not receipt['provider_unavailable'].strip()
+                or not receipt_hash or not re.fullmatch(r'[0-9a-f]{64}', receipt_hash)):
+            raise ValueError('independent Codex review evidence required')
+    elif receipt.get('contract') != 'local_qwen_code_review.v1' or not supported_model(receipt.get('model')):
         raise ValueError('successful AI review for exact head required')
     frozen, _ = snapshot(receipt['base_sha'], expected_head)
     if any(receipt.get(k) != v for k, v in frozen.items()):
@@ -163,6 +174,10 @@ def verify(receipt, body, expected_head):
     ids = validate_review(receipt['review'])
     sections = re.split(r'^## AI Review Triage\s*$', body, flags=re.M)
     triage = re.split(r'^## ', sections[1], maxsplit=1, flags=re.M)[0] if len(sections) == 2 else ''
+    if independent:
+        expected = 'Independent Codex review SHA256: ' + receipt_hash
+        if [line for line in triage.splitlines() if line.startswith('Independent Codex review SHA256:')] != [expected]:
+            raise ValueError('missing or conflicting independent review digest in triage')
     for finding in ids:
         if not re.search(r'^\s*[-*]\s*(?:\[[ xX]\]\s*)?' + re.escape(finding) + r'\s+(?:fix|accept):\s*\S', triage, flags=re.M):
             raise ValueError('untriaged finding: ' + finding)
@@ -317,10 +332,13 @@ def main():
         if not args.body_file:
             p.error('--verify requires --body-file')
         head = git('rev-parse', '--verify', args.head + '^{commit}').decode().strip()
-        receipt = json.loads(args.verify.read_text())
+        raw = args.verify.read_bytes()
+        receipt = json.loads(raw)
+        if not isinstance(receipt, dict):
+            raise ValueError('review object required')
         if args.base and receipt.get('base_sha') != git('rev-parse', '--verify', args.base + '^{commit}').decode().strip():
             raise ValueError('review base does not match target branch')
-        verify(receipt, args.body_file.read_text(), head)
+        verify(receipt, args.body_file.read_text(), head, hashlib.sha256(raw).hexdigest())
         print('Local AI exact-diff review and triage verified')
     else:
         if not args.base or not args.output:

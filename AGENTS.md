@@ -172,7 +172,11 @@ when unsure, choose high. High risk and production require independent AI review
 with `--local-review <receipt.json>`. Ordinary changes need no external call.
 Any supplied receipt must pass exact-diff and finding checks. Required CI,
 branch protection and operator approvals are unchanged.
-For requested reviews use Qwen, DeepSeek or exact `gpt-6.1-sol` / `gpt-6.2-sol`.
+If the external reviewer is unavailable, follow the independent Codex fallback
+in the AI Code Review Standard. Verify the source conversation and independence,
+then pass its exact-diff record via `--local-review`; never waive review.
+
+For provider reviews use Qwen, DeepSeek or exact `gpt-6.1-sol` / `gpt-6.2-sol`.
 Do not wait for or rerun cloud AI review. Use
 `python3 scripts/local-qwen-review.py --base origin/master --head HEAD --output <new-local-receipt.json>`
 and publish with `--local-review <receipt.json>`. Bind the exact committed diff,
