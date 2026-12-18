@@ -73,6 +73,7 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Read_Preview.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Media_Preview.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Media_Batch_Preview.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Image_Pilot.php';
+require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask_Evidence.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Smart_Ask.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Content_Structure_Insight_Bridges.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Page_Quality_Insight_Bridges.php';

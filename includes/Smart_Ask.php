@@ -45,7 +45,7 @@ final class Smart_Ask {
 			}
 			return Smart_Ask_Settings::preview( $preview['setting'], $preview['value'] );
 		}
-		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck', 'image_context_id', 'attachment_context', 'local_only', 'previous_answer' );
+		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck', 'image_context_id', 'attachment_context', 'local_only', 'previous_answer', 'evidence_context' );
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), $allowed_keys ) || ! is_string( $input['question'] ?? null ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_input', __( 'Enter a question in the question field.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
@@ -55,6 +55,9 @@ final class Smart_Ask {
 		$details    = array_key_exists( 'details', $input ) ? $input['details'] : array();
 		$local_only = array_key_exists( 'local_only', $input ) ? $input['local_only'] : false;
 		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || count( $details ) > self::MAX_DETAILS || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
+			return self::invalid_context();
+		}
+		if ( array_key_exists( 'evidence_context', $input ) && ( ! $details || ! is_string( $input['evidence_context'] ) || strlen( $input['evidence_context'] ) > 4160 || isset( $input['image_context_id'] ) || isset( $input['attachment_context'] ) || ! class_exists( Smart_Ask_Evidence::class ) || ! Smart_Ask_Evidence::enabled() ) ) {
 			return self::invalid_context();
 		}
 		$parts     = array( $question );
@@ -87,6 +90,13 @@ final class Smart_Ask {
 		$length          = preg_match_all( '/./us', $answer_question );
 		if ( '' === $question || strlen( $answer_question ) > 8000 || false === $length || $length > 2000 ) {
 			return new WP_Error( 'npcink_toolbox_ask_question', __( 'Enter a question of up to 2000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
+		}
+		if ( ! $local_only && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input )
+			&& class_exists( Smart_Ask_Evidence::class ) && Smart_Ask_Evidence::enabled() && ( $details || Smart_Ask_Settings::shortcut() !== $question ) ) {
+			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) ) {
+				return self::attachment_credential_error();
+			}
+			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '' );
 		}
 		if ( ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
 			return Smart_Ask_Diagnostics::answer();

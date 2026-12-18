@@ -12210,3 +12210,21 @@ msgstr "WordPress 上传根目录可写，但这不代表整条上传路径都�
 #: includes/Smart_Ask_Read_Preview.php
 msgid "The additional upload-environment check did not complete."
 msgstr "未能完成进一步的上传环境检查。"
+
+msgid "Read-only observations"
+msgstr "本次只读查询"
+
+msgid "No site data verified"
+msgstr "本轮未核实站点数据"
+
+msgid "Evidence collection stopped:"
+msgstr "取数已停止，原因："
+
+msgid "The answer could not be completed. Only the observations below were obtained; unavailable values are not zero."
+msgstr "未能完成回答。以下是本轮已取得的资料，无法获取的数据不代表零。"
+
+msgid "Remove private details, credentials, addresses and paths before asking."
+msgstr "请先移除隐私信息、凭据、地址和路径，再提问。"
+
+msgid "The read-only evidence service is unavailable. No changes were made."
+msgstr "只读查询服务当前不可用。未修改站点。"

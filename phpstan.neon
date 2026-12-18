@@ -12,6 +12,7 @@ parameters:
 	scanFiles:
 		- npcink-workflow-toolbox.php
 		- phpstan/site-settings.php
+		- phpstan/smart-ask-evidence.php
 	bootstrapFiles:
 		- phpstan/stubs.php
 		- vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
