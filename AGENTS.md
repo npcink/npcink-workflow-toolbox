@@ -168,16 +168,15 @@ composer test:all
 Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
 Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
 irreversible writes, major architecture and review-gate changes are high risk;
-when unsure, choose high. High risk and production require independent AI review
-with `--local-review <receipt.json>`. Ordinary changes need no external call.
+when unsure, choose high. High risk and production require independent Codex review
+with `--local-review <receipt.json>`. Ordinary changes may omit review.
 Any supplied receipt must pass exact-diff and finding checks. Required CI,
 branch protection and operator approvals are unchanged.
-For requested reviews use Qwen, DeepSeek or exact `gpt-6.1-sol` / `gpt-6.2-sol`.
-Do not wait for or rerun cloud AI review. Use
-`python3 scripts/local-qwen-review.py --base origin/master --head HEAD --output <new-local-receipt.json>`
-and publish with `--local-review <receipt.json>`. Bind the exact committed diff,
-triage every finding, and keep required deterministic CI checks. See the active
-policy at the top of `docs/platform/ai-code-review-standard-v1.md`.
+Use only a separate Codex conversation that did not author the change. Never
+call third-party code reviewers or accept provider receipts. Verify the source
+conversation, bind the record to the exact base/head/diff and triage all findings.
+See `docs/platform/ai-code-review-standard-v1.md`. The legacy verifier filename
+is for Toolkit compatibility only. No provider configuration is needed.
 
 Composer metadata:
 

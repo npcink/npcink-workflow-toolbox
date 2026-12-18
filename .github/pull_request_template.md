@@ -29,9 +29,10 @@ Review risk: ordinary|high
 
 ## AI Review Triage
 
-Ordinary without review: record not requested. High risk or production: supply
-`--local-review`, record the model and receipt hash, and triage every finding.
-One line per finding id from the local review:
+Ordinary without review: record not requested. For reviewed changes (required
+for high risk or production), use independent Codex only. Verify the original
+conversation, supply `--local-review`, replace these instructions with the
+single digest line from the review standard and triage every finding.
 
 - [ ] <finding-id> fix: <what changed>
 - [ ] <finding-id> accept: <one-line reason>

@@ -229,9 +229,34 @@ esac
             receipt.write_text(json.dumps(data))
             triaged = high + '## AI Review Triage\n- F1 accept: fixture\n'
             publish(triaged, *args, live=high)
-            self.assertIn('ai_review_gate=passed', publish(triaged, *args, ok=True))
-            self.assertIn('PR target branch', publish(triaged, *args, base_oid='a' * 40))
-            receipt.write_text(json.dumps(dict(data, base_sha=head, diff_sha256=hashlib.sha256(b'').hexdigest())))
+            publish(triaged, *args)  # Legacy provider records cannot authorize publication.
+            # Independent review uses a separate record, not a fictional provider model.
+            independent = dict(data, contract='independent_codex_review.v1',
+                               developer_thread='11111111-1111-1111-1111-111111111111',
+                               reviewer_thread='22222222-2222-2222-2222-222222222222')
+            del independent['model']
+
+            def record(value):
+                receipt.write_text(json.dumps(value))
+                return 'Independent Codex review SHA256: ' + hashlib.sha256(receipt.read_bytes()).hexdigest() + '\n'
+
+            digest = record(independent)
+            self.assertIn('ai_review_gate=passed', publish(triaged + digest, *args, ok=True))
+            self.assertIn('PR target branch', publish(triaged + digest, *args, base_oid='a' * 40))
+            publish(triaged + digest, *args, live=triaged)
+            publish(triaged + digest + digest, *args)
+            publish(triaged + digest + '  Independent Codex review SHA256: ' + '0' * 64, *args)
+            publish(triaged + '<!--\n' + digest + '-->\n', *args)
+            publish(triaged + '```\n' + digest + '```\n', *args)
+            publish('<!-- template -->\n' + triaged + digest, *args, ok=True)
+            publish(high + '## AI Review Triage\n' + digest, *args)
+            publish(triaged + digest, *args, remote='stale')
+            for change in (dict(reviewer_thread=independent['developer_thread']), dict(reviewer_thread=''),
+                           dict(model='qwen-test'), dict(provider_unavailable='retired'), dict(success=False),
+                           dict(diff_sha256='0' * 64), dict(head_sha='a' * 40), dict(base_sha=head)):
+                with self.subTest(change=change):
+                    publish(triaged + record(dict(independent, **change)), *args)
+            receipt.write_text(json.dumps(dict(independent, base_sha=head, diff_sha256=hashlib.sha256(b'').hexdigest())))
             publish(triaged, *args)
 
 

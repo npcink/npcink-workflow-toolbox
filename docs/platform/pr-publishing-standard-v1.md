@@ -61,12 +61,18 @@ preserves the existing human release gate.
 Under `## Risk` write exactly one line `Review risk: ordinary` or `Review risk: high`.
 Classify the full diff, not filenames. Billing, permissions, secrets, migrations,
 irreversible writes, major architecture and review-gate changes are high risk;
-when unsure, choose high. High risk and production require independent AI review
-with `--local-review <receipt.json>`. Ordinary changes need no external call.
+when unsure, choose high. High risk and production require independent Codex review
+with `--local-review <receipt.json>`. Ordinary changes may omit review.
 Any supplied receipt must pass exact-diff and finding checks. Required CI,
 branch protection and operator approvals are unchanged.
 See [review policy](ai-code-review-standard-v1.md). Other repositories retain
 their checked-in rules until separately updated. Do not revive cloud review.
+
+Use only a separate Codex conversation that did not author the change. Never
+call third-party code reviewers or accept provider receipts. Verify the source
+conversation, bind the record to the exact base/head/diff and triage all findings.
+See `docs/platform/ai-code-review-standard-v1.md`. The legacy verifier filename
+is for Toolkit compatibility only. No provider configuration is needed.
 
 ## Standard Flow
 
