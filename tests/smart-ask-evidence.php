@@ -281,6 +281,26 @@ namespace {
 	$anchored_posts = $post + array( 'scope_quote' => 'articles' );
 	$anchored_pages = $page + array( 'scope_quote' => 'pages' );
 	$invalid = 'invalid_arguments';
+	// Simulate a correction after a comparison. This checks transport, not model comprehension.
+	reset_case();
+	$request->input = array( 'question' => '文章和页面各有多少？', 'details' => array( '改成只看文章，不含页面。' ) );
+	$before = $ability->executions;
+	$GLOBALS['runtime'] = static function ( $payload ) use ( $post ) {
+		$messages = $payload['input']['messages'];
+		$user = json_decode( $messages[1]['content'], true );
+		check( array( '文章和页面各有多少？' ) === $user['previous'] && '改成只看文章，不含页面。' === $user['current'], 'Do not merge the correction into the old request' );
+		return evidence_reply( 1 === count( $GLOBALS['calls'] ) ? array( $post ) : array(), 'Done.' );
+	};
+	$body = $controller->smart_ask( $request )->get_data();
+	check( 2 === count( $GLOBALS['calls'] ) && $before + 1 === $ability->executions && $post === $body['evidence'][0]['scope'], 'Single remaining type needs neither a quote nor another round' );
+	reset_case();
+	$request->input = array( 'question' => '文章和页面各有多少？' );
+	$before = $ability->executions;
+	$GLOBALS['runtime'] = static function () use ( $post, $page ) {
+		return evidence_reply( 1 === count( $GLOBALS['calls'] ) ? array( $post + array( 'scope_quote' => '文章' ), $page + array( 'scope_quote' => '页面' ) ) : array(), 'Done.' );
+	};
+	$body = $controller->smart_ask( $request )->get_data();
+	check( 2 === count( $GLOBALS['calls'] ) && $before + 2 === $ability->executions && array( 'ok', 'ok' ) === array_column( $body['evidence'], 'status' ), 'Chinese labels support both requested reads in one batch' );
 	foreach ( array(
 		array( 'Count pages', array( array( $page + array( 'scope_quote' => '' ) ) ), array( 'ok' ) ),
 		array( 'Count pages', array( array( $page + array( 'scope_quote' => 'DO_NOT_SEND' ) ) ), array( 'ok' ) ),
