@@ -85,3 +85,17 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Batch_Transport' ) ) {
 		}
 	}
 }
+
+// Optional Cloud Addon: signatures only, never loaded by WordPress.
+if ( ! class_exists( 'Npcink_Cloud_Native_Media_Transport' ) ) {
+	final class Npcink_Cloud_Native_Media_Transport {
+		public static function available(): bool {
+			return false;
+		}
+
+		/** @return array<array-key,mixed>|WP_Error Untrusted across plugin versions; validate IDs locally. */
+		public static function search( string $query ) {
+			return array();
+		}
+	}
+}
