@@ -23,6 +23,7 @@ final class Native_Media_Search {
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'ajax' ) );
 	}
 
+	/** @phpstan-impure Authorization may change during the transport call. */
 	private function allowed(): bool {
 		return current_user_can( 'manage_options' ) && current_user_can( 'upload_files' )
 			&& is_callable( array( Transport::class, 'available' ) ) && is_callable( array( Transport::class, 'search' ) )
