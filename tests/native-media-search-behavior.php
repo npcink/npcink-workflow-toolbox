@@ -1,5 +1,11 @@
 <?php
 /** Real AJAX handler with isolated WordPress and signed transport doubles. */
+namespace Npcink_Toolbox {
+	function filter_input( $type, $key, $filter ) {
+		return filter_var( $_GET[ $key ] ?? null, $filter );
+	}
+}
+namespace {
 function __( $s, $domain ) { return $s; }
 define( 'ABSPATH', __DIR__ );
 require_once __DIR__ . '/../includes/Toolbox_Asset_Paths.php';
@@ -126,3 +132,4 @@ $ready = false;
 verify_filter( '7', array( 0 ) );
 if ( $before !== $calls ) { throw new LogicException( 'Unexpected model request on reload.' ); }
 echo "7 native list cases passed.\n";
+}

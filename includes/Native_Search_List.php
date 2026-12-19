@@ -7,11 +7,14 @@ defined( 'ABSPATH' ) || exit;
 trait Native_Search_List {
 	/** A bookmarked result is not proof of permission, even on a development site. */
 	public function filter_list( \WP_Query $query ): void {
-		if ( ! isset( $_GET['npcink_matches'] ) || ! is_admin() || ! $query->is_main_query()
+		if ( ! is_admin() || ! $query->is_main_query()
 			|| ! function_exists( 'get_current_screen' ) || self::SCREEN !== ( get_current_screen()->id ?? '' ) ) {
 			return;
 		}
-		$raw = $_GET['npcink_matches'];
+		$raw = filter_input( INPUT_GET, 'npcink_matches', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		if ( null === $raw ) {
+			return;
+		}
 		$ids = array();
 		if ( is_string( $raw ) && strlen( $raw ) <= 210 && preg_match( '/^[1-9][0-9]{0,18}(?:,[1-9][0-9]{0,18})*$/D', $raw ) && $this->allowed() ) {
 			$parts = explode( ',', $raw );

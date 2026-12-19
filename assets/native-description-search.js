@@ -29,7 +29,10 @@
 				if (field.value.trim() || event.submitter?.id !== 'post-query-submit') return;
 				field.form.addEventListener('formdata', e => {
 					e.formData.set('npcink_matches', url.searchParams.get('npcink_matches'));
-					if (article) e.formData.set('orderby', 'post__in');
+					if (article) {
+						e.formData.set('orderby', 'post__in');
+						if (url.searchParams.get('npcink_degraded') === '1') e.formData.set('npcink_degraded', '1');
+					}
 				}, {once: true});
 			});
 		}
@@ -45,6 +48,12 @@
 		if (!anchor) return;
 		anchor.after(button);
 		if (!header) anchor.after(status);
+		// Only published posts are indexed. Keep keyword search available in all views.
+		if (article && !['', 'all', 'publish'].includes(field.form.elements?.namedItem('post_status')?.value || url.searchParams.get('post_status') || '')) {
+			button.disabled = true;
+			status.textContent = labels.hint;
+			return;
+		}
 		let active, originalOrder;
 		field.addEventListener('input', () => {
 			active?.abort();

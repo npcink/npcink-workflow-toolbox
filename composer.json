@@ -165,6 +165,7 @@
         "test:all": [
             "@php tests/native-article-search-behavior.php",
             "@php tests/native-media-search-behavior.php",
+            "node tests/native-description-search.mjs",
             "@lint:php",
             "@test",
             "@test:media-recognition-provider-error",
