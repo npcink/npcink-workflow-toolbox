@@ -7,6 +7,16 @@ centralizes navigation, owner mapping, and boundary checks for the five local
 WordPress projects, but it is not a replacement for each repository's own
 runtime, governance, ability, or transport contracts.
 
+## AI 入口优先原则（2026-12-18）
+
+**用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。**
+
+- 先看用户在原有工具中能否用自然语言完成任务。优先复用宿主的界面、会话、工具调用与确认机制，不要求用户先进入 Npcink 聊天窗口。WordPress 是起点，不是边界。
+- 新增独立入口前，指出宿主解决不了的具体任务。以完成质量、手工步骤、等待与调用成本、维护成本对照，不以工具数量衡量。保留有独立价值的 Smart Ask 能力，不预设替代结论。
+- 换入口不扩大权限、数据外发、费用或写入授权。按当前用户和本次任务最小化暴露，操作由原系统验证和执行。先解决实际需求，不提前建设跨平台框架。
+
+详见[开发与验收原则](../development-workflow.md#ai-behavior-and-conversation-quality)及[工作区与 Smart Ask 对照结论](ai-entry-evaluation-2026-12-19.md)。
+
 ## Decision
 
 Use `npcink-workflow-toolbox` as the platform coordination index because
