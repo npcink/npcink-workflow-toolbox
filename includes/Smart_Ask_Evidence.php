@@ -999,10 +999,10 @@ final class Smart_Ask_Evidence {
 				}
 			}
 			$meaning = Smart_Ask_Projection::meaning( $name, $args, $data );
-			// Only the installed projection can attest to an anonymous REST body. Older versions
+			// Only the installed projection can attest to an anonymous public body. Older versions
 			// and all other fields retain the standard guard. Never trust a flag in the tool data.
 			$check = $data;
-			if ( $article && 'npcink-abilities-toolkit/get-post' === $name && 'anonymous_rest_content' === ( $meaning['kind'] ?? '' ) && is_string( $check['body'] ?? null ) ) {
+			if ( $article && 'npcink-abilities-toolkit/get-post' === $name && in_array( $meaning['kind'] ?? '', array( 'anonymous_public_content', 'anonymous_rest_content' ), true ) && is_string( $check['body'] ?? null ) ) {
 				unset( $check['body'] );
 			}
 			if ( ( ! $article && strlen( self::encode( $data ) ) > 12000 ) || ! self::safe_values( $check ) ) {

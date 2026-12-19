@@ -687,6 +687,7 @@ namespace {
 	$public = $controller->smart_ask( $request )->get_data();
 	check( 'complete' === $public['evidence_stop'] && ! str_contains( json_encode( $public ), $pk_marker ), 'Public prose travels to model only, not diagnostics' );
 	unset( $GLOBALS['fixture_body'] );
+	$GLOBALS['fixture_kind'] = 'anonymous_public_content';
 	// Exercise the actual controller/payload loop. Toolkit separately verifies the real projection and UTF-8 slicing.
 	$references = array( 'opaque_1', 'post_876543219', 'post_876543218' );
 	foreach ( array( array( 10000 ), array( 5000, 5000, 5000 ), array( 39985 ), array( 16800, 18000, 23000 ), array( 22000, 22000, 22000 ) ) as $lengths ) {
