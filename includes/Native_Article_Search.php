@@ -5,8 +5,13 @@ namespace Npcink_Toolbox;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/Native_Search_List.php';
+
 final class Native_Article_Search {
 	use Toolbox_Asset_Paths;
+	use Native_Search_List;
+
+	private const SCREEN = 'edit-post';
 
 	private const ACTION  = 'npcink_toolbox_native_article_search';
 	private const SURFACE = 'wordpress_native_articles_v1';
@@ -14,6 +19,7 @@ final class Native_Article_Search {
 	private const TIMEOUT = 20;
 
 	public function register_hooks(): void {
+		add_action( 'pre_get_posts', array( $this, 'filter_list' ), 99 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'ajax' ) );
 	}
@@ -26,27 +32,24 @@ final class Native_Article_Search {
 	}
 
 	public function enqueue( string $hook ): void {
-		if ( 'edit.php' !== $hook || 'edit-post' !== ( get_current_screen()->id ?? '' ) || ! $this->allowed() ) {
+		if ( 'edit.php' !== $hook || self::SCREEN !== ( get_current_screen()->id ?? '' ) || ! $this->allowed() ) {
 			return;
 		}
-		$file = $this->asset_path( 'assets/native-article-search.js' );
+		$file = $this->asset_path( 'assets/native-description-search.js' );
 		wp_enqueue_script( self::ACTION, NPCINK_TOOLBOX_URL . $file, array(), $this->asset_version( $file ), true );
 		wp_localize_script(
 			self::ACTION,
 			'npcinkArticleSearch',
 			array(
 				'action'   => self::ACTION,
-				'timeout'  => self::TIMEOUT,
 				'nonce'    => wp_create_nonce( self::ACTION ),
 				'label'    => __( 'Find by description', 'npcink-workflow-toolbox' ),
 				'hint'     => __( 'Cloud searches indexed public posts. Do not enter private information.', 'npcink-workflow-toolbox' ),
-				'submit'   => __( 'Find posts', 'npcink-workflow-toolbox' ),
+				'empty'    => __( 'No matching posts. The current list is unchanged.', 'npcink-workflow-toolbox' ),
 				'busy'     => __( 'Looking for relevant posts…', 'npcink-workflow-toolbox' ),
-				'empty'    => __( 'No matching posts. Try another description or use keyword search.', 'npcink-workflow-toolbox' ),
 				'error'    => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
 				'blocked'  => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
 				'degraded' => __( 'Reranking unavailable. Showing related posts in the original search order.', 'npcink-workflow-toolbox' ),
-				'view'     => __( 'View post', 'npcink-workflow-toolbox' ),
 			)
 		);
 	}
@@ -100,25 +103,18 @@ final class Native_Article_Search {
 		if ( null === $verified ) {
 			wp_send_json_error( null, 503 );
 		}
-		$items = array();
-		foreach ( $verified['ids'] as $id ) {
-			$post = get_post( $id );
-			if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password || ! current_user_can( 'edit_post', $id ) ) {
-				continue;
-			}
-			$items[] = array(
-				'title' => $post->post_title,
-				'date'  => get_the_date( 'Y-m-d', $post ),
-				'edit'  => get_edit_post_link( $id, 'raw' ),
-				'view'  => esc_url_raw( get_permalink( $id ), array( 'http', 'https' ) ),
-			);
-		}
 		wp_send_json_success(
 			array(
-				'items'    => $items,
+				'items'    => array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) ),
 				'degraded' => $verified['degraded'],
 			)
 		);
+	}
+
+	private function visible( int $id ): bool {
+		$post = get_post( $id );
+		return $post && 'post' === $post->post_type && 'publish' === $post->post_status
+			&& '' === $post->post_password && current_user_can( 'edit_post', $id );
 	}
 
 	/** Validate the entire raw document list before reading even one local object. */
