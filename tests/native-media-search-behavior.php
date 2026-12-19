@@ -2,7 +2,7 @@
 /** Real AJAX handler with isolated WordPress and signed transport doubles. */
 namespace Npcink_Toolbox {
 	function filter_input( $type, $key, $filter ) {
-		return filter_var( $_GET[ $key ] ?? null, $filter );
+		return isset( $_GET[ $key ] ) ? filter_var( $_GET[ $key ], $filter ) : null;
 	}
 }
 namespace {
@@ -110,7 +110,7 @@ function is_admin() { return true; }
 function get_current_screen() { return (object) array( 'id' => 'upload' ); }
 function wp_parse_id_list( $ids ) { return $ids; }
 function verify_filter( $matches, $expected, $filters = array() ) {
-	$_GET = array( 'npcink_matches' => $matches );
+	$_GET = null === $matches ? array() : array( 'npcink_matches' => $matches );
 	$query = new WP_Query();
 	$query->vars = $filters;
 	( new Npcink_Toolbox\Native_Media_Search() )->filter_list( $query );
@@ -120,6 +120,8 @@ function verify_filter( $matches, $expected, $filters = array() ) {
 }
 $before = $calls;
 $ready = $public = true;
+verify_filter( null, array( 7 ), array( 'post__in' => array( 7 ) ) );
+verify_filter( '', array( 0 ) );
 verify_filter( '7', array( 7 ) );
 verify_filter( '7', array( 0 ), array( 'post__not_in' => array( 7 ) ) );
 verify_filter( '7', array( 0 ), array( 'post__in' => array( 8 ) ) );
@@ -131,5 +133,5 @@ $posts[15]->post_password = '';
 $ready = false;
 verify_filter( '7', array( 0 ) );
 if ( $before !== $calls ) { throw new LogicException( 'Unexpected model request on reload.' ); }
-echo "7 native list cases passed.\n";
+echo "9 native list cases passed.\n";
 }
