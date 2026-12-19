@@ -9,6 +9,12 @@
 	const status = root.querySelector('[data-status]');
 	const table = root.querySelector('[data-results]');
 	const rows = table.tBodies[0];
+	const review = root.querySelector('[data-review]');
+	const ask = root.querySelector('[data-ask]');
+	const advice = root.querySelector('[data-advice]');
+	// Never copy a finding, translated label, or table text into the outbound summary.
+	const types = ['api_key', 'access_token', 'private_key', 'connection_password', 'generic_credential'];
+	const counts = new Map();
 	let active;
 	let cursor;
 	let scanned;
@@ -18,7 +24,9 @@
 	const progress = () => sprintf(__('Checked: %1$d. Skipped: %2$d. Articles with possible credentials: %3$d.', 'npcink-workflow-toolbox'), scanned, skipped, found);
 
 	function addItems(items) {
+		const batch = new Map();
 		for (const item of items) {
+			const seen = new Set();
 			const row = rows.insertRow();
 			const article = row.insertCell();
 			const label = sprintf(__('Edit article #%d', 'npcink-workflow-toolbox'), item.id);
@@ -36,6 +44,10 @@
 			const list = document.createElement('ul');
 			for (const { field, type } of item.findings) {
 				if (!settings.locations[field] || !settings.labels[type]) continue;
+				if (types.includes(type) && !seen.has(type)) {
+					seen.add(type);
+					batch.set(type, (batch.get(type) || 0) + 1);
+				}
 				const finding = document.createElement('li');
 				const label = settings.advisory.includes(type)
 					? sprintf(__('%s (advisory only)', 'npcink-workflow-toolbox'), settings.labels[type]) : settings.labels[type];
@@ -44,13 +56,42 @@
 			}
 			row.insertCell().append(list);
 		}
+		for (const [type, count] of batch) counts.set(type, (counts.get(type) || 0) + count);
 	}
+
+	ask.addEventListener('click', async () => {
+		if (active || failed || review.hidden || ask.disabled || !counts.size) return;
+		const summary = types.filter(type => counts.has(type)).map(type => `${counts.get(type)} × ${type}`).join('\n');
+		if (!window.confirm(`${settings.confirm}\n\n${settings.question}\n\n${summary}`)) return;
+		ask.disabled = start.disabled = true;
+		advice.textContent = settings.asking;
+		try {
+			// Smart Ask's text evidence lane excludes tool selection and live site reads.
+			const response = await fetch(settings.askUrl, {
+				method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+				signal: AbortSignal.timeout(45000),
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': settings.askNonce },
+				body: JSON.stringify({ question: settings.question, attachment_context: [{ coverage: 'complete', text: summary }] }),
+			});
+			if (!response.ok) throw new Error();
+			const result = await response.json();
+			if (result.answer_basis !== 'attachment_guidance' || typeof result.answer !== 'string' || !result.answer.trim()) throw new Error();
+			advice.textContent = result.answer;
+		} catch {
+			advice.textContent = settings.askError;
+		} finally {
+			ask.disabled = start.disabled = false;
+		}
+	});
 
 	start.disabled = false;
 	stop.addEventListener('click', () => active?.abort());
 	start.addEventListener('click', async () => {
-		if (active) return;
+		if (active || ask.disabled) return;
+		review.hidden = true;
+		advice.textContent = '';
 		if (!failed) {
+			counts.clear();
 			rows.replaceChildren();
 			table.hidden = true;
 			cursor = { after: 0, upper: 0 };
@@ -69,7 +110,7 @@
 				});
 				if (!response.ok) throw new Error();
 				const { success, data } = await response.json();
-				if (!success || (!data.done && data.after <= cursor.after)) throw new Error();
+				if (!success || typeof data.done !== 'boolean' || (!data.done && data.after <= cursor.after)) throw new Error();
 				if (active.signal.aborted) break;
 				addItems(data.items);
 				cursor = { after: data.after, upper: data.upper };
@@ -81,6 +122,7 @@
 				done = data.done;
 			}
 			failed = !done;
+			review.hidden = !done || !counts.size;
 			const summary = !done ? __('Scan stopped. Results are partial.', 'npcink-workflow-toolbox')
 				: (skipped ? __('Scan finished with gaps.', 'npcink-workflow-toolbox')
 					: (found ? __('Scan finished.', 'npcink-workflow-toolbox') : __('No potential credentials found in the checked fields.', 'npcink-workflow-toolbox')));

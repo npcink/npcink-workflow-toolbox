@@ -11651,9 +11651,33 @@ msgstr "这篇文章中发现疑似凭据。"
 msgid "You do not have permission to scan articles."
 msgstr "你没有检查全站文章的权限。"
 
-#: includes/Article_Credential_Check.php:93
-msgid "Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. Nothing is sent to Cloud or changed."
-msgstr "检查已保存文章的标题、摘要和正文，包括你可以编辑的草稿和私密文章。不会上传云端或修改文章。"
+#: includes/Article_Credential_Check.php:77
+msgid "These are possible credential types and article counts from a local scan. An article can appear under multiple types. Suggest how to prioritize manual checks, rule out examples and handle real leaks. Do not request secrets or assume exposure."
+msgstr "以下是本地扫描发现的疑似凭据类型和各类涉及的文章数，同一篇文章可能涉及多类。请按优先级给出人工核查步骤，说明如何排除示例和处理真实泄露。不要索取凭据，也不要假定已经泄露。"
+
+#: includes/Article_Credential_Check.php:78
+msgid "Send the following question and counts to Smart Ask in Cloud? No article text, matched values, IDs or links will be sent."
+msgstr "确认将以下问题和汇总数发送到云端智能提问？不发送文章原文、命中值、文章 ID 或链接。"
+
+#: includes/Article_Credential_Check.php:79
+msgid "Getting AI review suggestions…"
+msgstr "正在获取 AI 排查建议…"
+
+#: includes/Article_Credential_Check.php:80
+msgid "AI suggestions are unavailable. Check your Cloud connection or continue reviewing locally."
+msgstr "暂时无法获取 AI 建议。请检查云端连接，或继续在本地人工核查。"
+
+#: includes/Article_Credential_Check.php:98
+msgid "Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. The scan runs locally and does not change articles."
+msgstr "在本地检查已保存文章的标题、摘要和正文，包括你可以编辑的草稿和私密文章。扫描不会修改文章。"
+
+#: includes/Article_Credential_Check.php:104
+msgid "AI review suggestions"
+msgstr "AI 排查建议"
+
+#: includes/Article_Credential_Check.php:105
+msgid "Review the risk types and counts before sending them to Smart Ask. AI cannot verify a leak."
+msgstr "发送前可核对风险类型和汇总数。AI 无法确认凭据是否已泄露。"
 
 #: includes/Article_Credential_Check.php:94
 msgid "If a real credential was already shared, revoke or rotate it before editing the article."

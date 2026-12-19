@@ -11111,8 +11111,32 @@ msgstr ""
 msgid "You do not have permission to scan articles."
 msgstr ""
 
-#: includes/Article_Credential_Check.php:93
-msgid "Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. Nothing is sent to Cloud or changed."
+#: includes/Article_Credential_Check.php:77
+msgid "These are possible credential types and article counts from a local scan. An article can appear under multiple types. Suggest how to prioritize manual checks, rule out examples and handle real leaks. Do not request secrets or assume exposure."
+msgstr ""
+
+#: includes/Article_Credential_Check.php:78
+msgid "Send the following question and counts to Smart Ask in Cloud? No article text, matched values, IDs or links will be sent."
+msgstr ""
+
+#: includes/Article_Credential_Check.php:79
+msgid "Getting AI review suggestions…"
+msgstr ""
+
+#: includes/Article_Credential_Check.php:80
+msgid "AI suggestions are unavailable. Check your Cloud connection or continue reviewing locally."
+msgstr ""
+
+#: includes/Article_Credential_Check.php:98
+msgid "Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. The scan runs locally and does not change articles."
+msgstr ""
+
+#: includes/Article_Credential_Check.php:104
+msgid "AI review suggestions"
+msgstr ""
+
+#: includes/Article_Credential_Check.php:105
+msgid "Review the risk types and counts before sending them to Smart Ask. AI cannot verify a leak."
 msgstr ""
 
 #: includes/Article_Credential_Check.php:94

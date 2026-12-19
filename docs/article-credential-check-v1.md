@@ -55,3 +55,15 @@ a consistent snapshot of content while edits are in progress. Progress and
 findings exist only in the open browser tab. No scan runs on its own, no results
 are persisted, and the scan never edits posts. For rollback, remove only this
 feature's change; there are no scan options, jobs or tables to clean up.
+
+## Optional AI review of site scan totals · 2026-12-19
+
+Toolbox → Start → Article credential check → Scan site articles → AI review suggestions.
+After a completed scan with findings, an administrator can preview and confirm a
+fixed question plus counts of affected articles by credential type. Each article
+counts once per type, so totals can overlap. Skipped posts are not assessed.
+The local scan still runs without AI. Smart Ask receives only this summary as
+text evidence through its existing no-store attachment lane, not the article,
+matched value, title, identifier, edit link or field. No tools or automatic edits.
+AI suggests triage, not proof of exposure. Canceling sends nothing. This is not
+a general personal-data scanner or a prerequisite for reading public posts.

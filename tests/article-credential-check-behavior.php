@@ -51,6 +51,9 @@ $assert( false === strpos( $check, 'post_content' ) || false !== strpos( $check,
 $assert( false !== strpos( $editor, 'updateBlockAttributes' ) && false === strpos( $editor, 'savePost(' ), 'Single-article replacement stays in native editor state.' );
 $assert( false !== strpos( $admin, 'Resume scan' ) && false !== strpos( $admin, 'partial' ), 'Global scan can stop and resume without claiming completeness.' );
 
+$assert( str_contains( $check, "Plugin::REST_NAMESPACE . '/smart-ask'" ) && str_contains( $check, "wp_create_nonce( 'wp_rest' )" ), 'Suggestions reuse the authenticated Smart Ask endpoint.' );
+$assert( str_contains( $check, 'data-review hidden' ) && 1 === substr_count( $check, "add_action( 'wp_ajax_" ) && ! str_contains( $check, 'execute_runtime' ), 'Suggestions start hidden and add no scan service or model client.' );
+
 function current_user_can( string $cap, int $id = 0 ): bool {
 	return 'manage_options' === $cap || ( 'edit_post' === $cap && 3 !== $id );
 }

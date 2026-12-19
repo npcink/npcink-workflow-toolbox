@@ -72,6 +72,12 @@ final class Article_Credential_Check {
 				'url'       => admin_url( 'admin-ajax.php' ),
 				'action'    => self::ACTION,
 				'nonce'     => wp_create_nonce( self::ACTION ),
+				'askUrl'    => esc_url_raw( rest_url( Plugin::REST_NAMESPACE . '/smart-ask' ) ),
+				'askNonce'  => wp_create_nonce( 'wp_rest' ),
+				'question'  => __( 'These are possible credential types and article counts from a local scan. An article can appear under multiple types. Suggest how to prioritize manual checks, rule out examples and handle real leaks. Do not request secrets or assume exposure.', 'npcink-workflow-toolbox' ),
+				'confirm'   => __( 'Send the following question and counts to Smart Ask in Cloud? No article text, matched values, IDs or links will be sent.', 'npcink-workflow-toolbox' ),
+				'asking'    => __( 'Getting AI review suggestions…', 'npcink-workflow-toolbox' ),
+				'askError'  => __( 'AI suggestions are unavailable. Check your Cloud connection or continue reviewing locally.', 'npcink-workflow-toolbox' ),
 				'labels'    => array_map( static fn( array $rule ): string => $rule['label'], Article_Credential_Rules::definitions() ),
 				'locations' => array(
 					'title'   => __( 'Title', 'npcink-workflow-toolbox' ),
@@ -89,11 +95,16 @@ final class Article_Credential_Check {
 		}
 		?>
 		<div id="npcink-article-credential-admin">
-			<p><?php esc_html_e( 'Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. Nothing is sent to Cloud or changed.', 'npcink-workflow-toolbox' ); ?></p>
+			<p><?php esc_html_e( 'Checks saved article titles, excerpts and bodies, including drafts and private articles you can edit. The scan runs locally and does not change articles.', 'npcink-workflow-toolbox' ); ?></p>
 			<p><?php esc_html_e( 'If a real credential was already shared, revoke or rotate it before editing the article.', 'npcink-workflow-toolbox' ); ?></p>
 			<button type="button" class="button button-primary" data-scan disabled><?php esc_html_e( 'Scan site articles', 'npcink-workflow-toolbox' ); ?></button>
 			<span hidden><button type="button" class="button" data-stop><?php esc_html_e( 'Stop scan', 'npcink-workflow-toolbox' ); ?></button></span>
 			<p role="status" aria-live="polite" data-status></p>
+			<div data-review hidden>
+				<button type="button" class="button" data-ask><?php esc_html_e( 'AI review suggestions', 'npcink-workflow-toolbox' ); ?></button>
+				<p><?php esc_html_e( 'Review the risk types and counts before sending them to Smart Ask. AI cannot verify a leak.', 'npcink-workflow-toolbox' ); ?></p>
+				<div role="status" aria-live="polite" data-advice style="white-space: pre-wrap"></div>
+			</div>
 			<table class="widefat striped" data-results hidden>
 				<thead><tr><th scope="col"><?php esc_html_e( 'Article', 'npcink-workflow-toolbox' ); ?></th><th scope="col"><?php esc_html_e( 'Possible credential types', 'npcink-workflow-toolbox' ); ?></th></tr></thead>
 				<tbody></tbody>

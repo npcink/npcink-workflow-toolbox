@@ -96,3 +96,70 @@ assert.equal(recoveryStatus(serverBlocked, { ...serverOnly, title: 'Title edit' 
 assert.equal(recoveryStatus(serverBlocked, { ...serverOnly, content: 'revised body' }), '');
 assert.equal(captureBlock({ code: 'provider_error' }, faq), null);
 console.log('Article credential editor behavior: ok');
+
+// Exercise the real administrator handlers with local batches and a stubbed Smart Ask response.
+{
+	const node = () => ({
+		parentElement: {}, append() {}, replaceChildren() {}, focus() {},
+		addEventListener(event, callback) { this[event] = callback; },
+	});
+	const controls = Object.fromEntries(['scan', 'stop', 'status', 'results', 'review', 'ask', 'advice'].map(name => [name, node()]));
+	controls.results.tBodies = [{ replaceChildren() {}, insertRow: () => ({ insertCell: node }) }];
+	controls.review.hidden = true;
+	const settings = {
+		url: '/ajax', action: 'scan', nonce: 'scan-only', askUrl: '/smart-ask', askNonce: 'rest-only',
+		question: 'Review possible credential types.', confirm: 'Send?', asking: 'Waiting', askError: 'Unavailable',
+		locations: { title: 'Title', body: 'Body' }, labels: { api_key: key, access_token: token, unexpected: 'Unknown' }, advisory: [],
+	};
+	const item = { id: 93751, edit_url: 'https://example.invalid/edit/93751', content: key, findings: [
+		{ field: 'title', type: 'api_key', value: key }, { field: 'body', type: 'api_key' }, { field: 'body', type: 'unexpected' },
+	] };
+	const batch = (items, done, after) => ({ success: true, data: { items, done, after, upper: 93752, scanned: items.length, skipped: 0 } });
+	const batches = [batch([item], false, 93751), null, batch([{ ...item, id: 93752, findings: [...item.findings, { field: 'body', type: 'access_token' }] }], true, 93752), batch([], true, 0)];
+	const requests = [];
+	let approved = false;
+	let preview;
+	let answer = { answer_basis: 'attachment_guidance', answer: '<b>Review manually</b>' };
+	const fetch = async (url, options) => {
+		if (url === settings.url) {
+			const data = batches.shift();
+			return { ok: !!data, json: async () => data };
+		}
+		requests.push({ url, options });
+		return { ok: true, json: async () => answer };
+	};
+	vm.runInNewContext(readFileSync('assets/article-credential-admin.js', 'utf8'), {
+		window: { wp: window.wp, NpcinkArticleCredentialAdmin: settings, location: new URL('https://example.invalid/'), confirm(text) { preview = text; return approved; } },
+		document: { getElementById: () => ({ querySelector: selector => controls[selector.slice(6, -1)] }), createElement: node },
+		fetch, URL, URLSearchParams, AbortController, AbortSignal,
+	});
+	await controls.scan.click();
+	assert.equal(controls.review.hidden, true, 'Interrupted scans cannot send partial counts');
+	await controls.ask.click();
+	assert.equal(preview, undefined);
+	await controls.scan.click();
+	assert.equal(controls.review.hidden, false);
+	assert.equal(requests.length, 0, 'Completing a scan never sends a question');
+	await controls.ask.click();
+	const summary = '2 × api_key\n1 × access_token';
+	assert.equal(preview, `Send?\n\n${settings.question}\n\n${summary}`);
+	assert.equal(requests.length, 0, 'Cancellation stays local');
+	approved = true;
+	const sending = controls.ask.click();
+	await controls.ask.click();
+	await sending;
+	assert.equal(requests.length, 1);
+	const { url, options } = requests[0];
+	assert.equal(url, settings.askUrl);
+	assert.equal(options.headers['X-WP-Nonce'], settings.askNonce);
+	assert.deepEqual(JSON.parse(options.body), { question: settings.question, attachment_context: [{ coverage: 'complete', text: summary }] });
+	assert.equal(controls.advice.textContent, answer.answer);
+	answer = { answer_basis: 'evidence', answer: key };
+	await controls.ask.click();
+	assert.equal(controls.advice.textContent, settings.askError, 'Never render unexpected responses');
+	await controls.scan.click();
+	assert.equal(controls.review.hidden, true);
+	assert.equal(controls.advice.textContent, '');
+	assert.equal(batches.length, 0);
+	console.log('Article credential administrator suggestions: ok');
+}
