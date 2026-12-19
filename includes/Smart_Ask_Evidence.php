@@ -961,7 +961,7 @@ final class Smart_Ask_Evidence {
 			$article                 = $this->public_text && 'get_post' === $alias;
 			if ( $article && $data ) {
 				// A restricted tag or excerpt must not suppress the other requested facts.
-				// Never clip a value, replace it with an empty value, or bypass the final whole-packet check.
+				// These are stored fields, not part of the anonymous REST body.
 				foreach ( array( 'tags', 'manual_excerpt' ) as $field ) {
 					if ( isset( $data[ $field ] ) && ! self::safe_values( array( $data[ $field ] ) ) ) {
 						unset( $data[ $field ] );
@@ -998,13 +998,19 @@ final class Smart_Ask_Evidence {
 					$data['items'][ $index ][ $field ] = $value;
 				}
 			}
-			if ( ( ! $article && strlen( self::encode( $data ) ) > 12000 ) || ! self::safe_values( $data ) ) {
+			$meaning = Smart_Ask_Projection::meaning( $name, $args, $data );
+			// Only the installed projection can attest to an anonymous REST body. Older versions
+			// and all other fields retain the standard guard. Never trust a flag in the tool data.
+			$check = $data;
+			if ( $article && 'npcink-abilities-toolkit/get-post' === $name && 'anonymous_rest_content' === ( $meaning['kind'] ?? '' ) && is_string( $check['body'] ?? null ) ) {
+				unset( $check['body'] );
+			}
+			if ( ( ! $article && strlen( self::encode( $data ) ) > 12000 ) || ! self::safe_values( $check ) ) {
 				return $base + array( 'status' => 'unavailable' );
 			}
 			if ( null !== $body_key && isset( $data['body'] ) ) {
 				$this->batch_body_reads[ $body_key ] = $this->reads;
 			}
-			$meaning = Smart_Ask_Projection::meaning( $name, $args, $data );
 			if ( null !== $population && 'exact_for_filter' === ( $meaning['total'] ?? '' ) && is_int( $data['total'] ?? null ) ) {
 				$this->totals[ $population ] ??= $this->reads;
 			}
@@ -1173,13 +1179,14 @@ final class Smart_Ask_Evidence {
 				$candidate['hint']     = isset( $candidate['data']['body'] ) ? 'Body is partial; use next_offset only if needed and tools remain. Missing fields are unverified.' : 'Body did not fit; other returned fields remain usable.';
 				$length                = self::wire_sizes( self::tool_message( (string) $id, $candidate ) );
 				if ( $length[0] <= $limit[0] && $length[1] <= $limit[1] ) {
-					if ( self::safe_values( $candidate['data'] ) && ( isset( $candidate['data']['body'] ) || array_diff_key(
+					// Packing only shortens the authorized body and can drop sibling fields.
+					if ( isset( $candidate['data']['body'] ) || array_diff_key(
 						$candidate['data'],
 						array(
 							'unavailable_fields' => true,
 							'truncated'          => true,
 						)
-					) ) ) {
+					) ) {
 						$best      = $candidate;
 						$best_size = $length;
 					}

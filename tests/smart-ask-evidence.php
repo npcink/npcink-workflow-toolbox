@@ -2,7 +2,7 @@
 /** Offline endpoint tests. Stub the optional Toolkit policy, not the Smart Ask dispatcher. */
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	final class Smart_Ask_Projection {
-		public static function meaning( $name, $args, $data ) { return array( 'history' => 'not_observed', 'total' => 'exact_for_filter' ); }
+		public static function meaning( $name, $args, $data ) { return array( 'kind' => $GLOBALS['fixture_kind'] ?? 'legacy', 'history' => 'not_observed', 'total' => 'exact_for_filter' ); }
 		public static function with_public_text( $guard ) {
 			if ( $guard( 'person@example.invalid' ) || $guard( 'See /wp-admin/ to continue.' ) || ! $guard( 'public text' ) ) throw new \RuntimeException( 'Missing outbound guard' );
 			return new self();
@@ -673,13 +673,27 @@ namespace {
 	$filtered = $controller->smart_ask( $request )->get_data();
 	check( 3 === count( $GLOBALS['calls'] ) && 1 === $GLOBALS['registered'][0]->executions && ! str_contains( json_encode( $filtered ), $pk_marker ), 'Article read exercised without credential disclosure' );
 	unset( $GLOBALS['fixture_body'] );
+	// Same marker in an anonymous REST body is public, not a local credential lookup.
+	reset_case();
+	$GLOBALS['fixture_kind'] = 'anonymous_rest_content';
+	$GLOBALS['fixture_body'] = array( 'opaque_1' => 'https://example.org/doc user@example.org 192.0.2.1 /etc/demo/ ' . $pk_marker );
+	$GLOBALS['registered'] = array( new EvidenceRead( 'npcink-abilities-toolkit/get-post' ), new EvidenceRead( 'npcink-abilities-toolkit/list-posts' ) );
+	$GLOBALS['runtime'] = static function ( $payload ) use ( $public_text_run ) {
+		if ( count( $GLOBALS['calls'] ) < 3 ) return $public_text_run( $payload );
+		$row = json_decode( $payload['input']['messages'][5]['content'], true );
+		check( $GLOBALS['fixture_body']['opaque_1'] === $row['data']['body'], 'Public prose survives independent host checks' );
+		return evidence_reply( array(), 'Read public article.' );
+	};
+	$public = $controller->smart_ask( $request )->get_data();
+	check( 'complete' === $public['evidence_stop'] && ! str_contains( json_encode( $public ), $pk_marker ), 'Public prose travels to model only, not diagnostics' );
+	unset( $GLOBALS['fixture_body'] );
 	// Exercise the actual controller/payload loop. Toolkit separately verifies the real projection and UTF-8 slicing.
 	$references = array( 'opaque_1', 'post_876543219', 'post_876543218' );
 	foreach ( array( array( 10000 ), array( 5000, 5000, 5000 ), array( 39985 ), array( 16800, 18000, 23000 ), array( 22000, 22000, 22000 ) ) as $lengths ) {
 		reset_case();
 		$fixture = array();
 		foreach ( $lengths as $index => $length ) {
-			$fixture[ $references[ $index ] ] = str_repeat( array( '雨', '云', '雪' )[ $index ], $length ) . "\n\n末段特有事实。";
+			$fixture[ $references[ $index ] ] = ( $length > 16000 ? 'demo@example.org ' : '' ) . str_repeat( array( '雨', '云', '雪' )[ $index ], $length ) . "\n\n末段特有事实。";
 		}
 		$GLOBALS['fixture_body'] = $fixture;
 		$assemble = array_fill_keys( array_keys( $fixture ), '' );
@@ -737,6 +751,7 @@ namespace {
 		}
 		unset( $GLOBALS['fixture_body'] );
 	}
+	unset( $GLOBALS['fixture_kind'] );
 
 	reset_case();
 	define( 'NPCINK_TOOLBOX_SMART_ASK_QUERY_PILOT', true );
