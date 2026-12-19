@@ -14,7 +14,7 @@ final class Native_Media_Search {
 
 	private const SCREEN = 'upload';
 
-	private const LIMIT = 10;
+	private const LIMIT  = 10;
 	private const ACTION = 'npcink_toolbox_native_media_search';
 
 	public function register_hooks(): void {
