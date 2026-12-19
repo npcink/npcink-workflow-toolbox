@@ -1,5 +1,7 @@
 # AGENTS.md - Npcink Toolbox
 
+完成启动检查后、动手前，先读[AI 产品核心开发原则（12 条）](docs/development-workflow.md#ai-产品核心开发原则)。
+
 ## Session Startup Protocol
 
 Every new AI development session should start with:
