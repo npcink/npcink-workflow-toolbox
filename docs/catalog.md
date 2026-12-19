@@ -104,6 +104,7 @@ not current instructions. The previous long-form orientation is retained in
 - [Classification Lane 3 WordPress Evidence — 2026-10-17](classification-lane3-wordpress-evidence-2026-10-17.json)
 - [AI Development Quality Workflow](ai-development-quality-workflow.md)
 - [AI Change Envelope Template](ai-change-envelope-template.md)
+- [AI 工作区与 Smart Ask 对照结论](platform/ai-entry-evaluation-2026-12-19.md)
 - [AI Code Review Standard v1](platform/ai-code-review-standard-v1.md)
 - [AI Code Review Effectiveness Metrics](platform/ai-code-review-metrics.md)
 - [Git Transport Fallback Playbook v1](platform/git-transport-fallback-playbook-v1.md)
