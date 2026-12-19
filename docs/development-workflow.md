@@ -1500,3 +1500,50 @@ verify every task PR, final checks, exact branch identity and worktree occupancy
 clean only its merged resources. Record other chats' ownership and remaining
 conditions without claiming a handoff or deleting their work. See the
 [2026-11-12 case and remaining boundaries](feature-convergence-session-closeout-2026-11-12.md).
+
+## Worktree And Branch Closeout Standard
+
+Every completed development task must finish with an explicit closeout. A
+clean main worktree is a maintenance target, not a reason to discard another
+session's work.
+
+1. **Identify ownership first.** Record the repository, worktree path, branch,
+   exact HEAD, task owner, open PR (if any), and whether the directory is
+   mounted by a local site. Never clean by age, name, or apparent inactivity.
+2. **Freeze the evidence.** Before cleanup, record the diff, untracked files,
+   ignored build/dependency paths, current status, and a recovery reference.
+   For committed work use a verified Git bundle; for uncommitted work use a
+   private patch/tar archive with SHA-256. Do not archive secrets, environment
+   files, provider keys, or raw user/site data.
+3. **Classify every change.** Mark it as merged, already absorbed, still
+   useful, intentionally deferred, unrelated, or unresolved. Only merged or
+   intentionally retired task-owned work may be removed. Preserve unresolved
+   work in its owning worktree or a private recovery archive.
+4. **Verify before removing.** Confirm the PR's base, head and merge commit;
+   compare the exact tree; run the narrowest useful deterministic gate; and
+   check that no open PR, release handoff, lock, mounted site, or active
+   session still depends on the worktree. Remove clean auxiliary worktrees
+   only after these checks.
+5. **Clean branches conservatively.** Delete local topic branches with
+   `git branch -d` only after their useful commits are merged. Delete remote
+   Codex branches only after the merged PR and exact head are recorded. Leave
+   Dependabot, maintenance, locked, active, and other-session branches alone.
+6. **Restore the main worktree deliberately.** Fast-forward only a clean main
+   worktree. If unrelated edits remain, preserve and report them; do not
+   reset, stash, overwrite, or stage them as part of another task's cleanup.
+   A site-mounted directory must not be switched without a backup, rollback
+   plan, and explicit owner coordination.
+7. **Close the documentation loop.** Update the active module contract or
+   workflow document with reusable decisions, boundaries, failure modes,
+   recovery steps, and known gaps. Link dated receipts from Current State;
+   keep raw evidence outside disposable worktrees and never treat a historical
+   TODO as authorization for new feature scope.
+8. **Report the final state separately.** State code commit/PR/merge status,
+   CI and human evidence, local and remote branch state, remaining dirty or
+   locked worktrees, archived recovery paths, and what was deliberately not
+   cleaned. Only then close the task or chat.
+
+The target steady state is one current main worktree per repository, no stale
+merged Codex branches, and only explicitly owned active or locked worktrees
+remaining. When complete cleanliness conflicts with preserving another
+session's work, preservation wins and the exception is documented.
