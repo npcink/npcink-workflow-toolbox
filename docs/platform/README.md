@@ -15,6 +15,8 @@ runtime, governance, ability, or transport contracts.
 - 新增独立入口前，指出宿主解决不了的具体任务。以完成质量、手工步骤、等待与调用成本、维护成本对照，不以工具数量衡量。保留有独立价值的 Smart Ask 能力，不预设替代结论。
 - 换入口不扩大权限、数据外发、费用或写入授权。按当前用户和本次任务最小化暴露，操作由原系统验证和执行。先解决实际需求，不提前建设跨平台框架。
 
+正文读取、搜索或格式转换改动前，先查[原生能力与移除记录](native-content-decisions.md)，避免重建已撤销的限制或重复执行渲染。
+
 详见[开发与验收原则](../development-workflow.md#ai-behavior-and-conversation-quality)及[工作区与 Smart Ask 对照结论](ai-entry-evaluation-2026-12-19.md)。
 
 ## Decision
