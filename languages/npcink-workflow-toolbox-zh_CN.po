@@ -12288,3 +12288,15 @@ msgstr "查看文章"
 #: includes/Native_Article_Search.php
 msgid "Reranking unavailable. Showing related posts in the original search order."
 msgstr "重排暂不可用，以下相关文章按原始检索顺序显示。"
+
+#: includes/Native_Media_Search.php
+msgid "Cloud searches indexed images. Do not enter private information."
+msgstr "Cloud 仅搜索已索引的图片。请勿输入隐私信息。"
+
+#: includes/Native_Media_Search.php
+msgid "Finding similar images…"
+msgstr "正在查找相似图片…"
+
+#: includes/Native_Article_Search.php
+msgid "No matching posts. The current list is unchanged."
+msgstr "未找到匹配文章，当前列表未更改。"

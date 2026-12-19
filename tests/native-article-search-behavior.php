@@ -10,8 +10,8 @@ namespace {
 	$root = dirname( __DIR__ );
 	$plugin = (string) file_get_contents( $root . '/includes/Plugin.php' );
 	$native_search = (string) file_get_contents( $root . '/includes/Native_Article_Search.php' );
-	$native_script = (string) file_get_contents( $root . '/assets/native-article-search.js' );
-	check_contract( str_contains( $native_script, 'posts.before(panel)' ) && str_contains( $native_script, "panel.style.clear = 'both'" ), 'Native article search uses a separate form below the floated WordPress status filters.' );
+	$native_script = (string) file_get_contents( $root . '/assets/native-description-search.js' );
+	check_contract( str_contains( $native_script, '#posts-filter .search-box input[name=s]' ) && ! str_contains( $native_script, "createElement('form')" ) && str_contains( $native_script, 'npcink_matches' ), 'Description search reuses the native posts field and results.' );
 	check_contract( str_contains( $plugin, 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && str_contains( $plugin, "wp_get_environment_type(), array( 'local', 'development' )" ) && str_contains( $native_search, "'edit-post'" ), 'Native article search is an opt-in development Posts list pilot.' );
 	check_contract( str_contains( $native_search, "current_user_can( 'manage_options' )" ) && str_contains( $native_search, 'check_ajax_referer' ) && str_contains( $native_search, 'Article_Credential_Rules::categories' ) && str_contains( $native_search, 'is_site_knowledge_delivery_enabled' ), 'Native article search requires operator permission, consent, nonce and outbound screening.' );
 	check_contract( str_contains( $native_search, 'wordpress_native_articles_v1' ) && str_contains( $native_search, "'vector_order' ===" ) && ! str_contains( $native_search, "'ollama'" ) && str_contains( $native_search, "'succeeded' !==" ) && str_contains( $native_search, "current_user_can( 'edit_post'," ) && str_contains( $native_search, 'post_password' ) && ! str_contains( $native_script, 'innerHTML' ), 'Native article search excludes unverified fallback and projects only locally authorized objects.' );
@@ -50,10 +50,6 @@ namespace Npcink_Toolbox {
 			'post_status' => 4 === $id ? 'draft' : 'publish', 'post_password' => 5 === $id ? 'private' : '',
 		);
 	}
-	function get_the_date() { return '2026-01-01'; }
-	function get_edit_post_link( $id ) { return '/edit/' . $id; }
-	function get_permalink( $id ) { return '/post/' . $id; }
-	function esc_url_raw( $url ) { return $url; }
 	function wp_send_json_error( $data, $status ) { throw new \RuntimeException( json_encode( $data ), $status ); }
 	function wp_send_json_success( $items ) { throw new \RuntimeException( json_encode( $items ), 200 ); }
 	function __( $text ) { return $text; }
@@ -70,8 +66,7 @@ namespace Npcink_Toolbox {
 			( new Native_Article_Search() )->ajax();
 			throw new \LogicException( 'Expected termination' );
 		} catch ( \RuntimeException $e ) {
-			$items = array_map( static fn( $id ) => array( 'title' => 'Local title', 'date' => '2026-01-01', 'edit' => '/edit/' . $id, 'view' => '/post/' . $id ), $visible );
-			$expected = 200 === $status ? array( 'items' => $items, 'degraded' => $degraded ) : null;
+			$expected = 200 === $status ? array( 'items' => $visible, 'degraded' => $degraded ) : null;
 			if ( $status !== $e->getCode() || $expected !== json_decode( $e->getMessage(), true ) || $GLOBALS['reads'] !== $read_ids
 				|| $GLOBALS['calls'] !== ( in_array( $status, array( 403, 422 ), true ) ? 0 : 1 ) ) {
 				throw new \LogicException( 'Failed: ' . $case );

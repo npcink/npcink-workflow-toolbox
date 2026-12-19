@@ -11681,3 +11681,15 @@ msgstr ""
 #: includes/Native_Article_Search.php
 msgid "Reranking unavailable. Showing related posts in the original search order."
 msgstr ""
+
+#: includes/Native_Media_Search.php
+msgid "Cloud searches indexed images. Do not enter private information."
+msgstr ""
+
+#: includes/Native_Media_Search.php
+msgid "Finding similar images…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "No matching posts. The current list is unchanged."
+msgstr ""

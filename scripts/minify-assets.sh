@@ -33,7 +33,7 @@ command -v node >/dev/null 2>&1 || {
 js_bundles=(
 	"assets/admin.js"
 	"assets/article-credential-admin.js"
-	"assets/native-article-search.js"
+	"assets/native-description-search.js"
 	"assets/article-credential-editor.js"
 	"assets/editor-content-format.js"
 	"assets/editor-content-support.js"
