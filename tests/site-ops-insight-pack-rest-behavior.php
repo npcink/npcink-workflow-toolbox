@@ -306,7 +306,63 @@ site_ops_rest_assert( false !== strpos( $js_source, 'isBusySlotError' ) && false
 
 // Plain-language answer guidance (shared by both packs).
 $guidance_cls = 'Npcink_Toolbox\\Insight_Pack_Answer_Guidance';
-$sys_prompt   = $guidance_cls::system_prompt( $guidance_cls::PACK_SITE_OPS );
+
+$nested   = array( array( 'content' => array( array( 'text' => ' nested ' ) ) ) );
+$messages = array(
+	array(
+		'role'    => 'user',
+		'content' => 'ignored',
+	),
+	array(
+		'role'    => 'assistant',
+		'content' => ' assistant ',
+	),
+);
+foreach ( array(
+	array(
+		array(
+			'data' => array(
+				'result' => array(
+					'output_text' => ' direct ',
+					'messages'    => $messages,
+				),
+			),
+		),
+		'direct',
+	),
+	array(
+		array(
+			'result' => array(
+				'messages' => $messages,
+				'output'   => $nested,
+			),
+		),
+		'assistant',
+	),
+	array(
+		array(
+			'result'  => array( 'output' => $nested ),
+			'message' => 'fallback',
+		),
+		'nested',
+	),
+	array( array( 'data' => array( 'message' => ' fallback ' ) ), 'fallback' ),
+	array(
+		array(
+			'result' => array(
+				'output_text' => ' ',
+				'messages'    => array( null ),
+				'output'      => false,
+			),
+		),
+		'',
+	),
+	array( array(), '' ),
+) as $case ) {
+	site_ops_rest_assert( $case[1] === $guidance_cls::extract_hosted_ai_answer_text( $case[0] ), 'Shared answer extraction preserves response precedence and empty results.' );
+}
+
+$sys_prompt = $guidance_cls::system_prompt( $guidance_cls::PACK_SITE_OPS );
 site_ops_rest_assert( false !== strpos( $sys_prompt, '不懂技术' ) && false !== strpos( $sys_prompt, '日常口语' ), 'Ask prompt targets a non-technical Chinese site owner.' );
 site_ops_rest_assert( false !== strpos( $sys_prompt, '不要出现 JSON 字段名' ) && false !== strpos( $sys_prompt, '搜索结果里的简介' ) && false !== strpos( $sys_prompt, '内容太短的文章' ), 'Ask prompt bans raw field names and maps jargon to everyday words.' );
 site_ops_rest_assert( str_contains( $sys_prompt, '用用户的语言' ) && str_contains( $sys_prompt, '复杂问题按需展开' ) && ! str_contains( $sys_prompt, '最多 3 件' ), 'Answers adapt to language and complexity.' );
