@@ -1,5 +1,7 @@
 # Nightly Inspection Cross-Repo Handoff Checklist
 
+> Historical evidence only (2026-12-21): Cloud submission and retry have been removed. The former E2E command below is no longer available. See [current checks](development-workflow.md#retired-cloud-transport-checks-2026-12-21).
+
 Status: active coordination checklist.
 Date: 2026-06-17
 

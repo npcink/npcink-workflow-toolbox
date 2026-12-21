@@ -4,7 +4,6 @@
 	const config = window.NpcinkToolbox || {};
 	const i18n = window.wp && window.wp.i18n ? window.wp.i18n : {};
 	const __ = typeof i18n.__ === 'function' ? i18n.__ : (text) => text;
-	const NIGHTLY_CLOUD_RECENT_KEY = 'npcinkToolboxNightlyCloudRecentRun.v1';
 
 	function t(text) {
 		return __(String(text), 'npcink-workflow-toolbox');
@@ -6573,153 +6572,6 @@
 		return guidance.retryable === true || guidance.available === true;
 	}
 
-	function nightlyCloudPayloadFromRecentCard(card) {
-		const item = card && typeof card === 'object' ? card : {};
-		const summary = item.summary && typeof item.summary === 'object' ? item.summary : {};
-		return {
-			provider: 'npcink_cloud',
-			provider_mode: 'cloud_managed',
-			contract_version: 'nightly_site_inspection_recent_run_card.v1',
-			status: String(item.status || item.result_status || ''),
-			result_status: String(item.result_status || ''),
-			cloud_runtime: 'npcink_cloud_addon',
-			cloud_run: {
-				run_id: String(item.run_id || ''),
-				status: String(item.status || ''),
-				trace_id: String(item.trace_id || ''),
-				run_lifecycle: item.run_lifecycle && typeof item.run_lifecycle === 'object' ? item.run_lifecycle : {},
-				run_state: item.run_state && typeof item.run_state === 'object' ? item.run_state : {}
-			},
-			morning_brief_patch: {
-				action_count: Number.isFinite(Number(summary.reviewable_count)) ? Number(summary.reviewable_count) : null
-			},
-			retry_guidance: item.retry_guidance && typeof item.retry_guidance === 'object' ? item.retry_guidance : {},
-			safety: {
-				direct_wordpress_write: false,
-				cloud_scheduler_truth: false,
-				requires_local_review: true
-			}
-		};
-	}
-
-	function nightlyCloudStoredRun() {
-		try {
-			const parsed = JSON.parse(window.localStorage.getItem(NIGHTLY_CLOUD_RECENT_KEY) || '{}');
-			return parsed && typeof parsed === 'object' ? parsed : {};
-		} catch (error) {
-			return {};
-		}
-	}
-
-	function storeNightlyCloudRun(root, payload, label) {
-		const runId = nightlyCloudRunIdFromPayload(payload) || nightlyCloudRunId(root);
-		if (!runId) {
-			return;
-		}
-
-		const counts = nightlyCloudCounts(payload);
-		const record = {
-			run_id: runId,
-			status: nightlyCloudStatus(payload) || 'submitted',
-			result_status: nightlyCloudResultStatus(payload),
-			phase: nightlyCloudRunPhase(payload),
-			merged: counts.merged,
-			retryable: nightlyCloudRetryable(payload),
-			action_count: counts.actionCount,
-			merged_priority_count: counts.mergedPriorityCount,
-			label: label || '',
-			updated_at: new Date().toISOString()
-		};
-		try {
-			window.localStorage.setItem(NIGHTLY_CLOUD_RECENT_KEY, JSON.stringify(record));
-		} catch (error) {
-			// Browser storage is convenience-only; Cloud remains the run-state truth.
-		}
-		renderNightlyCloudRecentRun(root);
-	}
-
-	function renderNightlyCloudRecentRun(root) {
-		const container = root.querySelector('[data-toolbox-nightly-cloud-recent-run]');
-		if (!container) {
-			return;
-		}
-
-		const record = nightlyCloudStoredRun();
-		clearNode(container);
-		if (!record.run_id) {
-			container.hidden = true;
-			return;
-		}
-
-		const label = record.merged
-			? 'Merged preview'
-			: record.status
-				? formatLabel(record.status)
-				: 'Recorded';
-		const count = Number.isFinite(Number(record.merged_priority_count))
-			? String(record.merged_priority_count) + ' local match(es)'
-			: Number.isFinite(Number(record.action_count))
-				? String(record.action_count) + ' Cloud action(s)'
-				: 'Nightly check details';
-		container.appendChild(nightlyCloudSummaryItem(
-			'Recent run',
-			record.merged ? 'ok' : nightlyCloudTerminal({ status: record.status }) ? 'warning' : 'pending',
-			label,
-			String(record.run_id)
-		));
-		container.appendChild(nightlyCloudSummaryItem(
-			'Next step',
-			record.merged ? 'ok' : 'warning',
-			record.merged ? 'Needs your review' : 'Result not loaded yet',
-			count
-		));
-		if (record.result_status === 'partially_succeeded' || record.retryable) {
-			container.appendChild(nightlyCloudSummaryItem(
-				'Retry',
-				'warning',
-				record.retryable ? 'Available' : 'What to do',
-				record.result_status === 'partially_succeeded' ? 'Some items did not finish.' : 'This check can be tried again.'
-			));
-		}
-
-		const actions = el('div', 'npcink-toolbox__result-actions');
-		const useButton = el('button', 'button', 'Use run');
-		useButton.type = 'button';
-		useButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			renderTextResult(root, 'Loaded the last nightly check. You can refresh it below.', 'pending');
-		});
-		actions.appendChild(useButton);
-
-		const statusButton = el('button', 'button', 'Refresh status');
-		statusButton.type = 'button';
-		statusButton.disabled = !nightlyCloudControlsEnabled(root);
-		statusButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			refreshNightlyCloudBatchStatus(root, statusButton);
-		});
-		actions.appendChild(statusButton);
-
-		const resultButton = el('button', 'button', 'Load result');
-		resultButton.type = 'button';
-		resultButton.disabled = !nightlyCloudControlsEnabled(root);
-		resultButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			readNightlyCloudBatchResult(root, resultButton);
-		});
-		actions.appendChild(resultButton);
-		const retryButton = el('button', 'button', 'Retry run');
-		retryButton.type = 'button';
-		retryButton.disabled = !nightlyCloudControlsEnabled(root);
-		retryButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			retryNightlyCloudBatch(root, retryButton);
-		});
-		actions.appendChild(retryButton);
-		container.appendChild(actions);
-		container.hidden = false;
-	}
-
 	function updateNightlyCloudButtonState(root, busy) {
 		const controlsEnabled = nightlyCloudControlsEnabled(root);
 		root.querySelectorAll('[data-toolbox-nightly-cloud-entitlement]').forEach((button) => {
@@ -6728,13 +6580,13 @@
 		root.querySelectorAll('[data-toolbox-nightly-cloud-submit]').forEach((button) => {
 			button.disabled = busy || !nightlyCloudSubmitAllowed(root);
 		});
-		root.querySelectorAll('[data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-recent], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
+		root.querySelectorAll('[data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
 			button.disabled = busy || !controlsEnabled;
 		});
 	}
 
 	function setNightlyCloudBusy(root, busy, activeButton) {
-		root.querySelectorAll('[data-toolbox-nightly-cloud-entitlement], [data-toolbox-nightly-cloud-submit], [data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-recent], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
+		root.querySelectorAll('[data-toolbox-nightly-cloud-entitlement], [data-toolbox-nightly-cloud-submit], [data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
 			if (!button.__npcinkOriginalText) {
 				button.__npcinkOriginalText = button.textContent;
 			}
@@ -6793,79 +6645,6 @@
 		if (runtime.quota_exhausted) {
 			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Your AI credits have run out. Top up on Npcink Cloud, then try again.'));
 		}
-		result.appendChild(createRawDetails(payload, 'Details for support'));
-	}
-
-	function renderNightlyCloudRecentRuns(root, payload) {
-		const items = Array.isArray(payload && payload.items) ? payload.items : [];
-		const latest = payload && payload.latest && typeof payload.latest === 'object' ? payload.latest : (items[0] || {});
-		const latestFailure = payload && payload.latest_failure && typeof payload.latest_failure === 'object' ? payload.latest_failure : {};
-		if (latest.run_id) {
-			setNightlyCloudRunId(root, latest.run_id);
-			storeNightlyCloudRun(root, nightlyCloudPayloadFromRecentCard(latest), 'Last nightly check');
-		}
-
-		const result = renderShell(
-			root,
-			payload || { provider: 'Recent nightly checks' },
-			'Recent nightly checks',
-			items.length ? 'These are the recent nightly checks for this site. They are for viewing only and do not change your site.' : 'No recent nightly checks yet.'
-		);
-		if (!result) {
-			return;
-		}
-
-		const guidance = payload && payload.toolbox_guidance && typeof payload.toolbox_guidance === 'object' ? payload.toolbox_guidance : {};
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Runs'), items.length);
-		appendMeta(meta, t('Next action'), guidance.primary_next_action ? formatLabel(guidance.primary_next_action) : '');
-		appendMeta(meta, t('Scheduled by'), guidance.cloud_scheduler_truth === false ? t('No') : '');
-		appendMeta(meta, t('Changes your site'), payload && payload.safety && payload.safety.direct_wordpress_write === false ? t('No') : '');
-		if (meta.childNodes.length) {
-			result.appendChild(meta);
-		}
-
-		if (latestFailure.run_id) {
-			const failurePayload = nightlyCloudPayloadFromRecentCard(latestFailure);
-			const retry = nightlyCloudRetryGuidance(failurePayload);
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', t('The last nightly check did not finish. You can try it again; nothing on your site was changed.')));
-			const retryMeta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(retryMeta, t('Retryable'), nightlyCloudRetryable(failurePayload) ? t('Yes') : '');
-			appendMeta(retryMeta, t('Unfinished items'), Array.isArray(retry.failed_action_ids) ? retry.failed_action_ids.join(', ') : '');
-			appendMeta(retryMeta, t('Next action'), retry.operator_next_action ? formatLabel(retry.operator_next_action) : '');
-			if (retryMeta.childNodes.length) {
-				result.appendChild(retryMeta);
-			}
-		}
-
-		if (items.length) {
-			const section = createSection('Recent checks');
-			items.slice(0, 5).forEach((item) => {
-				const card = nightlyCloudPayloadFromRecentCard(item);
-				const row = el('article', 'npcink-toolbox__result-item');
-				row.appendChild(el('h4', '', t('Nightly check')));
-				const rowMeta = el('div', 'npcink-toolbox__result-meta');
-				appendSupportMeta(rowMeta, t('Run'), item.run_id || '');
-				appendMeta(rowMeta, t('Run status'), item.status ? formatLabel(item.status) : '');
-				appendMeta(rowMeta, t('Result'), item.result_status ? formatLabel(item.result_status) : '');
-				appendMeta(rowMeta, t('Reviewable'), item.summary && item.summary.reviewable_count);
-				appendMeta(rowMeta, t('Retryable'), nightlyCloudRetryable(card) ? t('Yes') : '');
-				row.appendChild(rowMeta);
-				const actions = el('div', 'npcink-toolbox__result-actions');
-				const use = el('button', 'button button-small', 'Use run');
-				use.type = 'button';
-				use.addEventListener('click', () => {
-					setNightlyCloudRunId(root, item.run_id);
-					storeNightlyCloudRun(root, card, 'Last nightly check');
-					renderTextResult(root, 'Loaded this nightly check. You can refresh, load the result, or try again.', 'pending');
-				});
-				actions.appendChild(use);
-				row.appendChild(actions);
-				section.appendChild(row);
-			});
-			result.appendChild(section);
-		}
-
 		result.appendChild(createRawDetails(payload, 'Details for support'));
 	}
 
@@ -7215,7 +6994,6 @@
 			result.appendChild(el('div', 'npcink-toolbox__result-notice is-error', 'The check ended without a result. Nothing on your site was changed; you can try again.'));
 		}
 
-		storeNightlyCloudRun(root, payload, title);
 		result.appendChild(createRawDetails(payload, 'Details for support'));
 	}
 
@@ -7293,20 +7071,6 @@
 			return payload;
 		} catch (error) {
 			renderErrorResult(root, error, 'Could not update your credits. Try again later.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function refreshNightlyCloudRecentRuns(root, button) {
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await getJson(config.restUrl, 'nightly-inspection/cloud-batch/recent?limit=5');
-			renderNightlyCloudRecentRuns(root, payload);
-			return payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'Could not load recent checks. Try again later.');
 			return null;
 		} finally {
 			setNightlyCloudBusy(root, false, button);
@@ -7393,17 +7157,10 @@
 	function initNightlyCloudBatch() {
 		document.querySelectorAll('[data-toolbox-nightly-cloud-batch]').forEach((root) => {
 			updateNightlyCloudButtonState(root, false);
-			renderNightlyCloudRecentRun(root);
 			const entitlementButton = root.querySelector('[data-toolbox-nightly-cloud-entitlement]');
 			if (entitlementButton) {
 				entitlementButton.addEventListener('click', () => {
 					refreshNightlyCloudEntitlement(root, entitlementButton);
-				});
-			}
-			const recentButton = root.querySelector('[data-toolbox-nightly-cloud-recent]');
-			if (recentButton) {
-				recentButton.addEventListener('click', () => {
-					refreshNightlyCloudRecentRuns(root, recentButton);
 				});
 			}
 			const submitButton = root.querySelector('[data-toolbox-nightly-cloud-submit]');

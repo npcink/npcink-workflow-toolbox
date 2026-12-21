@@ -1016,7 +1016,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				<section class="npcink-toolbox__ops-status-row" aria-label="<?php esc_attr_e( 'Site Check readiness', 'npcink-workflow-toolbox' ); ?>">
 					<div class="npcink-toolbox__ops-status-main">
 						<span><strong><?php esc_html_e( 'Local scan', 'npcink-workflow-toolbox' ); ?></strong><?php echo esc_html( $scan_status ); ?></span>
-						<span><strong><?php esc_html_e( 'Cloud', 'npcink-workflow-toolbox' ); ?></strong> <?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Analysis is temporarily paused. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : ( $cloud_ready ? __( 'Available when needed', 'npcink-workflow-toolbox' ) : __( 'Optional', 'npcink-workflow-toolbox' ) ) ); ?></span>
+						<span><strong><?php esc_html_e( 'Cloud', 'npcink-workflow-toolbox' ); ?></strong> <?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Inspection analysis has been retired. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : ( $cloud_ready ? __( 'Available when needed', 'npcink-workflow-toolbox' ) : __( 'Optional', 'npcink-workflow-toolbox' ) ) ); ?></span>
 						<span><strong><?php esc_html_e( 'Site changes', 'npcink-workflow-toolbox' ); ?></strong><?php esc_html_e( 'Suggestions only', 'npcink-workflow-toolbox' ); ?></span>
 					</div>
 					<div class="npcink-toolbox__ops-status-actions">

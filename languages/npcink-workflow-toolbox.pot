@@ -2616,10 +2616,6 @@ msgstr ""
 msgid "The Site Check preview link expired. Reload the page and try again."
 msgstr ""
 
-#: includes/Admin_Page_Site_Ops_Panel.php:104
-msgid "Connect or verify Npcink Cloud before running Cloud Site Check detail."
-msgstr ""
-
 #: includes/Admin_Page_Site_Ops_Panel.php:121
 msgid "Could not build the local Site Check preview."
 msgstr ""
@@ -4127,10 +4123,6 @@ msgstr ""
 msgid "The audio generation runtime payload was not valid."
 msgstr ""
 
-#: includes/Provider_Article_Audio_Service.php:129
-msgid "Connect Npcink Cloud before generating article audio."
-msgstr ""
-
 #: includes/Provider_Article_Audio_Service.php:180
 msgid "Audio summary candidate"
 msgstr ""
@@ -4294,15 +4286,6 @@ msgstr ""
 msgid "This review set needs the Cloud hosted AI runtime. Connect Cloud in the Cloud Addon settings, then retry."
 msgstr ""
 
-#: includes/Provider_Nightly_Inspection_Service.php:39
-#: includes/Rest_Nightly_Inspection_Bridges.php:35
-msgid "Connect Npcink Cloud before submitting Pro Nightly Inspection batches."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:73
-msgid "Connect an updated Npcink Cloud Addon before reading recent Nightly Inspection runs."
-msgstr ""
-
 #: includes/Provider_Nightly_Inspection_Service.php:92
 #: includes/Provider_Nightly_Inspection_Service.php:127
 #: includes/Provider_Nightly_Inspection_Service.php:162
@@ -4315,10 +4298,6 @@ msgstr ""
 
 #: includes/Provider_Nightly_Inspection_Service.php:143
 msgid "Connect an updated Npcink Cloud Addon before reading Cloud Batch results."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:183
-msgid "Connect an updated Npcink Cloud Addon before retrying Pro Nightly Inspection runs."
 msgstr ""
 
 #: includes/Provider_Nightly_Inspection_Service.php:214
@@ -4364,10 +4343,6 @@ msgstr ""
 
 #: includes/Provider_Site_Ops_Cloud_Service.php:44
 msgid "The Site Check Cloud runtime payload was not valid."
-msgstr ""
-
-#: includes/Provider_Site_Ops_Cloud_Service.php:72
-msgid "Connect Npcink Cloud before running Cloud Site Check detail."
 msgstr ""
 
 #: includes/Provider_Taxonomy_Tag_Service.php:119
@@ -5521,16 +5496,8 @@ msgstr ""
 msgid "Connect Npcink Cloud before reading Pro Nightly Inspection batches."
 msgstr ""
 
-#: includes/Rest_Nightly_Inspection_Bridges.php:79
-msgid "Connect Npcink Cloud before reading recent Pro Nightly Inspection runs."
-msgstr ""
-
 #: includes/Rest_Nightly_Inspection_Bridges.php:95
 msgid "Connect Npcink Cloud before reading Pro Cloud Runtime entitlement."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:127
-msgid "Connect Npcink Cloud before retrying Pro Nightly Inspection runs."
 msgstr ""
 
 #: includes/Rest_Surface_Bridges.php:134
@@ -9633,13 +9600,16 @@ msgstr ""
 msgid "Check whether the operator-maintained site context has enough fields for ordinary content suggestions."
 msgstr ""
 
+msgid "This Cloud feature has been retired. Reconnecting will not restore it."
+msgstr ""
+
 msgid "This Cloud feature is temporarily paused."
 msgstr ""
 
-msgid "Analysis is temporarily paused. This brief uses local rules only."
+msgid "Inspection analysis has been retired. This brief uses local rules only."
 msgstr ""
 
-msgid "Cloud analysis is temporarily paused. This brief uses local rules only."
+msgid "Cloud Site Check detail has been retired. This brief uses local rules only."
 msgstr ""
 
 msgid "Preview whether the local scheduled review can read public content."

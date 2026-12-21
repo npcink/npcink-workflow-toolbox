@@ -82,9 +82,8 @@ service-plane surfaces. Toolbox keeps task-owned product panels only: Content
 Library Usage for read-only Site Knowledge status/result consumption,
 Site Check for manual site reports, Morning Brief for scheduled-review
 preview and local fallback settings, and Image Handling for selected-media
-review/handoff flows. Nightly Inspection Cloud run recent/status/result/retry
-detail lives in the Cloud Addon Runtime Runs tab.
-Cloud runtime routes may remain bounded compatibility call sites for those workflows.
+review/handoff flows. Nightly Inspection history was removed across Toolbox, Addon and Cloud.
+Known-ID status/result reads remain permission-gated.
 Standalone diagnostics do not live in Toolbox. Marketplace, provider routing,
 vector provider settings, and vector lifecycle controls do not belong in
 Toolbox.
@@ -497,7 +496,6 @@ The first-version route matrix is exact:
 - `POST /media-derivative-handoff`
 - `GET /nightly-inspection/cloud-runtime-entitlement`
 - `POST /nightly-inspection/cloud-batch`
-- `GET /nightly-inspection/cloud-batch/recent`
 - `GET /nightly-inspection/cloud-batch/{run_id}`
 - `GET|POST /nightly-inspection/cloud-batch/{run_id}/result`
 - `POST /nightly-inspection/cloud-batch/{run_id}/retry`

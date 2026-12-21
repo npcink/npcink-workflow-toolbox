@@ -133,8 +133,8 @@ The first version provides:
   ordinary manual site report, and **Scheduled Review** for low-frequency
   scheduled-review preview, optional local fallback settings, and a link to
   Cloud-owned run recovery. The former Advanced and Morning Brief entries
-  remain only as compatibility routes into Site Check. Cloud run status, result
-  reads, and recovery live in the Cloud Addon Runtime Runs tab. The
+  remain only as compatibility routes into Site Check. Known-ID run reads use
+  Cloud Addon transport, not a local run-history console. The
   scheduled-review preview reads bounded local public-content evidence and
   renders a dry-run Nightly Site Inspection preview without cron, Cloud calls,
   Core proposals, persistence, or WordPress writes. **Site Check** remains a
@@ -382,7 +382,6 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-local-review/{artifact_id}` (queryless, capability- and REST nonce-gated local review bytes only)
 - `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-runtime-entitlement`
 - `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch`
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/recent`
 - `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}`
 - `GET|POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/result`
 - `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/retry`
@@ -481,18 +480,10 @@ The runtime module remains bundled with Toolbox for release. It should become a
 separate plugin only after a new ADR proves independent lifecycle needs, real
 runtime state, a stable cross-plugin API, explicit data migration/uninstall
 ownership, and graceful Toolbox degradation when the runtime plugin is inactive.
-The product posture is Cloud-first, not cloud-only: Pro Cloud Batch Runtime is
-the primary commercial path for reliable scoring, entitlement, usage metering,
-queue-backed execution, retry, observability, and result retention, while the
-local WP-Cron path remains a WordPress-side fallback preview and onboarding aid,
-not a second Pro scheduler.
-Cloud Addon Runtime Runs can read recent/status/result detail and request
-Cloud-owned retry for known Nightly Inspection runs. Toolbox may retain
-compatibility REST bridges for existing callers, but runtime entitlement,
-quota, batch limit, retention, recent/status/result, and retry detail belong in
-Cloud Addon Runtime Runs. The support-only Site Check view links to Cloud Addon for
-run recovery instead of presenting a second run-recovery workspace. Any local
-display of `pro_cloud_runtime` detail is not billing truth.
+The current internal build keeps local preview and Site Check. Cloud inspection
+submission and retry are blocked; the history list, local run cache and Addon
+collection transport have been removed. Only known-ID status/result reads and
+entitlement checks remain; none of them creates a local billing ledger.
 Action Scheduler is reserved as a future local fallback/substrate candidate only
 if a confirmed local-batch requirement justifies the added plugin complexity.
 ADR-005 freezes this current split: WP-Cron is the local fallback preview or

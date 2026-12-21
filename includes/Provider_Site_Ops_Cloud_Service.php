@@ -57,60 +57,7 @@ final class Provider_Site_Ops_Cloud_Service extends Provider_Client_Support {
 			return $this->normalize_site_ops_cloud_analysis_response( $handled, $runtime_payload );
 		}
 
-		$trace_id        = $this->trace_id( 'site_ops_cloud_analysis' );
-		$idempotency_key = 'site-ops-cloud-analysis-' . substr( md5( (string) wp_json_encode( $runtime_payload['input'] ?? array() ) ), 0, 24 );
-		$request         = $this->toolbox_site_ops_cloud_analysis_runtime_request( $runtime_payload );
-
-		if ( function_exists( 'npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime' ) ) {
-			$response = npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime( $request, $trace_id, $idempotency_key );
-			if ( is_wp_error( $response ) ) {
-				return $response;
-			}
-
-			return $this->normalize_site_ops_cloud_analysis_response( is_array( $response ) ? $response : array(), $runtime_payload );
-		}
-
-		return new WP_Error(
-			'npcink_toolbox_site_ops_cloud_analysis_unavailable',
-			__( 'Connect Npcink Cloud before running Cloud Site Check detail.', 'npcink-workflow-toolbox' ),
-			array( 'status' => 503 )
-		);
-	}
-
-	private function toolbox_site_ops_cloud_analysis_runtime_request( array $runtime_payload ): array {
-		$input = is_array( $runtime_payload['input'] ?? null ) ? $runtime_payload['input'] : array();
-		if ( array() === $input ) {
-			$input = array(
-				'artifact_type'            => 'site_ops_cloud_analysis_request',
-				'contract_version'         => 'site_ops_cloud_analysis_request.v1',
-				'expected_result_contract' => 'site_ops_cloud_analysis_result.v1',
-				'cloud_role'               => 'runtime_detail',
-				'execution_pattern'        => 'whole_run_offload',
-				'write_posture'            => 'suggestion_only',
-				'direct_wordpress_write'   => false,
-				'core_proposal_created'    => false,
-				'input'                    => array(),
-			);
-		}
-
-		$input['profile_id']             = sanitize_text_field( (string) ( $runtime_payload['profile_id'] ?? 'site-ops-analysis.managed' ) );
-		$input['timeout_seconds']        = absint( $runtime_payload['timeout_seconds'] ?? 60 );
-		$input['retention_ttl']          = absint( $runtime_payload['retention_ttl'] ?? 3600 );
-		$input['storage_mode']           = 'result_only';
-		$input['write_posture']          = 'suggestion_only';
-		$input['cloud_role']             = 'runtime_detail';
-		$input['execution_pattern']      = 'whole_run_offload';
-		$input['direct_wordpress_write'] = false;
-		$input['core_proposal_created']  = false;
-
-		if ( empty( $input['contract_version'] ) ) {
-			$input['contract_version'] = 'site_ops_cloud_analysis_request.v1';
-		}
-		if ( empty( $input['expected_result_contract'] ) ) {
-			$input['expected_result_contract'] = 'site_ops_cloud_analysis_result.v1';
-		}
-
-		return $this->sanitize_payload( $input );
+		return Settings::cloud_feature_pause_error( 'cloud_inspection' );
 	}
 
 	private function normalize_site_ops_cloud_analysis_response( array $response, array $runtime_payload = array() ): array {

@@ -307,7 +307,6 @@ first scoped version; those actions stay administrator-facing.
 - `/media-derivative-local-review/{artifact_id}`
 - `/nightly-inspection/cloud-runtime-entitlement`
 - `/nightly-inspection/cloud-batch`
-- `/nightly-inspection/cloud-batch/recent`
 - `/nightly-inspection/cloud-batch/{run_id}`
 - `/nightly-inspection/cloud-batch/{run_id}/result`
 - `/nightly-inspection/cloud-batch/{run_id}/retry`
@@ -350,14 +349,20 @@ Cloud vision call, media or attachment write, queue, retry, lease, run record,
 or WordPress content write, and it is not generic scheduler or runtime
 ownership.
 
-Nightly Inspection Cloud runtime routes are compatibility bridges for existing
-callers only. Runtime entitlement, quota, batch limit, retention, recent run,
-status, result, and retry detail belong in Cloud Addon Runtime Runs, not in a
-Toolbox recovery workspace. Under the [runtime pause](reversible-feature-pauses-v1.md),
-Toolbox rejects submission and retry before collecting a snapshot or calling
-Addon. The permission-gated recent, status, result and entitlement bridges can
-still request Cloud-owned data for legacy callers, subject to Addon availability
-and authorization. A result merge with a supplied Morning Brief is only a local
+**2026-12-21 · Internal candidate.** The current Addon no longer defines the
+four functions for article audio, Site Ops analysis, Nightly Inspection submission
+and retry. The corresponding Toolbox Providers no longer call them or construct
+transport-only envelopes. Existing filters remain behind the pause, not as a
+fallback to a paid model. Reconnecting cannot restore service. Keep local checks,
+reviewed adoption and historical reads. For the old call sites see Toolbox
+`8feea387` and Addon `23e9e43`; reopening requires a new scope decision and a
+verified end-to-end contract, not a settings change.
+
+Nightly Inspection has no Cloud history list. The local collection route,
+provider filter and browser cache were removed with the Addon transport.
+The remaining permission-gated reads cover known run IDs and entitlement only.
+Submission and retry stop before collecting a snapshot or contacting Addon.
+A result merge with a supplied Morning Brief is only a local
 response preview. No bridge stores Toolbox run history, creates Core proposals,
 or writes WordPress data.
 
@@ -569,13 +574,13 @@ next action; it is not an HTTP broken-link crawler, scheduler, queue, durable
 scan store, automatic insertion, redirect, proposal, or WordPress write path.
 
 Toolbox may prepare a copyable `site_ops_cloud_analysis_request.v1` from the
-local pack. When Cloud is ready and an administrator explicitly clicks **Use
-Cloud detail**, Toolbox may send that request through the Cloud runtime seam.
+local pack. Even if an administrator explicitly clicks an old **Use Cloud detail**
+link, the retired analysis transport must not dispatch the request.
 It may include aggregate post/page, media, taxonomy, and approved-comment
 signal counts plus local finding summaries. It must not include full comment
 text, comment author email, comment IP address, user agent, provider secrets,
 private content, request logs, queue instructions, local scheduler
-instructions, or WordPress write actions. The expected Cloud result is
+instructions, or WordPress write actions. The historical Cloud result was
 `site_ops_cloud_analysis_result.v1`, with `write_posture=suggestion_only` and
 `core_proposal_created=false`; Toolbox must not create local queues, local run
 tables, retries, scheduler truth, Core proposals, or WordPress writes.
@@ -836,8 +841,7 @@ Brief entries may remain only as compatibility routes into Site Check; they
 must not render separate directories that list Site Check detail and Scheduled
 Review preview as parallel choices. Scheduled Review owns the
 Nightly/Morning Brief preview entry and optional local fallback preview
-settings. Cloud run status, result reads, recent runs, and retry requests
-belong in the Cloud Addon Runtime Runs tab.
+settings. There is no Cloud run history workspace.
 Scheduled Review must not live inside Cloud Checks and must not be presented as
 an ordinary connection diagnostic or as a second site-check product.
 
@@ -850,8 +854,7 @@ They should not migrate to Cloud Addon, where operators manage Cloud runtime
 state, retention, and recovery instead.
 Toolbox may retain compatibility routes for existing Nightly Inspection Cloud
 callers, but the visible recovery workspace should link operators to Cloud
-Addon. Runtime entitlement, quota, batch limit, retention, recent/status/result,
-and retry detail must stay in Cloud Addon Runtime Runs. Cloud remains
+Addon. Cloud remains
 runtime/detail owner and Toolbox must not become a local billing ledger,
 entitlement engine, retry queue, scheduler truth, local run history, Core
 proposal creator, or WordPress write owner.

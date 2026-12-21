@@ -160,13 +160,6 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the nightly inspection service.
 	 */
-	public function get_nightly_inspection_cloud_recent_runs( int $limit = 5 ) {
-		return $this->nightly->get_nightly_inspection_cloud_recent_runs( $limit );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
 	public function get_nightly_inspection_cloud_batch_status( string $run_id ) {
 		return $this->nightly->get_nightly_inspection_cloud_batch_status( $run_id );
 	}
