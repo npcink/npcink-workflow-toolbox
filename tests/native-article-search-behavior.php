@@ -178,7 +178,7 @@ namespace Npcink_Toolbox {
 	function get_current_user_id() { return $GLOBALS['uid']; }
 	function get_transient($key) { return $GLOBALS['snap'][$key] ?? false; }
 	function set_transient($key,$ids,$ttl) { check_contract($ttl === 600, 'expiry'); $GLOBALS['snap'][$key]=$ids; return true; }
-	function get_posts($args) { check_contract($args['has_password'] === false && $args['post_status'] === 'publish', 'keyword scope'); return array(9, 4, 12, 5, 6); }
+	function get_posts($args) { check_contract($args['has_password'] === false && $args['post_status'] === 'publish', 'keyword scope'); check_contract($args['posts_per_page']===501, 'bounded local query'); return $GLOBALS['wide'] ?? array(9, 4, 12, 5, 6); }
 	function wp_parse_id_list($ids) { return array_values(array_unique($ids)); }
 	function _prime_post_caches() {}
 	function is_admin() { return true; }
@@ -206,6 +206,12 @@ namespace Npcink_Toolbox {
 		}
 		$GLOBALS['uid']=1; $GLOBALS['snap']=array(); $q=new \WP_Query(); $search->filter_list($q);
 		check_contract($q->get('post__in')===array(0) && $GLOBALS['calls']===$before, 'expired fail closed, no replay');
+	}
+	$GLOBALS['wide'] = range(1, 501);
+	try { $search->ajax(); throw new \LogicException('Missing broad result'); }
+	catch (\RuntimeException $e) {
+		$data = json_decode($e->getMessage(), true);
+		check_contract($e->getCode() === 200 && $data['limited'] && count(current($GLOBALS['snap'])) === 500, 'bounded keyword snapshot with notice');
 	}
 	echo $GLOBALS['checked'] . " native AJAX cases passed: raw contract, permissions, local projection and ordering.\n";
 }

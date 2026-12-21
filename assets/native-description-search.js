@@ -8,12 +8,37 @@
 			if (labels.stale) status.textContent = labels.expired + ' ';
 			else if (url.searchParams.get('npcink_fallback') === '1') status.textContent = labels.fallback + ' ';
 			else if (url.searchParams.get('npcink_degraded') === '1') status.textContent = labels.degraded + ' ';
+			if (url.searchParams.has('npcink_limited')) status.textContent += labels.limited + ' ';
 			const reset = document.createElement('a');
 			reset.href = location.pathname + '?post_type=post';
 			reset.textContent = '← ' + labels.reset;
 			status.after(reset);
 		}
-		const form = field?.form;
+		const form = field?.form || document.getElementById('posts-filter');
+		if (!form) return;
+		// Page numbers are not a search intent, even with unsent text in the search box.
+		form.addEventListener('keydown', event => {
+			if (event.target.id !== 'current-page-selector' || event.key !== 'Enter') return;
+			event.preventDefault();
+			event.stopPropagation();
+			const page = Number(event.target.value);
+			if (!Number.isSafeInteger(page) || page < 1 || event.isComposing) return;
+			const next = new URL(url);
+			next.searchParams.set('paged', String(page));
+			location.assign(next.href);
+		}, true);
+		// WordPress omits the search box on empty filtered lists.
+		if (current) form.addEventListener('submit', event => {
+			if (event.submitter?.id !== 'post-query-submit') return;
+			form.addEventListener('formdata', e => {
+				e.formData.delete('s');
+				for (const key of ['npcink_matches', 'npcink_results', 'npcink_degraded', 'npcink_fallback', 'npcink_limited']) {
+					if (url.searchParams.has(key)) e.formData.set(key, url.searchParams.get(key));
+				}
+				if (!e.formData.get('orderby')) e.formData.set('orderby', url.searchParams.get('orderby') || 'post__in');
+			}, {once: true});
+		});
+		if (!field || url.searchParams.get('show_sticky') === '1' || form.elements.namedItem('show_sticky')?.value === '1') return;
 		const button = form?.querySelector('#search-submit');
 		if (!button || !['', 'all', 'publish'].includes(form.elements.namedItem('post_status')?.value || url.searchParams.get('post_status') || '')) return;
 		if (current) form.querySelector('input[name=orderby][value=post__in]')?.remove();
@@ -73,17 +98,7 @@
 			if (!active) button.click();
 		});
 		form.addEventListener('submit', async event => {
-			if (event.submitter !== button) {
-				if (current && !field.value.trim() && event.submitter?.id === 'post-query-submit') {
-					form.addEventListener('formdata', e => {
-						for (const key of ['npcink_matches','npcink_results','npcink_degraded','npcink_fallback']) {
-							if (url.searchParams.has(key)) e.formData.set(key, url.searchParams.get(key));
-						}
-						if (!e.formData.get('orderby')) e.formData.set('orderby', 'post__in');
-					}, {once: true});
-				}
-				return;
-			}
+			if (event.submitter !== button) return;
 			const query = field.value.trim();
 			if (local.checked || !query) return;
 			event.preventDefault();
@@ -116,6 +131,7 @@
 				const params = new URLSearchParams({post_type:'post', npcink_results:data.token, orderby:'post__in'});
 				if (data.degraded) params.set('npcink_degraded', '1');
 				if (data.fallback) params.set('npcink_fallback', '1');
+				if (data.limited) params.set('npcink_limited', '1');
 				const filters = new FormData(form);
 				for (const key of ['m', 'author', 'cat', 'post_status', 'tag', 'post_format']) {
 					const value = filters.get(key) || url.searchParams.get(key);

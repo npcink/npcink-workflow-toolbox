@@ -12336,3 +12336,7 @@ msgstr "结果已过期，请重新搜索。"
 #: includes/Native_Article_Search.php
 msgid "All posts"
 msgstr "全部文章"
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"

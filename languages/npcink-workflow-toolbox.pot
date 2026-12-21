@@ -11729,3 +11729,7 @@ msgstr ""
 #: includes/Native_Article_Search.php
 msgid "All posts"
 msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr ""

@@ -17,11 +17,12 @@ final class Native_Article_Search {
 
 	private const SCREEN = 'edit-post';
 
-	private const ACTION       = 'npcink_toolbox_native_article_search';
-	private const SURFACE      = 'wordpress_native_articles_v1';
-	private const LIMIT        = 5;
-	private const HYBRID_LIMIT = 50;
-	private const TIMEOUT      = 20;
+	private const ACTION        = 'npcink_toolbox_native_article_search';
+	private const SURFACE       = 'wordpress_native_articles_v1';
+	private const LIMIT         = 5;
+	private const HYBRID_LIMIT  = 50;
+	private const KEYWORD_LIMIT = 500;
+	private const TIMEOUT       = 20;
 
 	public function register_hooks(): void {
 		add_action( 'pre_get_posts', array( $this, 'filter_list' ), 99 );
@@ -57,6 +58,7 @@ final class Native_Article_Search {
 				'cancel'      => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
 				'loading'     => __( 'Loading results…', 'npcink-workflow-toolbox' ),
 				'fallback'    => __( 'Smart search unavailable. Showing keyword matches only.', 'npcink-workflow-toolbox' ),
+				'limited'     => __( 'Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches.', 'npcink-workflow-toolbox' ),
 				'expired'     => __( 'These results expired. Search again.', 'npcink-workflow-toolbox' ),
 				'reset'       => __( 'All posts', 'npcink-workflow-toolbox' ),
 				'empty'       => __( 'No matching posts. The current list is unchanged.', 'npcink-workflow-toolbox' ),
@@ -147,13 +149,13 @@ final class Native_Article_Search {
 				'post_status'      => 'publish',
 				'has_password'     => false,
 				'fields'           => 'ids',
-				'posts_per_page'   => -1,
+				'posts_per_page'   => self::KEYWORD_LIMIT + 1,
 				'orderby'          => 'relevance',
 				'suppress_filters' => false,
 				'cache_results'    => false,
 			)
 		);
-		$all     = array_merge( array_slice( $ids, 0, 3 ), $matches, array_slice( $ids, 3 ) );
+		$all     = array_merge( array_slice( $ids, 0, 3 ), array_slice( $matches, 0, self::KEYWORD_LIMIT ), array_slice( $ids, 3 ) );
 		$token   = wp_generate_password( 32, false );
 		if ( $all && ! set_transient( $this->result_key( $token ), wp_parse_id_list( $all ), 600 ) ) {
 			wp_send_json_error( null, 503 );
@@ -161,6 +163,7 @@ final class Native_Article_Search {
 		wp_send_json_success(
 			array(
 				'token'    => $all ? $token : '',
+				'limited'  => count( $matches ) > self::KEYWORD_LIMIT,
 				'fallback' => null === $verified,
 				'degraded' => $verified['degraded'] ?? false,
 			)
@@ -180,7 +183,7 @@ final class Native_Article_Search {
 			? get_transient( $this->result_key( $token ) ) : false;
 		$ids         = array();
 		$this->stale = ! is_array( $stored );
-		if ( is_array( $stored ) ) {
+		if ( is_array( $stored ) && count( $stored ) <= self::KEYWORD_LIMIT + self::HYBRID_LIMIT ) {
 			foreach ( array_chunk( $stored, 100 ) as $batch ) {
 				_prime_post_caches( $batch, false, false );
 				foreach ( $batch as $id ) {
