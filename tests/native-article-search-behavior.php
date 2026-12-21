@@ -2,6 +2,13 @@
 /** Real native AJAX + in-memory Addon envelope. No credentials, site, or network. */
 namespace {
 	define( 'ABSPATH', __DIR__ );
+	define( 'MINUTE_IN_SECONDS', 60 );
+	class WP_Query {
+		public array $vars = array();
+		public function is_main_query() { return true; }
+		public function get( $key ) { return $this->vars[$key] ?? array(); }
+		public function set( $key, $value ) { $this->vars[$key] = $value; }
+	}
 	function check_contract( $valid, $message ) {
 		if ( ! $valid ) {
 			throw new LogicException( $message );
@@ -23,7 +30,7 @@ namespace {
 			|| 'inline' !== $payload['execution_pattern']
 			|| false !== $payload['policy']['allow_fallback'] || 0 !== $payload['retry_max'] || $payload['contract_version'] !== $input['contract_version']
 			|| 'wordpress_native_articles_v1' !== $input['search_surface'] || 'document' !== $input['result_granularity']
-			|| 'site_search' !== $input['intent'] || 5 !== $input['max_results'] || 'suggestion_only' !== $input['write_posture']
+			|| 'site_search' !== $input['intent'] || ( isset( $_POST['hybrid'] ) ? 50 : 5 ) !== $input['max_results'] || 'suggestion_only' !== $input['write_posture']
 			|| false !== $input['direct_wordpress_write'] || $GLOBALS['expected_query'] !== $input['query']
 			|| array( 'post_types' => array( 'post' ), 'source_types' => array( 'post' ), 'status' => array( 'publish' ) ) !== $input['filters'] ) {
 			throw new LogicException( 'Scope changed' );
@@ -118,7 +125,7 @@ namespace Npcink_Toolbox {
 	check_ajax( 'filtered_order', $fixture( array( 9, 4, 1 ), array_replace( $failed, array( 'candidate_count' => 3 ) ) ), 200, array( 9, 4, 1 ), $ids, true );
 	check_ajax( 'stale', $fixture( range( 2, 6 ), array_replace( $applied, array( 'candidate_count' => 5 ) ) ), 200, range( 2, 6 ) );
 	$five = array( 10, 9, 8, 7, 1 );
-	check_ajax( 'truncated', $fixture( $five, array_replace( $applied, array( 'candidate_count' => 18 ) ) ), 200, $five, $five );
+	check_ajax( 'truncated', $fixture( $five, array_replace( $applied, array( 'candidate_count' => 55 ) ) ), 200, $five, $five );
 	foreach ( array_keys( $base['data']['result'] ) as $key ) {
 		$bad = $base;
 		unset( $bad['data']['result'][ $key ] );
@@ -166,6 +173,39 @@ namespace Npcink_Toolbox {
 		$bad = $base;
 		$bad['data']['result'][ $key ] = null;
 		check_ajax( 'null_' . $key, $bad, 503 );
+	}
+	function wp_generate_password() { return str_repeat('X',32); }
+	function get_current_user_id() { return $GLOBALS['uid']; }
+	function get_transient($key) { return $GLOBALS['snap'][$key] ?? false; }
+	function set_transient($key,$ids,$ttl) { check_contract($ttl === 600, 'expiry'); $GLOBALS['snap'][$key]=$ids; return true; }
+	function get_posts($args) { check_contract($args['has_password'] === false && $args['post_status'] === 'publish', 'keyword scope'); return array(9, 4, 12, 5, 6); }
+	function wp_parse_id_list($ids) { return array_values(array_unique($ids)); }
+	function _prime_post_caches() {}
+	function is_admin() { return true; }
+	function get_current_screen() { return (object)array('id'=>'edit-post'); }
+	function filter_input($type,$key,$filter) { return $_GET[$key] ?? null; }
+	$GLOBALS['uid']=1;
+	$GLOBALS['case']='hybrid';
+	$GLOBALS['envelope']=$fixture(array(9,8,7,1),array_replace($applied,array('candidate_count'=>4)));
+	$_POST=array('query'=>'Find a post','hybrid'=>'1');
+	$GLOBALS['expected_query']=$_POST['query'];
+	$search=new Native_Article_Search();
+	foreach (array(false,true) as $fallback) {
+		if ($fallback) $GLOBALS['envelope']=null;
+		try { $search->ajax(); throw new \LogicException('Missing response'); }
+		catch (\RuntimeException $e) {
+			$data=json_decode($e->getMessage(),true);
+			check_contract($e->getCode()===200 && $data['fallback']===$fallback && !isset($data['items']), 'hybrid response');
+			$_GET=array('npcink_results'=>$data['token']);
+		}
+		$before=$GLOBALS['calls'];
+		foreach (array(1,2) as $user) {
+			$GLOBALS['uid']=$user;
+			$q=new \WP_Query(); $q->set('post__not_in',array(8)); $search->filter_list($q);
+			check_contract($q->get('post__in')===($user===2 ? array(0) : ($fallback ? array(9,12) : array(9,7,12,1))), 'scope, stale IDs and local keyword fallback');
+		}
+		$GLOBALS['uid']=1; $GLOBALS['snap']=array(); $q=new \WP_Query(); $search->filter_list($q);
+		check_contract($q->get('post__in')===array(0) && $GLOBALS['calls']===$before, 'expired fail closed, no replay');
 	}
 	echo $GLOBALS['checked'] . " native AJAX cases passed: raw contract, permissions, local projection and ordering.\n";
 }
