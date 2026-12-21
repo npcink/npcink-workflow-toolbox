@@ -87,6 +87,10 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 			return $this->params[ $key ] ?? null;
 		}
 
+		public function get_url_params(): array {
+			return $this->params['url_params'] ?? $this->params;
+		}
+
 		public function get_params(): array {
 			return $this->params;
 		}
@@ -693,6 +697,9 @@ foreach ( array( $nightly_bridge->nightly_inspection_cloud_batch( $nightly_reque
 npcink_toolbox_provider_services_assert( array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'] && $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Nightly operations do not call Addon or the provider.' );
 $removed_collection = $nightly_bridge->nightly_inspection_cloud_batch_status( new WP_REST_Request( array( 'run_id' => 'recent' ) ) );
 npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $removed_collection ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Removed collection cannot fall through to the run ID transport.' );
+$conflict = new WP_REST_Request( array( 'run_id' => 'fixture-run', 'url_params' => array( 'run_id' => 'recent' ) ) );
+$blocked = $nightly_bridge->nightly_inspection_cloud_batch_status( $conflict );
+npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $blocked ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Query parameters cannot override the retired collection path.' );
 $nightly_status = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
 $nightly_result = $nightly_bridge->nightly_inspection_cloud_batch_result( $nightly_request );
 $nightly_entitlement = $nightly_bridge->nightly_inspection_cloud_runtime_entitlement();

@@ -54,7 +54,8 @@ final class Rest_Nightly_Inspection_Bridges {
 
 	public function nightly_inspection_cloud_batch_status( WP_REST_Request $request ) {
 		// The dynamic run ID route also matches the retired collection URL.
-		if ( 'recent' === strtolower( (string) $request->get_param( 'run_id' ) ) ) {
+		$run_id = sanitize_text_field( (string) ( $request->get_url_params()['run_id'] ?? '' ) );
+		if ( '' === $run_id || 'recent' === strtolower( $run_id ) ) {
 			return new WP_Error( 'rest_no_route', '', array( 'status' => 404 ) );
 		}
 
@@ -68,7 +69,7 @@ final class Rest_Nightly_Inspection_Bridges {
 
 		return rest_ensure_response(
 			$this->client->get_nightly_inspection_cloud_batch_status(
-				sanitize_text_field( (string) $request->get_param( 'run_id' ) )
+				$run_id
 			)
 		);
 	}
