@@ -1,5 +1,7 @@
 # Nightly Inspection Production Operator Runbook
 
+> Historical evidence only (2026-12-21): Cloud submission and retry have been removed. The former E2E command below is no longer available. See [current checks](development-workflow.md#retired-cloud-transport-checks-2026-12-21).
+
 Status: internal production-prep runbook.
 Date: 2026-06-18
 

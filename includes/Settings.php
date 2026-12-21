@@ -45,7 +45,9 @@ final class Settings {
 	public static function cloud_feature_pause_error( string $feature ) {
 		return new \WP_Error(
 			'npcink_toolbox_feature_paused',
-			__( 'This Cloud feature is temporarily paused.', 'npcink-workflow-toolbox' ),
+			in_array( $feature, array( 'audio_generation', 'cloud_inspection' ), true )
+				? __( 'This Cloud feature has been retired. Reconnecting will not restore it.', 'npcink-workflow-toolbox' )
+				: __( 'This Cloud feature is temporarily paused.', 'npcink-workflow-toolbox' ),
 			array(
 				'status'    => 409,
 				'feature'   => $feature,

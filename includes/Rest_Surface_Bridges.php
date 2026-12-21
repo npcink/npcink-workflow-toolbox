@@ -77,7 +77,6 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 					'direct_wordpress_write' => false,
 					'polling_registered'     => true,
 					'entitlement_route'      => '/nightly-inspection/cloud-runtime-entitlement',
-					'recent_route'           => '/nightly-inspection/cloud-batch/recent',
 					'retry_registered'       => ! Settings::cloud_feature_paused( 'cloud_inspection' ),
 				),
 				'boundary'                       => 'Toolbox returns Cloud-managed image-source and Cloud-managed site-knowledge suggestions only. Cloud owns web search execution and provider configuration. WordPress writes should be handed to Abilities/Core governance.',

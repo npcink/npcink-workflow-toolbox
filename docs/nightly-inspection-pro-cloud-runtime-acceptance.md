@@ -1,5 +1,7 @@
 # Nightly Inspection Pro Cloud Runtime Acceptance
 
+> Historical evidence only (2026-12-21): Cloud submission and retry have been removed. The former E2E command below is no longer available. See [current checks](development-workflow.md#retired-cloud-transport-checks-2026-12-21).
+
 Status: accepted for the current internal phase.
 Date: 2026-06-16
 

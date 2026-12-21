@@ -38,7 +38,7 @@ Status: MVP architecture.
 | `Plugin` | Shared service construction and hook registration. |
 | `Settings` | Option defaults, sanitization, non-secret compatibility settings, and content context export. Provider secrets, key rotation, quotas, billing, request logs, and routing remain Cloud/host/connector owned. |
 | `Provider_Client` | Facade over the provider cluster services. Keeps every public signature as a delegation entrypoint and directly owns the site-media recognition continuation (`refresh_site_media_index_batch`, `scan_media_fingerprint_changes`) and the shared Site Knowledge Cloud runtime execution; both stay pinned to the facade so the aggregated span contracts keep their order. |
-| `Provider_Agent_Feedback_Service` | Silent metadata-only Agent feedback submission and bounded summary reads for Cloud eval rollups; no learning or approval truth. |
+| `Provider_Agent_Feedback_Service` | Silent metadata-only Agent feedback submission and bounded summary reads for Cloud eval rollups (no dedicated `nightly_inspection` summary; local checks are separate); no learning or approval truth. |
 | `Provider_Site_Ops_Cloud_Service` | Performs the manual Site Check Cloud detail runtime calls and normalizes `site_ops_cloud_analysis_result.v1`; suggestion-only, no local run state. |
 | `Provider_Article_Audio_Service` | Article narration/audio-summary Cloud generation requests and response normalization; adoption stays on the governed plan path. |
 | `Provider_Image_Source_Service` | Cloud image-source execution with visual brief, query suggestions, candidate extraction/dedupe, and site media library search; candidates stay suggestion-only. |
@@ -497,7 +497,6 @@ and `/agent-feedback`, which accept
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-local-review/{artifact_id}`
 - `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-runtime-entitlement`
 - `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch`
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/recent`
 - `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}`
 - `GET|POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/result`
 - `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/retry`
@@ -562,9 +561,8 @@ existing count contract; Cloud may reject batches. Toolbox never splits them.
 `/nightly-inspection/cloud-runtime-entitlement` reads Cloud
 `pro_cloud_runtime` quota detail through the Cloud Addon runtime client. It is
 a local display snapshot for Toolbox Pro controls, not billing truth and not a
-local entitlement engine. The Cloud Batch routes submit bounded local snapshots,
-read Cloud-owned recent run cards, poll Cloud run status, request Cloud-owned
-retry for a known terminal run, and read review-only result patches; they do
+local entitlement engine. Submission and retry are blocked. Only known-ID status and
+result reads remain; the Cloud history list was removed. These reads do
 not create local queues, scheduler truth, Core proposals, approvals, or
 WordPress writes.
 
@@ -846,9 +844,8 @@ availability promise. The local report is not a Cloud batch owner, local
 queue, Core proposal creator or WordPress write path.
 Nightly Inspection fallback preview settings live in the low-frequency
 **Scheduled Review** sub tab inside the Site Check fold under Site & Ask, beside the **Current Check**
-manual report. The former Advanced directory is not rendered as a separate top-level tab, and the `toolbox_tab=advanced` and `toolbox_tab=morning-brief` aliases have been removed; use `toolbox_tab=site-and-ask` (or legacy `toolbox_tab=operations-insights`) with `site_check_tab=scheduled-review` instead. Cloud run status, result reads, recent runs,
-and recovery live in Cloud Addon Runtime Runs. They do not live inside Cloud
-Checks. That keeps recurring inspection preview and Cloud run recovery separate
+manual report. The former Advanced directory is not rendered as a separate top-level tab, and the `toolbox_tab=advanced` and `toolbox_tab=morning-brief` aliases have been removed; use `toolbox_tab=site-and-ask` (or legacy `toolbox_tab=operations-insights`) with `site_check_tab=scheduled-review` instead. Known-ID run reads use Addon transport. There is no inspection history list
+or recovery console in Cloud Checks. This keeps local preview separate
 from ordinary connection diagnostics without changing the default Overview
 landing page. All Site Knowledge operator management lives in `npcink-cloud-addon`,
 including connection, refresh, indexing, retrieval acceptance, and deep
@@ -1010,11 +1007,8 @@ internal sections: **Current Check** contains the manual report, while
 **Scheduled Review** exposes scheduled preview, optional local fallback settings,
 and Cloud recovery links. The former `toolbox_tab=advanced` and
 `toolbox_tab=morning-brief` aliases were removed; the same tab is reached with
-`toolbox_tab=operations-insights`. Cloud Runtime Runs in Cloud Addon owns
-Nightly Inspection runtime
-entitlement, quota, batch limit, retention, recent/status/result, and retry
-detail. Cloud runtime routes may remain bounded call sites for compatibility,
-but standalone diagnostics do not live in Toolbox.
+`toolbox_tab=operations-insights`. Cloud Addon transports known-ID reads only. Nightly Inspection history
+is not fetched or cached by Toolbox.
 Nightly Inspection / Morning Brief controls stay in the Site Check
 `scheduled-review` sub tab, not in local diagnostics or a second
 site-check product.

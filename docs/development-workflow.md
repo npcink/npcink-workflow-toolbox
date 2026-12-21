@@ -1008,7 +1008,6 @@ composer smoke:nightly-inspection-cloud-ui
 composer smoke:nightly-inspection-orchestration-boundary
 composer smoke:site-ops-insights-builder
 composer smoke:site-ops-cloud-request
-composer smoke:site-ops-cloud-e2e
 ```
 
 This validates the `modules/local-automation-runtime/` dry-run replay fixture
@@ -1031,16 +1030,8 @@ The Site Ops Cloud request smoke validates the contract-only
 `site_ops_cloud_analysis_request.v1` packet for Cloud runtime/detail analysis.
 It proves the local builder does not call Cloud, create a local runtime,
 schedule work, create Core proposals, write WordPress data, or expose comment
-text, author email, IP address, or user agent. The manual admin bridge may send
-that prepared request only when Cloud is ready and must not create local
-queues, local run tables, scheduler truth, Core proposals, or WordPress writes.
-The Site Ops Cloud E2E smoke runs against a real local WordPress site with a
-verified Cloud Addon connection and a running Cloud runtime. It submits the
-prepared public aggregate request through `Provider_Client` and verifies the
-`site_ops_cloud_analysis_result.v1` result, Cloud runtime/detail ownership,
-priority and trend detail, no direct WordPress writes, no scheduler truth, no
-local run tables, and no Core proposal creation. It is intentionally outside
-`composer test:all`.
+text, author email, IP address, or user agent. The former Cloud detail E2E is retired.
+The manual bridge must not create local run tables, queues, Core proposals or WordPress writes.
 
 For the optional real admin UI browser check, run:
 
@@ -1112,41 +1103,21 @@ rejects plugin-side Action Scheduler and local runtime tables in production
 code, and keeps WP-Cron as local fallback preview while Cloud Batch Runtime
 stays runtime/detail only.
 
-The current phase acceptance summary is recorded in
-[`Nightly Inspection Pro Cloud Runtime Acceptance`](nightly-inspection-pro-cloud-runtime-acceptance.md).
-The review packaging and PR split are recorded in
-[`Nightly Inspection Pro Cloud Runtime Release Prep`](nightly-inspection-pro-cloud-runtime-release-prep.md).
-The production-prep operator checklist for healthy, partial-success, retry,
-recent-run, and trial-record handling is recorded in
-[`Nightly Inspection Production Operator Runbook`](nightly-inspection-production-operator-runbook.md).
+### Retired Cloud transport checks (2026-12-21)
 
-For the real local WordPress + Cloud integration proof, first make sure the
-Cloud API and runtime worker are running:
+The current Addon no longer provides article audio, Site Ops analysis or Nightly
+Inspection submission/retry. Do not reconnect a site to recover these transports.
+Earlier integration receipts and release instructions are historical only. For
+fixture design, see `tests/smoke-{audio-cloud-addon-transport,site-ops-cloud-e2e,nightly-inspection-cloud-e2e}.php`
+at Toolbox `8feea387`. Audio intercepted signed HTTP; the two other checks expected
+a live detail response or a submitted batch and a merged morning brief. Do not
+replay them against current Cloud. Keep local payload/privacy tests, preview and
+read-only access to authorized known runs. Restoration requires a new decision.
 
-```bash
-cd /Users/muze/gitee/npcink-ai-cloud
-docker compose -f docker-compose.dev.yml --profile runtime up -d worker
-
-cd /Users/muze/gitee/npcink-workflow-toolbox
-composer smoke:site-ops-cloud-e2e
-composer smoke:nightly-inspection-cloud-e2e
-```
-
-The Site Check command submits a manual Site Ops Cloud detail request through
-the verified Cloud Addon, reads the immediate Cloud runtime detail, and
-verifies the result remains suggestion-only review output. It must still prove
-Cloud does not become scheduler truth, does not create local run tables or Core
-proposals, and does not grant direct WordPress writes.
-
-The Nightly Inspection command submits a metadata-only Pro Nightly Inspection
-Cloud Batch through the
-verified Cloud Addon, polls until the Cloud runtime worker reaches a terminal
-status, reads the result, and verifies Toolbox can merge the Cloud detail into
-the local Morning Brief. It is intentionally not part of `composer test:all`
-because it depends on a real WordPress site, verified Cloud credentials, the
-Cloud API, Redis/Postgres, and the Cloud runtime worker. It must still prove
-that Cloud does not become scheduler truth and does not grant direct WordPress
-writes.
+Historical references only: [acceptance](nightly-inspection-pro-cloud-runtime-acceptance.md),
+[review packaging and PR split](nightly-inspection-pro-cloud-runtime-release-prep.md),
+and the [operator runbook](nightly-inspection-production-operator-runbook.md)
+for partial-success, recent-run and trial-record handling.
 
 For AI-generated image media SEO normalization, run:
 

@@ -195,7 +195,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/media-derivative-optimization-payload', 'build_media_derivative_optimization_payload' );
 		$this->post( '/nightly-inspection/cloud-batch', 'nightly_inspection_cloud_batch' );
 		$this->get( '/nightly-inspection/cloud-runtime-entitlement', 'nightly_inspection_cloud_runtime_entitlement' );
-		$this->get( '/nightly-inspection/cloud-batch/recent', 'nightly_inspection_cloud_batch_recent' );
 		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)', 'nightly_inspection_cloud_batch_status' );
 		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
 		$this->post( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
@@ -378,7 +377,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/media-derivative-optimization-payload'   => 'cap.toolbox.workflow_suggest',
 			'/nightly-inspection/cloud-runtime-entitlement' => 'cap.toolbox.nightly_inspection',
 			'/nightly-inspection/cloud-batch'          => 'cap.toolbox.nightly_inspection',
-			'/nightly-inspection/cloud-batch/recent'   => 'cap.toolbox.nightly_inspection',
 			'/content-structure/insight-pack'          => 'cap.toolbox.admin',
 			'/content-structure/insight-pack-qa'       => 'cap.toolbox.admin',
 			'/page-quality/insight-pack'               => 'cap.toolbox.admin',
@@ -599,10 +597,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	public function nightly_inspection_cloud_batch_status( WP_REST_Request $request ) {
 		return $this->nightly_bridges->nightly_inspection_cloud_batch_status( $request );
-	}
-
-	public function nightly_inspection_cloud_batch_recent( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_recent( $request );
 	}
 
 	public function nightly_inspection_cloud_runtime_entitlement() {

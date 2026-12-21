@@ -108,12 +108,8 @@ abstract class Admin_Page_Site_Ops_Panel {
 			$cloud_analysis             = null;
 			$cloud_requested            = $this->query_text_param( 'site_ops_cloud_analysis' );
 			if ( '1' === $cloud_requested ) {
-				if ( ! $cloud_ready ) {
-					$cloud_analysis = new \WP_Error(
-						'npcink_toolbox_site_ops_cloud_not_ready',
-						__( 'Connect or verify Npcink Cloud before running Cloud Site Check detail.', 'npcink-workflow-toolbox' ),
-						array( 'status' => 503 )
-					);
+				if ( Settings::cloud_feature_paused( 'cloud_inspection' ) || ! $cloud_ready ) {
+					$cloud_analysis = Settings::cloud_feature_pause_error( 'cloud_inspection' );
 				} else {
 					$client         = new Provider_Client( $this->settings );
 					$cloud_analysis = $client->run_site_ops_cloud_analysis( $cloud_request );
@@ -324,7 +320,7 @@ abstract class Admin_Page_Site_Ops_Panel {
 						<p><?php esc_html_e( 'Need a clearer explanation or semantic ranking? Use Cloud detail after reviewing the local top items.', 'npcink-workflow-toolbox' ); ?></p>
 						<a class="button button-small" href="<?php echo esc_url( $this->site_ops_cloud_analysis_url() ); ?>"><?php esc_html_e( 'Use Cloud detail', 'npcink-workflow-toolbox' ); ?></a>
 					<?php else : ?>
-						<p><?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Cloud analysis is temporarily paused. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : __( 'Cloud is not ready, so this brief uses local rules only. Connect Cloud when you need AI summary or semantic ranking.', 'npcink-workflow-toolbox' ) ); ?></p>
+						<p><?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Cloud Site Check detail has been retired. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : __( 'Cloud is not ready, so this brief uses local rules only. Connect Cloud when you need AI summary or semantic ranking.', 'npcink-workflow-toolbox' ) ); ?></p>
 					<?php endif; ?>
 				</div>
 				<div>

@@ -29,15 +29,8 @@ final class Rest_Nightly_Inspection_Bridges {
 	}
 
 	public function nightly_inspection_cloud_batch( WP_REST_Request $request ) {
-		if ( Settings::cloud_feature_paused( 'cloud_inspection' ) ) {
+		if ( Settings::cloud_feature_paused( 'cloud_inspection' ) || ! $this->settings->cloud_runtime_available() ) {
 			return Settings::cloud_feature_pause_error( 'cloud_inspection' );
-		}
-		if ( ! $this->settings->cloud_runtime_available() ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_batch_unavailable',
-				__( 'Connect Npcink Cloud before submitting Pro Nightly Inspection batches.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
 		}
 
 		$post_limit      = max( 1, min( 50, (int) ( $request->get_param( 'post_limit' ) ?: 12 ) ) );
@@ -60,6 +53,12 @@ final class Rest_Nightly_Inspection_Bridges {
 	}
 
 	public function nightly_inspection_cloud_batch_status( WP_REST_Request $request ) {
+		// The dynamic run ID route also matches the retired collection URL.
+		$run_id = sanitize_text_field( (string) ( $request->get_url_params()['run_id'] ?? '' ) );
+		if ( '' === $run_id || 'recent' === strtolower( $run_id ) ) {
+			return new WP_Error( 'rest_no_route', '', array( 'status' => 404 ) );
+		}
+
 		if ( ! $this->settings->cloud_runtime_available() ) {
 			return new WP_Error(
 				'npcink_toolbox_nightly_inspection_cloud_batch_unavailable',
@@ -70,23 +69,7 @@ final class Rest_Nightly_Inspection_Bridges {
 
 		return rest_ensure_response(
 			$this->client->get_nightly_inspection_cloud_batch_status(
-				sanitize_text_field( (string) $request->get_param( 'run_id' ) )
-			)
-		);
-	}
-
-	public function nightly_inspection_cloud_batch_recent( WP_REST_Request $request ) {
-		if ( ! $this->settings->cloud_runtime_available() ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_batch_unavailable',
-				__( 'Connect Npcink Cloud before reading recent Pro Nightly Inspection runs.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		return rest_ensure_response(
-			$this->client->get_nightly_inspection_cloud_recent_runs(
-				max( 1, min( 50, (int) ( $request->get_param( 'limit' ) ?: 5 ) ) )
+				$run_id
 			)
 		);
 	}
@@ -124,15 +107,8 @@ final class Rest_Nightly_Inspection_Bridges {
 	}
 
 	public function nightly_inspection_cloud_batch_retry( WP_REST_Request $request ) {
-		if ( Settings::cloud_feature_paused( 'cloud_inspection' ) ) {
+		if ( Settings::cloud_feature_paused( 'cloud_inspection' ) || ! $this->settings->cloud_runtime_available() ) {
 			return Settings::cloud_feature_pause_error( 'cloud_inspection' );
-		}
-		if ( ! $this->settings->cloud_runtime_available() ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_batch_unavailable',
-				__( 'Connect Npcink Cloud before retrying Pro Nightly Inspection runs.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
 		}
 
 		$params          = method_exists( $request, 'get_json_params' ) ? $request->get_json_params() : array();

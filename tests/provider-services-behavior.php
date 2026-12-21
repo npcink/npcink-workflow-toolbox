@@ -87,6 +87,10 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 			return $this->params[ $key ] ?? null;
 		}
 
+		public function get_url_params(): array {
+			return $this->params['url_params'] ?? $this->params;
+		}
+
 		public function get_params(): array {
 			return $this->params;
 		}
@@ -566,11 +570,6 @@ function has_filter( string $hook ): bool {
 	return false;
 }
 
-function npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs( int $limit, string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'recent', $limit );
-	return array( 'items' => array( array( 'run_id' => 'fixture-run' ) ) );
-}
-
 function npcink_cloud_addon_get_toolbox_runtime_run( string $run_id, string $trace_id ): array {
 	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'status', $run_id );
 	return array( 'status' => 'succeeded', 'run_id' => $run_id );
@@ -696,15 +695,18 @@ foreach ( array( $nightly_bridge->nightly_inspection_cloud_batch( $nightly_reque
 	);
 }
 npcink_toolbox_provider_services_assert( array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'] && $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Nightly operations do not call Addon or the provider.' );
-$nightly_recent = $nightly_bridge->nightly_inspection_cloud_batch_recent( new WP_REST_Request( array( 'limit' => 2 ) ) );
+$removed_collection = $nightly_bridge->nightly_inspection_cloud_batch_status( new WP_REST_Request( array( 'run_id' => 'recent' ) ) );
+npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $removed_collection ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Removed collection cannot fall through to the run ID transport.' );
+$conflict = new WP_REST_Request( array( 'run_id' => 'fixture-run', 'url_params' => array( 'run_id' => 'recent' ) ) );
+$blocked = $nightly_bridge->nightly_inspection_cloud_batch_status( $conflict );
+npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $blocked ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Query parameters cannot override the retired collection path.' );
 $nightly_status = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
 $nightly_result = $nightly_bridge->nightly_inspection_cloud_batch_result( $nightly_request );
 $nightly_entitlement = $nightly_bridge->nightly_inspection_cloud_runtime_entitlement();
-npcink_toolbox_provider_services_assert( $nightly_recent instanceof WP_REST_Response && 'fixture-run' === $nightly_recent->get_data()['items'][0]['run_id'], 'Legacy recent reads remain available during the pause.' );
 npcink_toolbox_provider_services_assert( $nightly_status instanceof WP_REST_Response && 'fixture-run' === $nightly_status->get_data()['cloud_run']['run_id'], 'Legacy status reads remain available during the pause.' );
 npcink_toolbox_provider_services_assert( 403 === npcink_toolbox_provider_services_error_status( $nightly_result ) && 'fixture_run_forbidden' === $nightly_result->get_error_code(), 'Legacy result reads preserve the Addon denial.' );
 npcink_toolbox_provider_services_assert( $nightly_entitlement instanceof WP_REST_Response && 'ok' === $nightly_entitlement->get_data()['status'], 'Legacy entitlement remains a read during the pause.' );
-$nightly_reads = array( array( 'recent', 2 ), array( 'status', 'fixture-run' ), array( 'result', 'fixture-run' ), array( 'entitlement' ) );
+$nightly_reads = array( array( 'status', 'fixture-run' ), array( 'result', 'fixture-run' ), array( 'entitlement' ) );
 $GLOBALS['npcink_toolbox_nightly_addon_verified'] = false;
 $nightly_disconnected = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
 npcink_toolbox_provider_services_assert( 503 === npcink_toolbox_provider_services_error_status( $nightly_disconnected ) && $nightly_reads === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Legacy reads use only the expected Addon calls and refuse disconnected access before transport.' );
@@ -718,6 +720,22 @@ $retained_feature_policy = new ReflectionProperty( Npcink_Toolbox\Settings::clas
 $retained_feature_policy->setAccessible( true );
 $retained_feature_snapshot = $retained_feature_policy->getValue();
 $retained_feature_policy->setValue( null, array() );
+
+// A policy toggle alone cannot bring back a removed Addon transport.
+$retired_snapshot = array( 'posts' => array( array( 'object_id' => 1, 'title' => 'Fixture' ) ) );
+foreach ( array(
+	$client->run_audio_generation( array( 'text' => 'Fixture narration' ) ),
+	$client->run_site_ops_cloud_analysis( array() ),
+	$client->submit_nightly_inspection_cloud_batch( $retired_snapshot ),
+	$client->retry_nightly_inspection_cloud_batch( 'fixture-run', $retired_snapshot ),
+) as $retired_operation ) {
+	npcink_toolbox_provider_services_assert(
+		is_wp_error( $retired_operation ) && 409 === npcink_toolbox_provider_services_error_status( $retired_operation )
+		&& false === $retired_operation->get_error_data()['retryable']
+		&& 'This Cloud feature has been retired. Reconnecting will not restore it.' === $retired_operation->get_error_message(),
+		'Retired transports remain unavailable without retry or reconnection advice even with the pause policy cleared.'
+	);
+}
 
 // ---- Provider_Workflow_Plans_Service -------------------------------------
 

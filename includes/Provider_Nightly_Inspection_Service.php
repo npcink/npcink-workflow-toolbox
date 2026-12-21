@@ -36,56 +36,8 @@ final class Provider_Nightly_Inspection_Service extends Provider_Client_Support 
 			return $this->normalize_nightly_inspection_cloud_batch_response( $handled, $runtime_payload );
 		}
 
-		if ( ! function_exists( 'npcink_cloud_addon_submit_toolbox_nightly_inspection' ) ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_batch_unavailable',
-				__( 'Connect Npcink Cloud before submitting Pro Nightly Inspection batches.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		$trace_id        = $this->trace_id( 'nightly_inspection_cloud_batch' );
-		$idempotency_key = sanitize_text_field( (string) ( $options['idempotency_key'] ?? '' ) );
-		if ( '' === $idempotency_key ) {
-			$idempotency_key = 'nightly-inspection-cloud-batch-' . substr( md5( (string) wp_json_encode( $runtime_payload['input'] ?? array() ) ), 0, 24 );
-		}
-
-		$response = npcink_cloud_addon_submit_toolbox_nightly_inspection( $runtime_payload, $trace_id, $idempotency_key );
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		return $this->normalize_nightly_inspection_cloud_batch_response( is_array( $response ) ? $response : array(), $runtime_payload );
+		return Settings::cloud_feature_pause_error( 'cloud_inspection' );
 	}
-
-
-	public function get_nightly_inspection_cloud_recent_runs( int $limit = 5 ) {
-		$limit = max( 1, min( 50, absint( $limit ) ) );
-
-		$handled = apply_filters( 'npcink_toolbox_nightly_inspection_cloud_recent_runs_request', null, $limit );
-		if ( is_wp_error( $handled ) ) {
-			return $handled;
-		}
-		if ( is_array( $handled ) ) {
-			return $this->normalize_nightly_inspection_cloud_recent_runs_response( $handled, $limit );
-		}
-
-		if ( ! function_exists( 'npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs' ) ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_recent_runs_unavailable',
-				__( 'Connect an updated Npcink Cloud Addon before reading recent Nightly Inspection runs.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		$response = npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs( $limit, $this->trace_id( 'nightly_inspection_cloud_recent_runs' ) );
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		return $this->normalize_nightly_inspection_cloud_recent_runs_response( is_array( $response ) ? $response : array(), $limit );
-	}
-
 
 	public function get_nightly_inspection_cloud_batch_status( string $run_id ) {
 		$run_id = sanitize_text_field( $run_id );
@@ -183,25 +135,7 @@ final class Provider_Nightly_Inspection_Service extends Provider_Client_Support 
 			return $this->normalize_nightly_inspection_cloud_batch_retry_response( $handled, $run_id, $runtime_payload );
 		}
 
-		if ( ! function_exists( 'npcink_cloud_addon_retry_toolbox_nightly_inspection' ) ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_cloud_batch_retry_unavailable',
-				__( 'Connect an updated Npcink Cloud Addon before retrying Pro Nightly Inspection runs.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		$idempotency_key = sanitize_text_field( (string) ( $options['idempotency_key'] ?? '' ) );
-		if ( '' === $idempotency_key ) {
-			$idempotency_key = 'nightly-inspection-cloud-retry-' . substr( md5( $run_id . '|' . (string) wp_json_encode( $runtime_payload['input'] ?? array() ) . '|' . microtime( true ) ), 0, 24 );
-		}
-
-		$response = npcink_cloud_addon_retry_toolbox_nightly_inspection( $run_id, is_array( $runtime_payload['input'] ?? null ) ? $runtime_payload['input'] : array(), $this->trace_id( 'nightly_inspection_cloud_batch_retry' ), $idempotency_key );
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		return $this->normalize_nightly_inspection_cloud_batch_retry_response( is_array( $response ) ? $response : array(), $run_id, $runtime_payload );
+		return Settings::cloud_feature_pause_error( 'cloud_inspection' );
 	}
 
 
@@ -475,47 +409,6 @@ final class Provider_Nightly_Inspection_Service extends Provider_Client_Support 
 
 		return max( 1, (int) ceil( strlen( $content ) / 5 ) );
 	}
-
-
-	private function normalize_nightly_inspection_cloud_recent_runs_response( array $response, int $limit ): array {
-		$data = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
-
-		return $this->with_output_contract(
-			array(
-				'provider'         => 'npcink_cloud',
-				'provider_mode'    => 'cloud_managed',
-				'contract_version' => 'nightly_site_inspection_recent_runs.v1',
-				'cloud_runtime'    => 'npcink_cloud_addon',
-				'status'           => sanitize_key( (string) ( $response['status'] ?? 'ok' ) ),
-				'limit'            => max( 1, min( 50, absint( $data['limit'] ?? $limit ) ) ),
-				'items'            => is_array( $data['items'] ?? null ) ? $this->sanitize_payload( $data['items'] ) : array(),
-				'latest'           => is_array( $data['latest'] ?? null ) ? $this->sanitize_payload( $data['latest'] ) : array(),
-				'latest_failure'   => is_array( $data['latest_failure'] ?? null ) ? $this->sanitize_payload( $data['latest_failure'] ) : array(),
-				'toolbox_guidance' => is_array( $data['toolbox_guidance'] ?? null ) ? $this->sanitize_payload( $data['toolbox_guidance'] ) : array(
-					'display_surface'        => 'morning_brief_recent_runs',
-					'polling_supported'      => true,
-					'cloud_scheduler_truth'  => false,
-					'direct_wordpress_write' => false,
-				),
-				'boundary'         => is_array( $data['boundary'] ?? null ) ? $this->sanitize_payload( $data['boundary'] ) : array(
-					'cloud_role'             => 'runtime_detail',
-					'schedule_truth'         => 'wordpress_local',
-					'proposal_truth'         => 'npcink_governance_core',
-					'final_write_truth'      => 'wordpress_local',
-					'direct_wordpress_write' => false,
-				),
-				'safety'           => array(
-					'direct_wordpress_write' => false,
-					'cloud_scheduler_truth'  => false,
-					'server_side_history'    => 'cloud_owned',
-					'requires_local_review'  => true,
-				),
-			),
-			'nightly_inspection_cloud_recent_runs',
-			'morning_brief_cloud_recent_runs'
-		);
-	}
-
 
 	private function normalize_nightly_inspection_cloud_batch_status_response( array $response, string $run_id ): array {
 		$data = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
