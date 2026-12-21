@@ -26,6 +26,8 @@ namespace {
 		public function get_param( $key ) { return $this->input[ $key ] ?? $this->query[ $key ] ?? null; }
 		public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
 		public function get_method() { return $this->method; }
+		public function get_query_params() { return $this->query; }
+		public function get_header( $key ) { return 'X-WP-Nonce' === $key ? 'test' : ''; }
 		public function set_header( ...$args ) {}
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
@@ -43,7 +45,7 @@ namespace {
 	function get_post( $id ) { $GLOBALS['post_reads'][] = $id; return $GLOBALS['posts'][ $id ] ?? null; }
 	function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 	function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
-	function wp_attachment_is_image( $id ) { return 42 === $id; }
+	function wp_attachment_is_image( $id ) { return 42 === $id || isset( $GLOBALS['batch_files'][ $id ] ); }
 	function get_post_status( $id ) { return 42 === $id ? 'inherit' : false; }
 	function wp_timezone_string() { return 'Asia/Shanghai'; }
 	function is_wp_error( $value ) { return $value instanceof WP_Error; }
@@ -51,12 +53,12 @@ namespace {
 	function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 	function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ); }
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
-	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
+	function wp_generate_uuid4() { return $GLOBALS['batch_uuid'] ?? 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
 	function get_option( $key, $default = false ) { return $default; }
 	function wp_get_environment_type() { return $GLOBALS['environment_type'] ?? 'production'; }
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
-	function wp_get_upload_dir() { return array( 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
+	function wp_get_upload_dir() { return array( 'basedir' => $GLOBALS['batch_dir'] ?? '', 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
 	function determine_locale() { return 'en_US'; }
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
 	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
@@ -1203,6 +1205,10 @@ namespace {
 
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
 
-	require __DIR__ . '/smart-ask-evidence.php';
+	if ( '--media-batch' === ( $argv[1] ?? '' ) ) {
+		require __DIR__ . '/smart-ask-media-batch.php';
+	} else {
+		require __DIR__ . '/smart-ask-evidence.php';
+	}
 
 }

@@ -1,0 +1,104 @@
+<?php
+/** Exercise the real Smart Ask controller and batch bridge with a local transport double. */
+use Npcink_Toolbox\Smart_Ask_Media_Batch_Preview;
+
+define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_PREVIEW_PILOT', true );
+define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT', true );
+function npcink_cloud_addon_get_media_derivative_dispatch_receipt() { throw new Exception( 'No single-image dispatch.' ); }
+function npcink_cloud_addon_get_media_derivative_run_result() { throw new Exception( 'No single-image result.' ); }
+function wp_verify_nonce( $nonce, $action ) { return 'test' === $nonce && 'wp_rest' === $action; }
+function is_user_logged_in() { return true; }
+function get_current_user_id() { return $GLOBALS['fixture_user']; }
+function get_current_blog_id() { return 1; }
+function wp_salt( $scheme ) { return 'test'; }
+function get_attached_file( $id ) { return $GLOBALS['batch_files'][ $id ]; }
+function wp_filesize( $path ) { return filesize( $path ); }
+function wp_convert_hr_to_bytes( $limit ) { return -1; }
+function get_post_mime_type( $id ) { return 'image/png'; }
+
+final class Npcink_Cloud_Media_Batch_Transport {
+	public static array $calls = array();
+	public static $receipt;
+	public static function is_enabled() { return true; }
+	public static function recover( $key ) {
+		check( $key === 'ask_media_batch_v1_' . $GLOBALS['review']['cloud_batch_scope'], 'Recovery uses the reviewed key.' );
+		self::$calls[] = 'read';
+		return self::$receipt ?? new WP_Error( 'missing', '', array( 'cloud_http_status' => 404, 'cloud_error_code' => 'runtime.run_not_found' ) );
+	}
+	public static function upload_source( $file, $key ) {
+		self::$calls[] = 'upload';
+		return hash( 'sha256', $file['contents'] );
+	}
+	public static function submit( $sources, $key ) {
+		check( array_values( array_map( static fn( $path ) => hash_file( 'sha256', $path ), $GLOBALS['batch_files'] ) ) === $sources, 'Reviewed order reaches Cloud.' );
+		check( $key === 'ask_media_batch_v1_' . $GLOBALS['review']['cloud_batch_scope'], 'Submission uses the reviewed key.' );
+		self::$calls[] = 'submit';
+		self::$receipt = array( 'run_id' => 'run_' . str_repeat( 'a', 32 ), 'status' => 'queued', 'outcome' => 'pending', 'items' => array(
+			array( 'position' => 1, 'status' => 'queued' ), array( 'position' => 2, 'status' => 'queued' ),
+		) );
+		return new WP_Error( 'lost_response' );
+	}
+}
+
+reset_case();
+$fixture_user = 11;
+$batch_uuid = '01234567-89ab-4cde-8012-123456789abc';
+$batch_dir = sys_get_temp_dir() . '/ask-pair-' . bin2hex( random_bytes( 8 ) );
+mkdir( $batch_dir, 0700 );
+$batch_files = array( 42 => "$batch_dir/a.png", 44 => "$batch_dir/b.png" );
+register_shutdown_function( static function () use ( $batch_files, $batch_dir ) {
+	foreach ( $batch_files as $path ) if ( is_file( $path ) ) unlink( $path );
+	rmdir( $batch_dir );
+} );
+$png = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' );
+$rows = array();
+foreach ( $batch_files as $id => $path ) {
+	file_put_contents( $path, $png . str_repeat( chr( $id ), 500001 ) );
+	$GLOBALS['posts'][ $id ] = new WP_Post( $id, 'Attachment', '', 'inherit', '', 'attachment' );
+	$rows[] = array( 'attachment_id' => $id, 'mime_type' => 'image/png', 'body_post_ids' => array( 8 ), 'featured_post_ids' => array(), 'bytes' => filesize( $path ) );
+}
+$GLOBALS['posts'][8] = new WP_Post( 8, '花园测试笔记', '' );
+$GLOBALS['read_abilities'] = array(
+	$search_name => new WP_Ability( $search_name, static fn() => array( 'total' => 1, 'items' => array( array( 'id' => 8 ) ) ) ),
+	$check_name => new WP_Ability( $check_name, static fn() => array() ),
+	$image_tool => new WP_Ability( $image_tool, static function ( $args ) use ( &$rows ) {
+		check( 500001 === $args['min_bytes'] && ! isset( $args['preview_format'] ), 'Only inventory fields reach the local reader.' );
+		return array( 'post_ids' => array( 8 ), 'items' => $rows, 'matched_count' => count( $rows ), 'unknown_size_count' => 0, 'unresolved_count' => 0, 'scan_truncated' => false, 'items_truncated' => false );
+	} ),
+);
+$GLOBALS['runtime'] = static function ( $payload ) use ( $search_name, $image_tool, $model_response ) {
+	$user = json_decode( $payload['input']['messages'][1]['content'], true );
+	if ( ! isset( $user['observation'] ) ) return $model_response( array( 'action' => 'call', 'tool' => $search_name, 'args' => array( 'search' => '花园测试笔记' ) ), 'run_find' );
+	return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array(
+		'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '500KB', 'comparison' => 'above' ), 'preview_format' => 'webp',
+	) ), 'run_preview' );
+};
+$ask = new WP_REST_Request();
+$ask->input = array( 'question' => '把《花园测试笔记》中超过500KB的图片转为WebP，保持尺寸，预览后替换原图', 'conversation_id' => 'test-conversation' );
+$review = $controller->smart_ask( $ask )->get_data()['media_preview_review'] ?? null;
+check( $review && array( 42, 44 ) === array_column( $review['items'], 'attachment_id' ), 'Smart Ask binds both images before dispatch.' );
+array_pop( $rows );
+check( ! isset( $controller->smart_ask( $ask )->get_data()['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'No partial review or automatic single-image fallback.' );
+$scope = array( 'conversation' => 'test-conversation', 'operation' => $review['operation'], 'article_id' => 8, 'attachment_ids' => '42,44', 'cloud_batch_scope' => $review['cloud_batch_scope'] );
+$post = new WP_REST_Request();
+$post->input = $scope + array( 'fingerprints' => array_column( $review['items'], 'fingerprint' ), 'manifest_digest' => $review['manifest_digest'] );
+$fixture_user = 12;
+check( is_wp_error( $controller->smart_ask_media_batch_preview( $post ) ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Another operator cannot recover or send.' );
+$fixture_user = 11;
+$original = file_get_contents( $batch_files[44] );
+file_put_contents( $batch_files[44], $original . 'changed' );
+check( 'source_changed' === $controller->smart_ask_media_batch_preview( $post )->get_data()['status'] && array( 'read' ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'Changed second file prevents both uploads.' );
+file_put_contents( $batch_files[44], $original );
+Npcink_Cloud_Media_Batch_Transport::$receipt = new WP_Error( 'cloud_media_batch_status_unavailable', '', array( 'status' => 502 ) );
+check( is_wp_error( $controller->smart_ask_media_batch_preview( $post ) ) && array( 'read', 'read' ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'A missing status after admission cannot trigger uploads.' );
+Npcink_Cloud_Media_Batch_Transport::$receipt = null;
+Npcink_Cloud_Media_Batch_Transport::$calls = array();
+check( 'not_observed' === $controller->smart_ask_media_batch_preview( $post )->get_data()['status'], 'Submission response lost.' );
+$get = new WP_REST_Request( 'GET' );
+$get->query = $scope;
+check( 'queued' === $controller->smart_ask_media_batch_preview( $get )->get_data()['status'] && array( 'read', 'upload', 'upload', 'submit', 'read' ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'Reopen only reads after one submission.' );
+foreach ( array( 'partial_success', 'complete' ) as $outcome ) {
+	Npcink_Cloud_Media_Batch_Transport::$receipt = array( 'status' => 'succeeded', 'outcome' => $outcome, 'items' => array( array( 'position' => 1, 'status' => 'succeeded', 'artifact_available' => false ) ) );
+	check( is_wp_error( Smart_Ask_Media_Batch_Preview::replacement_manifest( $scope ) ), 'Partial or expired output blocks replacement.' );
+}
+echo "Smart Ask: two-image review, dispatch, read-only recovery and replacement refusal passed.\n";

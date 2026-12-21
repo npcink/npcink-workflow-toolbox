@@ -267,3 +267,5 @@ formats, prompt branches, or another scheduler.
 历史证明不代表当前共享站点。Smart Ask 继续使用 `Smart_Ask_Media_Batch_Preview`，不增加页面和本地调度。Cloud `5b8610a1` 和 Addon `8e45c99` 的新开发候选使用 `/v1/runtime/media/preview-batches`，旧 `/media/batches` 不可用。没有新传输或启用条件不完整时不把批次请求改成逐张提交。仅适用于两张符合条件的 JPEG/PNG；更多图片、部分重试、未知引用和单张另存不得据此扩大授权。
 
 `tests/smart-ask-behavior.php` 用模拟模型和能力回包验证只列图与准备转换均使用同一查图工具，严格大于 500KB 为 500001 字节，拒绝 500000 字节的越界结果；不替用户添加 MIME 或排除封面条件。两种 PHP 模式、附件、图片试点和公开复制 JS 行为测试通过。未验证真实模型选工具、对话关页找回、真实站点审批、替换或恢复。
+
+复审 F1：原阈值用例仅验证查图。`composer test:smart-ask` 现另跑 `php tests/smart-ask-behavior.php --media-batch`，开启测试进程内双图预览，模拟模型返回 `preview_format=webp`，经实际 Smart Ask 控制器绑定有序两项。传输替身验证身份变化、第二张源文件变化、状态不明时零上传，正常两次上传一次提交，丢失响应后同键只读找回；缺一项不降级，部分成功或过期不提供替换清单。独立进程避免其他试点定义影响选路，不证明与其他试点同时开启、实际网络或站点写入。配套 Addon `93257f4` 区分键未命中和已受理后状态不可用。
