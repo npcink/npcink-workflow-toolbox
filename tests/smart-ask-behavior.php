@@ -1120,6 +1120,38 @@ namespace {
 			check( str_contains( json_encode( $data ), 'Image #42' ) && str_contains( json_encode( $data ), 'The scan was incomplete.' ) && str_contains( json_encode( $data ), 'No images were sent, converted, or changed.' ), 'Local observation clearly marks scope, incomplete scan, and lack of mutations.' );
 		}
 	}
+	// A model chooses the tool and copies the threshold. It cannot choose bytes or attachment IDs.
+	foreach ( array( 'list_only', 'convert', 'boundary' ) as $intent ) {
+		reset_case();
+		$GLOBALS['environment_type'] = 'development';
+		$GLOBALS['ability_calls'] = array();
+		$GLOBALS['posts'][8] = new WP_Post( 8, '花园测试笔记', 'BODY_ONLY_IN_WORDPRESS' );
+		$GLOBALS['read_abilities'] = array(
+			$search_name => new WP_Ability( $search_name, static fn() => array( 'total' => 1, 'items' => array( array( 'id' => 8 ) ) ) ),
+			$check_name => new WP_Ability( $check_name, static fn() => array() ),
+			$image_tool => new WP_Ability( $image_tool, static function ( $args ) use ( $intent ) {
+				check( array( 'post_ids' => array( 8 ), 'limit' => 5, 'min_bytes' => 500001 ) === $args, 'Strict 500KB is 500001 bytes without an invented source MIME or cover exclusion.' );
+				return array(
+					'post_ids' => array( 8 ), 'matched_count' => 1, 'unknown_size_count' => 0, 'unresolved_count' => 0,
+					'scan_truncated' => false, 'items_truncated' => false,
+					'items' => array( array( 'attachment_id' => 42, 'mime_type' => 'image/png', 'body_post_ids' => array( 8 ), 'featured_post_ids' => array(), 'bytes' => 'boundary' === $intent ? 500000 : 500001 ) ),
+				);
+			} ),
+		);
+		$request->input = array( 'question' => 'list_only' === $intent ? '只列出《花园测试笔记》中超过500KB的图片' : '把《花园测试笔记》中超过500KB的图片转为WebP，保持尺寸，预览后替换原图' );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $search_name, $image_tool, $model_response ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			if ( ! isset( $user['observation'] ) ) {
+				return $model_response( array( 'action' => 'call', 'tool' => $search_name, 'args' => array( 'search' => '花园测试笔记' ) ), 'run_find_post' );
+			}
+			return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array(
+				'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '500KB', 'comparison' => 'above' ),
+			) ), 'run_filter_images' );
+		};
+		$data = $controller->smart_ask( $request )->get_data();
+		check( ( 'boundary' !== $intent ) === ( 'article_image_inventory' === $data['answer_basis'] ), 'Reject an out-of-scope result at exactly 500KB.' );
+		check( 2 === count( $GLOBALS['ability_calls'] ) && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['media_preview_review'] ), 'Inventory alone does not authorize conversion or replacement.' );
+	}
 	// Exercise the same normal REST path after the existing article composition cases.
 	$tool = 'npcink-abilities-toolkit/get-environment-snapshot';
 	$call = array( 'action' => 'call', 'tool' => $tool, 'args' => array( 'sections' => array( 'runtime' ) ) );

@@ -261,3 +261,9 @@ staging, delivery, progress and expiration in the actual environment; do
 not add workers to compensate for transfer limits. Prefer adding small,
 reusable read tools driven by real operator questions to adding image
 formats, prompt branches, or another scheduler.
+
+## 2026-12-21 · 新的双图预览候选，非旧试点重启
+
+历史证明不代表当前共享站点。Smart Ask 继续使用 `Smart_Ask_Media_Batch_Preview`，不增加页面和本地调度。Cloud `5b8610a1` 和 Addon `8e45c99` 的新开发候选使用 `/v1/runtime/media/preview-batches`，旧 `/media/batches` 不可用。没有新传输或启用条件不完整时不把批次请求改成逐张提交。仅适用于两张符合条件的 JPEG/PNG；更多图片、部分重试、未知引用和单张另存不得据此扩大授权。
+
+`tests/smart-ask-behavior.php` 用模拟模型和能力回包验证只列图与准备转换均使用同一查图工具，严格大于 500KB 为 500001 字节，拒绝 500000 字节的越界结果；不替用户添加 MIME 或排除封面条件。两种 PHP 模式、附件、图片试点和公开复制 JS 行为测试通过。未验证真实模型选工具、对话关页找回、真实站点审批、替换或恢复。
