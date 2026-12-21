@@ -305,7 +305,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 
 		$data   = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
 		$run_id = (string) ( $data['run_id'] ?? '' );
-		$answer = Insight_Pack_Answer_Guidance::strip_first_line_quotes( $this->extract_hosted_ai_answer_text( $response ) );
+		$answer = Insight_Pack_Answer_Guidance::strip_first_line_quotes( Insight_Pack_Answer_Guidance::extract_hosted_ai_answer_text( $response ) );
 		$status = (string) ( $data['status'] ?? ( $response['status'] ?? '' ) );
 
 		return rest_ensure_response(
@@ -373,52 +373,5 @@ final class Rest_Site_Ops_Insight_Bridges {
 			'blocked_items'          => $blocked,
 			'safety'                 => is_array( $pack['safety'] ?? null ) ? $pack['safety'] : array(),
 		);
-	}
-
-	/**
-	 * Pull assistant text from Cloud runtime execute result shapes.
-	 *
-	 * @param array<string,mixed> $response Runtime response.
-	 */
-	private function extract_hosted_ai_answer_text( array $response ): string {
-		$data   = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
-		$result = is_array( $data['result'] ?? null ) ? $data['result'] : array();
-
-		if ( is_string( $result['output_text'] ?? null ) && '' !== trim( (string) $result['output_text'] ) ) {
-			return trim( (string) $result['output_text'] );
-		}
-
-		$messages = is_array( $result['messages'] ?? null ) ? $result['messages'] : array();
-		foreach ( $messages as $message ) {
-			if ( ! is_array( $message ) ) {
-				continue;
-			}
-			if ( 'assistant' !== (string) ( $message['role'] ?? '' ) ) {
-				continue;
-			}
-			$content = $message['content'] ?? '';
-			if ( is_string( $content ) && '' !== trim( $content ) ) {
-				return trim( $content );
-			}
-		}
-
-		$output = is_array( $result['output'] ?? null ) ? $result['output'] : array();
-		foreach ( $output as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-			$content = is_array( $item['content'] ?? null ) ? $item['content'] : array();
-			foreach ( $content as $part ) {
-				if ( is_array( $part ) && is_string( $part['text'] ?? null ) && '' !== trim( (string) $part['text'] ) ) {
-					return trim( (string) $part['text'] );
-				}
-			}
-		}
-
-		if ( is_string( $data['message'] ?? null ) && '' !== trim( (string) $data['message'] ) ) {
-			return trim( (string) $data['message'] );
-		}
-
-		return '';
 	}
 }
