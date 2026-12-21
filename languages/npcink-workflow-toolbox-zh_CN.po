@@ -12300,3 +12300,43 @@ msgstr "正在查找相似图片…"
 #: includes/Native_Article_Search.php
 msgid "No matching posts. The current list is unchanged."
 msgstr "未找到匹配文章，当前列表未更改。"
+
+#: includes/Native_Article_Search.php
+msgid "Search by keyword or description"
+msgstr "输入关键词或描述文章内容"
+
+#: includes/Native_Article_Search.php
+msgid "Keywords only"
+msgstr "仅关键词"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information."
+msgstr "智能搜索仅检索公开文章，搜索词会发送到云端，可能产生费用。请勿输入隐私信息。"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search · Cloud may charge"
+msgstr "智能搜索 · 云端处理，可能计费"
+
+#: includes/Native_Article_Search.php
+msgid "Still searching…"
+msgstr "还在查找，请稍候…"
+
+#: includes/Native_Article_Search.php
+msgid "Loading results…"
+msgstr "正在加载结果…"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search unavailable. Showing keyword matches only."
+msgstr "智能搜索暂不可用，仅显示关键词结果。"
+
+#: includes/Native_Article_Search.php
+msgid "These results expired. Search again."
+msgstr "结果已过期，请重新搜索。"
+
+#: includes/Native_Article_Search.php
+msgid "All posts"
+msgstr "全部文章"
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"

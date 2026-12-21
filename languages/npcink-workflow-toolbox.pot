@@ -11663,3 +11663,43 @@ msgstr ""
 #: includes/Native_Article_Search.php
 msgid "No matching posts. The current list is unchanged."
 msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Search by keyword or description"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Keywords only"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search · Cloud may charge"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Still searching…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Loading results…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search unavailable. Showing keyword matches only."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "These results expired. Search again."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "All posts"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr ""

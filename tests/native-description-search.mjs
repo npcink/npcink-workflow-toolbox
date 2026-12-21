@@ -1,35 +1,82 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-
 const source = readFileSync(new URL('../assets/native-description-search.js', import.meta.url), 'utf8');
-function view(status, keyword = '') {
-	const events = {};
-	const listen = (name, fn) => { events[name] = fn; };
-	let button;
-	const anchor = {after(node) { button = node; }};
-	const form = {id: 'posts-filter', addEventListener: listen, querySelector: key => key === '#search-submit' ? anchor : null};
-	const field = {form, value: keyword, addEventListener: listen};
-	const document = {
-		readyState: 'complete', getElementById: () => null,
-		querySelector: key => key.startsWith('#posts-filter') ? field : {after() {}},
-		createElement: () => ({style: {}, setAttribute() {}, addEventListener: listen})
-	};
-	const location = {href: `https://example.test/edit.php?post_status=${status}&npcink_matches=7,2&npcink_degraded=1`};
-	runInNewContext(source, {URL, document, location, window: {npcinkArticleSearch: {action: 'find'}}});
+const token = 'a'.repeat(32);
+function view(status = 'publish', response = {token, degraded: false, fallback: false}, empty = false) {
+	const node = () => ({style: {}, events: {}, setAttribute() {}, after(...els) {this.next = els;}, append(...els) {this.children = els;}, addEventListener(key, fn) {
+		const old = this.events[key];
+		this.events[key] = old ? event => { old(event); return fn(event); } : fn;
+	}});
+	const button = node(), form = node(), field = node(), window = node();
+	Object.assign(form, {id:'posts-filter', elements:{namedItem: () => null}, querySelector: key => key === '#search-submit' ? button : null});
+	Object.assign(field, {form, value:''});
+	const document = {readyState:'complete',getElementById:id=>id==='posts-filter'?form:null,querySelector:key=>key.startsWith('#posts-filter')?(empty?null:field):node(),createElement:node};
+	const location = {href:`https://example.test/edit.php?post_status=${status}&npcink_results=${token}&paged=2`,pathname:'/edit.php',assign(path){this.to = path;}};
+	window.npcinkArticleSearch = {action:'find', busy:'Busy',blocked:'Blocked',waiting:'Slow',error:'Error'};
+	const calls = [], timers = {};
+	const fetch = async (_, req) => {calls.push(req.body);return {ok:true,status:response.status,json:async()=>({success:true,data:response})};};
+	const submit = () => form.events.submit({submitter:button,preventDefault(){}});
+	button.click = submit;
+	runInNewContext(source,{URL, URLSearchParams, AbortController, FormData:URLSearchParams, document,location,window,fetch,setTimeout(fn,n){timers[n]=fn;},clearTimeout(){}});
+	return {field,form,button,submit,location,calls,timers};
+}
+for (const status of ['draft','pending','private','future','trash']) assert.equal(view(status).button.next,undefined);
+for (const status of ['','all','publish']) {
+	const {form,field,submit,button,location,calls,timers} = view(status);
 	const formData = new URLSearchParams();
-	events.submit({submitter: {id: 'post-query-submit'}});
-	events.formdata?.({formData});
-	return {button, events, formData};
+	await form.events.submit({submitter:{id:'post-query-submit'}});
+	form.events.formdata({formData});
+	assert.deepEqual(Object.fromEntries(formData),{npcink_results:token,orderby:'post__in'});
+	field.value = 'AI生成封面';
+	field.events.keydown({key:'Enter',isComposing:true});
+	assert.equal(calls.length,0);
+	field.events.keydown({key:'Enter',preventDefault(){}});
+	assert.equal(button.disabled,true);
+	assert.equal(button.value,'Busy');
+	timers[5000]();
+	assert.equal(button.next[1].children[1].textContent,'Slow');
+	await submit(); await new Promise(resolve => setImmediate(resolve));
+	assert.equal(calls.length,1);
+	assert.equal(calls[0].get('hybrid'),'1');
+	assert.ok(location.to.includes(token) && !location.to.includes('paged') && !location.to.includes('生成'));
 }
-for (const status of ['draft', 'pending', 'private', 'future', 'trash']) {
-	const {button, events} = view(status);
-	assert.equal(button.disabled, true);
-	assert.equal(events.click, undefined);
+{
+	const {button,field,calls,submit,location,timers} = view();
+	field.value='example';
+	const local = button.next[0].children[0];
+	local.checked=true;await submit();assert.equal(calls.length,0);
+	local.checked=false;const promise=submit();timers[5000]();button.next[1].children[3].events.click();await promise;
+	assert.equal(location.to,undefined);assert.equal(button.disabled,false);
 }
-for (const status of ['', 'publish', 'all']) {
-	const {events, formData} = view(status);
-	assert.equal(typeof events.click, 'function');
-	assert.deepEqual(Object.fromEntries(formData), {npcink_matches: '7,2', orderby: 'post__in', npcink_degraded: '1'});
-	assert.equal(view(status, 'keyword').formData.toString(), '');
+for (const [response,msg] of [[{status:422},'Blocked'],[{token:'bad',degraded:false,fallback:false},'Error']]) {
+	const {button,field,submit,location}=view('publish',response);field.value='test';await submit();
+	assert.equal(location.to,undefined);assert.equal(button.next[1].children[1].textContent,msg);
+}
+{
+	const {form, calls} = view();
+	let stopped = 0;
+	for (const href of ['/edit.php?paged=2', `/edit.php?npcink_results=${token}&paged=2`]) {
+		form.events.click({target: {closest: () => ({href})}, stopPropagation() { stopped++; }});
+	}
+	assert.equal(stopped, 1);
+	assert.equal(calls.length, 0);
+	assert.equal(view('publish&s=test').button.next[0].children[0].checked, true);
+}
+
+for (const value of ['', 'unsent text']) {
+	const {form, field, location, calls} = view();
+	field.value = value;
+	let prevented = false;
+	form.events.keydown({key: 'Enter', target: {id: 'current-page-selector', value: '3'}, preventDefault() {prevented = true;}, stopPropagation() {}});
+	assert.ok(prevented && location.to.includes('paged=3') && location.to.includes(token));
+	assert.equal(calls.length, 0);
+}
+{
+	const {form} = view('publish', undefined, true);
+	form.events.submit({submitter: {id: 'post-query-submit'}});
+	const formData = new URLSearchParams('s=unsent');
+	form.events.formdata({formData});
+	assert.deepEqual(Object.fromEntries(formData), {npcink_results: token, orderby: 'post__in'});
+	assert.equal(view('all&show_sticky=1').button.next, undefined);
 }

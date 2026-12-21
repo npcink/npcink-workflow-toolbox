@@ -9,14 +9,20 @@ require_once __DIR__ . '/Native_Search_List.php';
 
 final class Native_Article_Search {
 	use Toolbox_Asset_Paths;
-	use Native_Search_List;
+	use Native_Search_List {
+		filter_list as private legacy_list;
+	}
+
+	private bool $stale = false;
 
 	private const SCREEN = 'edit-post';
 
-	private const ACTION  = 'npcink_toolbox_native_article_search';
-	private const SURFACE = 'wordpress_native_articles_v1';
-	private const LIMIT   = 5;
-	private const TIMEOUT = 20;
+	private const ACTION        = 'npcink_toolbox_native_article_search';
+	private const SURFACE       = 'wordpress_native_articles_v1';
+	private const LIMIT         = 5;
+	private const HYBRID_LIMIT  = 50;
+	private const KEYWORD_LIMIT = 500;
+	private const TIMEOUT       = 20;
 
 	public function register_hooks(): void {
 		add_action( 'pre_get_posts', array( $this, 'filter_list' ), 99 );
@@ -41,15 +47,25 @@ final class Native_Article_Search {
 			self::ACTION,
 			'npcinkArticleSearch',
 			array(
-				'action'   => self::ACTION,
-				'nonce'    => wp_create_nonce( self::ACTION ),
-				'label'    => __( 'Find by description', 'npcink-workflow-toolbox' ),
-				'hint'     => __( 'Cloud searches indexed public posts. Do not enter private information.', 'npcink-workflow-toolbox' ),
-				'empty'    => __( 'No matching posts. The current list is unchanged.', 'npcink-workflow-toolbox' ),
-				'busy'     => __( 'Looking for relevant posts…', 'npcink-workflow-toolbox' ),
-				'error'    => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
-				'blocked'  => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
-				'degraded' => __( 'Reranking unavailable. Showing related posts in the original search order.', 'npcink-workflow-toolbox' ),
+				'action'      => self::ACTION,
+				'nonce'       => wp_create_nonce( self::ACTION ),
+				'stale'       => $this->stale,
+				'placeholder' => __( 'Search by keyword or description', 'npcink-workflow-toolbox' ),
+				'local'       => __( 'Keywords only', 'npcink-workflow-toolbox' ),
+				'hint'        => __( 'Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information.', 'npcink-workflow-toolbox' ),
+				'notice'      => __( 'Smart search · Cloud may charge', 'npcink-workflow-toolbox' ),
+				'waiting'     => __( 'Still searching…', 'npcink-workflow-toolbox' ),
+				'cancel'      => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
+				'loading'     => __( 'Loading results…', 'npcink-workflow-toolbox' ),
+				'fallback'    => __( 'Smart search unavailable. Showing keyword matches only.', 'npcink-workflow-toolbox' ),
+				'limited'     => __( 'Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches.', 'npcink-workflow-toolbox' ),
+				'expired'     => __( 'These results expired. Search again.', 'npcink-workflow-toolbox' ),
+				'reset'       => __( 'All posts', 'npcink-workflow-toolbox' ),
+				'empty'       => __( 'No matching posts. The current list is unchanged.', 'npcink-workflow-toolbox' ),
+				'busy'        => __( 'Looking for relevant posts…', 'npcink-workflow-toolbox' ),
+				'error'       => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
+				'blocked'     => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
+				'degraded'    => __( 'Reranking unavailable. Showing related posts in the original search order.', 'npcink-workflow-toolbox' ),
 			)
 		);
 	}
@@ -71,6 +87,8 @@ final class Native_Article_Search {
 			}
 		}
 		// Use the Addon facade before generic normalization can drop evidence or rows.
+		$hybrid   = isset( $_POST['hybrid'] ) && '1' === $_POST['hybrid'];
+		$limit    = $hybrid ? self::HYBRID_LIMIT : self::LIMIT;
 		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime(
 			array(
 				'ability_name'        => 'npcink-cloud/site-knowledge-search',
@@ -88,7 +106,7 @@ final class Native_Article_Search {
 					'query'                  => $query,
 					'intent'                 => 'site_search',
 					'result_granularity'     => 'document',
-					'max_results'            => self::LIMIT,
+					'max_results'            => $limit,
 					'filters'                => array(
 						'post_types'   => array( 'post' ),
 						'source_types' => array( 'post' ),
@@ -99,16 +117,89 @@ final class Native_Article_Search {
 				),
 			)
 		);
-		$verified = is_array( $response ) ? self::verify( $response ) : null;
+		$verified = is_array( $response ) ? self::verify( $response, $limit ) : null;
+		$ids      = null === $verified ? array() : array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) );
+		if ( $hybrid ) {
+			$this->hybrid( $query, $ids, $verified );
+		}
 		if ( null === $verified ) {
 			wp_send_json_error( null, 503 );
 		}
 		wp_send_json_success(
 			array(
-				'items'    => array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) ),
+				'items'    => $ids,
 				'degraded' => $verified['degraded'],
 			)
 		);
+	}
+
+	private function result_key( string $token ): string {
+		return 'npcink_posts_' . get_current_user_id() . '_' . $token;
+	}
+
+	/** Keep only a short-lived ID snapshot. Neither query nor article text is cached. */
+	private function hybrid( string $query, array $ids, ?array $verified ): void {
+		if ( ! $this->allowed() ) {
+			wp_send_json_error( null, 403 );
+		}
+		$matches = get_posts(
+			array(
+				's'                => $query,
+				'post_type'        => 'post',
+				'post_status'      => 'publish',
+				'has_password'     => false,
+				'fields'           => 'ids',
+				'posts_per_page'   => self::KEYWORD_LIMIT + 1,
+				'orderby'          => 'relevance',
+				'suppress_filters' => false,
+				'cache_results'    => false,
+			)
+		);
+		$all     = array_merge( array_slice( $ids, 0, 3 ), array_slice( $matches, 0, self::KEYWORD_LIMIT ), array_slice( $ids, 3 ) );
+		$token   = wp_generate_password( 32, false );
+		if ( $all && ! set_transient( $this->result_key( $token ), wp_parse_id_list( $all ), 600 ) ) {
+			wp_send_json_error( null, 503 );
+		}
+		wp_send_json_success(
+			array(
+				'token'    => $all ? $token : '',
+				'limited'  => count( $matches ) > self::KEYWORD_LIMIT,
+				'fallback' => null === $verified,
+				'degraded' => $verified['degraded'] ?? false,
+			)
+		);
+	}
+
+	public function filter_list( \WP_Query $query ): void {
+		$token = filter_input( INPUT_GET, 'npcink_results', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		if ( null === $token ) {
+			$this->legacy_list( $query );
+			return;
+		}
+		if ( ! is_admin() || ! $query->is_main_query() || self::SCREEN !== ( get_current_screen()->id ?? '' ) ) {
+			return;
+		}
+		$stored      = is_string( $token ) && preg_match( '/^[a-zA-Z0-9]{32}$/D', $token ) && $this->allowed()
+			? get_transient( $this->result_key( $token ) ) : false;
+		$ids         = array();
+		$this->stale = ! is_array( $stored );
+		if ( is_array( $stored ) && count( $stored ) <= self::KEYWORD_LIMIT + self::HYBRID_LIMIT ) {
+			foreach ( array_chunk( $stored, 100 ) as $batch ) {
+				_prime_post_caches( $batch, false, false );
+				foreach ( $batch as $id ) {
+					if ( is_int( $id ) && $id > 0 && $this->visible( $id ) ) {
+						$ids[] = $id;
+					}
+				}
+			}
+		}
+		if ( $query->get( 'post__in' ) ) {
+			$ids = array_intersect( $ids, wp_parse_id_list( $query->get( 'post__in' ) ) );
+		}
+		$ids = array_diff( $ids, wp_parse_id_list( $query->get( 'post__not_in' ) ) );
+		$query->set( 'post__in', $ids ? array_values( $ids ) : array( 0 ) );
+		$query->set( 'post_status', 'publish' );
+		$query->set( 'has_password', false );
 	}
 
 	private function visible( int $id ): bool {
@@ -118,7 +209,7 @@ final class Native_Article_Search {
 	}
 
 	/** Validate the entire raw document list before reading even one local object. */
-	private static function verify( array $response ): ?array {
+	private static function verify( array $response, int $limit ): ?array {
 		$data   = $response['data'] ?? null;
 		$result = $data['result'] ?? null;
 		if ( 'ok' !== ( $response['status'] ?? null ) || 'succeeded' !== ( $data['status'] ?? null )
@@ -135,7 +226,7 @@ final class Native_Article_Search {
 		}
 		$rows = $result['results'] ?? null;
 		$rank = $result['rerank'] ?? null;
-		if ( ! is_array( $rows ) || count( $rows ) > self::LIMIT || array_values( $rows ) !== $rows || ! is_array( $rank )
+		if ( ! is_array( $rows ) || count( $rows ) > $limit || array_values( $rows ) !== $rows || ! is_array( $rank )
 			|| ( isset( $result['retrieval_readiness'] ) && 'ready' !== ( $result['retrieval_readiness']['status'] ?? null ) )
 			|| ( isset( $result['result_grouping']['returned_count'] ) && count( $rows ) !== $result['result_grouping']['returned_count'] )
 			|| ( $rows && isset( $result['evidence_gate'] ) && 'passed' !== ( $result['evidence_gate']['status'] ?? null ) ) ) {
@@ -150,7 +241,7 @@ final class Native_Article_Search {
 			}
 			$ids[ $id ] = $id;
 		}
-		if ( ! self::valid_rerank( $rank, count( $ids ) ) ) {
+		if ( ! self::valid_rerank( $rank, count( $ids ), $limit ) ) {
 			return null;
 		}
 		return array(
@@ -160,12 +251,12 @@ final class Native_Article_Search {
 	}
 
 	/** Cloud aggregates groups and counts distinct eligible documents before truncation. */
-	private static function valid_rerank( array $rank, int $returned ): bool {
+	private static function valid_rerank( array $rank, int $returned, int $limit ): bool {
 		$count    = $rank['candidate_count'] ?? null;
 		$status   = $rank['status'] ?? null;
 		$reason   = $rank['reason'] ?? '';
 		$fallback = $rank['fallback'] ?? '';
-		if ( ! is_int( $count ) || min( self::LIMIT, $count ) !== $returned || ! is_string( $reason ) || ! empty( $rank['abstained'] ) ) {
+		if ( ! is_int( $count ) || min( $limit, $count ) !== $returned || ! is_string( $reason ) || ! empty( $rank['abstained'] ) ) {
 			return false;
 		}
 		if ( 'failed' === $status ) {
