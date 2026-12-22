@@ -106,7 +106,7 @@ final class Smart_Ask {
 			}
 			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '' );
 		}
-		if ( ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
+		if ( '' === $editor && ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
 			return Smart_Ask_Diagnostics::answer();
 		}
 		if ( $local_only ) {
@@ -137,11 +137,11 @@ final class Smart_Ask {
 		$development    = ( $upload_opt_in || $article_opt_in ) && ! $attachments && ! $image_id && in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		$upload_pilot   = $development && $upload_opt_in;
 		$article_pilot  = $development && $article_opt_in;
-		$upload         = $attachments || $upload_pilot ? null : self::image_upload_decision( $question, $answer_question );
+		$upload         = '' !== $editor || $attachments || $upload_pilot ? null : self::image_upload_decision( $question, $answer_question );
 		if ( null !== $upload ) {
 			return $upload;
 		}
-		if ( ! $details && ! $attachments ) {
+		if ( '' === $editor && ! $details && ! $attachments ) {
 			$timezone = $recheck ? '' : self::requested_timezone( $question );
 			if ( '' !== $timezone ) {
 				return self::timezone_review( $timezone );
@@ -156,7 +156,7 @@ final class Smart_Ask {
 			}
 		}
 		$can_use_media       = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
-		$image_pilot_enabled = Smart_Ask_Image_Pilot::enabled();
+		$image_pilot_enabled = '' === $editor && Smart_Ask_Image_Pilot::enabled();
 		$image_context       = null;
 		if ( ! $attachments && $image_pilot_enabled ) {
 			if ( strlen( implode( "\n\n", $raw_parts ) ) > 8000 ) {

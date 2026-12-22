@@ -95,6 +95,10 @@ $GLOBALS['runtime'] = static function ( $payload ) use ( $selector, $editor ) {
 };
 $draft_review = $controller->smart_ask( $editor )->get_data()['media_preview_review'] ?? null;
 check( $draft_review && $draft_review['cloud_batch_scope'] !== $review['cloud_batch_scope'], 'Only saved editor context offers the draft pair.' );
+$unrelated = clone $editor;
+$unrelated->input['question'] = '将时区改为 Europe/London';
+$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'finish' ), 'run_unrelated' );
+check( is_wp_error( $controller->smart_ask( $unrelated ) ), 'Draft image context cannot enter the settings review path.' );
 $GLOBALS['runtime'] = $selector;
 $fixture_user = 12;
 check( is_wp_error( $controller->smart_ask( $editor ) ), 'Editor context belongs to one operator.' );
