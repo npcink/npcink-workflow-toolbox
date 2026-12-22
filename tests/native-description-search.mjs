@@ -154,7 +154,7 @@ for (const value of ['', 'unsent text']) {
 	const document={readyState:'complete',getElementById:id=>id==='media-search-input'?field:null,
 		querySelector:key=>key==='#attachment-filter'?filter:null,querySelectorAll:()=>[]};
 	form.querySelector=key=>key==='#search-submit'?{after(){}}:null;
-	field.parentElement={classList:{add(){}}};field.addEventListener=()=>{};
+	field.parentElement={classList:{add(){}}};field.addEventListener=(key,fn)=>{field[key]=fn;};
 	document.createElement=()=>({style:{},setAttribute(){},addEventListener(){},append(){}});
 	runInNewContext(source,{document,URL,location:{href:'https://example.test/upload.php?mode=list&npcink_matches=11,12'},
 		window:{userSettings:{uid:'1'},sessionStorage:{getItem:()=>JSON.stringify({id:'11,12',query:'camel',expires:Date.now()+10000})},addEventListener(){},npcinkMediaSearch:{defaultDescription:'0',action:'media',working:'Busy'}}});
@@ -163,7 +163,8 @@ for (const value of ['', 'unsent text']) {
 	filter.value='post_mime_type:audio';filter.change();
 	const serialize=()=>new URLSearchParams(field.name ? [[field.name,field.value]] : []);
 	assert.equal(serialize().get('s'),'');
-	field.value='song';filter.change();assert.equal(serialize().get('s'),'song');
+	for (const ch of 'camelot') { field.value+=ch;field.input({}); }
+	assert.equal(serialize().get('s'),'camelot');
 	submit();assert.equal(handlers.some(([type])=>type==='formdata'),false);
 	filter.value='post_mime_type:image';filter.change();field.value='camel';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
 }

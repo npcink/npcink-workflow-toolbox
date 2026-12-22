@@ -187,7 +187,7 @@
 		if (!['0', '1'].includes(labels.defaultDescription)) return; // A cached, older localization must not enable paid Enter.
 		const current = list && url.searchParams.get('npcink_matches');
 		const restored = current ? resultText(current) : '';
-		if (restored) field.value = restored;
+		if (restored) { field.value = restored; field.name = ''; }
 		if (current) {
 			field.form.querySelector('input[name=orderby][value=post__in]')?.remove();
 			field.form.addEventListener('submit', event => {
@@ -248,7 +248,7 @@
 			note.className = active ? 'screen-reader-text' : '';
 			if (list) {
 				// A MIME filter is not consent to turn a description into a GET keyword.
-				if (description.disabled && description.checked && (field.name === '' || (restored && field.value === restored))) field.value = '';
+				if (description.disabled && description.checked && field.name === '') field.value = '';
 				field.name = nativeOnly() ? 's' : '';
 			}
 		}
