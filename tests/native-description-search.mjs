@@ -201,3 +201,30 @@ for (const value of ['', 'unsent text']) {
 	submit();assert.equal(handlers.some(([type])=>type==='formdata'),false);
 	filter.value='post_mime_type:image';filter.change();field.value='camel';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
 }
+
+// A slow image must not hold list results hostage. Don't enable the grid early,
+// overwrite a new keyword, or submit anything while restoring a description.
+for (const kind of ['post','media','typed','grid','ordinary']) {
+	const events = {}, ready = [], field = {value:'',addEventListener(){},parentElement:{classList:{add(){}}}};
+	const node = () => ({style:{},setAttribute(){},addEventListener(){},append(){},after(){}});
+	const form = {id:'posts-filter',elements:{namedItem:()=>null},addEventListener(){},querySelector:k=>k==='#search-submit'?node():null};
+	field.form = form;
+	const article = kind === 'post';
+	const id = article ? token : '11,12';
+	const document = {readyState:'loading',createElement:node,addEventListener:(k,fn)=>{events[k]=fn;},
+		getElementById:k=>k==='posts-filter' && kind!=='grid'?form:k==='media-search-input'?field:null,
+		querySelector:k=>k.startsWith('#posts-filter')?field:null};
+	const window = {userSettings:{uid:1},sessionStorage:{getItem:()=>JSON.stringify({id,query:'camel',expires:Date.now()+10000})},
+		jQuery:fn=>ready.push(fn),addEventListener:(k,fn)=>{events[k]=fn;}};
+	window[article?'npcinkArticleSearch':'npcinkMediaSearch']={action:'find',defaultDescription:'0'};
+	const href = 'https://example.test/' + (article ? 'edit.php?npcink_results='+id : kind==='ordinary'?'upload.php?mode=list':'upload.php?npcink_matches='+id);
+	runInNewContext(source,{document,window,URL,location:{href}});
+	if (kind==='grid'||kind==='ordinary') { assert.equal(typeof events.load,'function');assert.equal(events.DOMContentLoaded,undefined);continue; }
+	assert.equal(events.load,undefined);
+	events.DOMContentLoaded();
+	assert.equal(field.value,'');assert.equal(ready.length,1);
+	if (kind==='typed') field.value='new';
+	ready[0]();
+	assert.equal(field.value,kind==='typed'?'new':'camel');
+	assert.equal(field.name,kind==='typed'?'s':'');
+}

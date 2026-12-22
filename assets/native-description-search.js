@@ -197,7 +197,7 @@
 		}
 		if (!['0', '1'].includes(labels.defaultDescription)) return; // A cached, older localization must not enable paid Enter.
 		const current = list && url.searchParams.get('npcink_matches');
-		const restored = current ? resultText(current) : '';
+		const restored = current && !field.value ? resultText(current) : '';
 		if (restored) { field.value = restored; field.name = ''; }
 		if (current) {
 			field.form.querySelector('input[name=orderby][value=post__in]')?.remove();
@@ -435,5 +435,9 @@
 		else start();
 	}
 	if (document.readyState === 'complete') ready();
-	else window.addEventListener('load', ready, {once: true});
+	else if (document.getElementById('posts-filter') && new URL(location.href).searchParams.get(window.npcinkArticleSearch ? 'npcink_results' : 'npcink_matches')) {
+		// Restore list results after DOM ready without waiting for unrelated images.
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once: true});
+		else ready();
+	} else window.addEventListener('load', ready, {once: true});
 })();
