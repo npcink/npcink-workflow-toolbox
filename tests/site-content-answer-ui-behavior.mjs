@@ -583,3 +583,11 @@ await realPostJson('/wp-json/', 'site-ops/insight-pack-qa', {question:'Test'}, c
 assert.equal(fetchOptions.signal, controller.signal, 'The real transport forwards cancellation to fetch.');
 assert.equal(fetchOptions.headers['X-WP-Nonce'], 'test');
 console.log('Smart Ask UI: history, independent settings questions, draft protection, keyboard, answer actions, attachments, cancellation and retry passed.');
+
+root.nodes['[data-editor-media]'] = {hidden:false,dataset:{editorMedia:'8.testdraft1'}};
+browser.location.href = 'https://site.test/wp-admin/admin.php?page=npcink-toolbox&ask_draft=8.testdraft1#ask';
+node('question').value = '';
+boot();
+node('new').handlers.click();
+assert.equal(root.nodes['[data-editor-media]'].hidden, true);
+assert.equal(browser.location.href, 'https://site.test/wp-admin/admin.php?page=npcink-toolbox#ask');

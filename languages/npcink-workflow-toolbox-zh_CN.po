@@ -12366,3 +12366,7 @@ msgstr "需要检查哪些图片？如需替换或恢复，请使用对应的预
 #, php-format
 msgid "%s%% of matching image bytes"
 msgstr "占匹配图片总体积的 %s%%"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
+msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已保存的草稿重新进入以取消筛选。"

@@ -273,6 +273,20 @@ PROMPT;
 					break;
 				}
 			}
+			if ( '' !== $text && count( $turns ) > 1 && ! self::operator_sizes( $turns[ count( $turns ) - 1 ] )
+				&& is_array( $choice['args'] ?? null ) && ! array_key_exists( 'minimum', $choice['args'] ) ) {
+				$check = $choice;
+				if ( 'webp' === ( $check['args']['preview_format'] ?? null ) ) {
+					unset( $check['args']['preview_format'] );
+				}
+				if ( self::inventory_args( $check, $reference, $post->ID, '' ) ) {
+					return array(
+						'action'  => 'clarify',
+						'message' => __( 'The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter.', 'npcink-workflow-toolbox' ),
+						'run_id'  => $run_id,
+					);
+				}
+			}
 			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context );
 			if ( $answer ) {
 				return $answer;

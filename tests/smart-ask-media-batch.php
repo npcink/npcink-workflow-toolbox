@@ -162,6 +162,14 @@ $offer = $controller->smart_ask( $thread )->get_data()['media_preview_review'] ?
 check( $offer && array( 42, 44 ) === array_column( $offer['items'], 'attachment_id' ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Third turn rechecks prior scope without dispatch.' );
 $thread->input['details'][1] = '改成超过1MB的';
 check( is_wp_error( $controller->smart_ask( $thread ) ), 'An older threshold cannot override a correction.' );
+$thread->input['details'][1] = '取消大小限制，列出全部图片';
+$before = count( $GLOBALS['ability_calls'] );
+$GLOBALS['runtime'] = static function ( $payload ) use ( $image_tool, $model_response ) {
+	$user = json_decode( $payload['input']['messages'][1]['content'], true );
+	return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'] ) ), 'run_omission' );
+};
+$missing = $controller->smart_ask( $thread )->get_data();
+check( 'clarification' === $missing['answer_basis'] && count( $GLOBALS['ability_calls'] ) === $before && ! isset( $missing['media_preview_review'] ), 'Omitted prior filter must not broaden, dispatch or fail with 502.' );
 $thread->input['previous_answer'] = 'private';
 $GLOBALS['runtime'] = static function () { throw new Exception( 'No history answers in draft requests.' ); };
 check( is_wp_error( $controller->smart_ask( $thread ) ), 'Draft refuses previous answer replay.' );

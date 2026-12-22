@@ -11729,3 +11729,7 @@ msgstr ""
 #, php-format
 msgid "%s%% of matching image bytes"
 msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
+msgstr ""

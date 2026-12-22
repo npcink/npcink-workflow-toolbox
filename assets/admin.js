@@ -9140,7 +9140,10 @@
 			}
 			const openConversation = (record, focus, focusId = '') => {
 				if (inFlight) return;
-				if (draftMedia) draftMedia.hidden = true;
+				if (draftActive()) {
+					draftMedia.hidden = true;
+					updateToolboxUrl({ ask_draft: null });
+				}
 				clearFiles();
 				setHistoryOpen(false);
 				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
