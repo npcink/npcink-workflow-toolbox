@@ -8188,8 +8188,10 @@
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
 			// Keep the original question and a rolling pair of operator observations. Never replay stored answers.
+			const draftMedia = root.querySelector('[data-editor-media]');
+			const draftActive = () => draftMedia && !draftMedia.hidden;
 			const ordinaryAnswer = (body) => ['general_guidance', 'site_summary', 'clarification'].includes(body?.answer_basis) && !body.local_report && !body.media_preview_review && !body.actionReceipt;
-			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
+			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!draftActive() && !hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
 			const followUpDetails = (value) => [...details.slice(-1), value];
 			const answerReference = (entry) => {
 				if (!entry?.live || !ordinaryAnswer(entry.body)) return '';
@@ -8337,7 +8339,7 @@
 				const hasContext = Boolean(imageId || attachments.length || questionField.value.trim());
 				for (const shortcut of [settingsShortcut, ...localShortcuts]) {
 					if (!shortcut) continue;
-					shortcut.hidden = rounds > 0;
+					shortcut.hidden = Boolean(draftActive()) || rounds > 0;
 					shortcut.disabled = inFlight || hasContext;
 				}
 			};
@@ -8357,7 +8359,7 @@
 					removeImage.disabled = inFlight;
 				}
 				if (attach) {
-					attach.hidden = Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
+					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -8683,6 +8685,23 @@
 					finally { check.disabled = false; }
 				});
 			};
+			const updateDraftOffers = (history, current) => {
+				const offer = current.media_preview_review;
+				for (const { body } of history) {
+					if (!body) continue;
+					delete body.media_preview_review;
+					const task = body.media_preview_task;
+					if (task?.cloud_batch_scope && offer?.cloud_batch_scope && task.article_id === offer.article_id
+						&& task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
+				}
+			};
+			const batchDelta = (results) => {
+				if (results.length !== 2 || !results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'
+					&& [output.source_filesize_bytes, output.filesize_bytes].every(size => Number.isSafeInteger(size) && size > 0))) return '';
+				const before = results.reduce((sum, item) => sum + item.output.source_filesize_bytes, 0);
+				const after = results.reduce((sum, item) => sum + item.output.filesize_bytes, 0);
+				return before.toLocaleString() + ' → ' + after.toLocaleString() + ' ' + t('bytes') + ' (' + (after > before ? '+' : '') + ((after - before) / before * 100).toFixed(2) + '%)';
+			};
 			const renderMediaPreview = (element, body) => {
 				const review = body.media_preview_review;
 				const started = mediaTask(body.media_preview_task);
@@ -8714,12 +8733,14 @@
 					attachment_ids: task.items.map(item => item.attachment_id).join(','), cloud_batch_scope: task.cloud_batch_scope,
 				});
 				const batchRun = el('p', 'description');
+				const delta = el('strong');
 				const batchStates = ({ run_id, items, status }) => {
 					if (/^run_[0-9a-f]{32}$/.test(run_id || '')) batchRun.textContent = 'run_id: ' + run_id;
 					return Array.isArray(items) && items.length === rows.length ? items : rows.map(() => ({ status }));
 				};
 				let showReview = () => {};
 				const show = (results) => {
+					if (cloudBatch) delta.textContent = batchDelta(results);
 					showReview(results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'));
 					results.forEach(({ status, output }, index) => {
 						const source = Number.isSafeInteger(output?.source_filesize_bytes) ? output.source_filesize_bytes.toLocaleString() + ' → ' : '';
@@ -8779,7 +8800,7 @@
 					else control.disabled = false;
 				});
 				block.append(note);
-				if (cloudBatch) block.append(batchRun);
+				if (cloudBatch) block.append(delta, batchRun);
 				block.append(list, control);
 				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && (cloudBatch || task.batch_proof)))) {
 					if (started) body.media_preview_task = task;
@@ -8950,7 +8971,7 @@
 					basisEl.textContent = basisLabel(body.answer_basis);
 					basisEl.hidden = !basisEl.textContent;
 				}
-				retryKind = answerRetryKind(body.answer_basis);
+				retryKind = draftActive() ? '' : answerRetryKind(body.answer_basis);
 				recheckButton = null;
 				if (answerActions) answerActions.replaceChildren(buildAnswerActions(entry, true, support));
 				resultEl.hidden = false;
@@ -9117,7 +9138,6 @@
 					if (!event.target.closest?.('.npcink-toolbox__ask-history-more, .npcink-toolbox__ask-history-menu')) closeHistoryActions?.();
 				});
 			}
-			const draftMedia = root.querySelector('[data-editor-media]');
 			const openConversation = (record, focus, focusId = '') => {
 				if (inFlight) return;
 				if (draftMedia) draftMedia.hidden = true;
@@ -9162,7 +9182,7 @@
 				const storedMessages = messages.slice(-16).map((entry) => entry.body
 					? { body: snapshot(entry.body), answeredAt: entry.answeredAt }
 					: { text: text(entry.text, 4000) });
-				storeHistory([{ id: conversationId, title, request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
+				storeHistory([{ id: conversationId, title, request: draftActive() || !question ? null : { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
 			};
 			const saveReceipt = (message) => {
 				const latest = messages.at(-1)?.body;
@@ -9230,8 +9250,8 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
-					if (draftMedia && !draftMedia.hidden) payload.editor_media = draftMedia.dataset.editorMedia;
-					if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
+					if (draftActive()) payload.editor_media = draftMedia.dataset.editorMedia;
+					else if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
 						const reference = answerReference(messages.at(-1));
 						if (reference) payload.previous_answer = reference;
 					}
@@ -9249,7 +9269,6 @@
 					if (selection && nextDetails.length && !recheck && !imageId && !attachments.length) payload.evidence_context = selection;
 					if (recheck) payload.recheck = true;
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
-					if (payload.editor_media) draftMedia.hidden = true;
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');
@@ -9261,6 +9280,7 @@
 					const entry = { live: !imageId && !attachments.length && !localOnly && (body.answer_basis !== 'site_summary' || Boolean(body.decision_run_id)), body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
 					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), body.diagnostic_code && 'diagnostic_code: ' + String(body.diagnostic_code), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
+					if (draftActive()) updateDraftOffers(messages, entry.body);
 					const retried = retryKind === 'retry';
 					renderLast(entry, support);
 					resultEl.hidden = false;

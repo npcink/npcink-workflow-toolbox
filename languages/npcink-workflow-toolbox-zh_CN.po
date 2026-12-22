@@ -12351,9 +12351,13 @@ msgstr "请重新打开已保存的草稿以检查图片。"
 
 #: includes/Admin_Page.php
 #, php-format
-msgid "First question: images in the saved draft “%s”. Unsaved changes are excluded."
-msgstr "首次提问仅针对草稿“%s”中已保存的图片，不包含未保存的改动。"
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr "本次对话仅针对草稿“%s”中已保存的图片，不包含未保存的改动。"
 
 #: includes/Smart_Ask_Read_Preview.php
 msgid "Saved draft"
 msgstr "已保存的草稿"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
+msgstr "需要检查哪些图片？如需替换或恢复，请使用对应的预览或替换记录。"

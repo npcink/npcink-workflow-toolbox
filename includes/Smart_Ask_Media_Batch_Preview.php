@@ -34,7 +34,7 @@ final class Smart_Ask_Media_Batch_Preview {
 	}
 
 	private static function version( \WP_Post $post ): string {
-		return hash( 'sha256', serialize( array( get_current_blog_id(), $post->ID, $post->post_modified_gmt ?? '', $post->post_title, $post->post_content, get_post_thumbnail_id( $post->ID ) ) ) );
+		return hash( 'sha256', serialize( array( get_current_blog_id(), $post->ID, $post->post_modified_gmt, $post->post_title, $post->post_content, get_post_thumbnail_id( $post->ID ) ) ) );
 	}
 
 	public static function editor_context( \WP_Post $post ): string {
@@ -287,10 +287,11 @@ final class Smart_Ask_Media_Batch_Preview {
 					$output = array_intersect_key(
 						$verified['output'],
 						array(
-							'format'         => true,
-							'width'          => true,
-							'height'         => true,
-							'filesize_bytes' => true,
+							'format'                => true,
+							'width'                 => true,
+							'height'                => true,
+							'filesize_bytes'        => true,
+							'source_filesize_bytes' => true,
 						)
 					);
 				}

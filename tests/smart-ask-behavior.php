@@ -32,6 +32,7 @@ namespace {
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
 	class WP_Post {
+		public string $post_modified_gmt = '';
 		public function __construct( public int $ID, public string $post_title, public string $post_content, public string $post_status = 'publish', public string $post_password = '', public string $post_type = 'post', public string $post_date = '2026-11-25 12:00:00' ) {}
 	}
 	class WP_Ability {

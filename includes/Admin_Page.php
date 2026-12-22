@@ -718,7 +718,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				<?php if ( $draft ) : ?>
 					<p class="description" data-editor-media="<?php echo esc_attr( Smart_Ask_Media_Batch_Preview::editor_context( $draft ) ); ?>">
 						<?php /* translators: %s: draft title. */ ?>
-						<?php echo esc_html( sprintf( __( 'First question: images in the saved draft “%s”. Unsaved changes are excluded.', 'npcink-workflow-toolbox' ), $draft->post_title ) ); ?>
+						<?php echo esc_html( sprintf( __( 'This conversation covers images in the saved draft “%s”. Unsaved changes are excluded.', 'npcink-workflow-toolbox' ), $draft->post_title ) ); ?>
 					</p>
 				<?php endif; ?>
 				<p class="screen-reader-text" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>

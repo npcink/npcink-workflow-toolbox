@@ -11714,9 +11714,13 @@ msgstr ""
 
 #: includes/Admin_Page.php
 #, php-format
-msgid "First question: images in the saved draft “%s”. Unsaved changes are excluded."
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
 msgstr ""
 
 #: includes/Smart_Ask_Read_Preview.php
 msgid "Saved draft"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
 msgstr ""

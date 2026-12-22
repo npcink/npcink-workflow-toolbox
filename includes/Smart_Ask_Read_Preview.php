@@ -224,7 +224,17 @@ PROMPT;
 		return self::search_report( $posts, $truncated, 'partial', $first_run, $run_id, 'npcink_toolbox_ask_read_followup' );
 	}
 
-	public static function editor_images( string $context, string $text, callable $select ) {
+	public static function editor_instructions(): string {
+		return <<<'PROMPT'
+Saved draft images, read only. Use the latest request in details with earlier user context. Return one JSON object:
+{"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
+Optional args: mime_type (source), exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"), preview_format:"webp" to offer a requested WebP preview. No measured savings until preview.
+If intent or scope is unclear, ask one question in the user's language: {"action":"clarify","question":"..."}. Outside this tool: {"action":"finish"}.
+PROMPT;
+	}
+
+	/** @param list<string> $turns Sanitized operator text, oldest first. */
+	public static function editor_images( string $context, array $turns, callable $select ) {
 		$reference = 'article_' . wp_generate_uuid4();
 		$reply     = $select( array( 'reference' => $reference ) );
 		if ( is_wp_error( $reply ) ) {
@@ -232,7 +242,36 @@ PROMPT;
 		}
 		[ $choice, $run_id ] = $reply;
 		$post                = Smart_Ask_Media_Batch_Preview::from_editor( $context );
-		if ( $post && is_array( $choice ) && self::IMAGES === ( $choice['tool'] ?? null ) ) {
+		if ( ! $post || ! is_array( $choice ) ) {
+			return self::invalid( $run_id );
+		}
+		if ( array( 'action' => 'finish' ) === $choice ) {
+			return array(
+				'action'  => 'clarify',
+				'message' => __( 'Which images should I check? For replacement or recovery, use the relevant preview or replacement record.', 'npcink-workflow-toolbox' ),
+				'run_id'  => $run_id,
+			);
+		}
+		if ( 'clarify' === ( $choice['action'] ?? null ) && 2 === count( $choice ) && is_string( $choice['question'] ?? null ) ) {
+			$question = sanitize_text_field( $choice['question'] );
+			if ( $question === $choice['question'] && ! Article_Credential_Rules::categories( $question ) && strlen( $question ) <= 600 && preg_match( '/^[^<>\[\]\x00-\x1f]+$/uD', $question ) && ! preg_match( '~https?://~i', $question ) ) {
+				return array(
+					'action'  => 'clarify',
+					'message' => $question,
+					'run_id'  => $run_id,
+				);
+			}
+			return self::invalid( $run_id );
+		}
+		if ( self::IMAGES === ( $choice['tool'] ?? null ) ) {
+			// A later explicit size supersedes earlier sizes. Never invent or silently drop it.
+			$text = '';
+			foreach ( array_reverse( $turns ) as $turn ) {
+				if ( self::operator_sizes( $turn ) ) {
+					$text = $turn;
+					break;
+				}
+			}
 			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context );
 			if ( $answer ) {
 				return $answer;

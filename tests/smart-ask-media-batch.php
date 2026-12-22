@@ -98,7 +98,34 @@ check( $draft_review && $draft_review['cloud_batch_scope'] !== $review['cloud_ba
 $unrelated = clone $editor;
 $unrelated->input['question'] = '将时区改为 Europe/London';
 $GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'finish' ), 'run_unrelated' );
-check( is_wp_error( $controller->smart_ask( $unrelated ) ), 'Draft image context cannot enter the settings review path.' );
+$stopped = $controller->smart_ask( $unrelated )->get_data();
+check( 'clarification' === $stopped['answer_basis'] && 'run_unrelated' === $stopped['run_id'] && ! isset( $stopped['setting_review'] ) && ! isset( $stopped['media_preview_review'] ), 'A valid finish clarifies without settings or writes.' );
+$thread = clone $editor;
+$thread->input['question'] = '这篇文章有哪些大图片？';
+$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'clarify', 'question' => '请说明多大的图片需要列出来' ), 'run_clarify' );
+$reply = $controller->smart_ask( $thread )->get_data();
+check( 'clarification' === $reply['answer_basis'] && '请说明多大的图片需要列出来' === $reply['answer'] && ! isset( $reply['local_report'] ), 'An ambiguous scope can be clarified without choosing a default.' );
+$thread->input['details'] = array( '只列超过500KB的' );
+$GLOBALS['runtime'] = static function ( $payload ) use ( $thread, $model_response, $image_tool ) {
+	$user = json_decode( $payload['input']['messages'][1]['content'], true );
+	check( $thread->input['details'] === $user['details'] && $thread->input['question'] === $user['question'] && ! array_diff( array_keys( $user ), array( 'question', 'source_hint', 'details', 'observation' ) ), 'Only bounded user turns and an opaque reference are shared.' );
+	return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '500KB', 'comparison' => 'above' ) ) ), 'run_inventory' );
+};
+$list = $controller->smart_ask( $thread )->get_data();
+check( 'article_image_inventory' === $list['answer_basis'] && ! isset( $list['media_preview_review'] ), 'Second turn filters without preparing conversion.' );
+$thread->input['details'][] = '这两张转成WebP，保持尺寸，先预览';
+$GLOBALS['runtime'] = $selector;
+$offer = $controller->smart_ask( $thread )->get_data()['media_preview_review'] ?? null;
+check( $offer && array( 42, 44 ) === array_column( $offer['items'], 'attachment_id' ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Third turn rechecks prior scope without dispatch.' );
+$thread->input['details'][1] = '改成超过1MB的';
+check( is_wp_error( $controller->smart_ask( $thread ) ), 'An older threshold cannot override a correction.' );
+$thread->input['previous_answer'] = 'private';
+$GLOBALS['runtime'] = static function () { throw new Exception( 'No history answers in draft requests.' ); };
+check( is_wp_error( $controller->smart_ask( $thread ) ), 'Draft refuses previous answer replay.' );
+foreach ( array( array( 'action' => 'finish', 'execute' => true ), array( 'action' => 'clarify', 'question' => 'https://example.invalid?' ), array( 'action' => 'write' ) ) as $bad ) {
+	$GLOBALS['runtime'] = static fn() => $model_response( $bad, 'run_bad' );
+	check( is_wp_error( $controller->smart_ask( $editor ) ), 'Malformed decisions fail closed.' );
+}
 $GLOBALS['runtime'] = $selector;
 $fixture_user = 12;
 check( is_wp_error( $controller->smart_ask( $editor ) ), 'Editor context belongs to one operator.' );
