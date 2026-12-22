@@ -21,7 +21,40 @@ function view(status = 'publish', response = {token, degraded: false, fallback: 
 	const submit = () => form.events.submit({submitter:button,preventDefault(){}});
 	button.click = submit;
 	runInNewContext(source,{URL, URLSearchParams, AbortController, FormData:URLSearchParams, document,location,window,fetch,setTimeout(fn,n){timers[n]=fn;},clearTimeout(){}});
-	return {field,form,button,submit,location,calls,timers};
+	return {field,form,button,submit,location,calls,timers,window};
+}
+// Follow the actual tab-scoped snapshot across a page navigation.
+for (const scenario of ['fresh','expired','mismatch','blocked','stale','fallback','degraded','missing','fresh-limited','changed','other-user']) {
+	const first = view('publish', {token, degraded:scenario === 'degraded', fallback:scenario === 'fallback'});
+	const storage = new Map();
+	first.window.sessionStorage.setItem = (key, value) => storage.set(key, value);
+	first.field.value = 'AI生成封面';
+	const start = Date.now();
+	await first.submit();
+	assert.equal(first.calls.length, 1);
+	const [key, raw] = [...storage][0];
+	const saved = JSON.parse(raw);
+	if (scenario === 'fallback' || scenario === 'degraded') assert.equal(saved.reuseUntil, 0);
+	else assert.ok(saved.reuseUntil >= start + 30000 && saved.reuseUntil <= Date.now() + 30000);
+	if (scenario === 'expired') saved.reuseUntil = Date.now() - 1;
+	if (scenario === 'missing') delete saved.reuseUntil;
+	if (scenario === 'mismatch') saved.id = 'b'.repeat(32);
+	const flags = scenario === 'fresh-limited' ? '&npcink_limited=1' : '';
+	const {window, field, submit, calls, location} = view('publish' + flags);
+	window.npcinkArticleSearch.stale = scenario === 'stale';
+	if (scenario === 'other-user') window.userSettings.uid = 2;
+	window.sessionStorage.getItem = id => {
+		if (scenario === 'blocked') throw new Error();
+		return key === id ? JSON.stringify(saved) : null;
+	};
+	let writes = 0;
+	window.sessionStorage.setItem = () => writes++;
+	field.value = scenario === 'changed' ? '不同描述' : saved.query;
+	await submit();
+	assert.equal(calls.length, scenario.startsWith('fresh') ? 0 : 1, scenario);
+	assert.equal(writes, calls.length, 'reuse must not extend the deadline');
+	assert.ok(location.to.includes(token) && !location.to.includes('paged') && !location.to.includes(encodeURIComponent(field.value)));
+	if (scenario === 'fresh-limited') assert.ok(location.to.includes('npcink_limited=1'));
 }
 for (const status of ['draft','pending','private','future','trash']) assert.equal(view(status).button.next,undefined);
 for (const status of ['','all','publish']) {

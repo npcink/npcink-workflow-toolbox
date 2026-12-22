@@ -1,16 +1,17 @@
 (() => {
 	'use strict';
 	// One recent query per screen and user, scoped to this tab. Never include it in a result URL.
-	function resultText(id, query) {
+	function resultText(id, query, {remember = false, recent = false} = {}) {
 		if (!id || !window.userSettings?.uid) return '';
 		const key = 'npcink:search:' + location.pathname + ':' + window.userSettings.uid;
 		try {
 			if (query) {
-				window.sessionStorage.setItem(key, JSON.stringify({id, query, expires:Date.now() + 600000}));
+				window.sessionStorage.setItem(key, JSON.stringify({id, query, expires:Date.now() + 600000, reuseUntil:remember ? Date.now() + 30000 : 0}));
 				return query;
 			}
 			const saved = JSON.parse(window.sessionStorage.getItem(key));
 			if (saved?.expires < Date.now()) window.sessionStorage.removeItem(key);
+			else if (recent && !(Number.isFinite(saved?.reuseUntil) && saved.reuseUntil > Date.now() && saved.reuseUntil <= saved.expires)) return '';
 			else if (saved?.id === id && typeof saved.query === 'string') return saved.query;
 		} catch { /* Storage may be unavailable. Native navigation must still work. */ }
 		return '';
@@ -113,6 +114,21 @@
 			event.preventDefault();
 			if (!active) button.click();
 		});
+		function showResults(data, query) {
+			const params = new URLSearchParams({post_type:'post', npcink_results:data.token, orderby:'post__in'});
+			if (data.degraded) params.set('npcink_degraded', '1');
+			if (data.fallback) params.set('npcink_fallback', '1');
+			if (data.limited) params.set('npcink_limited', '1');
+			const filters = new FormData(form);
+			for (const key of ['m', 'author', 'cat', 'post_status', 'tag', 'post_format']) {
+				const value = filters.get(key) || url.searchParams.get(key);
+				if (value) params.set(key, value);
+			}
+			if (query) resultText(data.token, query, {remember: !data.degraded && !data.fallback});
+			progress.textContent = labels.loading;
+			cancel.hidden = true;
+			location.assign(location.pathname + '?' + params);
+		}
 		form.addEventListener('submit', async event => {
 			if (event.submitter !== button) return;
 			const query = field.value.trim();
@@ -125,6 +141,13 @@
 			button.value = labels.busy;
 			progress.textContent = labels.busy;
 			spinner.style.display = 'inline-block';
+			// Reopen the current WP snapshot without extending its lifetime or skipping WP visibility checks.
+			if (!labels.stale && !url.searchParams.has('npcink_fallback') && !url.searchParams.has('npcink_degraded') &&
+				/^[a-zA-Z0-9]{32}$/.test(token) && resultText(token, null, {recent:true}) === query) {
+				try { showResults({token, limited:url.searchParams.has('npcink_limited')}); }
+				catch { reset(labels.error); }
+				return;
+			}
 			const slow = setTimeout(() => {
 				if (active !== request) return;
 				progress.textContent = labels.waiting;
@@ -144,19 +167,7 @@
 				if (success !== true || typeof data?.fallback !== 'boolean' || typeof data.degraded !== 'boolean' || typeof data.token !== 'string') throw new Error();
 				if (!data.token) { reset(data.fallback ? labels.error : labels.empty); return; }
 				if (!/^[a-zA-Z0-9]{32}$/.test(data.token)) throw new Error();
-				const params = new URLSearchParams({post_type:'post', npcink_results:data.token, orderby:'post__in'});
-				if (data.degraded) params.set('npcink_degraded', '1');
-				if (data.fallback) params.set('npcink_fallback', '1');
-				if (data.limited) params.set('npcink_limited', '1');
-				const filters = new FormData(form);
-				for (const key of ['m', 'author', 'cat', 'post_status', 'tag', 'post_format']) {
-					const value = filters.get(key) || url.searchParams.get(key);
-					if (value) params.set(key, value);
-				}
-				resultText(data.token, query);
-				progress.textContent = labels.loading;
-				cancel.hidden = true;
-				location.assign(location.pathname + '?' + params);
+				showResults(data, query);
 			} catch {
 				if (active === request) reset(labels.error);
 			} finally {
