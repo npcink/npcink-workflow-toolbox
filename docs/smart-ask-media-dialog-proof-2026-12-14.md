@@ -399,3 +399,11 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 为避免 Toolbox/Addon 已更新而 Cloud 仍是旧契约，已把短暂同步的三个运行文件按原远端摘要回退；回退后复核为：Toolbox `Smart_Ask_Media_Preview.php` 远端 `6bb2430fd3520d57f172d41ab0e6b44432c044f290691c9bfe830ddcab88d638`、`Smart_Ask_Media_Batch_Preview.php` 远端 `201959b92d61db246420776d9d1b54dd6891c507c88dc16f0f0a44fd7966c051`；Addon `class-cloud-media-batch-transport.php` 远端 `414c41b921b24b20a60e2ea23a1434938a983cd764c491a3ca7e48c26d9a7468`。三个媒体试点常量均为 off。Cloud 健康检查为 200，但这只证明当前旧候选健康，不是 P14 验收。
 
 结论：P14-C **未完成**，原因是共享 Cloud 119 切换门禁阻塞，不是 1～5 批次本地测试失败。未做真实图片上传、转换、替换、恢复、模型调用、费用或 PC 人工验收。重开条件：负责会话先核对 119 锁、SSH 指纹与远端未完成项，确认可以切换后，重新运行一次只读 `dev119:sync`；只有计划正常且获准 `--apply` 后，才启用独立临时试点并做 1/2/3/5 张 PC 验收。不要在旧 Cloud 上单独打开 Toolbox/Addon 批次开关。
+
+### P14-C 119 Cloud 候选已切换，试点开关待单独授权（2026-12-22）
+
+在识别到候选不在运行祖先后，从当前 119 API `10ee11bd2f9a1bd7a337bcba589261fa90ad16be` 新建隔离 Cloud 工作树，仅保留 `app/domain/media_derivatives/batch_contract.py` 的 `min_length=1, max_length=5` 变更，提交 `f3130f6c`。Cloud 定向测试 `87 passed, 10 skipped`（另有既有 Starlette 弃用告警）。`pnpm run dev119:sync` 只读计划仅更新 API，随后获准执行 `--apply`；构建 12.5 秒，更新 api、callback-worker、ops-worker，健康回执为 API `f3130f6cc02e4ca4bf3c938ba154c5be90c8b500`、frontend `842e87fae81cf68670c0f7646fb075c659867099`。
+
+随后同步 Toolbox `Smart_Ask_Media_Preview.php`、`Smart_Ask_Media_Batch_Preview.php` 和 Addon `class-cloud-media-batch-transport.php`，并逐一复核远端摘要与本地候选摘要一致。三个 WordPress 媒体试点常量仍为 off；Cloud `media_preview_batch_enabled` 仍是默认关闭。真实 PC 闭环尚未执行：没有上传图片、转换、替换、恢复、模型调用或费用。
+
+停止原因：当前仓库没有“仅临时启用 Cloud 批次配置并自动回退”的安全操作入口；启用需要修改共享 Cloud 运行配置并可能重启 API/worker，另需同步实际加载的 `admin.min.js` 或使用已审查的临时浏览器覆盖。按硬停止规则，不能把“P14-C 已批准”推断为对共享配置、重启和付费调用的无限授权。重开前须取得这三个精确确认：允许临时启用 Cloud `media_preview_batch_enabled` 并回退、允许临时启用 Toolbox/Addon/替换试点、允许在预算内调用真实 Cloud 转换；否则只保留当前候选代码和本地验证，不继续真实 PC 执行。
