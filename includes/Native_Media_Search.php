@@ -52,6 +52,7 @@ final class Native_Media_Search {
 				'notice'   => __( 'Smart search · Cloud may charge', 'npcink-workflow-toolbox' ),
 				'waiting'  => __( 'Still searching…', 'npcink-workflow-toolbox' ),
 				'cancel'   => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
+				'failed'   => __( 'Request failed.', 'npcink-workflow-toolbox' ),
 				'working'  => __( 'Searching', 'npcink-workflow-toolbox' ),
 				'result'   => __( 'Search result', 'npcink-workflow-toolbox' ),
 				'hint'     => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),

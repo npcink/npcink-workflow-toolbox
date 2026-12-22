@@ -210,15 +210,23 @@
 		note.append(spinner, status, ' ', cancel, ' ', reset, ' ', notice);
 		button.after(box, note);
 		const placeholder = field.placeholder;
-		let active, originalOrder, preview, debounce, completed;
+		let active, originalOrder, preview, debounce, completed, retry;
+		const filter = document.querySelector(list ? '#attachment-filter' : '#media-attachment-filters');
+		function imagesAllowed() {
+			const type = (filter?.value || (list && url.searchParams.get('post_mime_type')) || '').replace(/^post_mime_type:/, '');
+			return ['', 'all', 'image', 'mine', 'unattached', 'detached'].includes(type) || type.startsWith('image/');
+		}
+		function nativeOnly() { return local.checked || !imagesAllowed(); }
 		function paint(message = '') {
 			button.disabled = Boolean(active);
 			button[list ? 'value' : 'textContent'] = active ? labels.working + '…' : labels.label;
 			spinner.style.display = active ? 'inline-block' : 'none';
 			cancel.hidden = true;
-			field.placeholder = local.checked ? placeholder : labels.keywords + ' / ' + labels.describe;
-			notice.hidden = local.checked || Boolean(active);
-			status.textContent = message;
+			local.disabled = !imagesAllowed();
+			box.style.display = local.disabled ? 'none' : '';
+			field.placeholder = nativeOnly() ? placeholder : labels.keywords + ' / ' + labels.describe;
+			notice.hidden = nativeOnly() || Boolean(active);
+			status.textContent = local.disabled ? labels.local : message;
 		}
 		function count() {
 			const total = document.querySelectorAll(list ? '#the-list tr[id^="post-"]' : '.npcink-image-results li.attachment[data-id]').length;
@@ -230,7 +238,7 @@
 			if (grid) new MutationObserver(() => {
 				if (!completed || active) return;
 				const message = count();
-				if (status.textContent !== message) status.textContent = message;
+				if (status.textContent !== message) status.textContent = local.disabled ? labels.local : message;
 			}).observe(grid, {childList:true, subtree:true});
 		}
 		function render(ids) {
@@ -259,8 +267,10 @@
 			const request = new AbortController();
 			const body = new URLSearchParams({action:'query-attachments','query[s]':query,'query[post_mime_type]':'image','query[posts_per_page]':'10'});
 			const promise = fetch(window.ajaxurl, {method:'POST', body, signal:request.signal})
-				.then(r => r.json()).then(r => r.success && Array.isArray(r.data) ? r.data.map(item => item.id).filter(id => Number.isSafeInteger(id) && id > 0) : [])
-				.catch(() => []);
+				.then(r => r.ok ? r.json() : null).then(r => {
+					if (r?.success !== true || !Array.isArray(r.data) || r.data.some(item => !Number.isSafeInteger(item?.id) || item.id < 1)) return null;
+					return r.data.map(item => item.id);
+				}).catch(() => null);
 			preview = {query, request, promise};
 			return promise;
 		}
@@ -271,6 +281,7 @@
 			active?.abort();
 			active = null;
 			completed = null;
+			retry = null;
 			paint();
 		}
 		function restore() {
@@ -285,7 +296,7 @@
 			stop();
 			const query = field.value.trim();
 			if (list) return;
-			if (!query || local.checked) { restore(); return; }
+			if (!query || nativeOnly()) { restore(); return; }
 			frame.browserView.toolbar.get('search').search.cancel?.();
 			// Keep the current grid when local search has no matches, until explicit submission.
 			event.stopImmediatePropagation();
@@ -294,24 +305,38 @@
 				const pending = keywords(query);
 				const ids = await pending;
 				if (preview?.promise !== pending || active || completed) return;
+				if (!ids) {
+					preview = null;
+					restore();
+					paint(labels.keywords + ' · ' + labels.failed);
+					return;
+				}
 				if (ids.length) render(ids);
 				else restore();
 				paint(labels.keywords + ' · ' + ids.length);
 			}, 400);
 		}, true);
 		local.addEventListener('input', event => event.stopPropagation());
-		local.addEventListener('change', () => {
+		function modeChanged() {
 			stop();
 			if (list) return;
 			restore();
-			if (!local.checked && props.get('search')) {
+			if (!nativeOnly() && props.get('search')) {
 				const value = field.value;
 				props.set('search', '');
 				field.value = value;
 			}
 			field.dispatchEvent(new Event('input', {bubbles:true}));
+		}
+		local.addEventListener('change', modeChanged);
+		filter?.addEventListener('change', modeChanged);
+		cancel.addEventListener('click', () => {
+			stop();
+			if (list) { location.assign(reset.href); return; }
+			field.value = '';
+			restore();
+			field.focus();
 		});
-		cancel.addEventListener('click', stop);
 		field.addEventListener('keydown', event => {
 			if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
 			event.preventDefault();
@@ -320,7 +345,7 @@
 		async function submit(event) {
 			if (list && event.submitter !== button) return;
 			const query = field.value.trim();
-			if (local.checked || !query) {
+			if (nativeOnly() || !query) {
 				if (!list) field.dispatchEvent(new Event('input', {bubbles:true}));
 				return;
 			}
@@ -340,17 +365,28 @@
 			}, 25000);
 			try {
 				const hits = keywords(query);
-				const response = await fetch(window.ajaxurl, {
-					method:'POST', signal:request.signal, credentials:'same-origin',
-					body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query})
-				});
-				if (active !== request) return;
-				if (response.status === 422) { stop(); paint(labels.blocked); return; }
-				if (!response.ok) throw new Error();
-				const {success, data} = await response.json();
-				if (success !== true || !Array.isArray(data) || data.length > 10 || data.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error();
+				let data = retry?.query === query ? retry.data : null;
+				if (!data) {
+					const response = await fetch(window.ajaxurl, {
+						method:'POST', signal:request.signal, credentials:'same-origin',
+						body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query})
+					});
+					if (active !== request) return;
+					if (response.status === 422) { stop(); paint(labels.blocked); return; }
+					if (!response.ok) throw new Error();
+					const {success, data: images} = await response.json();
+					data = images;
+					if (success !== true || !Array.isArray(data) || data.length > 10 || data.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error();
+				}
 				const localIds = await hits;
 				if (active !== request) return;
+				if (!localIds) {
+					stop();
+					restore();
+					retry = {query, data}; // Retry only the local request for this unchanged search.
+					paint(labels.keywords + ' · ' + labels.failed);
+					return;
+				}
 				// Interleave so neither source crowds the other out of the existing ten slots.
 				const ids = new Set();
 				for (let i = 0; i < 10; i++) {

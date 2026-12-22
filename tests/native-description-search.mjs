@@ -83,13 +83,14 @@ for (const value of ['', 'unsent text']) {
 
 // WordPress can mount the media search and grid after load.
 {
-	let field, button, observe, disconnected = 0, created = 0, result = [2,3], sent = 0;
+	let field, button, observe, disconnected = 0, created = 0, result = [2,3], sent = 0, offline = false;
 	const timers = {}, props = {get(){return 'date';}, unset(k){delete this[k];},set(data){Object.assign(this,data);}};
-	const window = {npcinkMediaSearch:{action:'findMedia',working:'Working',label:'Search',waiting:'Slow',error:'Error'}};
+	const window = {npcinkMediaSearch:{action:'findMedia',working:'Working',failed:'Failed',keywords:'Keywords',label:'Search',waiting:'Slow',error:'Error'}};
 	const node = () => ({events:{},style:{},setAttribute(){},append(...items){this.children=items;},
 		addEventListener(name,fn){this.events[name]=fn;},after(...items){this.next=items;},
 		click(){return this.events.click({preventDefault(){}});}});
-	const document = {readyState:'complete',body:{},querySelector:()=>null,
+	const filter = node();
+	const document = {readyState:'complete',body:{},querySelector:k=>k==='#media-attachment-filters'?filter:null,
 		getElementById:id=>id==='media-search-input'?field:button,
 		createElement:()=>{created++;return node();}};
 	class MutationObserver {
@@ -100,12 +101,13 @@ for (const value of ['', 'unsent text']) {
 	const fetch = async (_, {body}) => {
 		const local = body.get('action') === 'query-attachments';
 		if (!local) sent++;
+		if (local && offline) throw Error('offline');
 		return {ok:true,json:async()=>({success:true,data:local ? [{id:1},{id:2}] : result})};
 	};
 	const context = {window,document,MutationObserver,URL,URLSearchParams,AbortController,fetch,location:{href:'https://example.test/upload.php'},
 		setTimeout(fn,t){timers[t]=fn;return t;},clearTimeout(t){delete timers[t];}};
 	runInNewContext(source,context);
-	field={...node(),value:'',parentElement:{classList:{add(){}}},closest:()=>null,after(el){button=el;}};
+	field={...node(),focus(){},value:'',parentElement:{classList:{add(){}}},closest:()=>null,after(el){button=el;}};
 	observe();assert.equal(created,0);
 	window.wp={media:{frames:{browse:{browserView:{toolbar:{get:()=>({search:{}})}},state:()=>({get:()=>({props})})}}}};
 	observe();assert.equal(button.id,'findMedia');assert.equal(disconnected,1);assert.equal(timers[15000],undefined);
@@ -118,10 +120,18 @@ for (const value of ['', 'unsent text']) {
 	await button.click();await first;await button.click();assert.equal(sent,1);
 	assert.deepEqual([...props.include],[2,1,3]);
 	type('cancel');const pending=button.click();note.children[3].click();await pending;
-	assert.equal(button.disabled,false);assert.deepEqual([...props.include],[2,1,3]);
+	assert.equal(button.disabled,false);assert.equal(props.include,undefined);assert.equal(field.value,'');
 	type('');assert.equal(props.include,undefined);assert.equal(props.orderby,'date');
 	result=[-1];type('bad');await button.click();assert.equal(note.children[1].textContent,'Error');
 	box.children[0].checked=true;field.dispatchEvent=()=>{};context.Event=class{};
 	await button.click();assert.equal(sent,3);
+	box.children[0].checked=false;
+	for (const mime of ['audio','video','application/pdf']) {
+		filter.value=mime;filter.events.change();type('song');await button.click();assert.equal(sent,3);
+	}
+	filter.value='all';filter.events.change();result=[];offline=true;type('retry');
+	await timers[400]();assert.equal(note.children[1].textContent,'Keywords · Failed');
+	await button.click();assert.equal(sent,4);assert.equal(props.include,undefined);
+	offline=false;await button.click();assert.equal(sent,4);assert.deepEqual([...props.include],[1,2]);
 	field=button=null;runInNewContext(source,context);timers[15000]();assert.equal(disconnected,2);
 }
