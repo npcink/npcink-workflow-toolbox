@@ -54,11 +54,11 @@ final class Smart_Ask_Media_Batch_Preview {
 	 * These integrity proofs cannot authorize or execute a WordPress write.
 	 */
 	public static function bind_review( array $review, $conversation ): ?array {
-		if ( ! self::enabled() || ! self::valid_conversation( $conversation ) || 2 !== count( $review['items'] ) ) {
+		if ( ! self::enabled() || ! self::valid_conversation( $conversation ) || empty( $review['items'] ) || count( $review['items'] ) > 5 ) {
 			return null;
 		}
 		$ids = array_column( $review['items'], 'attachment_id' );
-		if ( 2 !== count( array_unique( $ids ) ) ) {
+		if ( count( $review['items'] ) !== count( array_unique( $ids ) ) ) {
 			return null;
 		}
 		foreach ( $ids as $id ) {
@@ -104,10 +104,18 @@ final class Smart_Ask_Media_Batch_Preview {
 		$scope        = $bound['scope'];
 		$fingerprints = $input['fingerprints'] ?? null;
 		$digest       = $input['manifest_digest'] ?? null;
-		if ( $dispatch && ( ! is_array( $fingerprints ) || array( 0, 1 ) !== array_keys( $fingerprints )
-			|| ! self::valid_fingerprint( $fingerprints[0] ) || ! self::valid_fingerprint( $fingerprints[1] )
-			|| ! is_string( $digest ) || ! hash_equals( self::manifest_digest( $scope, $fingerprints ), $digest ) ) ) {
-			return self::error( 'invalid_review', 400 );
+		if ( $dispatch ) {
+			if ( ! is_array( $fingerprints ) || array_keys( $fingerprints ) !== array_keys( $ids ) || ! is_string( $digest ) ) {
+				return self::error( 'invalid_review', 400 );
+			}
+			foreach ( $fingerprints as $fingerprint ) {
+				if ( ! self::valid_fingerprint( $fingerprint ) ) {
+					return self::error( 'invalid_review', 400 );
+				}
+			}
+			if ( ! hash_equals( self::manifest_digest( $scope, $fingerprints ), $digest ) ) {
+				return self::error( 'invalid_review', 400 );
+			}
 		}
 		$key     = 'ask_media_batch_v1_' . $scope;
 		$receipt = Cloud_Batch::recover( $key );
@@ -191,11 +199,11 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( is_wp_error( $bound ) ) {
 			return $bound;
 		}
-		if ( ! current_user_can( 'edit_post', $bound['article'] ) ) {
+		if ( 2 !== count( $bound['ids'] ) || ! current_user_can( 'edit_post', $bound['article'] ) ) {
 			return self::error( 'unavailable', 403 );
 		}
 		$receipt = Cloud_Batch::recover( 'ask_media_batch_v1_' . $bound['scope'] );
-		if ( is_wp_error( $receipt ) || 'succeeded' !== $receipt['status'] || 'complete' !== $receipt['outcome'] ) {
+		if ( is_wp_error( $receipt ) || 'succeeded' !== $receipt['status'] || 'complete' !== $receipt['outcome'] || count( $receipt['items'] ) !== count( $bound['ids'] ) ) {
 			return self::error( 'replacement_not_ready', 409 );
 		}
 		$items     = array();
@@ -227,15 +235,19 @@ final class Smart_Ask_Media_Batch_Preview {
 		$article      = $input['article_id'] ?? null;
 		$scope        = $input['cloud_batch_scope'] ?? null;
 		if ( ! self::valid_conversation( $conversation ) || ! is_string( $operation ) || ! preg_match( '/\A[0-9a-f-]{36}\z/', $operation )
-			|| ! is_string( $id_list ) || ! preg_match( '/\A[1-9][0-9]{0,14},[1-9][0-9]{0,14}\z/', $id_list )
+			|| ! is_string( $id_list ) || ! preg_match( '/\A[1-9][0-9]{0,14}(?:,[1-9][0-9]{0,14}){0,4}\z/', $id_list )
 			|| ! ( is_int( $article ) || ( is_string( $article ) && preg_match( '/\A[1-9][0-9]{0,14}\z/', $article ) ) ) || $article <= 0
 			|| ! is_string( $scope ) || ! hash_equals( self::scope( $conversation, $operation, (int) $article, $id_list ), $scope ) ) {
 			return self::error( 'invalid_review', 400 );
 		}
 		$ids = array_map( 'intval', explode( ',', $id_list ) );
-		if ( $ids[0] === $ids[1] || ( ! Smart_Ask_Media_Preview::can_read_article( (int) $article ) && ! self::draft( (int) $article ) )
-			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
+		if ( count( array_unique( $ids ) ) !== count( $ids ) || ( ! Smart_Ask_Media_Preview::can_read_article( (int) $article ) && ! self::draft( (int) $article ) ) ) {
 			return self::error( 'unavailable', 403 );
+		}
+		foreach ( $ids as $id ) {
+			if ( ! Smart_Ask_Media_Preview::can_use_attachment( $id ) ) {
+				return self::error( 'unavailable', 403 );
+			}
 		}
 		return array(
 			'article' => (int) $article,
@@ -271,7 +283,10 @@ final class Smart_Ask_Media_Batch_Preview {
 	}
 
 	/** @param list<int> $ids Reviewed attachments in the same order as the Cloud receipt. */
-	private static function receipt( array $receipt, array $ids ): WP_REST_Response {
+	private static function receipt( array $receipt, array $ids ): WP_REST_Response|WP_Error {
+		if ( count( $receipt['items'] ) !== count( $ids ) ) {
+			return self::error( 'invalid_receipt', 502 );
+		}
 		$items = array();
 		foreach ( $ids as $index => $id ) {
 			$item   = $receipt['items'][ $index ] ?? array();

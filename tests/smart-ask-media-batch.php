@@ -31,11 +31,11 @@ final class Npcink_Cloud_Media_Batch_Transport {
 		return hash( 'sha256', $file['contents'] );
 	}
 	public static function submit( $sources, $key ) {
-		check( array_values( array_map( static fn( $path ) => hash_file( 'sha256', $path ), $GLOBALS['batch_files'] ) ) === $sources, 'Reviewed order reaches Cloud.' );
+		check( array_values( array_map( static fn( $item ) => hash_file( 'sha256', get_attached_file( $item['attachment_id'] ) ), $GLOBALS['review']['items'] ) ) === $sources, 'Reviewed order reaches Cloud.' );
 		check( $key === 'ask_media_batch_v1_' . $GLOBALS['review']['cloud_batch_scope'], 'Submission uses the reviewed key.' );
 		self::$calls[] = 'submit';
-		self::$receipt = array( 'run_id' => 'run_' . str_repeat( 'a', 32 ), 'status' => 'queued', 'outcome' => 'pending', 'items' => array(
-			array( 'position' => 1, 'status' => 'queued' ), array( 'position' => 2, 'status' => 'queued' ),
+		self::$receipt = array( 'run_id' => 'run_' . str_repeat( 'a', 32 ), 'status' => 'queued', 'outcome' => 'pending', 'items' => array_map(
+			static fn( $position ) => array( 'position' => $position, 'status' => 'queued' ), range( 1, count( $sources ) )
 		) );
 		return new WP_Error( 'lost_response' );
 	}
@@ -47,7 +47,7 @@ $batch_uuid = '01234567-89ab-4cde-8012-123456789abc';
 $batch_dir = sys_get_temp_dir() . '/ask-pair-' . bin2hex( random_bytes( 8 ) );
 mkdir( $batch_dir, 0700 );
 $batch_files = array( 42 => "$batch_dir/a.png", 44 => "$batch_dir/b.png" );
-register_shutdown_function( static function () use ( $batch_files, $batch_dir ) {
+register_shutdown_function( static function () use ( &$batch_files, $batch_dir ) {
 	foreach ( $batch_files as $path ) if ( is_file( $path ) ) unlink( $path );
 	rmdir( $batch_dir );
 } );
@@ -187,7 +187,8 @@ $stale = new WP_REST_Request();
 $stale->input = array( 'operation' => $draft_review['operation'], 'conversation' => 'test-conversation', 'article_id' => 8, 'attachment_ids' => '42,44', 'cloud_batch_scope' => $draft_review['cloud_batch_scope'], 'fingerprints' => array_column( $draft_review['items'], 'fingerprint' ), 'manifest_digest' => $draft_review['manifest_digest'] );
 check( is_wp_error( $controller->smart_ask_media_batch_preview( $stale ) ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Changed draft invalidates the manifest before recovery.' );
 $GLOBALS['posts'][8] = new WP_Post( 8, '花园测试笔记', '' );
-array_pop( $rows );
+
+$rows = array();
 check( ! isset( $controller->smart_ask( $ask )->get_data()['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'No partial review or automatic single-image fallback.' );
 $scope = array( 'conversation' => 'test-conversation', 'operation' => $review['operation'], 'article_id' => 8, 'attachment_ids' => '42,44', 'cloud_batch_scope' => $review['cloud_batch_scope'] );
 $post = new WP_REST_Request();
@@ -211,4 +212,59 @@ foreach ( array( 'partial_success', 'complete' ) as $outcome ) {
 	Npcink_Cloud_Media_Batch_Transport::$receipt = array( 'status' => 'succeeded', 'outcome' => $outcome, 'items' => array( array( 'position' => 1, 'status' => 'succeeded', 'artifact_available' => false ) ) );
 	check( is_wp_error( Smart_Ask_Media_Batch_Preview::replacement_manifest( $scope ) ), 'Partial or expired output blocks replacement.' );
 }
-echo "Smart Ask: two-image review, dispatch, read-only recovery and replacement refusal passed.\n";
+$GLOBALS['posts'][8] = $draft;
+$editor->input['editor_media'] = Smart_Ask_Media_Batch_Preview::editor_context( $draft );
+$all_rows = $original_rows;
+foreach ( array( 45, 46, 47 ) as $id ) {
+	$batch_files[$id] = "$batch_dir/$id.png";
+	file_put_contents( $batch_files[$id], $png . str_repeat( chr( $id ), 500001 ) );
+	$GLOBALS['posts'][$id] = new WP_Post( $id, 'Attachment', '', 'inherit', '', 'attachment' );
+	$all_rows[] = array( 'attachment_id' => $id ) + $original_rows[0];
+}
+foreach ( range( 1, 5 ) as $n ) {
+	$rows = array_slice( $all_rows, 0, $n );
+	$review = $controller->smart_ask( $editor )->get_data()['media_preview_review'];
+	$ids = array_column( $rows, 'attachment_id' );
+	check( $ids === array_column( $review['items'], 'attachment_id' ), 'Exact reviewed set.' );
+	$scope['attachment_ids'] = implode( ',', $ids );
+	$scope['cloud_batch_scope'] = $review['cloud_batch_scope'];
+	$scope['operation'] = $review['operation'];
+	$post->input = $scope + array( 'fingerprints' => array_column( $review['items'], 'fingerprint' ), 'manifest_digest' => $review['manifest_digest'] );
+	$get->query = $scope;
+	Npcink_Cloud_Media_Batch_Transport::$receipt = null;
+	Npcink_Cloud_Media_Batch_Transport::$calls = array();
+	$bad = clone $post;
+	array_pop( $bad->input['fingerprints'] );
+	check( is_wp_error( $controller->smart_ask_media_batch_preview( $bad ) ), 'Missing fingerprint rejected.' );
+	if ( $n > 1 ) {
+		$bad->input = $post->input;
+		$bad->input['attachment_ids'] = implode( ',', array_reverse( $ids ) );
+		check( is_wp_error( $controller->smart_ask_media_batch_preview( $bad ) ), 'Reordering rejected.' );
+		$last = end( $ids );
+		$attachment = $GLOBALS['posts'][$last];
+		unset( $GLOBALS['posts'][$last] );
+		check( is_wp_error( $controller->smart_ask_media_batch_preview( $post ) ), 'Last attachment permission lost.' );
+		$GLOBALS['posts'][$last] = $attachment;
+	}
+	check( ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Rejected before Cloud lookup.' );
+	check( 'not_observed' === $controller->smart_ask_media_batch_preview( $post )->get_data()['status'], 'Lost response.' );
+	check( $n === count( $controller->smart_ask_media_batch_preview( $get )->get_data()['items'] ), 'Exact read-only recovery.' );
+	check( array_merge( array( 'read' ), array_fill( 0, $n, 'upload' ), array( 'submit', 'read' ) ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'One submission.' );
+	Npcink_Cloud_Media_Batch_Transport::$receipt['items'][] = array( 'position' => $n + 1, 'status' => 'queued' );
+	check( is_wp_error( $controller->smart_ask_media_batch_preview( $get ) ), 'No prefix-only recovery.' );
+}
+echo "Smart Ask: 1-5 image dispatch and read-only recovery passed.\n";
+foreach ( array( array(), array_merge( $review['items'], array( $review['items'][0] ) ), array( $review['items'][0], $review['items'][0] ) ) as $invalid ) {
+	check( null === Smart_Ask_Media_Batch_Preview::bind_review( array( 'items' => $invalid ), 'test-conversation' ), 'Invalid batch size or repeated attachment.' );
+}
+Npcink_Cloud_Media_Batch_Transport::$receipt = null;
+Npcink_Cloud_Media_Batch_Transport::$calls = array();
+$last_path = $batch_files[47];
+$bytes = file_get_contents( $last_path );
+$handle = fopen( $last_path, 'ab' );
+ftruncate( $handle, 16 * MB_IN_BYTES );
+fclose( $handle );
+clearstatcache();
+check( 'source_budget_exceeded' === $controller->smart_ask_media_batch_preview( $post )->get_data()['status'] && array( 'read' ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'Last file exhausts aggregate budget before uploads.' );
+file_put_contents( $last_path, $bytes );
+clearstatcache();

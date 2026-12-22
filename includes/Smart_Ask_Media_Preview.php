@@ -28,7 +28,7 @@ final class Smart_Ask_Media_Preview {
 	/** The existing dialogue history stores only the operation and object references, not these review facts. */
 	public static function review( int $article_id, array $attachment_ids, string $editor_context = '' ): ?array {
 		$allowed = '' === $editor_context ? self::can_read_article( $article_id )
-			: 2 === count( $attachment_ids ) && Smart_Ask_Media_Batch_Preview::from_editor( $editor_context )?->ID === $article_id;
+			: Smart_Ask_Media_Batch_Preview::from_editor( $editor_context )?->ID === $article_id;
 		if ( ! self::enabled() || ! $allowed || ! $attachment_ids || count( $attachment_ids ) > 5 ) {
 			return null;
 		}

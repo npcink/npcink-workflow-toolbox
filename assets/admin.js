@@ -8221,7 +8221,7 @@
 				if (ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) return null;
 				const task = { operation: value.operation, article_id: value.article_id, items: ids.map(attachment_id => ({ attachment_id })) };
 				if (/^[0-9a-f]{64}$/.test(value.batch_proof || '')) task.batch_proof = value.batch_proof;
-				if (ids.length === 2 && /^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
+				if (/^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
 				if (validProposalId(value.proposal_id)) task.proposal_id = value.proposal_id;
 				if (value.review_initiated === true) task.review_initiated = true;
 				return task;
@@ -8692,11 +8692,11 @@
 					delete body.media_preview_review;
 					const task = body.media_preview_task;
 					if (task?.cloud_batch_scope && offer?.cloud_batch_scope && task.article_id === offer.article_id
-						&& task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
+						&& task.items.length === offer.items.length && task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
 				}
 			};
 			const batchDelta = (results) => {
-				if (results.length !== 2 || !results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'
+				if (!results.length || results.length > 5 || !results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'
 					&& [output.source_filesize_bytes, output.filesize_bytes].every(size => Number.isSafeInteger(size) && size > 0))) return '';
 				const before = results.reduce((sum, item) => sum + item.output.source_filesize_bytes, 0);
 				const after = results.reduce((sum, item) => sum + item.output.filesize_bytes, 0);

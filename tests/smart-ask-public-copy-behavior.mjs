@@ -125,3 +125,23 @@ assert.equal(duplicate.media_preview_review, undefined);
 const changed = { media_preview_review: { ...task, cloud_batch_scope: 'second', items: [task.items[0], { attachment_id: 45 }] } };
 updateDraftOffers(history, changed);
 assert.ok(changed.media_preview_review);
+for (const count of [1, 2, 3, 4, 5]) {
+	assert.match(delta(Array(count).fill(item(10, 5))), /-50.00%/);
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: 42 + 2 * i}));
+	const offer = {media_preview_review: {...task, items}};
+	updateDraftOffers(history, offer);
+	assert.equal(Boolean(offer.media_preview_review), count !== 2);
+}
+assert.equal(delta([]), '');
+assert.equal(delta(Array(6).fill(item(10, 5))), '');
+const readTask = new Function('validProposalId', `${code('mediaTask', 'const snapshot')} return mediaTask;`)(() => false);
+for (const count of [1, 2, 3, 4, 5, 6]) {
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: i + 1, fingerprint: 'private'}));
+	const saved = readTask({operation: 'a'.repeat(36), article_id: 9, items, cloud_batch_scope: 'b'.repeat(64)});
+	if (count === 6) assert.equal(saved, null);
+	else {
+		assert.equal(saved.cloud_batch_scope, 'b'.repeat(64));
+		assert.equal(saved.items.length, count);
+		assert.ok(!JSON.stringify(saved).includes('private'));
+	}
+}
