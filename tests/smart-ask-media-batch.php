@@ -221,6 +221,44 @@ foreach ( array( 45, 46, 47 ) as $id ) {
 	$GLOBALS['posts'][$id] = new WP_Post( $id, 'Attachment', '', 'inherit', '', 'attachment' );
 	$all_rows[] = array( 'attachment_id' => $id ) + $original_rows[0];
 }
+require_once dirname( __DIR__ ) . '/includes/Rest_Media_Derivative_Previews.php';
+$bridge = ( new ReflectionClass( Npcink_Toolbox\Rest_Media_Derivative_Previews::class ) )->newInstanceWithoutConstructor();
+$reflect->getProperty( 'media_derivative_previews' )->setValue( $controller, $bridge );
+define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT', true );
+function npcink_cloud_addon_receive_media_derivative_artifact() { throw new Exception( 'No download during review.' ); }
+function rest_do_request( $request ) {
+	$GLOBALS['submitted_plans'][] = $request->input['plan'];
+	return new class extends WP_REST_Response {
+		public function __construct() {
+			parent::__construct( array( 'proposal_count' => 1, 'proposals' => array( array( 'status' => 'pending', 'proposal_id' => 'review-1' ) ) ) );
+		}
+		public function get_status() { return 201; }
+	};
+}
+$planner = 'npcink-abilities-toolkit/build-media-replacement-plan';
+$GLOBALS['read_abilities'][$planner] = new WP_Ability( $planner, static function ( $args ) {
+	$actions = array();
+	foreach ( $args['items'] as $item ) {
+		$actions[] = array( 'input' => $item + array( 'expected_content_reference_post_ids' => $GLOBALS['reference_posts'] ) );
+	}
+	return array( 'success' => true, 'data' => array( 'write_actions' => $actions ) );
+} );
+function preview_item( $id, $position ) {
+	$path = get_attached_file( $id );
+	$output = hash( 'sha256', 'output-' . $id );
+	return array(
+		'position' => $position, 'status' => 'succeeded', 'artifact_available' => true,
+		'derivative_artifact' => array(
+			'artifact_id' => 'art_' . substr( $output, 0, 32 ), 'sha256' => $output,
+			'format' => 'webp', 'mime_type' => 'image/webp', 'width' => 1, 'height' => 1, 'filesize_bytes' => 100,
+			'transform_facts' => array(
+				'source_checksum' => 'sha256:' . hash_file( 'sha256', $path ), 'source_filesize_bytes' => filesize( $path ),
+				'decodable' => true, 'output_checksum' => 'sha256:' . $output, 'output_format' => 'webp',
+				'output_mime_type' => 'image/webp', 'output_width' => 1, 'output_height' => 1, 'output_filesize_bytes' => 100,
+			),
+		),
+	);
+}
 foreach ( range( 1, 5 ) as $n ) {
 	$rows = array_slice( $all_rows, 0, $n );
 	$review = $controller->smart_ask( $editor )->get_data()['media_preview_review'];
@@ -252,6 +290,32 @@ foreach ( range( 1, 5 ) as $n ) {
 	check( array_merge( array( 'read' ), array_fill( 0, $n, 'upload' ), array( 'submit', 'read' ) ) === Npcink_Cloud_Media_Batch_Transport::$calls, 'One submission.' );
 	Npcink_Cloud_Media_Batch_Transport::$receipt['items'][] = array( 'position' => $n + 1, 'status' => 'queued' );
 	check( is_wp_error( $controller->smart_ask_media_batch_preview( $get ) ), 'No prefix-only recovery.' );
+	$complete = array( 'run_id' => 'run_' . str_repeat( 'a', 32 ), 'status' => 'succeeded', 'outcome' => 'complete', 'items' => array_map( 'preview_item', $ids, range( 1, $n ) ) );
+	$replace = new WP_REST_Request();
+	$replace->input = $scope;
+	$GLOBALS['submitted_plans'] = array();
+	$GLOBALS['reference_posts'] = array( 8, 19 );
+	foreach ( array( 'short', 'extra', 'partial', 'expired', 'position', 'source', 'lost_reference' ) as $fault ) {
+		$broken = $complete;
+		switch ( $fault ) {
+			case 'short': array_pop( $broken['items'] ); break;
+			case 'extra': $broken['items'][] = preview_item( 42, $n + 1 ); break;
+			case 'partial': $broken['outcome'] = 'partial_success'; break;
+			case 'expired': $broken['items'][$n - 1]['artifact_available'] = false; break;
+			case 'position': $broken['items'][$n - 1]['position'] = 99; break;
+			case 'source': $broken['items'][$n - 1]['derivative_artifact']['transform_facts']['source_checksum'] = 'sha256:' . str_repeat( '0', 64 ); break;
+			case 'lost_reference': $GLOBALS['reference_posts'] = array( 19 ); break;
+		}
+		Npcink_Cloud_Media_Batch_Transport::$receipt = $broken;
+		check( is_wp_error( $controller->smart_ask_media_replacement_review( $replace ) ) && ! $GLOBALS['submitted_plans'], 'No partial proposal: ' . $fault );
+	}
+	$GLOBALS['reference_posts'] = array( 8, 19 );
+	Npcink_Cloud_Media_Batch_Transport::$receipt = $complete;
+	$result = $controller->smart_ask_media_replacement_review( $replace );
+	check( ! is_wp_error( $result ) && 'review-1' === $result->get_data()['proposal_id'] && ! $result->get_data()['direct_wordpress_write'], 'Only a pending review.' );
+	check( 1 === count( $GLOBALS['submitted_plans'] ), 'One intact plan.' );
+	$inputs = array_column( $GLOBALS['submitted_plans'][0]['write_actions'], 'input' );
+	check( $ids === array_column( $inputs, 'attachment_id' ) && array_fill( 0, $n, array( 8, 19 ) ) === array_column( $inputs, 'expected_content_reference_post_ids' ), 'Ordered IDs and shared references survive intake.' );
 }
 echo "Smart Ask: 1-5 image dispatch and read-only recovery passed.\n";
 foreach ( array( array(), array_merge( $review['items'], array( $review['items'][0] ) ), array( $review['items'][0], $review['items'][0] ) ) as $invalid ) {

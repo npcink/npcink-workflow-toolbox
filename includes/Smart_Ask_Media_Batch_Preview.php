@@ -199,7 +199,7 @@ final class Smart_Ask_Media_Batch_Preview {
 		if ( is_wp_error( $bound ) ) {
 			return $bound;
 		}
-		if ( 2 !== count( $bound['ids'] ) || ! current_user_can( 'edit_post', $bound['article'] ) ) {
+		if ( ! current_user_can( 'edit_post', $bound['article'] ) ) {
 			return self::error( 'unavailable', 403 );
 		}
 		$receipt = Cloud_Batch::recover( 'ask_media_batch_v1_' . $bound['scope'] );
