@@ -156,7 +156,8 @@
 		const frame = window.wp?.media?.frames?.browse;
 		const props = frame?.state()?.get('library')?.props;
 		const list = field?.form?.id === 'posts-filter';
-		if (!labels || document.getElementById(labels.action)) return;
+		if (!labels || document.getElementById(labels.action)) return true;
+		if (!article && (!field || (!list && !props))) return false;
 		const url = new URL(location.href);
 		const header = document.querySelector('.wrap .wp-header-end');
 		const status = document.createElement('span');
@@ -178,7 +179,6 @@
 				}, {once: true});
 			});
 		}
-		if (!field || (!list && !props)) return;
 		const button = document.createElement('button');
 		button.type = 'button';
 		button.id = labels.action;
@@ -249,6 +249,18 @@
 			}
 		});
 	}
-	if (document.readyState === 'complete') init();
-	else window.addEventListener('load', init, {once: true});
+	function start() {
+		// The media grid can mount after window.load. Observe only until its toolbar exists.
+		if (init() !== false) return;
+		const observer = new MutationObserver(() => {
+			if (init() !== false) {
+				observer.disconnect();
+				clearTimeout(timeout);
+			}
+		});
+		const timeout = setTimeout(() => observer.disconnect(), 15000);
+		observer.observe(document.body, {childList: true, subtree: true});
+	}
+	if (document.readyState === 'complete') start();
+	else window.addEventListener('load', start, {once: true});
 })();

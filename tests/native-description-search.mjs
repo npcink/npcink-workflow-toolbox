@@ -80,3 +80,26 @@ for (const value of ['', 'unsent text']) {
 	assert.deepEqual(Object.fromEntries(formData), {npcink_results: token, orderby: 'post__in'});
 	assert.equal(view('all&show_sticky=1').button.next, undefined);
 }
+
+// WP can create the search field and the library after the load event.
+{
+	let field, button, observe, expire, disconnected = 0, created = 0;
+	const window = {npcinkMediaSearch:{action:'findMedia'}};
+	const document = {readyState:'complete',body:{},querySelector:()=>null,
+		getElementById:id=>id==='media-search-input'?field:button,
+		createElement:()=>{created++;return {style:{},setAttribute(){},addEventListener(){}};}};
+	class MutationObserver {
+		constructor(fn){observe=fn;}
+		observe(target){assert.equal(target,document.body);}
+		disconnect(){disconnected++;}
+	}
+	const context = {window,document,MutationObserver,URL,location:{href:'https://example.test/upload.php'},
+		setTimeout(fn){expire=fn;},clearTimeout(){expire=null;}};
+	runInNewContext(source,context);
+	field={addEventListener(){},after(el){if(el.id)button=el;}};
+	observe();assert.equal(created,0);
+	window.wp={media:{frames:{browse:{state:()=>({get:()=>({props:{}})})}}}};
+	observe();assert.equal(button.id,'findMedia');assert.equal(disconnected,1);assert.equal(expire,null);
+	runInNewContext(source,context);assert.equal(created,2);
+	field=button=null;runInNewContext(source,context);expire();assert.equal(disconnected,2);
+}
