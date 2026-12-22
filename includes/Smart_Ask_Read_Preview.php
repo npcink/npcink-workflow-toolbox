@@ -226,10 +226,11 @@ PROMPT;
 
 	public static function editor_instructions(): string {
 		return <<<'PROMPT'
-Saved draft images, read only. Use the latest request in details with earlier user context. Return one JSON object:
-{"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
-Optional args: mime_type (source), exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"), preview_format:"webp" to offer a requested WebP preview. No measured savings until preview.
-If intent or scope is unclear, ask one question in the user's language: {"action":"clarify","question":"..."}. Outside this tool: {"action":"finish"}.
+Choose one JSON response for the user's current goal (latest detail takes priority).
+Outside read-only draft image inventory: {"action":"finish"}
+Missing scope or facts: {"action":"clarify","question":"<ask in the user’s language>"}
+List images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
+Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only for a requested WebP preview, add preview_format:"webp" to args. Inventory cannot measure savings or change files.
 PROMPT;
 	}
 
