@@ -389,3 +389,13 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 | `flagged_media_review` 被默认过滤；仍有 `Provider_Flagged_Media_Service`、`Provider_Media_Alt_Caption_Service` 与 JS 渲染。对照 Cloud `app` 未检出两个同名 intent 字面值 | 标记审查与 ALT 建议分开核实实际调用，未证明可用或无消费者。普通 ALT 不重复建设；不把风险审查和文件转换合并 |
 
 本次只做盘点。后续如确认删除，先在所属仓库独立提交精确入口、调用证据、替代与恢复条件，再移除专用实现，最后验证旧入口、现存任务、备份恢复、单图及对话路径；不能仅隐藏菜单或删除共用依赖。
+
+### P14-C 119 真实 PC 验收阻塞记录（2026-12-22）
+
+本轮按授权先核对 `wp119 option get home`，结果为 `http://127.0.0.1:18020`。三个候选工作树均干净：Toolbox `fc1e67d`、Cloud `542c9495`、Addon `17d797f`。本地测试证据已在上一节记录；本轮未调用模型。
+
+先对 Toolbox 两个 PHP 运行文件和 Addon 批次传输文件执行 `wp119-sync` 只读计划，并在确认旧远端摘要后尝试最小同步。Cloud `pnpm run dev119:sync` 只读检查返回 `STOP: 远端未完成。核对锁、SSH 指纹和实际状态；不要盲目重试。`；119 实际仍为 API `10ee11bd2f9a1bd7a337bcba589261fa90ad16be`、frontend `842e87fae81cf68670c0f7646fb075c659867099`。本轮没有切换 Cloud。
+
+为避免 Toolbox/Addon 已更新而 Cloud 仍是旧契约，已把短暂同步的三个运行文件按原远端摘要回退；回退后复核为：Toolbox `Smart_Ask_Media_Preview.php` 远端 `6bb2430fd3520d57f172d41ab0e6b44432c044f290691c9bfe830ddcab88d638`、`Smart_Ask_Media_Batch_Preview.php` 远端 `201959b92d61db246420776d9d1b54dd6891c507c88dc16f0f0a44fd7966c051`；Addon `class-cloud-media-batch-transport.php` 远端 `414c41b921b24b20a60e2ea23a1434938a983cd764c491a3ca7e48c26d9a7468`。三个媒体试点常量均为 off。Cloud 健康检查为 200，但这只证明当前旧候选健康，不是 P14 验收。
+
+结论：P14-C **未完成**，原因是共享 Cloud 119 切换门禁阻塞，不是 1～5 批次本地测试失败。未做真实图片上传、转换、替换、恢复、模型调用、费用或 PC 人工验收。重开条件：负责会话先核对 119 锁、SSH 指纹与远端未完成项，确认可以切换后，重新运行一次只读 `dev119:sync`；只有计划正常且获准 `--apply` 后，才启用独立临时试点并做 1/2/3/5 张 PC 验收。不要在旧 Cloud 上单独打开 Toolbox/Addon 批次开关。
