@@ -341,3 +341,9 @@ P7 两种相对大小问法均返回无筛选清单。Toolkit `Post_Image_Refere
 - `wp119-sync` 要求 Git 跟踪文件，发布压缩包未跟踪。不得只换 PHP/源码、强行纳管产物或全站设置调试模式。需先明确生成物同步方式，校验源码、锁定构建参数、远端旧摘要、备份及回退，切换前后再按浏览器实际加载内容核验。任一摘要漂移即停止。
 - API `10ee11bd` 只读检查：Smart Ask 使用 `text.ai`，候选为空；`wp-ai.short-text` 有 Flash，不能借用或静默回退。WP edge 当前放行媒体相关路径，不含 Addon 所需的 `POST /v1/runtime/execute`。WP 清单、批次和 Cloud API/worker 批次开关均关闭。通用执行路径与文本配置影响范围超过当前对话，不能按单一媒体操作理解。联调前单独确认隔离窗口、签名站点、预算与恢复方案，禁止扩大为整个 runtime 前缀。
 - Smart Ask、4700 静态检查、候选压缩脚本语法及 diff 检查通过。119 PC 临时会话只在浏览器替换为候选压缩脚本，按 P8 回放三轮，均按 75% / 25% 展示，各一请求，单一预览入口、新会话解绑通过，账号已清理。未同步、未改代理或模型绑定、未调用付费模型、未执行转换/替换/恢复，非完整验收。
+
+### P10–P13 实施前归档与 P9 更正（基线 `4380e68`）
+
+P9 直接读 `RoutingBinding` 不能判断实际可用性。119 `10ee11bd` 的 `RoutingService` 经 `CatalogRepository.get_runtime_routing_binding` 和 `runtime_candidate_source_profile_id` 读取：Smart Ask、站点报告等使用 `text.ai`，WordPress 连接器使用 `wp-ai.short-text` 等独立执行契约，两者在运行时均解析到同一短文本候选链（只读实测同一个已验证的 DeepSeek Flash 实例）。这是现有明确映射，不是隐式回退。不要新写绑定、复制账户、合并调用契约或把绑定可见当执行成功。
+
+原 `Toolbox_Asset_Paths` 在非调试环境无条件优先压缩兄弟文件，增量同步不会更新它。计划在 Toolbox 的 WordPress development/local 环境优先选择存在的源码，保留其他环境与无源码场景的选择、版本缓存、打包和调试策略。不动全局调试配置。分别检验环境及文件组合、运行文件哈希、真实浏览器加载和临时草稿；回退恢复原 trait 和 P9 基线各文件。仅在开发联调窗口内放行精确签名执行路径，保留预算、审批、失败停止和试点关闭；不扩双图限制。若出现文件漂移或真实执行失败，先收回窗口、核实原因，不放宽校验。
