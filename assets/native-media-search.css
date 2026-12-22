@@ -1,0 +1,47 @@
+/* Allow the native toolbar to wrap before the search controls get squeezed. */
+.upload-php .media-toolbar .npcink-media-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	max-width: 100%;
+	width: min(100%, 430px);
+	margin-inline-start: auto;
+	row-gap: 3px;
+}
+.upload-php .npcink-media-search #media-search-input {
+	flex: 1 1 100px;
+	min-width: 80px;
+	max-width: none;
+	width: auto;
+}
+.upload-php .media-toolbar .npcink-media-search label.npcink-keyword-mode,
+.upload-php .search-box.npcink-media-search .npcink-keyword-mode {
+	position: static;
+	clip-path: none;
+	width: auto;
+	height: auto;
+	overflow: visible;
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: 8px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.upload-php .npcink-media-search .npcink-keyword-mode input { margin: 0 4px 0 0; }
+.upload-php .npcink-media-search small {
+	flex: 0 0 100%;
+	text-align: end;
+	line-height: 20px;
+	white-space: normal;
+}
+.upload-php .npcink-media-search small [hidden] { display: none; }
+.upload-php .npcink-media-search small a { margin-inline: 5px; }
+.upload-php .npcink-media-search .spinner { float: none; margin: 0 4px; }
+@media (max-width: 600px) {
+	.upload-php .npcink-media-search .media-search-input-label { position: absolute; clip-path: inset(50%); }
+}
+/* Core paints aria-label over each thumbnail. Keep it for focus, hover and touch. */
+@media (hover: hover) {
+	.upload-php .npcink-image-results .attachment:has(.type-image):not(:hover):not(:focus-within)::after { opacity: 0; }
+}

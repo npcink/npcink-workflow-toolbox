@@ -3473,6 +3473,8 @@ toolbox_assert( str_contains( $media_search_php, "'upload.php'" ) && str_contain
 toolbox_assert( str_contains( $media_search_js, 'media-search-input' ) && str_contains( $media_search_js, 'post__in' ) && str_contains( $media_search_js, "local.type = 'checkbox'" ) && ! str_contains( $media_search_js, "type = 'search'" ) && ! str_contains( $media_search_js, 'innerHTML' ), 'Native media search reuses the WordPress search field and native result views.' );
 toolbox_assert( str_contains( $media_search_js, "field.value.trim() || event.submitter?.id !== 'post-query-submit'" ), 'Native keyword Enter must discard description IDs even when WordPress submits the filter button.' );
 
+toolbox_assert( str_contains( $media_search_js, "action:'query-attachments'" ) && str_contains( $media_search_js, 'completed === query' ) && str_contains( $media_search_php, 'Smart search · Cloud may charge' ), 'Media previews use the native keyword endpoint, with paid search disclosure and repeat protection.' );
+
 if ( '' !== $toolbox_test_options['filter'] && 0 === $toolbox_test_counts['passed'] ) {
 	fwrite( STDERR, 'No static contract checks matched filter: ' . $toolbox_test_options['filter'] . PHP_EOL );
 	exit( 1 );

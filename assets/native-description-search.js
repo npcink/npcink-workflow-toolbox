@@ -67,7 +67,6 @@
 		note.title = labels.hint;
 		const spinner = document.createElement('span');
 		spinner.className = 'spinner is-active';
-		spinner.style.cssText = 'float:none;margin:0 4px;display:none';
 		const cancel = document.createElement('button');
 		cancel.type = 'button';
 		cancel.className = 'button-link';
@@ -157,97 +156,261 @@
 		const props = frame?.state()?.get('library')?.props;
 		const list = field?.form?.id === 'posts-filter';
 		if (!labels || document.getElementById(labels.action)) return true;
-		if (!article && (!field || (!list && !props))) return false;
+		if (!article && (!field || (!list && (!props || !frame.browserView?.toolbar?.get('search'))))) return false;
 		const url = new URL(location.href);
 		const header = document.querySelector('.wrap .wp-header-end');
 		const status = document.createElement('span');
 		status.setAttribute('role', 'status');
 		status.className = 'description';
-		header?.after(status);
-		if (article) return initPosts(field, labels, url, status);
-		if (list && url.searchParams.has('npcink_matches')) {
-			const reset = document.createElement('a');
-			reset.href = location.pathname + '?mode=list';
-			reset.textContent = '← ' + labels.reset;
-			status.after(reset);
-			field?.form?.querySelector('input[name=orderby][value=post__in]')?.remove();
-			// Keep the current IDs only for native filtering, never a new keyword search.
-			field?.form?.addEventListener('submit', event => {
-				if (field.value.trim() || event.submitter?.id !== 'post-query-submit') return;
-				field.form.addEventListener('formdata', e => {
-					e.formData.set('npcink_matches', url.searchParams.get('npcink_matches'));
-				}, {once: true});
+		if (article) {
+			header?.after(status);
+			return initPosts(field, labels, url, status);
+		}
+		if (!labels.working) return; // A cached, older localization must not enable paid Enter.
+		const current = list && url.searchParams.has('npcink_matches');
+		if (current) {
+			field.form.querySelector('input[name=orderby][value=post__in]')?.remove();
+			field.form.addEventListener('submit', event => {
+				if (field.value.trim() || event.submitter?.id !== 'post-query-submit' || !imagesAllowed()) return;
+				field.form.addEventListener('formdata', e => e.formData.set('npcink_matches', url.searchParams.get('npcink_matches')), {once: true});
 			});
 		}
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.id = labels.action;
-		button.className = 'button button-compact';
-		button.textContent = labels.label;
-		button.title = labels.hint;
-		button.style.marginInlineStart = '4px';
-		const anchor = list ? field.form.querySelector('#search-submit') : field;
-		if (!anchor) return;
-		anchor.after(button);
-		if (!header) anchor.after(status);
-		let active, originalOrder;
-		field.addEventListener('input', () => {
+		const button = list ? field.form.querySelector('#search-submit') : document.createElement('button');
+		if (!button) return;
+		const box = document.createElement('label');
+		const local = document.createElement('input');
+		local.type = 'checkbox';
+		local.checked = Boolean(field.value);
+		box.append(local, ' ' + labels.local);
+		box.className = 'npcink-keyword-mode';
+		field.parentElement.classList.add('npcink-media-search');
+		if (list) box.id = labels.action;
+		else {
+			button.type = 'button';
+			button.id = labels.action;
+			button.className = 'button button-compact';
+			button.style.marginInlineStart = '4px';
+			field.after(button);
+		}
+		const note = document.createElement('small');
+		const spinner = document.createElement('span');
+		spinner.className = 'spinner is-active';
+		const cancel = document.createElement('button');
+		cancel.type = 'button';
+		cancel.className = 'button-link';
+		cancel.textContent = labels.cancel;
+		cancel.hidden = true;
+		const reset = document.createElement('a');
+		reset.href = location.pathname + '?mode=' + (list ? 'list' : 'grid');
+		reset.textContent = '← ' + labels.reset;
+		reset.hidden = !current;
+		const notice = document.createElement('span');
+		notice.textContent = labels.notice;
+		notice.title = labels.hint;
+		note.append(spinner, status, ' ', cancel, ' ', reset, ' ', notice);
+		button.after(box, note);
+		const placeholder = field.placeholder;
+		let active, originalOrder, preview, debounce, completed, retry;
+		const filter = document.querySelector(list ? '#attachment-filter' : '#media-attachment-filters');
+		function imagesAllowed() {
+			const type = (filter?.value || (list && url.searchParams.get('post_mime_type')) || '').replace(/^post_mime_type:/, '');
+			return ['', 'all', 'image', 'mine', 'unattached', 'detached'].includes(type) || type.startsWith('image/');
+		}
+		function nativeOnly() { return local.checked || !imagesAllowed(); }
+		function paint(message = '') {
+			button.disabled = Boolean(active);
+			button[list ? 'value' : 'textContent'] = active ? labels.working + '…' : labels.label;
+			spinner.style.display = active ? 'inline-block' : 'none';
+			cancel.hidden = true;
+			local.disabled = !imagesAllowed();
+			box.style.display = local.disabled ? 'none' : '';
+			field.placeholder = nativeOnly() ? placeholder : labels.keywords + ' / ' + labels.describe;
+			notice.hidden = nativeOnly() || Boolean(active);
+			status.textContent = local.disabled ? labels.local : message;
+		}
+		function count() {
+			const total = document.querySelectorAll(list ? '#the-list tr[id^="post-"]' : '.npcink-image-results li.attachment[data-id]').length;
+			return labels.result + ' · ' + total;
+		}
+		paint(current ? count() : '');
+		if (!list) {
+			const grid = field.closest('.attachments-browser');
+			if (grid) new MutationObserver(() => {
+				if (!completed || active) return;
+				const message = count();
+				if (status.textContent !== message) status.textContent = local.disabled ? labels.local : message;
+			}).observe(grid, {childList:true, subtree:true});
+		}
+		function render(ids) {
+			// An empty post__in means unrestricted in WordPress. Zero matches nothing.
+			if (!ids.length) ids = [0];
+			if (list) {
+				const params = new URLSearchParams({mode:'list',npcink_matches:ids.join(','),orderby:'post__in'});
+				const filters = new FormData(field.form);
+				for (const key of ['m', 'author', 'attachment-filter', 'post_mime_type', 'detached', 'mine']) {
+					const value = filters.get(key) || url.searchParams.get(key);
+					if (value) params.set(key, value);
+				}
+				location.assign(location.pathname + '?' + params);
+				return;
+			}
+			frame.browserView.toolbar.get('search').search.cancel?.();
+			originalOrder ||= props.get('orderby') || 'date';
+			props.unset('search', {silent:true});
+			props.set({include:ids, orderby:'post__in'});
+			field.closest('.attachments-browser')?.classList.add('npcink-image-results');
+			reset.hidden = false;
+		}
+		// Ask the native attachment endpoint for keyword hits. Never send these records to Cloud.
+		function keywords(query) {
+			if (preview?.query === query) return preview.promise;
+			const request = new AbortController();
+			const body = new URLSearchParams({action:'query-attachments','query[s]':query,'query[post_mime_type]':'image','query[posts_per_page]':'10'});
+			const promise = fetch(window.ajaxurl, {method:'POST', body, signal:request.signal})
+				.then(r => r.ok ? r.json() : null).then(r => {
+					if (r?.success !== true || !Array.isArray(r.data) || r.data.some(item => !Number.isSafeInteger(item?.id) || item.id < 1)) return null;
+					return r.data.map(item => item.id);
+				}).catch(() => null);
+			preview = {query, request, promise};
+			return promise;
+		}
+		function stop() {
+			clearTimeout(debounce);
+			preview?.request.abort();
+			preview = null;
 			active?.abort();
 			active = null;
-			button.disabled = false;
-			status.textContent = '';
-			if (originalOrder) {
-				props.unset('include', {silent: true});
-				props.set('orderby', originalOrder);
-				originalOrder = null;
-			}
-		});
-		button.addEventListener('click', async () => {
+			completed = null;
+			retry = null;
+			paint();
+		}
+		function restore() {
+			if (!originalOrder) return;
+			props.unset('include', {silent:true});
+			props.set({orderby:originalOrder, search:''});
+			originalOrder = null;
+			field.closest('.attachments-browser')?.classList.remove('npcink-image-results');
+			reset.hidden = true;
+		}
+		field.addEventListener('input', event => {
+			stop();
 			const query = field.value.trim();
-			if (!query || active) { field.focus(); return; }
+			if (list) return;
+			if (!query || nativeOnly()) { restore(); return; }
+			frame.browserView.toolbar.get('search').search.cancel?.();
+			// Keep the current grid when local search has no matches, until explicit submission.
+			event.stopImmediatePropagation();
+			if (event.isComposing) return;
+			debounce = setTimeout(async () => {
+				const pending = keywords(query);
+				const ids = await pending;
+				if (preview?.promise !== pending || active || completed) return;
+				if (!ids) {
+					preview = null;
+					restore();
+					paint(labels.keywords + ' · ' + labels.failed);
+					return;
+				}
+				if (ids.length) render(ids);
+				else restore();
+				paint(labels.keywords + ' · ' + ids.length);
+			}, 400);
+		}, true);
+		local.addEventListener('input', event => event.stopPropagation());
+		function modeChanged() {
+			stop();
+			if (list) return;
+			restore();
+			if (!nativeOnly() && props.get('search')) {
+				const value = field.value;
+				props.set('search', '');
+				field.value = value;
+			}
+			field.dispatchEvent(new Event('input', {bubbles:true}));
+		}
+		local.addEventListener('change', modeChanged);
+		filter?.addEventListener('change', modeChanged);
+		cancel.addEventListener('click', () => {
+			stop();
+			if (list) { location.assign(reset.href); return; }
+			field.value = '';
+			restore();
+			field.focus();
+		});
+		field.addEventListener('keydown', event => {
+			if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+			event.preventDefault();
+			if (!active) button.click();
+		});
+		async function submit(event) {
+			if (list && event.submitter !== button) return;
+			const query = field.value.trim();
+			if (nativeOnly() || !query) {
+				if (!list) field.dispatchEvent(new Event('input', {bubbles:true}));
+				return;
+			}
+			event.preventDefault();
+			if (active || completed === query) return;
+			clearTimeout(debounce);
 			const request = new AbortController();
 			active = request;
-			const timer = setTimeout(() => request.abort(), 25000);
-			button.disabled = true;
-			status.textContent = labels.busy;
+			paint(labels.busy);
+			const slow = setTimeout(() => {
+				if (active !== request) return;
+				status.textContent = labels.waiting;
+				cancel.hidden = false;
+			}, 5000);
+			let verified = retry?.query === query ? retry.data : null;
+			function localFailure() {
+				stop();
+				restore();
+				retry = {query, data:verified};
+				paint(labels.keywords + ' · ' + labels.failed);
+			}
+			const timer = setTimeout(() => {
+				if (active !== request) return;
+				if (verified) { localFailure(); return; }
+				stop();
+				paint(labels.error);
+			}, 25000);
 			try {
-				const response = await fetch(window.ajaxurl, {
-					method: 'POST', signal: request.signal, credentials: 'same-origin',
-					body: new URLSearchParams({action: labels.action, nonce: labels.nonce, query})
-				});
-				if (active !== request) return;
-				if (response.status === 422) { status.textContent = labels.blocked; return; }
-				if (!response.ok) throw new Error();
-				const {success, data: result} = await response.json();
-				if (active !== request) return;
-				const data = result;
-				if (success !== true || !Array.isArray(data) || data.length > 10 || data.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error();
-				// An empty post__in means unrestricted in WordPress. Zero matches nothing.
-				const ids = data.length ? data : [0];
-				status.textContent = '';
-				if (list) {
-					const params = new URLSearchParams({npcink_matches: ids.join(','), orderby: 'post__in'});
-					params.set('mode', 'list');
-					const filters = new FormData(field.form);
-					const keys = ['m', 'author', 'attachment-filter', 'post_mime_type', 'detached', 'mine'];
-					for (const key of keys) {
-						const value = filters.get(key) || url.searchParams.get(key);
-						if (value) params.set(key, value);
-					}
-					location.assign(location.pathname + '?' + params);
-				} else {
-					frame.browserView.toolbar.get('search').search.cancel?.();
-					originalOrder ||= props.get('orderby') || 'date';
-					props.unset('search', {silent: true});
-					props.set({include: ids, orderby: 'post__in'});
+				const hits = keywords(query);
+				if (!verified) {
+					const response = await fetch(window.ajaxurl, {
+						method:'POST', signal:request.signal, credentials:'same-origin',
+						body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query})
+					});
+					if (active !== request) return;
+					if (response.status === 422) { stop(); paint(labels.blocked); return; }
+					if (!response.ok) throw new Error();
+					const {success, data} = await response.json();
+					if (success !== true || !Array.isArray(data) || data.length > 10 || data.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error();
+					verified = data;
 				}
+				const localIds = await hits;
+				if (active !== request) return;
+				if (!localIds) { localFailure(); return; }
+				// Interleave so neither source crowds the other out of the existing ten slots.
+				const ids = new Set();
+				for (let i = 0; i < 10; i++) {
+					if (verified[i]) ids.add(verified[i]);
+					if (localIds[i]) ids.add(localIds[i]);
+				}
+				render([...ids].slice(0,10));
+				if (list) return; // Keep the submit button locked until navigation.
+				completed = query;
+				active = null;
+				paint(labels.result + ' · ' + Math.min(ids.size, 10));
 			} catch {
-				if (active === request) status.textContent = labels.error;
+				if (active === request) { stop(); paint(labels.error); }
 			} finally {
 				clearTimeout(timer);
-				if (active === request) { active = null; button.disabled = false; }
+				clearTimeout(slow);
 			}
-		});
+		}
+		if (list) field.form.addEventListener('submit', submit);
+		else button.addEventListener('click', submit);
+		if (list) window.addEventListener('pageshow', event => { if (event.persisted) stop(); });
 	}
 	function start() {
 		// The media grid can mount after window.load. Observe only until its toolbar exists.
