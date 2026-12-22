@@ -12361,3 +12361,8 @@ msgstr "已保存的草稿"
 #: includes/Smart_Ask_Read_Preview.php
 msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
 msgstr "需要检查哪些图片？如需替换或恢复，请使用对应的预览或替换记录。"
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr "占匹配图片总体积的 %s%%"

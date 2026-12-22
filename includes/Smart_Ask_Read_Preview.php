@@ -392,7 +392,8 @@ PROMPT;
 			'title'   => __( 'Inventory scope', 'npcink-workflow-toolbox' ),
 			'summary' => $filter ? implode( ' · ', $filter ) : __( 'Saved image references and featured image', 'npcink-workflow-toolbox' ),
 		);
-		$seen       = array();
+		$images     = array();
+		$sizes      = array();
 		foreach ( $result['items'] as $row ) {
 			if ( ! is_array( $row ) ) {
 				return null;
@@ -402,15 +403,17 @@ PROMPT;
 			$body     = $row['body_post_ids'] ?? null;
 			$featured = $row['featured_post_ids'] ?? null;
 			$bytes    = $row['bytes'] ?? null;
-			if ( ! is_int( $id ) || $id < 1 || isset( $seen[ $id ] ) || ! Smart_Ask::can_use_image_context( $id )
+			if ( ! is_int( $id ) || $id < 1 || isset( $images[ $id ] ) || ! Smart_Ask::can_use_image_context( $id )
 				|| ! is_string( $mime ) || ! preg_match( '#\Aimage/[a-z0-9.+-]{1,64}\z#', $mime ) || ( isset( $args['mime_type'] ) && $args['mime_type'] !== $mime )
 				|| ( array_key_exists( 'bytes', $row ) && ( ! is_int( $bytes ) || $bytes < 0 ) ) || ( isset( $args['min_bytes'] ) && ( null === $bytes || $bytes < $args['min_bytes'] ) )
 				|| ( array() !== $body && array( $post->ID ) !== $body ) || ( array() !== $featured && array( $post->ID ) !== $featured )
 				|| ( ! $body && ! $featured ) || ( $featured && ! empty( $args['exclude_featured'] ) ) ) {
 				return null;
 			}
-			$seen[ $id ] = true;
-			$sections[]  = array(
+			if ( null !== $bytes ) {
+				$sizes[ $id ] = $bytes;
+			}
+			$images[ $id ] = array(
 				/* translators: %d: WordPress image attachment ID. */
 				'title'   => sprintf( __( 'Image #%d', 'npcink-workflow-toolbox' ), $id ),
 				'summary' => implode(
@@ -419,7 +422,21 @@ PROMPT;
 				),
 			);
 		}
-		$notes = array();
+		// Rank only a complete draft selection. Never reorder the underlying review manifest.
+		if ( 'draft' === $post->post_status && $count > 1 && count( $sizes ) === $count
+			&& ! $result['scan_truncated'] && ! $result['items_truncated'] && ! $result['unknown_size_count'] && ! $result['unresolved_count'] ) {
+			$total = array_sum( $sizes );
+			if ( $total > 0 ) {
+				arsort( $sizes, SORT_NUMERIC );
+				$images = array_replace( $sizes, $images );
+				foreach ( $sizes as $id => $size ) {
+					/* translators: %s: percentage of the combined size of all matching images. */
+					$images[ $id ]['summary'] .= ' · ' . sprintf( __( '%s%% of matching image bytes', 'npcink-workflow-toolbox' ), number_format_i18n( 100 * $size / $total, 1 ) );
+				}
+			}
+		}
+		$sections = array_merge( $sections, $images );
+		$notes    = array();
 		/* translators: %d: number of observed matching images. */
 		$notes[] = sprintf( __( 'Observed matches: %d.', 'npcink-workflow-toolbox' ), $result['matched_count'] );
 		if ( $result['scan_truncated'] ) {

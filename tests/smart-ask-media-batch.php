@@ -95,6 +95,49 @@ $GLOBALS['runtime'] = static function ( $payload ) use ( $selector, $editor ) {
 };
 $draft_review = $controller->smart_ask( $editor )->get_data()['media_preview_review'] ?? null;
 check( $draft_review && $draft_review['cloud_batch_scope'] !== $review['cloud_batch_scope'], 'Only saved editor context offers the draft pair.' );
+// Exercise the real draft controller; changing presentation must not change dispatch order.
+$original_reader = $GLOBALS['read_abilities'][ $image_tool ];
+$original_rows = $rows;
+foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 'hidden_size', 'truncated' ) as $case ) {
+	$rows = $original_rows;
+	$rows[0]['bytes'] = 'zero' === $case ? 0 : 600000;
+	$rows[1]['bytes'] = in_array( $case, array( 'tie', 'zero' ), true ) ? $rows[0]['bytes'] : 1800000;
+	if ( 'unknown' === $case ) unset( $rows[0]['bytes'] );
+	if ( 'truncated' === $case ) {
+		foreach ( array( 45, 46, 47 ) as $id ) {
+			$GLOBALS['posts'][$id] = new WP_Post( $id, 'Attachment', '', 'inherit', '', 'attachment' );
+			$batch_files[$id] = "$batch_dir/$id.png";
+			$rows[] = array( 'attachment_id' => $id ) + $rows[0];
+		}
+	}
+	$GLOBALS['read_abilities'][$image_tool] = new WP_Ability( $image_tool, static fn() => array(
+		'post_ids' => array( 8 ), 'items' => $rows, 'matched_count' => 'truncated' === $case ? 6 : 2,
+		'unknown_size_count' => (int) ( 'hidden_size' === $case ), 'unresolved_count' => (int) ( 'unresolved' === $case ),
+		'scan_truncated' => 'partial' === $case, 'items_truncated' => 'truncated' === $case,
+	) );
+	$compare = clone $editor;
+	$compare->input['question'] = '看看哪些图片比较占空间';
+	$GLOBALS['runtime'] = static function ( $payload ) use ( $image_tool, $model_response ) {
+		$user = json_decode( $payload['input']['messages'][1]['content'], true );
+		return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'] ) ), 'run_sizes' );
+	};
+	$before = count( $GLOBALS['calls'] );
+	$data = $controller->smart_ask( $compare )->get_data();
+	$parts = $data['local_report']['sections'];
+	check( $before + 1 === count( $GLOBALS['calls'] ) && ! isset( $data['media_preview_review'] ), 'No extra model turn or conversion offer.' );
+	check( ( 'complete' === $case ? 'Image #44' : 'Image #42' ) === $parts[2]['title'], 'Only rank complete results, preserving ties: ' . $case );
+	check( in_array( $case, array( 'complete', 'tie' ), true ) === str_contains( json_encode( $parts ), '% of matching' ), 'Comparison scope: ' . $case );
+	if ( 'complete' === $case ) {
+		check( str_contains( $parts[2]['summary'], '75.0%' ) && str_contains( $parts[3]['summary'], '25.0%' ), 'Shares use total matching bytes.' );
+		$GLOBALS['runtime'] = $selector;
+		$ranked = $controller->smart_ask( $editor )->get_data();
+		check( array( 42, 44 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Sorting must not change the reviewed pair.' );
+	}
+	if ( 'truncated' === $case ) check( 8 === count( $parts ) && str_contains( $parts[7]['summary'], 'Only the first' ), 'Keep the incomplete notice in the visible report.' );
+}
+foreach ( array( 45, 46, 47 ) as $id ) unset( $batch_files[$id], $GLOBALS['posts'][$id] );
+$rows = $original_rows;
+$GLOBALS['read_abilities'][$image_tool] = $original_reader;
 $unrelated = clone $editor;
 $unrelated->input['question'] = '将时区改为 Europe/London';
 $GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'finish' ), 'run_unrelated' );

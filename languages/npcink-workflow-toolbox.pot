@@ -11724,3 +11724,8 @@ msgstr ""
 #: includes/Smart_Ask_Read_Preview.php
 msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
 msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr ""
