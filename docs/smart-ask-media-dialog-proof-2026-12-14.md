@@ -347,3 +347,5 @@ P7 两种相对大小问法均返回无筛选清单。Toolkit `Post_Image_Refere
 P9 直接读 `RoutingBinding` 不能判断实际可用性。119 `10ee11bd` 的 `RoutingService` 经 `CatalogRepository.get_runtime_routing_binding` 和 `runtime_candidate_source_profile_id` 读取：Smart Ask、站点报告等使用 `text.ai`，WordPress 连接器使用 `wp-ai.short-text` 等独立执行契约，两者在运行时均解析到同一短文本候选链（只读实测同一个已验证的 DeepSeek Flash 实例）。这是现有明确映射，不是隐式回退。不要新写绑定、复制账户、合并调用契约或把绑定可见当执行成功。
 
 原 `Toolbox_Asset_Paths` 在非调试环境无条件优先压缩兄弟文件，增量同步不会更新它。计划在 Toolbox 的 WordPress development/local 环境优先选择存在的源码，保留其他环境与无源码场景的选择、版本缓存、打包和调试策略。不动全局调试配置。分别检验环境及文件组合、运行文件哈希、真实浏览器加载和临时草稿；回退恢复原 trait 和 P9 基线各文件。仅在开发联调窗口内放行精确签名执行路径，保留预算、审批、失败停止和试点关闭；不扩双图限制。若出现文件漂移或真实执行失败，先收回窗口、核实原因，不放宽校验。
+
+P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会把取消要求变成 502。不能凭省略授权扩大范围；对结构合法但缺少原阈值的追问改为安全澄清，提示重新从草稿开始无筛选查询，不按题添加关键词。旧会话只隐藏标记，刷新 URL 可重新绑定；复用现有 URL 清理，验证保留其他参数。保留坏引用拒绝、双图及授权边界。回退本补丁会恢复这两项缺陷。
