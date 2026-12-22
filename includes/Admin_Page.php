@@ -581,6 +581,29 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		return in_array( $hint, Smart_Ask::SOURCES, true ) ? $hint : '';
 	}
 
+	public function register_draft_media_link( \WP_Post $post ): void {
+		if ( ! Smart_Ask_Media_Batch_Preview::draft( $post->ID ) ) {
+			return;
+		}
+		add_meta_box(
+			'npcink-ask-draft-images',
+			__( 'Smart Ask', 'npcink-workflow-toolbox' ),
+			function ( \WP_Post $draft ): void {
+				$url = $this->toolbox_admin_url(
+					array(
+						'toolbox_tab' => 'site-and-ask',
+						'ask_draft'   => Smart_Ask_Media_Batch_Preview::editor_context( $draft ),
+					)
+				);
+				?>
+				<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Ask about images in the saved draft', 'npcink-workflow-toolbox' ); ?></a>
+				<?php
+			},
+			'post',
+			'side'
+		);
+	}
+
 	/** Offer a handoff only on the edit screen of an individually opened image. */
 	public function render_attachment_smart_ask_link( \WP_Post $post ): void {
 		if ( 'attachment' !== $post->post_type || ! Smart_Ask::can_use_image_context( $post->ID ) ) {
@@ -664,9 +687,15 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	}
 
 	private function render_smart_ask_panel(): void {
-		$scope              = hash( 'sha256', get_current_blog_id() . '|' . site_url() . '|' . get_current_user_id() );
-		$hint               = $this->requested_smart_ask_hint();
-		$seed               = $this->requested_smart_ask_seed();
+		$scope         = hash( 'sha256', get_current_blog_id() . '|' . site_url() . '|' . get_current_user_id() );
+		$hint          = $this->requested_smart_ask_hint();
+		$seed          = $this->requested_smart_ask_seed();
+		$draft_context = $this->query_text_param( 'ask_draft' );
+		$draft         = Smart_Ask_Media_Batch_Preview::from_editor( $draft_context );
+		if ( '' !== $draft_context && ! $draft ) {
+			echo '<p>' . esc_html__( 'Reopen the saved draft to check its images.', 'npcink-workflow-toolbox' ) . '</p>';
+			return;
+		}
 		$settings_available = Smart_Ask_Settings::available();
 		$image_id           = absint( $this->query_text_param( 'ask_image' ) );
 		$image_id           = $image_id && Smart_Ask::can_use_image_context( $image_id ) ? $image_id : 0;
@@ -686,6 +715,12 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				</div>
 			</aside>
 			<div class="npcink-toolbox__ask-conversation">
+				<?php if ( $draft ) : ?>
+					<p class="description" data-editor-media="<?php echo esc_attr( Smart_Ask_Media_Batch_Preview::editor_context( $draft ) ); ?>">
+						<?php /* translators: %s: draft title. */ ?>
+						<?php echo esc_html( sprintf( __( 'First question: images in the saved draft “%s”. Unsaved changes are excluded.', 'npcink-workflow-toolbox' ), $draft->post_title ) ); ?>
+					</p>
+				<?php endif; ?>
 				<p class="screen-reader-text" id="npcink-toolbox-smart-ask-help"><?php esc_html_e( 'Describe the problem. Relevant site information is prepared automatically; only details the site cannot provide may need clarification.', 'npcink-workflow-toolbox' ); ?></p>
 				<?php if ( '' !== $seed && 'site_ops' === $hint ) : ?>
 					<p class="description" data-toolbox-smart-ask-from-check><?php esc_html_e( 'Question drafted from your current Site Check summary. Edit it, then ask.', 'npcink-workflow-toolbox' ); ?></p>

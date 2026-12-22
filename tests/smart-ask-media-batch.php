@@ -6,7 +6,8 @@ define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_PREVIEW_PILOT', true );
 define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_BATCH_PILOT', true );
 function npcink_cloud_addon_get_media_derivative_dispatch_receipt() { throw new Exception( 'No single-image dispatch.' ); }
 function npcink_cloud_addon_get_media_derivative_run_result() { throw new Exception( 'No single-image result.' ); }
-function wp_verify_nonce( $nonce, $action ) { return 'test' === $nonce && 'wp_rest' === $action; }
+function get_post_thumbnail_id( $id ) { return 0; }
+function wp_verify_nonce( $nonce, $action ) { return 'wp_rest' === $action ? 'test' === $nonce : wp_create_nonce( $action ) === $nonce; }
 function is_user_logged_in() { return true; }
 function get_current_user_id() { return $GLOBALS['fixture_user']; }
 function get_current_blog_id() { return 1; }
@@ -77,6 +78,33 @@ $ask = new WP_REST_Request();
 $ask->input = array( 'question' => '把《花园测试笔记》中超过500KB的图片转为WebP，保持尺寸，预览后替换原图', 'conversation_id' => 'test-conversation' );
 $review = $controller->smart_ask( $ask )->get_data()['media_preview_review'] ?? null;
 check( $review && array( 42, 44 ) === array_column( $review['items'], 'attachment_id' ), 'Smart Ask binds both images before dispatch.' );
+$draft = clone $GLOBALS['posts'][8];
+$draft->post_status = 'draft';
+$draft->post_content = 'private-editor-text';
+$GLOBALS['posts'][8] = $draft;
+$editor = clone $ask;
+$editor->input['question'] = '把这篇草稿超过500KB的图片转换为WebP';
+$editor->input['editor_media'] = Npcink_Toolbox\Smart_Ask_Media_Batch_Preview::editor_context( $draft );
+$selector = $GLOBALS['runtime'];
+$GLOBALS['runtime'] = static function ( $payload ) use ( $selector, $editor ) {
+	$json = json_encode( $payload, JSON_UNESCAPED_UNICODE );
+	foreach ( array( 'private-editor-text', '花园测试笔记', $editor->input['editor_media'], 'test-conversation' ) as $private ) {
+		check( ! str_contains( $json, $private ), 'No draft information sent to the model.' );
+	}
+	return $selector( $payload );
+};
+$draft_review = $controller->smart_ask( $editor )->get_data()['media_preview_review'] ?? null;
+check( $draft_review && $draft_review['cloud_batch_scope'] !== $review['cloud_batch_scope'], 'Only saved editor context offers the draft pair.' );
+$GLOBALS['runtime'] = $selector;
+$fixture_user = 12;
+check( is_wp_error( $controller->smart_ask( $editor ) ), 'Editor context belongs to one operator.' );
+$fixture_user = 11;
+$draft->post_content .= 'changed';
+check( is_wp_error( $controller->smart_ask( $editor ) ), 'Changed draft rejected before selection.' );
+$stale = new WP_REST_Request();
+$stale->input = array( 'operation' => $draft_review['operation'], 'conversation' => 'test-conversation', 'article_id' => 8, 'attachment_ids' => '42,44', 'cloud_batch_scope' => $draft_review['cloud_batch_scope'], 'fingerprints' => array_column( $draft_review['items'], 'fingerprint' ), 'manifest_digest' => $draft_review['manifest_digest'] );
+check( is_wp_error( $controller->smart_ask_media_batch_preview( $stale ) ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Changed draft invalidates the manifest before recovery.' );
+$GLOBALS['posts'][8] = new WP_Post( 8, '花园测试笔记', '' );
 array_pop( $rows );
 check( ! isset( $controller->smart_ask( $ask )->get_data()['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'No partial review or automatic single-image fallback.' );
 $scope = array( 'conversation' => 'test-conversation', 'operation' => $review['operation'], 'article_id' => 8, 'attachment_ids' => '42,44', 'cloud_batch_scope' => $review['cloud_batch_scope'] );

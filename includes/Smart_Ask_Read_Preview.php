@@ -213,30 +213,56 @@ PROMPT;
 			}
 		}
 		if ( is_array( $choice ) && self::IMAGES === ( $choice['tool'] ?? null ) && self::media_enabled() ) {
-			$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
-			if ( $offer_webp ) {
-				unset( $choice['args']['preview_format'] );
-			}
-			$inventory_args = 1 === $result['total'] && $target && isset( $posts[ $target->ID ] ) && $first_run !== $run_id
-				? self::inventory_args( $choice, $reference, $target->ID, $operator_text ) : null;
-			$ability        = $inventory_args ? self::ability( self::IMAGES ) : null;
-			if ( $ability && $inventory_args && self::eligible_post( $target->ID ) ) {
-				$inventory = $ability->execute( $inventory_args );
-				$report    = self::inventory_report( $target, $inventory, $inventory_args );
-				if ( $report ) {
-					$answer = self::answer( 'local_article_images', $report, $first_run, $run_id );
-					if ( $offer_webp && is_array( $inventory ) && ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
-						$review = Smart_Ask_Media_Preview::review( $target->ID, array_column( $inventory['items'], 'attachment_id' ) );
-						if ( $review ) {
-							$answer['media_preview_review'] = $review;
-						}
-					}
+			if ( 1 === $result['total'] && $target && isset( $posts[ $target->ID ] ) && $first_run !== $run_id && self::eligible_post( $target->ID ) ) {
+				$answer = self::images( $choice, $reference, $target, $operator_text, $first_run, $run_id );
+				if ( $answer ) {
 					return $answer;
 				}
 			}
 			return self::search_report( $posts, $truncated, 'inventory_failed', $first_run, $run_id, 'npcink_toolbox_ask_media_inventory' );
 		}
 		return self::search_report( $posts, $truncated, 'partial', $first_run, $run_id, 'npcink_toolbox_ask_read_followup' );
+	}
+
+	public static function editor_images( string $context, string $text, callable $select ) {
+		$reference = 'article_' . wp_generate_uuid4();
+		$reply     = $select( array( 'reference' => $reference ) );
+		if ( is_wp_error( $reply ) ) {
+			return $reply;
+		}
+		[ $choice, $run_id ] = $reply;
+		$post                = Smart_Ask_Media_Batch_Preview::from_editor( $context );
+		if ( $post && is_array( $choice ) && self::IMAGES === ( $choice['tool'] ?? null ) ) {
+			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context );
+			if ( $answer ) {
+				return $answer;
+			}
+		}
+		return self::invalid( $run_id );
+	}
+
+	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '' ): ?array {
+		$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
+		if ( $offer_webp ) {
+			unset( $choice['args']['preview_format'] );
+		}
+		$inventory_args = self::inventory_args( $choice, $reference, $target->ID, $operator_text );
+		$ability        = $inventory_args ? self::ability( self::IMAGES ) : null;
+		if ( $ability && $inventory_args ) {
+			$inventory = $ability->execute( $inventory_args );
+			$report    = self::inventory_report( $target, $inventory, $inventory_args );
+			if ( $report ) {
+				$answer = self::answer( 'local_article_images', $report, $first_run, $run_id );
+				if ( $offer_webp && is_array( $inventory ) && ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
+					$review = Smart_Ask_Media_Preview::review( $target->ID, array_column( $inventory['items'], 'attachment_id' ), $editor_context );
+					if ( $review ) {
+						$answer['media_preview_review'] = $review;
+					}
+				}
+				return $answer;
+			}
+		}
+		return null;
 	}
 
 	private static function inventory_args( array $choice, string $reference, int $post_id, string $operator_text ): ?array {
@@ -480,7 +506,7 @@ PROMPT;
 	}
 
 	private static function post_section( \WP_Post $post ): array {
-		$title = sanitize_text_field( $post->post_title );
+		$title = 'draft' === $post->post_status ? __( 'Saved draft', 'npcink-workflow-toolbox' ) : sanitize_text_field( $post->post_title );
 		return array(
 			'title'   => $title ?: __( '(Untitled article)', 'npcink-workflow-toolbox' ),
 			'summary' => substr( $post->post_date, 0, 10 ),

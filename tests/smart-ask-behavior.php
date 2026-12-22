@@ -61,7 +61,7 @@ namespace {
 	function wp_get_upload_dir() { return array( 'basedir' => $GLOBALS['batch_dir'] ?? '', 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
 	function determine_locale() { return 'en_US'; }
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
-	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
+	function wp_create_nonce( $action ) { return str_starts_with( $action, 'ask-draft:' ) ? substr( hash( 'sha256', get_current_user_id() . $action ), 0, 10 ) : 'nonce:' . $action; }
 	function wp_date( $format, $timestamp ) { return ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( new DateTimeZone( '+05:45' ) )->format( $format ); }
 	function number_format_i18n( $number, $decimals = 0 ) { return number_format( $number, $decimals ); }
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }

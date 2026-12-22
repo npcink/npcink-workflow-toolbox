@@ -26,6 +26,29 @@ final class Smart_Ask_Media_Batch_Preview {
 		return self::requested() && Smart_Ask_Media_Preview::enabled() && class_exists( Cloud_Batch::class ) && Cloud_Batch::is_enabled();
 	}
 
+	/** Local only. A draft is never a site search result or a model-selected ID. */
+	public static function draft( int $id ): ?\WP_Post {
+		$post = $id > 0 && self::enabled() ? get_post( $id ) : null;
+		return $post instanceof \WP_Post && 'post' === $post->post_type && 'draft' === $post->post_status
+			&& '' === $post->post_password && current_user_can( 'read_post', $id ) && current_user_can( 'edit_post', $id ) ? $post : null;
+	}
+
+	private static function version( \WP_Post $post ): string {
+		return hash( 'sha256', serialize( array( get_current_blog_id(), $post->ID, $post->post_modified_gmt ?? '', $post->post_title, $post->post_content, get_post_thumbnail_id( $post->ID ) ) ) );
+	}
+
+	public static function editor_context( \WP_Post $post ): string {
+		return $post->ID . '.' . wp_create_nonce( 'ask-draft:' . self::version( $post ) );
+	}
+
+	public static function from_editor( string $context ): ?\WP_Post {
+		if ( ! preg_match( '/\A([1-9][0-9]{0,14})\.([a-zA-Z0-9]{10})\z/', $context, $match ) ) {
+			return null;
+		}
+		$post = self::draft( (int) $match[1] );
+		return $post && wp_verify_nonce( $match[2], 'ask-draft:' . self::version( $post ) ) ? $post : null;
+	}
+
 	/**
 	 * Project the already reviewed Toolkit inventory for this conversation only.
 	 * These integrity proofs cannot authorize or execute a WordPress write.
@@ -210,7 +233,7 @@ final class Smart_Ask_Media_Batch_Preview {
 			return self::error( 'invalid_review', 400 );
 		}
 		$ids = array_map( 'intval', explode( ',', $id_list ) );
-		if ( $ids[0] === $ids[1] || ! Smart_Ask_Media_Preview::can_read_article( (int) $article )
+		if ( $ids[0] === $ids[1] || ( ! Smart_Ask_Media_Preview::can_read_article( (int) $article ) && ! self::draft( (int) $article ) )
 			|| ! Smart_Ask_Media_Preview::can_use_attachment( $ids[0] ) || ! Smart_Ask_Media_Preview::can_use_attachment( $ids[1] ) ) {
 			return self::error( 'unavailable', 403 );
 		}
@@ -230,7 +253,12 @@ final class Smart_Ask_Media_Batch_Preview {
 	}
 
 	private static function scope( string $conversation, string $operation, int $article, string $id_list ): string {
-		return hash_hmac( 'sha256', implode( '|', array( 'ask_media_batch_v1', get_current_blog_id(), get_current_user_id(), $conversation, $operation, $article, $id_list ) ), wp_salt( 'auth' ) );
+		$parts = array( 'ask_media_batch_v1', get_current_blog_id(), get_current_user_id(), $conversation, $operation, $article, $id_list );
+		$draft = self::draft( $article );
+		if ( $draft ) {
+			$parts[] = self::version( $draft );
+		}
+		return hash_hmac( 'sha256', implode( '|', $parts ), wp_salt( 'auth' ) );
 	}
 
 	private static function manifest_digest( string $scope, array $fingerprints ): string {

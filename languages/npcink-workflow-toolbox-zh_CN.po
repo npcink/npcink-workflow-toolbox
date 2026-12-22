@@ -12340,3 +12340,20 @@ msgstr "全部文章"
 #: includes/Native_Article_Search.php
 msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
 msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr "询问已保存草稿中的图片"
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr "请重新打开已保存的草稿以检查图片。"
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "First question: images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr "首次提问仅针对草稿“%s”中已保存的图片，不包含未保存的改动。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr "已保存的草稿"

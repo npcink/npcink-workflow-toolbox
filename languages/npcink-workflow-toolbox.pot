@@ -11703,3 +11703,20 @@ msgstr ""
 #: includes/Native_Article_Search.php
 msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
 msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr ""
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "First question: images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr ""

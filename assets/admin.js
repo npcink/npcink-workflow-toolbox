@@ -9117,8 +9117,10 @@
 					if (!event.target.closest?.('.npcink-toolbox__ask-history-more, .npcink-toolbox__ask-history-menu')) closeHistoryActions?.();
 				});
 			}
+			const draftMedia = root.querySelector('[data-editor-media]');
 			const openConversation = (record, focus, focusId = '') => {
 				if (inFlight) return;
+				if (draftMedia) draftMedia.hidden = true;
 				clearFiles();
 				setHistoryOpen(false);
 				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
@@ -9228,6 +9230,7 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
+					if (draftMedia && !draftMedia.hidden) payload.editor_media = draftMedia.dataset.editorMedia;
 					if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
 						const reference = answerReference(messages.at(-1));
 						if (reference) payload.previous_answer = reference;
@@ -9246,6 +9249,7 @@
 					if (selection && nextDetails.length && !recheck && !imageId && !attachments.length) payload.evidence_context = selection;
 					if (recheck) payload.recheck = true;
 					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
+					if (payload.editor_media) draftMedia.hidden = true;
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');
