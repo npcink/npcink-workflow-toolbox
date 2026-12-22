@@ -101,6 +101,7 @@ for (const value of ['', 'unsent text']) {
 	const fetch = async (_, {body}) => {
 		const local = body.get('action') === 'query-attachments';
 		if (!local) sent++;
+		if (local && offline === 'hang') return new Promise(()=>{});
 		if (local && offline) throw Error('offline');
 		return {ok:true,json:async()=>({success:true,data:local ? [{id:1},{id:2}] : result})};
 	};
@@ -133,5 +134,26 @@ for (const value of ['', 'unsent text']) {
 	await timers[400]();assert.equal(note.children[1].textContent,'Keywords · Failed');
 	await button.click();assert.equal(sent,4);assert.equal(props.include,undefined);
 	offline=false;await button.click();assert.equal(sent,4);assert.deepEqual([...props.include],[1,2]);
+	offline='hang';type('timeout');button.click();await new Promise(resolve=>setImmediate(resolve));
+	timers[25000]();assert.equal(note.children[1].textContent,'Keywords · Failed');
+	offline=false;await button.click();assert.equal(sent,5);
 	field=button=null;runInNewContext(source,context);timers[15000]();assert.equal(disconnected,2);
+}
+
+// Switching the list from image results to another type must drop include IDs.
+{
+	const filter = {value:'post_mime_type:audio',addEventListener(){}};
+	const handlers=[];
+	const form={id:'posts-filter',addEventListener:(type,fn)=>handlers.push([type,fn])};
+	const field={value:'',form};
+	const document={readyState:'complete',getElementById:id=>id==='media-search-input'?field:null,
+		querySelector:key=>key==='#attachment-filter'?filter:null,querySelectorAll:()=>[]};
+	form.querySelector=key=>key==='#search-submit'?{after(){}}:null;
+	field.parentElement={classList:{add(){}}};field.addEventListener=()=>{};
+	document.createElement=()=>({style:{},setAttribute(){},addEventListener(){},append(){}});
+	runInNewContext(source,{document,URL,location:{href:'https://example.test/upload.php?mode=list&npcink_matches=11,12'},
+		window:{addEventListener(){},npcinkMediaSearch:{action:'media',working:'Busy'}}});
+	const submit=()=>handlers.filter(([type])=>type==='submit').forEach(([,fn])=>fn({submitter:{id:'post-query-submit'}}));
+	submit();assert.equal(handlers.some(([type])=>type==='formdata'),false);
+	filter.value='post_mime_type:image';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
 }

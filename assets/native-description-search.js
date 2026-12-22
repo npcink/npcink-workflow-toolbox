@@ -171,7 +171,7 @@
 		if (current) {
 			field.form.querySelector('input[name=orderby][value=post__in]')?.remove();
 			field.form.addEventListener('submit', event => {
-				if (field.value.trim() || event.submitter?.id !== 'post-query-submit') return;
+				if (field.value.trim() || event.submitter?.id !== 'post-query-submit' || !imagesAllowed()) return;
 				field.form.addEventListener('formdata', e => e.formData.set('npcink_matches', url.searchParams.get('npcink_matches')), {once: true});
 			});
 		}
@@ -360,13 +360,22 @@
 				status.textContent = labels.waiting;
 				cancel.hidden = false;
 			}, 5000);
+			let verified = retry?.query === query ? retry.data : null;
+			function localFailure() {
+				stop();
+				restore();
+				retry = {query, data:verified};
+				paint(labels.keywords + ' · ' + labels.failed);
+			}
 			const timer = setTimeout(() => {
-				if (active === request) { stop(); paint(labels.error); }
+				if (active !== request) return;
+				if (verified) { localFailure(); return; }
+				stop();
+				paint(labels.error);
 			}, 25000);
 			try {
 				const hits = keywords(query);
-				let data = retry?.query === query ? retry.data : null;
-				if (!data) {
+				if (!verified) {
 					const response = await fetch(window.ajaxurl, {
 						method:'POST', signal:request.signal, credentials:'same-origin',
 						body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query})
@@ -374,23 +383,17 @@
 					if (active !== request) return;
 					if (response.status === 422) { stop(); paint(labels.blocked); return; }
 					if (!response.ok) throw new Error();
-					const {success, data: images} = await response.json();
-					data = images;
+					const {success, data} = await response.json();
 					if (success !== true || !Array.isArray(data) || data.length > 10 || data.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error();
+					verified = data;
 				}
 				const localIds = await hits;
 				if (active !== request) return;
-				if (!localIds) {
-					stop();
-					restore();
-					retry = {query, data}; // Retry only the local request for this unchanged search.
-					paint(labels.keywords + ' · ' + labels.failed);
-					return;
-				}
+				if (!localIds) { localFailure(); return; }
 				// Interleave so neither source crowds the other out of the existing ten slots.
 				const ids = new Set();
 				for (let i = 0; i < 10; i++) {
-					if (data[i]) ids.add(data[i]);
+					if (verified[i]) ids.add(verified[i]);
 					if (localIds[i]) ids.add(localIds[i]);
 				}
 				render([...ids].slice(0,10));
