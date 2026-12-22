@@ -1,9 +1,25 @@
 (() => {
 	'use strict';
+	// One recent query per screen and user, scoped to this tab. Never include it in a result URL.
+	function resultText(id, query) {
+		if (!id || !window.userSettings?.uid) return '';
+		const key = 'npcink:search:' + location.pathname + ':' + window.userSettings.uid;
+		try {
+			if (query) {
+				window.sessionStorage.setItem(key, JSON.stringify({id, query, expires:Date.now() + 600000}));
+				return query;
+			}
+			const saved = JSON.parse(window.sessionStorage.getItem(key));
+			if (saved?.expires < Date.now()) window.sessionStorage.removeItem(key);
+			else if (saved?.id === id && typeof saved.query === 'string') return saved.query;
+		} catch { /* Storage may be unavailable. Native navigation must still work. */ }
+		return '';
+	}
 	function initPosts(field, labels, url, status) {
 		const token = url.searchParams.get('npcink_results');
 		const legacy = url.searchParams.get('npcink_matches');
 		const current = token || legacy;
+		if (field && token && !labels.stale && !field.value) field.value = resultText(token);
 		if (current) {
 			if (labels.stale) status.textContent = labels.expired + ' ';
 			else if (url.searchParams.get('npcink_fallback') === '1') status.textContent = labels.fallback + ' ';
@@ -85,6 +101,7 @@
 			button.value = idle;
 			spinner.style.display = 'none';
 			cancel.hidden = true;
+			if (token) field.name = local.checked ? 's' : '';
 			field.placeholder = local.checked ? placeholder : labels.placeholder;
 			progress.textContent = message || (local.checked ? '' : labels.notice);
 		}
@@ -136,6 +153,7 @@
 					const value = filters.get(key) || url.searchParams.get(key);
 					if (value) params.set(key, value);
 				}
+				resultText(data.token, query);
 				progress.textContent = labels.loading;
 				cancel.hidden = true;
 				location.assign(location.pathname + '?' + params);
@@ -166,23 +184,26 @@
 			header?.after(status);
 			return initPosts(field, labels, url, status);
 		}
-		if (!labels.working) return; // A cached, older localization must not enable paid Enter.
-		const current = list && url.searchParams.has('npcink_matches');
+		if (!['0', '1'].includes(labels.defaultDescription)) return; // A cached, older localization must not enable paid Enter.
+		const current = list && url.searchParams.get('npcink_matches');
+		const restored = current ? resultText(current) : '';
+		if (restored) { field.value = restored; field.name = ''; }
 		if (current) {
 			field.form.querySelector('input[name=orderby][value=post__in]')?.remove();
 			field.form.addEventListener('submit', event => {
-				if (field.value.trim() || event.submitter?.id !== 'post-query-submit' || !imagesAllowed()) return;
+				if (nativeOnly() || field.value.trim() !== restored || event.submitter?.id !== 'post-query-submit') return;
 				field.form.addEventListener('formdata', e => e.formData.set('npcink_matches', url.searchParams.get('npcink_matches')), {once: true});
 			});
 		}
 		const button = list ? field.form.querySelector('#search-submit') : document.createElement('button');
 		if (!button) return;
 		const box = document.createElement('label');
-		const local = document.createElement('input');
-		local.type = 'checkbox';
-		local.checked = Boolean(field.value);
-		box.append(local, ' ' + labels.local);
-		box.className = 'npcink-keyword-mode';
+		const description = document.createElement('input');
+		description.type = 'checkbox';
+		description.checked = Boolean(restored) || (!field.value && labels.defaultDescription === '1');
+		box.append(description, ' ' + labels.describe);
+		box.title = labels.hint;
+		box.className = 'npcink-description-mode';
 		field.parentElement.classList.add('npcink-media-search');
 		if (list) box.id = labels.action;
 		else {
@@ -200,48 +221,39 @@
 		cancel.className = 'button-link';
 		cancel.textContent = labels.cancel;
 		cancel.hidden = true;
-		const reset = document.createElement('a');
-		reset.href = location.pathname + '?mode=' + (list ? 'list' : 'grid');
-		reset.textContent = '← ' + labels.reset;
-		reset.hidden = !current;
-		const notice = document.createElement('span');
-		notice.textContent = labels.notice;
-		notice.title = labels.hint;
-		note.append(spinner, status, ' ', cancel, ' ', reset, ' ', notice);
+		note.append(spinner, status, ' ', cancel);
 		button.after(box, note);
 		const placeholder = field.placeholder;
-		let active, originalOrder, preview, debounce, completed, retry;
+		let active, originalOrder, retry;
+		let completed = restored;
+		const buttonLabel = list ? button.value : labels.label;
+		const preference = document.querySelector('#npcink-media-default');
 		const filter = document.querySelector(list ? '#attachment-filter' : '#media-attachment-filters');
 		function imagesAllowed() {
 			const type = (filter?.value || (list && url.searchParams.get('post_mime_type')) || '').replace(/^post_mime_type:/, '');
 			return ['', 'all', 'image', 'mine', 'unattached', 'detached'].includes(type) || type.startsWith('image/');
 		}
-		function nativeOnly() { return local.checked || !imagesAllowed(); }
+		function nativeOnly() { return !description.checked || !imagesAllowed(); }
 		function paint(message = '') {
 			button.disabled = Boolean(active);
-			button[list ? 'value' : 'textContent'] = active ? labels.working + '…' : labels.label;
+			button[list ? 'value' : 'textContent'] = active ? labels.working + '…' : buttonLabel;
+			if (!list) button.hidden = nativeOnly();
 			spinner.style.display = active ? 'inline-block' : 'none';
 			cancel.hidden = true;
-			local.disabled = !imagesAllowed();
-			box.style.display = local.disabled ? 'none' : '';
-			field.placeholder = nativeOnly() ? placeholder : labels.keywords + ' / ' + labels.describe;
-			notice.hidden = nativeOnly() || Boolean(active);
-			status.textContent = local.disabled ? labels.local : message;
+			description.disabled = !imagesAllowed();
+			box.hidden = description.disabled;
+			field.placeholder = nativeOnly() ? placeholder : labels.describe;
+			status.textContent = message;
+			note.hidden = !message;
+			note.className = active ? 'screen-reader-text' : '';
+			if (list) {
+				// A MIME filter is not consent to turn a description into a GET keyword.
+				if (description.disabled && description.checked && field.name === '') field.value = '';
+				field.name = nativeOnly() ? 's' : '';
+			}
 		}
-		function count() {
-			const total = document.querySelectorAll(list ? '#the-list tr[id^="post-"]' : '.npcink-image-results li.attachment[data-id]').length;
-			return labels.result + ' · ' + total;
-		}
-		paint(current ? count() : '');
-		if (!list) {
-			const grid = field.closest('.attachments-browser');
-			if (grid) new MutationObserver(() => {
-				if (!completed || active) return;
-				const message = count();
-				if (status.textContent !== message) status.textContent = local.disabled ? labels.local : message;
-			}).observe(grid, {childList:true, subtree:true});
-		}
-		function render(ids) {
+		paint();
+		function render(ids, query) {
 			// An empty post__in means unrestricted in WordPress. Zero matches nothing.
 			if (!ids.length) ids = [0];
 			if (list) {
@@ -251,6 +263,7 @@
 					const value = filters.get(key) || url.searchParams.get(key);
 					if (value) params.set(key, value);
 				}
+				resultText(ids.join(','), query);
 				location.assign(location.pathname + '?' + params);
 				return;
 			}
@@ -259,25 +272,18 @@
 			props.unset('search', {silent:true});
 			props.set({include:ids, orderby:'post__in'});
 			field.closest('.attachments-browser')?.classList.add('npcink-image-results');
-			reset.hidden = false;
+			field.value = query;
 		}
 		// Ask the native attachment endpoint for keyword hits. Never send these records to Cloud.
-		function keywords(query) {
-			if (preview?.query === query) return preview.promise;
-			const request = new AbortController();
+		function keywords(query, request) {
 			const body = new URLSearchParams({action:'query-attachments','query[s]':query,'query[post_mime_type]':'image','query[posts_per_page]':'10'});
-			const promise = fetch(window.ajaxurl, {method:'POST', body, signal:request.signal})
+			return fetch(window.ajaxurl, {method:'POST', body, signal:request.signal})
 				.then(r => r.ok ? r.json() : null).then(r => {
 					if (r?.success !== true || !Array.isArray(r.data) || r.data.some(item => !Number.isSafeInteger(item?.id) || item.id < 1)) return null;
 					return r.data.map(item => item.id);
 				}).catch(() => null);
-			preview = {query, request, promise};
-			return promise;
 		}
 		function stop() {
-			clearTimeout(debounce);
-			preview?.request.abort();
-			preview = null;
 			active?.abort();
 			active = null;
 			completed = null;
@@ -290,37 +296,23 @@
 			props.set({orderby:originalOrder, search:''});
 			originalOrder = null;
 			field.closest('.attachments-browser')?.classList.remove('npcink-image-results');
-			reset.hidden = true;
 		}
 		field.addEventListener('input', event => {
 			stop();
 			const query = field.value.trim();
 			if (list) return;
-			if (!query || nativeOnly()) { restore(); return; }
-			frame.browserView.toolbar.get('search').search.cancel?.();
-			// Keep the current grid when local search has no matches, until explicit submission.
+			if (nativeOnly()) return;
 			event.stopImmediatePropagation();
-			if (event.isComposing) return;
-			debounce = setTimeout(async () => {
-				const pending = keywords(query);
-				const ids = await pending;
-				if (preview?.promise !== pending || active || completed) return;
-				if (!ids) {
-					preview = null;
-					restore();
-					paint(labels.keywords + ' · ' + labels.failed);
-					return;
-				}
-				if (ids.length) render(ids);
-				else restore();
-				paint(labels.keywords + ' · ' + ids.length);
-			}, 400);
+			frame.browserView.toolbar.get('search').search.cancel?.();
+			if (!query) restore();
 		}, true);
-		local.addEventListener('input', event => event.stopPropagation());
+		description.addEventListener('input', event => event.stopPropagation());
 		function modeChanged() {
 			stop();
 			if (list) return;
+			const typed = field.value;
 			restore();
+			field.value = typed;
 			if (!nativeOnly() && props.get('search')) {
 				const value = field.value;
 				props.set('search', '');
@@ -328,35 +320,37 @@
 			}
 			field.dispatchEvent(new Event('input', {bubbles:true}));
 		}
-		local.addEventListener('change', modeChanged);
+		description.addEventListener('change', modeChanged);
+		preference?.addEventListener('change', () => {
+			window.setUserSetting('npcinkMediaDesc', preference.checked ? '1' : '0');
+			description.checked = preference.checked;
+			modeChanged();
+		});
 		filter?.addEventListener('change', modeChanged);
 		cancel.addEventListener('click', () => {
 			stop();
-			if (list) { location.assign(reset.href); return; }
+			if (list) { field.value = restored; completed = restored; return; }
 			field.value = '';
 			restore();
 			field.focus();
 		});
 		field.addEventListener('keydown', event => {
-			if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+			if (nativeOnly() || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
 			event.preventDefault();
 			if (!active) button.click();
 		});
 		async function submit(event) {
 			if (list && event.submitter !== button) return;
 			const query = field.value.trim();
-			if (nativeOnly() || !query) {
-				if (!list) field.dispatchEvent(new Event('input', {bubbles:true}));
-				return;
-			}
+			if (nativeOnly() || !query) return;
 			event.preventDefault();
 			if (active || completed === query) return;
-			clearTimeout(debounce);
 			const request = new AbortController();
 			active = request;
 			paint(labels.busy);
 			const slow = setTimeout(() => {
 				if (active !== request) return;
+				note.className = '';
 				status.textContent = labels.waiting;
 				cancel.hidden = false;
 			}, 5000);
@@ -374,7 +368,7 @@
 				paint(labels.error);
 			}, 25000);
 			try {
-				const hits = keywords(query);
+				const hits = keywords(query, request);
 				if (!verified) {
 					const response = await fetch(window.ajaxurl, {
 						method:'POST', signal:request.signal, credentials:'same-origin',
@@ -396,11 +390,11 @@
 					if (verified[i]) ids.add(verified[i]);
 					if (localIds[i]) ids.add(localIds[i]);
 				}
-				render([...ids].slice(0,10));
+				render([...ids].slice(0,10), query);
 				if (list) return; // Keep the submit button locked until navigation.
 				completed = query;
 				active = null;
-				paint(labels.result + ' · ' + Math.min(ids.size, 10));
+				paint();
 			} catch {
 				if (active === request) { stop(); paint(labels.error); }
 			} finally {
@@ -424,6 +418,11 @@
 		const timeout = setTimeout(() => observer.disconnect(), 15000);
 		observer.observe(document.body, {childList: true, subtree: true});
 	}
-	if (document.readyState === 'complete') start();
-	else window.addEventListener('load', start, {once: true});
+	function ready() {
+		// List extensions restore the native keyword during jQuery ready. Recall the description afterwards.
+		if (window.jQuery && document.getElementById('posts-filter')) window.jQuery(start);
+		else start();
+	}
+	if (document.readyState === 'complete') ready();
+	else window.addEventListener('load', ready, {once: true});
 })();

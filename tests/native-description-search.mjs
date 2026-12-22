@@ -15,6 +15,8 @@ function view(status = 'publish', response = {token, degraded: false, fallback: 
 	const location = {href:`https://example.test/edit.php?post_status=${status}&npcink_results=${token}&paged=2`,pathname:'/edit.php',assign(path){this.to = path;}};
 	window.npcinkArticleSearch = {action:'find', busy:'Busy',blocked:'Blocked',waiting:'Slow',error:'Error'};
 	const calls = [], timers = {};
+	window.userSettings = {uid:1};
+	window.sessionStorage = {getItem:()=>JSON.stringify({id:token,query:'网页上的小人',expires:Date.now()+60000}),setItem(){}};
 	const fetch = async (_, req) => {calls.push(req.body);return {ok:true,status:response.status,json:async()=>({success:true,data:response})};};
 	const submit = () => form.events.submit({submitter:button,preventDefault(){}});
 	button.click = submit;
@@ -24,6 +26,7 @@ function view(status = 'publish', response = {token, degraded: false, fallback: 
 for (const status of ['draft','pending','private','future','trash']) assert.equal(view(status).button.next,undefined);
 for (const status of ['','all','publish']) {
 	const {form,field,submit,button,location,calls,timers} = view(status);
+	assert.equal(field.value,'网页上的小人');
 	const formData = new URLSearchParams();
 	await form.events.submit({submitter:{id:'post-query-submit'}});
 	form.events.formdata({formData});
@@ -85,7 +88,7 @@ for (const value of ['', 'unsent text']) {
 {
 	let field, button, observe, disconnected = 0, created = 0, result = [2,3], sent = 0, offline = false;
 	const timers = {}, props = {get(){return 'date';}, unset(k){delete this[k];},set(data){Object.assign(this,data);}};
-	const window = {npcinkMediaSearch:{action:'findMedia',working:'Working',failed:'Failed',keywords:'Keywords',label:'Search',waiting:'Slow',error:'Error'}};
+	const window = {npcinkMediaSearch:{defaultDescription:'0',action:'findMedia',working:'Working',failed:'Failed',keywords:'Keywords',label:'Search',waiting:'Slow',error:'Error'}};
 	const node = () => ({events:{},style:{},setAttribute(){},append(...items){this.children=items;},
 		addEventListener(name,fn){this.events[name]=fn;},after(...items){this.next=items;},
 		click(){return this.events.click({preventDefault(){}});}});
@@ -115,7 +118,10 @@ for (const value of ['', 'unsent text']) {
 	const total=created;runInNewContext(source,context);assert.equal(created,total);
 	const [box,note]=button.next;
 	const type = value => {field.value=value;field.events.input({stopImmediatePropagation(){}});};
-	type('camel');await timers[400]();assert.equal(sent,0);
+	type('camel');assert.equal(timers[400],undefined);assert.equal(sent,0);
+	assert.equal(box.children[0].checked,false);assert.equal(button.hidden,true);
+	await button.click();assert.equal(sent,0);
+	box.children[0].checked=true;
 	field.events.keydown({key:'Enter',isComposing:true});assert.equal(sent,0);
 	const first=button.click();timers[5000]();assert.equal(note.children[1].textContent,'Slow');
 	await button.click();await first;await button.click();assert.equal(sent,1);
@@ -124,15 +130,14 @@ for (const value of ['', 'unsent text']) {
 	assert.equal(button.disabled,false);assert.equal(props.include,undefined);assert.equal(field.value,'');
 	type('');assert.equal(props.include,undefined);assert.equal(props.orderby,'date');
 	result=[-1];type('bad');await button.click();assert.equal(note.children[1].textContent,'Error');
-	box.children[0].checked=true;field.dispatchEvent=()=>{};context.Event=class{};
+	box.children[0].checked=false;field.dispatchEvent=()=>{};context.Event=class{};
 	await button.click();assert.equal(sent,3);
-	box.children[0].checked=false;
+	box.children[0].checked=true;
 	for (const mime of ['audio','video','application/pdf']) {
 		filter.value=mime;filter.events.change();type('song');await button.click();assert.equal(sent,3);
 	}
 	filter.value='all';filter.events.change();result=[];offline=true;type('retry');
-	await timers[400]();assert.equal(note.children[1].textContent,'Keywords · Failed');
-	await button.click();assert.equal(sent,4);assert.equal(props.include,undefined);
+	await button.click();assert.equal(note.children[1].textContent,'Keywords · Failed');assert.equal(sent,4);assert.equal(props.include,undefined);
 	offline=false;await button.click();assert.equal(sent,4);assert.deepEqual([...props.include],[1,2]);
 	offline='hang';type('timeout');button.click();await new Promise(resolve=>setImmediate(resolve));
 	timers[25000]();assert.equal(note.children[1].textContent,'Keywords · Failed');
@@ -142,18 +147,24 @@ for (const value of ['', 'unsent text']) {
 
 // Switching the list from image results to another type must drop include IDs.
 {
-	const filter = {value:'post_mime_type:audio',addEventListener(){}};
+	const filter = {value:'post_mime_type:image',addEventListener(key,fn){this[key]=fn;}};
 	const handlers=[];
 	const form={id:'posts-filter',addEventListener:(type,fn)=>handlers.push([type,fn])};
 	const field={value:'',form};
 	const document={readyState:'complete',getElementById:id=>id==='media-search-input'?field:null,
 		querySelector:key=>key==='#attachment-filter'?filter:null,querySelectorAll:()=>[]};
 	form.querySelector=key=>key==='#search-submit'?{after(){}}:null;
-	field.parentElement={classList:{add(){}}};field.addEventListener=()=>{};
+	field.parentElement={classList:{add(){}}};field.addEventListener=(key,fn)=>{field[key]=fn;};
 	document.createElement=()=>({style:{},setAttribute(){},addEventListener(){},append(){}});
 	runInNewContext(source,{document,URL,location:{href:'https://example.test/upload.php?mode=list&npcink_matches=11,12'},
-		window:{addEventListener(){},npcinkMediaSearch:{action:'media',working:'Busy'}}});
+		window:{userSettings:{uid:'1'},sessionStorage:{getItem:()=>JSON.stringify({id:'11,12',query:'camel',expires:Date.now()+10000})},addEventListener(){},npcinkMediaSearch:{defaultDescription:'0',action:'media',working:'Busy'}}});
 	const submit=()=>handlers.filter(([type])=>type==='submit').forEach(([,fn])=>fn({submitter:{id:'post-query-submit'}}));
+	assert.equal(field.value,'camel');assert.equal(field.name,'');
+	filter.value='post_mime_type:audio';filter.change();
+	const serialize=()=>new URLSearchParams(field.name ? [[field.name,field.value]] : []);
+	assert.equal(serialize().get('s'),'');
+	for (const ch of 'camelot') { field.value+=ch;field.input({}); }
+	assert.equal(serialize().get('s'),'camelot');
 	submit();assert.equal(handlers.some(([type])=>type==='formdata'),false);
-	filter.value='post_mime_type:image';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
+	filter.value='post_mime_type:image';filter.change();field.value='camel';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
 }
