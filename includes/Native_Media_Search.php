@@ -34,20 +34,30 @@ final class Native_Media_Search {
 		if ( 'upload.php' !== $hook || self::SCREEN !== ( get_current_screen()->id ?? '' ) || ! $this->allowed() ) {
 			return;
 		}
+		$css = $this->asset_path( 'assets/native-media-search.css' );
+		wp_enqueue_style( self::ACTION, NPCINK_TOOLBOX_URL . $css, array(), $this->asset_version( $css ) );
 		$file = $this->asset_path( 'assets/native-description-search.js' );
 		wp_enqueue_script( self::ACTION, NPCINK_TOOLBOX_URL . $file, array(), $this->asset_version( $file ), true );
 		wp_localize_script(
 			self::ACTION,
 			'npcinkMediaSearch',
 			array(
-				'action'  => self::ACTION,
-				'nonce'   => wp_create_nonce( self::ACTION ),
-				'reset'   => __( 'Media Library', 'npcink-workflow-toolbox' ),
-				'label'   => __( 'Find by description', 'npcink-workflow-toolbox' ),
-				'hint'    => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),
-				'busy'    => __( 'Finding similar images…', 'npcink-workflow-toolbox' ),
-				'error'   => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
-				'blocked' => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
+				'action'   => self::ACTION,
+				'nonce'    => wp_create_nonce( self::ACTION ),
+				'reset'    => __( 'Media Library', 'npcink-workflow-toolbox' ),
+				'label'    => __( 'Search', 'npcink-workflow-toolbox' ),
+				'keywords' => __( 'Keywords', 'npcink-workflow-toolbox' ),
+				'describe' => __( 'Find by description', 'npcink-workflow-toolbox' ),
+				'local'    => __( 'Keywords only', 'npcink-workflow-toolbox' ),
+				'notice'   => __( 'Smart search · Cloud may charge', 'npcink-workflow-toolbox' ),
+				'waiting'  => __( 'Still searching…', 'npcink-workflow-toolbox' ),
+				'cancel'   => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
+				'working'  => __( 'Searching', 'npcink-workflow-toolbox' ),
+				'result'   => __( 'Search result', 'npcink-workflow-toolbox' ),
+				'hint'     => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),
+				'busy'     => __( 'Finding similar images…', 'npcink-workflow-toolbox' ),
+				'error'    => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
+				'blocked'  => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
 			)
 		);
 	}

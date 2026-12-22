@@ -81,25 +81,47 @@ for (const value of ['', 'unsent text']) {
 	assert.equal(view('all&show_sticky=1').button.next, undefined);
 }
 
-// WP can create the search field and the library after the load event.
+// WordPress can mount the media search and grid after load.
 {
-	let field, button, observe, expire, disconnected = 0, created = 0;
-	const window = {npcinkMediaSearch:{action:'findMedia'}};
+	let field, button, observe, disconnected = 0, created = 0, result = [2,3], sent = 0;
+	const timers = {}, props = {get(){return 'date';}, unset(k){delete this[k];},set(data){Object.assign(this,data);}};
+	const window = {npcinkMediaSearch:{action:'findMedia',working:'Working',label:'Search',waiting:'Slow',error:'Error'}};
+	const node = () => ({events:{},style:{},setAttribute(){},append(...items){this.children=items;},
+		addEventListener(name,fn){this.events[name]=fn;},after(...items){this.next=items;},
+		click(){return this.events.click({preventDefault(){}});}});
 	const document = {readyState:'complete',body:{},querySelector:()=>null,
 		getElementById:id=>id==='media-search-input'?field:button,
-		createElement:()=>{created++;return {style:{},setAttribute(){},addEventListener(){}};}};
+		createElement:()=>{created++;return node();}};
 	class MutationObserver {
 		constructor(fn){observe=fn;}
 		observe(target){assert.equal(target,document.body);}
 		disconnect(){disconnected++;}
 	}
-	const context = {window,document,MutationObserver,URL,location:{href:'https://example.test/upload.php'},
-		setTimeout(fn){expire=fn;},clearTimeout(){expire=null;}};
+	const fetch = async (_, {body}) => {
+		const local = body.get('action') === 'query-attachments';
+		if (!local) sent++;
+		return {ok:true,json:async()=>({success:true,data:local ? [{id:1},{id:2}] : result})};
+	};
+	const context = {window,document,MutationObserver,URL,URLSearchParams,AbortController,fetch,location:{href:'https://example.test/upload.php'},
+		setTimeout(fn,t){timers[t]=fn;return t;},clearTimeout(t){delete timers[t];}};
 	runInNewContext(source,context);
-	field={addEventListener(){},after(el){if(el.id)button=el;}};
+	field={...node(),value:'',parentElement:{classList:{add(){}}},closest:()=>null,after(el){button=el;}};
 	observe();assert.equal(created,0);
-	window.wp={media:{frames:{browse:{state:()=>({get:()=>({props:{}})})}}}};
-	observe();assert.equal(button.id,'findMedia');assert.equal(disconnected,1);assert.equal(expire,null);
-	runInNewContext(source,context);assert.equal(created,2);
-	field=button=null;runInNewContext(source,context);expire();assert.equal(disconnected,2);
+	window.wp={media:{frames:{browse:{browserView:{toolbar:{get:()=>({search:{}})}},state:()=>({get:()=>({props})})}}}};
+	observe();assert.equal(button.id,'findMedia');assert.equal(disconnected,1);assert.equal(timers[15000],undefined);
+	const total=created;runInNewContext(source,context);assert.equal(created,total);
+	const [box,note]=button.next;
+	const type = value => {field.value=value;field.events.input({stopImmediatePropagation(){}});};
+	type('camel');await timers[400]();assert.equal(sent,0);
+	field.events.keydown({key:'Enter',isComposing:true});assert.equal(sent,0);
+	const first=button.click();timers[5000]();assert.equal(note.children[1].textContent,'Slow');
+	await button.click();await first;await button.click();assert.equal(sent,1);
+	assert.deepEqual([...props.include],[2,1,3]);
+	type('cancel');const pending=button.click();note.children[3].click();await pending;
+	assert.equal(button.disabled,false);assert.deepEqual([...props.include],[2,1,3]);
+	type('');assert.equal(props.include,undefined);assert.equal(props.orderby,'date');
+	result=[-1];type('bad');await button.click();assert.equal(note.children[1].textContent,'Error');
+	box.children[0].checked=true;field.dispatchEvent=()=>{};context.Event=class{};
+	await button.click();assert.equal(sent,3);
+	field=button=null;runInNewContext(source,context);timers[15000]();assert.equal(disconnected,2);
 }
