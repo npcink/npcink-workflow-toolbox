@@ -147,7 +147,7 @@ for (const value of ['', 'unsent text']) {
 
 // Switching the list from image results to another type must drop include IDs.
 {
-	const filter = {value:'post_mime_type:audio',addEventListener(){}};
+	const filter = {value:'post_mime_type:image',addEventListener(key,fn){this[key]=fn;}};
 	const handlers=[];
 	const form={id:'posts-filter',addEventListener:(type,fn)=>handlers.push([type,fn])};
 	const field={value:'',form};
@@ -159,7 +159,11 @@ for (const value of ['', 'unsent text']) {
 	runInNewContext(source,{document,URL,location:{href:'https://example.test/upload.php?mode=list&npcink_matches=11,12'},
 		window:{userSettings:{uid:'1'},sessionStorage:{getItem:()=>JSON.stringify({id:'11,12',query:'camel',expires:Date.now()+10000})},addEventListener(){},npcinkMediaSearch:{defaultDescription:'0',action:'media',working:'Busy'}}});
 	const submit=()=>handlers.filter(([type])=>type==='submit').forEach(([,fn])=>fn({submitter:{id:'post-query-submit'}}));
-	assert.equal(field.value,'camel');assert.equal(field.name,'s');
+	assert.equal(field.value,'camel');assert.equal(field.name,'');
+	filter.value='post_mime_type:audio';filter.change();
+	const serialize=()=>new URLSearchParams(field.name ? [[field.name,field.value]] : []);
+	assert.equal(serialize().get('s'),'');
+	field.value='song';filter.change();assert.equal(serialize().get('s'),'song');
 	submit();assert.equal(handlers.some(([type])=>type==='formdata'),false);
-	filter.value='post_mime_type:image';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
+	filter.value='post_mime_type:image';filter.change();field.value='camel';submit();assert.equal(handlers.some(([type])=>type==='formdata'),true);
 }

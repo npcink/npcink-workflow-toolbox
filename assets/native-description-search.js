@@ -246,7 +246,11 @@
 			status.textContent = message;
 			note.hidden = !message;
 			note.className = active ? 'screen-reader-text' : '';
-			if (list) field.name = nativeOnly() ? 's' : '';
+			if (list) {
+				// A MIME filter is not consent to turn a description into a GET keyword.
+				if (description.disabled && description.checked && (field.name === '' || (restored && field.value === restored))) field.value = '';
+				field.name = nativeOnly() ? 's' : '';
+			}
 		}
 		paint();
 		function render(ids, query) {
