@@ -165,9 +165,11 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		check( array( 44, 42 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Review order matches the numbered report.' );
 		$quality = clone $editor;
 		$quality->input['editor_selection'] = $ranked['editor_selection'];
-		$quality->input['details'] = array( '哪张图片压缩后效果不好？' );
+		$quality->input['details'] = array( '超过 500KB', '转 WebP', '哪张图片压缩后效果不好？' );
 		$GLOBALS['runtime'] = static function ( $payload ) use ( $model_response ) {
-			$observation = json_decode( $payload['input']['messages'][1]['content'], true )['observation'];
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			check( '哪张图片压缩后效果不好？' === $user['question'] && array( '超过 500KB', '转 WebP' ) === array_slice( $user['history'], 1 ) && ! isset( $user['details'] ), 'Fourth request is current, earlier filters remain history.' );
+			$observation = $user['observation'];
 			unset( $observation['reference'] );
 			check( array( 'list_count' => 2, 'webp_offer' => true ) === $observation, 'A preview offer does not report conversion or quality.' );
 			return $model_response( array( 'action' => 'clarify', 'message' => '还没有效果数据，需要先预览吗？' ), 'run_effect' );
@@ -186,6 +188,12 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		}
 		$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'guidance', 'message' => $explanation, 'tool' => $image_tool, 'args' => array() ), 'run_mixed' );
 		check( is_wp_error( $controller->smart_ask( $quality ) ), 'Guidance cannot include a tool call.' );
+		$probe = clone $quality;
+		$before = count( $GLOBALS['calls'] );
+		foreach ( array( 'password=FixtureValue00000', str_repeat( '图', 2000 ) ) as $blocked ) {
+			$probe->input['details'][0] = $blocked;
+			check( is_wp_error( $controller->smart_ask( $probe ) ) && $before === count( $GLOBALS['calls'] ), 'Old unsafe or oversized turns fail before dispatch.' );
+		}
 		$GLOBALS['runtime'] = $selector;
 		$GLOBALS['fixture_mime'][42] = 'image/gif';
 		$mixed = $controller->smart_ask( $editor )->get_data();
@@ -239,6 +247,15 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		$again->input['editor_selection'] = $subset['editor_selection'];
 		$GLOBALS['runtime'] = $subset_selector( array() );
 		check( array( 44 ) === array_column( $controller->smart_ask( $again )->get_data()['media_preview_review']['items'], 'attachment_id' ), 'Never broaden the previous subset.' );
+		$solo = clone $again;
+		unset( $solo->input['details'] );
+		$solo->input['question'] = str_repeat( '图', 2000 );
+		check( array( 44 ) === array_column( $controller->smart_ask( $solo )->get_data()['media_preview_review']['items'], 'attachment_id' ), 'Evicting all text history preserves signed subset.' );
+		$before = count( $GLOBALS['calls'] );
+		$solo->input['editor_selection'] .= 'x';
+		check( is_wp_error( $controller->smart_ask( $solo ) ) && $before === count( $GLOBALS['calls'] ), 'No history does not bypass signature checks.' );
+		$solo->input = array( 'question' => 'Hello', 'details' => array( 'a', 'b', 'c' ) );
+		check( is_wp_error( $controller->smart_ask( $solo ) ) && $before === count( $GLOBALS['calls'] ), 'Ordinary context limit unchanged.' );
 		foreach ( array( 'conversation_id' => 'another-conversation', 'editor_selection' => $ranked['editor_selection'] . 'x' ) as $field => $bad ) {
 			$probe = clone $next;
 			$probe->input[ $field ] = $bad;
@@ -274,7 +291,7 @@ check( 'clarification' === $reply['answer_basis'] && '请说明多大的图片�
 $thread->input['details'] = array( '只列超过500KB的' );
 $GLOBALS['runtime'] = static function ( $payload ) use ( $thread, $model_response, $image_tool ) {
 	$user = json_decode( $payload['input']['messages'][1]['content'], true );
-	check( $thread->input['details'] === $user['details'] && $thread->input['question'] === $user['question'] && ! array_diff( array_keys( $user ), array( 'question', 'source_hint', 'details', 'observation' ) ), 'Only bounded user turns and an opaque reference are shared.' );
+	check( $thread->input['details'][0] === $user['question'] && array( $thread->input['question'] ) === $user['history'] && ! array_diff( array_keys( $user ), array( 'question', 'source_hint', 'history', 'observation' ) ), 'Only bounded user turns and an opaque reference are shared.' );
 	return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '500KB', 'comparison' => 'above' ) ) ), 'run_inventory' );
 };
 $list = $controller->smart_ask( $thread )->get_data();

@@ -120,7 +120,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				),
 				'details'          => array(
 					'type'     => 'array',
-					'maxItems' => Smart_Ask::MAX_DETAILS,
+					'maxItems' => intdiv( 2000 - 1, 3 ), // One initial character, then two separators and at least one character per turn.
 					'items'    => array(
 						'type'      => 'string',
 						'minLength' => 1,
