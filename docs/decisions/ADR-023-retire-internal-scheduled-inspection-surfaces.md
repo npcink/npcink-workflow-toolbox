@@ -76,3 +76,5 @@ or operational evidence; re-adding a hidden setting is not sufficient.
 ### #527 后续核对（基线 ee967145）
 
 PHPStan 报告 `Admin_Page::render_start_status_item` 未使用。父版本 `1a2d1fde` 的四个调用均在已撤掉的巡检预览，现只剩私有定义。计划移除该专用输出，保留手动站点检查和 `render_start_status_row`。`Rest_Flow_Plan_Bridges` 已少一次 `get_params` 检查，基线仅从 6 收紧至 5，不新增忽略。以调用方搜索、PHPStan 前后差异和 Toolbox 合同验证；如发现独立消费者，回退此补丁，不恢复定时执行。
+
+`65714be` 归档后删除私有方法及仅由它生成的六条 CSS 规则，收紧上述基线。另发现周扫方法的旧返回注释误挂在保留的 `toolkit_media_inventory` 上，已按实际返回修正为 `array|WP_Error`，不改执行逻辑。`composer test:all` 通过；修正注释后 PHPStan 全量通过（此前 14 条，含错误返回类型影响的下游推断），未增加排除项。未重新部署 119。

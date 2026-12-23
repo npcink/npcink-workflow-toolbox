@@ -732,12 +732,7 @@ final class Provider_Client extends Provider_Client_Support {
 		return $sync;
 	}
 
-	/**
-	 * Compares a bounded recent media sample with the current Cloud projection.
-	 * The existing Toolkit media-version hook remains the only invalidation lane.
-	 *
-	 * @return array<int,array{attachment_id:int,media_fingerprint:string}>
-	 */
+	/** @return array|WP_Error Local inventory data or a Toolkit availability/response error. */
 	public function toolkit_media_inventory( array $input ) {
 		$ability_id = 'npcink-abilities-toolkit/get-media-inventory-health';
 		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {
