@@ -914,6 +914,7 @@ toolbox_assert( false !== strpos( $plugin, 'register_draft_media_link' ) && fals
 toolbox_assert( false === strpos( $admin_page, 'render_media_derivative_policy_settings' ) && false === strpos( $admin_page, 'data-toolbox-tool-panel-extra' ), 'Image Handling no longer renders attached media optimization settings beside operator workbenches.' );
 toolbox_assert( false !== strpos( $admin_page, 'Toolbox defaults' ) && false !== strpos( (string) file_get_contents( $root . '/includes/Provider_Workflow_Plans_Service.php' ), 'media_optimization_policy_summary' ), 'Media Derivative Handoff reads Toolbox media optimization defaults.' );
 $admin_js = file_get_contents( $root . '/assets/admin.js' );
+toolbox_assert( ! preg_match( '/rounds\s*(?:>=|<)\s*3/', $admin_js ) && str_contains( $admin_js, 'details.slice(-1)' ), 'Smart Ask limits request context, not conversation turns or attachment access.' );
 foreach ( array( 'data-toolbox-build-media-batch-plan', 'data-toolbox-submit-media-batch-proposals', 'batch_scope_preset', 'batch_image_type', 'data-toolbox-media-resize-choice', 'data-toolbox-cancel-media-batch' ) as $retired_control ) {
 	toolbox_assert( false === strpos( $admin_page . $admin_js, $retired_control ), "No workbench control or binding for {$retired_control}." );
 }

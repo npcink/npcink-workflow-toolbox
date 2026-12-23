@@ -97,17 +97,26 @@ console.log('Smart Ask public copy: same validated sources as display, manual fa
 const draft = { hidden: false };
 const conversation = new Function('root', `
  let rounds = 1, question = 'images', details = [], messages = [{ body: { answer_basis: 'clarification' } }];
- const hadAttachments = false, imageId = 0, attachments = [];
+ let hadAttachments = false, imageId = 0, attachments = [];
  ${code('draftMedia', 'const storageScope')}
- return { canContinue, followUpDetails, next(value) { details = followUpDetails(value); rounds++; } };
+ return { canContinue, followUpDetails, reset() { question = ''; },
+ mode(basis) { hadAttachments = basis === 'attachment_guidance'; attachments = hadAttachments ? [{}] : []; imageId = basis === 'local_media_action' ? 42 : 0; messages = [{body:{answer_basis:basis}}]; }, next(value) { details = followUpDetails(value); rounds++; } };
 `)({ querySelector: () => draft });
 assert.equal(conversation.canContinue(), true);
 conversation.next('above 500KB');
 assert.deepEqual(conversation.followUpDetails('WebP'), ['above 500KB', 'WebP']);
 conversation.next('WebP');
+for (const basis of ['article_image_inventory', 'attachment_guidance', 'local_media_action', 'local_settings', 'site_summary', 'evidence', 'site_content', 'general_guidance']) {
+ draft.hidden = basis !== 'article_image_inventory';
+ conversation.mode(basis);
+ for (let i = 0; i < 12; i++) {
+  assert.equal(conversation.canContinue(), true, basis);
+  conversation.next(String(i));
+  assert.deepEqual(conversation.followUpDetails('next'), [String(i), 'next']);
+ }
+}
+conversation.reset();
 assert.equal(conversation.canContinue(), false);
-draft.hidden = true;
-assert.equal(conversation.canContinue(), true);
 const delta = new Function('t', `${code('batchDelta', 'const renderMediaPreview')} return batchDelta;`)(value => value);
 const item = (before, after) => ({ status: 'succeeded', output: { format: 'webp', source_filesize_bytes: before, filesize_bytes: after } });
 assert.match(delta([item(923793, 218094), item(923793, 218140)]), /-76.39%/);

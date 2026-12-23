@@ -7000,7 +7000,7 @@
 			const draftMedia = root.querySelector('[data-editor-media]');
 			const draftActive = () => draftMedia && !draftMedia.hidden;
 			const ordinaryAnswer = (body) => ['general_guidance', 'site_summary', 'clarification'].includes(body?.answer_basis) && !body.local_report && !body.media_preview_review && !body.actionReceipt;
-			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!draftActive() && !hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
+			const canContinue = () => rounds > 0 && Boolean(question);
 			const followUpDetails = (value) => [...details.slice(-1), value];
 			const answerReference = (entry) => {
 				if (!entry?.live || !ordinaryAnswer(entry.body)) return '';
@@ -7168,7 +7168,7 @@
 					removeImage.disabled = inFlight;
 				}
 				if (attach) {
-					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
+					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -7961,7 +7961,7 @@
 					messages = record?.messages.slice() || [];
 					question = record?.request?.question || '';
 					details = record?.request?.details || [];
-					rounds = record ? (record.request?.rounds || 3) : 0;
+					rounds = record ? (record.request?.rounds || record.messages.filter(entry => entry.body).length) : 0;
 					addingDetail = canAddDetail();
 				retryKind = '';
 				recheckButton = null;
@@ -8123,7 +8123,6 @@
 							? t('The upload limit was read again. This is not a new environment summary.')
 							: t('Site information checked again.');
 					}
-					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
 					if (partialSearch) message = t('Search results are available, but there is no publish preflight result.');
 					// The localized fallback answer already explains the failure; keep stop codes in details.
 					if (incompleteEvidence) message = body.evidence_stop === 'budget' ? t('Partial answer: some details could not be verified.') : '';
