@@ -63,6 +63,7 @@ not current instructions. The previous long-form orientation is retained in
 - [知识库状态数量限制修复 — 2026-10-28](recommendation-status-bounds-2026-10-28.md) — 1,000-ID request/response bounds, malformed-receipt protection and real REST before/after evidence.
 - [Editor Intent Convergence Decision](editor-intent-convergence-decision.md)
 - [Platform Governance Index](platform/README.md)
+- [共享开发与试用验收规范](platform/shared-development-acceptance.md)
 - [Cross-Repo Platform Governance History](platform/cross-repo-platform-governance-history-2026-07-08.md)
 - [Product Positioning](product-positioning.md)
 - [Boundary](boundary.md)
