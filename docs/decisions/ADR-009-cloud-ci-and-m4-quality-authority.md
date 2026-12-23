@@ -85,3 +85,7 @@ revision has been deployed and accepted.
 
 Revert the focused matrix commit. Do not restore an implicit local Docker
 requirement without revisiting the MBA/M5 and M4 architecture decision.
+
+## 退役前归档（2026-12-23，基线 bf009ea5）
+
+M4 已退役，旧决定仅保留「源码与实机验收分开」。拟移除 `composer quality:matrix:m4` → `--cloud-m4` → `scripts/check-cloud-m4-runtime.php`：原实现先查干净版本和 GitHub 检查，再取 Cloud `m4:preview:status` 对照版本及已接纳标记，最后调用 `m4:preview:test -- --full`。活动矩阵外未见这组可选字段的代码消费者；历史报告不改。保留 `quality:matrix:run` 精确 SHA 源码门禁，实机另按[共享验收](../platform/shared-development-acceptance.md)核对 119 版本和真实路径，不以 CI 或状态代替。验证旧参数拒绝、源码成功与失败、路径覆盖和报告。仅当再次明确启用 M4 并复核其部署及测试协议才重开；代码可按基线恢复，不自动操作机器。
