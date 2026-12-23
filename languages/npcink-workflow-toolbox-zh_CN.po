@@ -6447,9 +6447,6 @@ msgstr "Npcink ALT"
 msgid "Npcink: complete ALT for selected images"
 msgstr "Npcink：补全所选图片 ALT"
 
-msgid "Npcink: optimize selected images"
-msgstr "Npcink：优化所选图片"
-
 msgid "Media Library Optimization"
 msgstr "媒体库优化"
 

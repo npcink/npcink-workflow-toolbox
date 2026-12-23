@@ -519,10 +519,6 @@ msgstr ""
 msgid "Npcink: complete ALT for selected images"
 msgstr ""
 
-#: includes/Admin_Page.php:309
-msgid "Npcink: optimize selected images"
-msgstr ""
-
 #: includes/Admin_Page.php:355
 msgid "A practical AI technology blog for developers, product teams, and AI tool builders. It focuses on large language model applications, agent workflows, WordPress AI integration, vector search, content automation, and AI product engineering."
 msgstr ""

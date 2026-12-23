@@ -244,72 +244,13 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		);
 	}
 
-
-	private function image_batch_tool_url( string $tool, array $attachment_ids = array() ): string {
-		$args           = array(
-			'toolbox_tab'  => 'tools',
-			'toolbox_tool' => $tool,
-		);
-		$attachment_ids = array_values(
-			array_filter(
-				array_map( 'absint', $attachment_ids ),
-				static function ( int $attachment_id ): bool {
-					return $attachment_id > 0;
-				}
+	private function image_batch_tool_url( string $tool ): string {
+		return $this->toolbox_admin_url(
+			array(
+				'toolbox_tab'  => 'tools',
+				'toolbox_tool' => $tool,
 			)
 		);
-		if ( ! empty( $attachment_ids ) ) {
-			$args['attachment_ids'] = implode( ',', array_slice( array_unique( $attachment_ids ), 0, 50 ) );
-			$args['source']         = 'media-library-bulk';
-		}
-
-		return $this->toolbox_admin_url( $args );
-	}
-
-	/**
-	 * Adds batch actions to the media library list table.
-	 *
-	 * @param array<string,string> $actions Existing actions.
-	 * @return array<string,string>
-	 */
-	public function filter_media_library_bulk_actions( array $actions ): array {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return $actions;
-		}
-		if ( ! Settings::cloud_feature_paused( 'advanced_media' ) ) {
-			$actions['npcink_toolbox_batch_optimize'] = __( 'Npcink: optimize selected images', 'npcink-workflow-toolbox' );
-		}
-		return $actions;
-	}
-
-	/**
-	 * Redirects selected media items to the governed Toolbox batch workbench.
-	 *
-	 * @param string                $redirect_to Redirect URL.
-	 * @param string                $action Bulk action id.
-	 * @param array<int,int|string> $post_ids Selected attachment IDs.
-	 * @return string
-	 */
-	public function handle_media_library_bulk_action( string $redirect_to, string $action, array $post_ids ): string {
-		if ( Settings::cloud_feature_paused( 'advanced_media' ) && 'npcink_toolbox_batch_optimize' === $action ) {
-			return $redirect_to; }
-		if ( 'npcink_toolbox_batch_optimize' !== $action || ! current_user_can( 'manage_options' ) ) {
-			return $redirect_to;
-		}
-
-		$image_ids = array();
-		foreach ( $post_ids as $post_id ) {
-			$attachment_id = absint( $post_id );
-			if ( $attachment_id <= 0 ) {
-				continue;
-			}
-			if ( function_exists( 'wp_attachment_is_image' ) && ! wp_attachment_is_image( $attachment_id ) ) {
-				continue;
-			}
-			$image_ids[] = $attachment_id;
-		}
-
-		return $this->image_batch_tool_url( 'media-batch-optimize', $image_ids );
 	}
 
 	private function datetime_display_config(): array {

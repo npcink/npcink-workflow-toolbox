@@ -10,9 +10,11 @@ Status: development candidate, 2026-10-19. Not a WordPress.org release receipt.
   precedes text-context preparation and preliminary summary generation;
   direct provider entrypoints also stop before hooks/Cloud calls. Existing
   adopted audio playback and user preferences remain.
-- Media optimization workbench and optimize-selected-images bulk action,
+- Media optimization workbench,
   derivative handoff/preview/optimization planning, new manifest/batch creation,
-  confirmation and per-item execution. Old bookmarks fall back to ALT review.
+  confirmation and per-item execution. Old workbench bookmarks open image compression.
+  The [Media Library bulk action](smart-ask-media-dialog-proof-2026-12-14.md) was
+  retired separately in P16 and cannot be restored by changing the pause key.
   Paused Toolbox planning abilities are omitted from both registration paths.
 
 Source-controlled availability lives in Settings, separately from saved user
