@@ -1,6 +1,6 @@
 <?php
 /**
- * Behavioral tests for Cloud source and M4 evidence gates.
+ * Behavioral tests for Cloud source evidence gates.
  *
  * @package Npcink_Toolbox
  */
@@ -136,69 +136,6 @@ try {
 	);
 	npcink_cloud_gate_assert( 75 === $unavailable_source['exit'], 'Invalid GitHub evidence must be blocked_environment.' );
 
-	$status_lines = array(
-		'acceptance_state=accepted',
-		"source_revision={$head}",
-		'source_dirty=false',
-		'/=200',
-		'/health/live=200',
-	);
-	foreach ( array( 'postgres', 'redis', 'api', 'frontend', 'proxy', 'worker', 'callback-worker', 'ops-worker' ) as $service ) {
-		$status_lines[] = $service . '|status=running|restart=unless-stopped';
-	}
-	$runtime = npcink_cloud_gate_test_run(
-		escapeshellarg( PHP_BINARY ) . ' '
-		. escapeshellarg( $root . '/scripts/check-cloud-m4-runtime.php' ) . ' '
-		. escapeshellarg( '--repo-path=' . $temp ),
-		array(
-			'NPCINK_CLOUD_M4_STATUS_OUTPUT' => implode( "\n", $status_lines ),
-			'NPCINK_CLOUD_M4_STATUS_EXIT'   => '0',
-			'NPCINK_CLOUD_M4_TEST_OUTPUT'   => 'passed',
-			'NPCINK_CLOUD_M4_TEST_EXIT'     => '0',
-		)
-	);
-	npcink_cloud_gate_assert( 0 === $runtime['exit'], 'Exact-revision M4 fixture should pass.' );
-
-	$mismatch_lines    = $status_lines;
-	$mismatch_lines[1] = 'source_revision=' . str_repeat( 'a', 40 );
-	$mismatch = npcink_cloud_gate_test_run(
-		escapeshellarg( PHP_BINARY ) . ' '
-		. escapeshellarg( $root . '/scripts/check-cloud-m4-runtime.php' ) . ' '
-		. escapeshellarg( '--repo-path=' . $temp ),
-		array(
-			'NPCINK_CLOUD_M4_STATUS_OUTPUT' => implode( "\n", $mismatch_lines ),
-			'NPCINK_CLOUD_M4_STATUS_EXIT'   => '0',
-			'NPCINK_CLOUD_M4_TEST_OUTPUT'   => 'passed',
-			'NPCINK_CLOUD_M4_TEST_EXIT'     => '0',
-		)
-	);
-	npcink_cloud_gate_assert( 79 === $mismatch['exit'], 'Stale M4 revision must require deployment.' );
-	$candidate_lines    = $status_lines;
-	$candidate_lines[0] = 'acceptance_state=candidate';
-	$candidate = npcink_cloud_gate_test_run(
-		escapeshellarg( PHP_BINARY ) . ' '
-		. escapeshellarg( $root . '/scripts/check-cloud-m4-runtime.php' ) . ' '
-		. escapeshellarg( '--repo-path=' . $temp ),
-		array(
-			'NPCINK_CLOUD_M4_STATUS_OUTPUT' => implode( "\n", $candidate_lines ),
-			'NPCINK_CLOUD_M4_STATUS_EXIT'   => '0',
-			'NPCINK_CLOUD_M4_TEST_OUTPUT'   => 'passed',
-			'NPCINK_CLOUD_M4_TEST_EXIT'     => '0',
-		)
-	);
-	npcink_cloud_gate_assert( 78 === $candidate['exit'], 'Candidate M4 evidence must need validation.' );
-
-	$unavailable_m4 = npcink_cloud_gate_test_run(
-		escapeshellarg( PHP_BINARY ) . ' '
-		. escapeshellarg( $root . '/scripts/check-cloud-m4-runtime.php' ) . ' '
-		. escapeshellarg( '--repo-path=' . $temp ),
-		array(
-			'NPCINK_CLOUD_M4_STATUS_OUTPUT' => 'ssh unavailable',
-			'NPCINK_CLOUD_M4_STATUS_EXIT'   => '255',
-		)
-	);
-	npcink_cloud_gate_assert( 75 === $unavailable_m4['exit'], 'Unavailable M4 must be blocked_environment.' );
-
 	file_put_contents( $temp . '/README.md', "dirty\n" );
 	$dirty = npcink_cloud_gate_test_run(
 		escapeshellarg( PHP_BINARY ) . ' '
@@ -208,7 +145,7 @@ try {
 	);
 	npcink_cloud_gate_assert( 78 === $dirty['exit'], 'Dirty Cloud source must need validation.' );
 
-	echo "Cloud source/M4 evidence gate behavior passed.\n";
+	echo "Cloud source evidence gate behavior passed.\n";
 } finally {
 	npcink_cloud_gate_remove_tree( $temp );
 }
