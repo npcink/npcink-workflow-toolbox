@@ -519,10 +519,6 @@ msgstr ""
 msgid "Npcink: complete ALT for selected images"
 msgstr ""
 
-#: includes/Admin_Page.php:309
-msgid "Npcink: optimize selected images"
-msgstr ""
-
 #: includes/Admin_Page.php:355
 msgid "A practical AI technology blog for developers, product teams, and AI tool builders. It focuses on large language model applications, agent workflows, WordPress AI integration, vector search, content automation, and AI product engineering."
 msgstr ""
@@ -11702,4 +11698,34 @@ msgstr ""
 
 #: includes/Native_Article_Search.php
 msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr ""
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
 msgstr ""

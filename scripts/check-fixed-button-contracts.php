@@ -25,9 +25,9 @@ npcink_fixed_button_check( 'npcink-governance-core' === (string) ( $decoded['gov
 npcink_fixed_button_check( 'npcink-ai-client-adapter' === (string) ( $decoded['external_client_owner'] ?? '' ), 'Adapter remains the external-client owner' );
 
 $buttons      = is_array( $decoded['buttons'] ?? null ) ? $decoded['buttons'] : array();
-$expected_ids = array( 'format_content', 'site_check', 'source_adaptation_review', 'publish_preflight', 'category_suggestions', 'tag_suggestions', 'internal_link_candidates', 'related_reading', 'article_image_alt', 'image_candidates', 'article_narration', 'article_audio_summary', 'batch_image_optimization', 'batch_alt_review', 'flagged_media_review' );
+$expected_ids = array( 'format_content', 'site_check', 'source_adaptation_review', 'publish_preflight', 'category_suggestions', 'tag_suggestions', 'internal_link_candidates', 'related_reading', 'article_image_alt', 'image_candidates', 'article_narration', 'article_audio_summary', 'image_compression', 'batch_alt_review', 'flagged_media_review' );
 $actual_ids   = array();
-$allowed_lanes = array( 'review_only', 'native_editor_commit', 'core_proposal_required', 'mixed_review_and_core_handoff', 'strong_local_confirmation' );
+$allowed_lanes = array( 'review_only', 'native_editor_commit', 'core_proposal_required', 'mixed_review_and_core_handoff' );
 $allowed_parity = array( 'workflow_projection_proven', 'ability_parity_ready', 'ability_parity_ready_editor_commit_excluded', 'partial_contract_reuse' );
 
 foreach ( $buttons as $button ) {
@@ -40,11 +40,15 @@ foreach ( $buttons as $button ) {
 	npcink_fixed_button_check( in_array( (string) ( $button['write_lane'] ?? '' ), $allowed_lanes, true ), "{$button_id} uses an allowed write lane" );
 	npcink_fixed_button_check( '' !== (string) ( $button['handoff_owner'] ?? '' ), "{$button_id} declares a handoff owner" );
 	npcink_fixed_button_check( in_array( (string) ( $button['adapter_parity_status'] ?? '' ), $allowed_parity, true ), "{$button_id} reports an honest Adapter parity status" );
-	$direct_wordpress_write = (bool) ( $button['direct_wordpress_write'] ?? true );
-	$allowed_local_media_write = 'batch_image_optimization' === $button_id
-		&& 'strong_local_confirmation' === (string) ( $button['write_lane'] ?? '' )
-		&& 'npcink-abilities-toolkit_local_media_write' === (string) ( $button['handoff_owner'] ?? '' );
-	npcink_fixed_button_check( ! $direct_wordpress_write || $allowed_local_media_write, "{$button_id} exposes no unclassified direct Toolbox WordPress write" );
+	npcink_fixed_button_check( false === ( $button['direct_wordpress_write'] ?? null ), "{$button_id} prohibits direct Toolbox WordPress writes" );
+	if ( 'image_compression' === $button_id ) {
+		npcink_fixed_button_check(
+			'core_proposal_required' === ( $button['write_lane'] ?? '' )
+			&& 'npcink-ai-client-adapter_to_core' === ( $button['handoff_owner'] ?? '' )
+			&& 'ability_parity_ready' === ( $button['adapter_parity_status'] ?? '' ),
+			'Compression requires Adapter/Core review and does not inherit retired workflow parity'
+		);
+	}
 
 	$source_file = $root . '/' . ltrim( (string) ( $button['source_file'] ?? '' ), '/' );
 	$source      = is_file( $source_file ) ? file_get_contents( $source_file ) : false;
@@ -58,8 +62,7 @@ npcink_fixed_button_check(
 	array( 'article_narration', 'article_audio_summary', 'batch_alt_review' ) === array_values( array_map( static fn( array $button ): string => (string) $button['button_id'], array_filter( $buttons, static fn( array $button ): bool => false === ( $button['default_visible'] ?? true ) ) ) ),
 	'Audio and ALT compatibility contracts remain absent from the default menu'
 );
-npcink_fixed_button_check( 1 === count( array_filter( $buttons, static fn( array $button ): bool => 'workflow_projection_proven' === ( $button['adapter_parity_status'] ?? '' ) ) ), 'Only the currently proven media workflow claims full projection parity' );
-npcink_fixed_button_check( 1 === count( array_filter( $buttons, static fn( array $button ): bool => true === ( $button['direct_wordpress_write'] ?? false ) ) ), 'Only Media Library Optimization declares the bounded direct-write exception' );
+npcink_fixed_button_check( 0 === count( array_filter( $buttons, static fn( array $button ): bool => 'workflow_projection_proven' === ( $button['adapter_parity_status'] ?? '' ) ) ), 'No remaining button claims full workflow projection parity' );
 
 $editor_source_raw = file_get_contents( $root . '/assets/editor-content-support.js' );
 npcink_fixed_button_check( false !== $editor_source_raw, 'Editor content-support main bundle is readable' );
@@ -94,14 +97,21 @@ foreach ( $admin_tool_blocks as $admin_tool_block ) {
 	$admin_endpoint = 1 === preg_match( "/'endpoint'\s*=>\s*'([^']*)'/", $admin_tool_block, $admin_endpoint_match )
 		? (string) $admin_endpoint_match[1]
 		: '';
+	// Compression uses a custom renderer, not the generic endpoint dispatcher.
+	if ( 'media-batch-optimize' === $admin_tool_id && preg_match( "/'custom'\s*=>\s*'image_compression'/", $admin_tool_block ) ) {
+		$admin_execution_ids[] = 'image_compression';
+		continue;
+	}
 	if ( '' === $admin_endpoint ) {
 		$admin_local_settings_ids[] = $admin_tool_id;
 		continue;
 	}
-	$admin_execution_ids[] = $admin_tool_id;
+	$admin_execution_ids[] = str_replace( '-', '_', $admin_tool_id );
 }
-$admin_table_count = count( array_filter( $buttons, static fn( array $button ): bool => 'admin_image_handling' === ( $button['surface'] ?? '' ) ) );
-npcink_fixed_button_check( $admin_table_count === count( array_unique( $admin_execution_ids ) ), 'Every executable Image Handling tool has one fixed-button contract row' );
+$admin_table_ids = array_column( array_filter( $buttons, static fn( array $button ): bool => 'admin_image_handling' === ( $button['surface'] ?? '' ) ), 'button_id' );
+sort( $admin_table_ids );
+sort( $admin_execution_ids );
+npcink_fixed_button_check( $admin_table_ids === $admin_execution_ids, 'Every executable Image Handling tool has one matching fixed-button contract row' );
 npcink_fixed_button_check( array( 'image-settings' ) === $admin_local_settings_ids, 'Image Handling navigation links and local settings stay outside fixed-button runtime contracts' );
 
 $adr = file_get_contents( $root . '/docs/decisions/ADR-008-freeze-fixed-button-and-generic-client-boundary.md' );

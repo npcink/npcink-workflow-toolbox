@@ -6447,9 +6447,6 @@ msgstr "Npcink ALT"
 msgid "Npcink: complete ALT for selected images"
 msgstr "Npcink：补全所选图片 ALT"
 
-msgid "Npcink: optimize selected images"
-msgstr "Npcink：优化所选图片"
-
 msgid "Media Library Optimization"
 msgstr "媒体库优化"
 
@@ -12340,3 +12337,33 @@ msgstr "全部文章"
 #: includes/Native_Article_Search.php
 msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
 msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr "询问已保存草稿中的图片"
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr "请重新打开已保存的草稿以检查图片。"
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr "本次对话仅针对草稿“%s”中已保存的图片，不包含未保存的改动。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr "已保存的草稿"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
+msgstr "需要检查哪些图片？如需替换或恢复，请使用对应的预览或替换记录。"
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr "占匹配图片总体积的 %s%%"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
+msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已保存的草稿重新进入以取消筛选。"

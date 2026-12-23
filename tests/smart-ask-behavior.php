@@ -26,10 +26,13 @@ namespace {
 		public function get_param( $key ) { return $this->input[ $key ] ?? $this->query[ $key ] ?? null; }
 		public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
 		public function get_method() { return $this->method; }
+		public function get_query_params() { return $this->query; }
+		public function get_header( $key ) { return 'X-WP-Nonce' === $key ? 'test' : ''; }
 		public function set_header( ...$args ) {}
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
 	class WP_Post {
+		public string $post_modified_gmt = '';
 		public function __construct( public int $ID, public string $post_title, public string $post_content, public string $post_status = 'publish', public string $post_password = '', public string $post_type = 'post', public string $post_date = '2026-11-25 12:00:00' ) {}
 	}
 	class WP_Ability {
@@ -43,7 +46,7 @@ namespace {
 	function get_post( $id ) { $GLOBALS['post_reads'][] = $id; return $GLOBALS['posts'][ $id ] ?? null; }
 	function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 	function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
-	function wp_attachment_is_image( $id ) { return 42 === $id; }
+	function wp_attachment_is_image( $id ) { return 42 === $id || isset( $GLOBALS['batch_files'][ $id ] ); }
 	function get_post_status( $id ) { return 42 === $id ? 'inherit' : false; }
 	function wp_timezone_string() { return 'Asia/Shanghai'; }
 	function is_wp_error( $value ) { return $value instanceof WP_Error; }
@@ -51,15 +54,15 @@ namespace {
 	function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 	function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ); }
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
-	function wp_generate_uuid4() { return 'uuid_' . ++$GLOBALS['uuid']; }
+	function wp_generate_uuid4() { return $GLOBALS['batch_uuid'] ?? 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
 	function get_option( $key, $default = false ) { return $default; }
 	function wp_get_environment_type() { return $GLOBALS['environment_type'] ?? 'production'; }
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
-	function wp_get_upload_dir() { return array( 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
+	function wp_get_upload_dir() { return array( 'basedir' => $GLOBALS['batch_dir'] ?? '', 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }
 	function determine_locale() { return 'en_US'; }
 	function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
-	function wp_create_nonce( $action ) { return 'nonce:' . $action; }
+	function wp_create_nonce( $action ) { return str_starts_with( $action, 'ask-draft:' ) ? substr( hash( 'sha256', get_current_user_id() . $action ), 0, 10 ) : 'nonce:' . $action; }
 	function wp_date( $format, $timestamp ) { return ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( new DateTimeZone( '+05:45' ) )->format( $format ); }
 	function number_format_i18n( $number, $decimals = 0 ) { return number_format( $number, $decimals ); }
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }
@@ -1120,6 +1123,38 @@ namespace {
 			check( str_contains( json_encode( $data ), 'Image #42' ) && str_contains( json_encode( $data ), 'The scan was incomplete.' ) && str_contains( json_encode( $data ), 'No images were sent, converted, or changed.' ), 'Local observation clearly marks scope, incomplete scan, and lack of mutations.' );
 		}
 	}
+	// A model chooses the tool and copies the threshold. It cannot choose bytes or attachment IDs.
+	foreach ( array( 'list_only', 'convert', 'boundary' ) as $intent ) {
+		reset_case();
+		$GLOBALS['environment_type'] = 'development';
+		$GLOBALS['ability_calls'] = array();
+		$GLOBALS['posts'][8] = new WP_Post( 8, '花园测试笔记', 'BODY_ONLY_IN_WORDPRESS' );
+		$GLOBALS['read_abilities'] = array(
+			$search_name => new WP_Ability( $search_name, static fn() => array( 'total' => 1, 'items' => array( array( 'id' => 8 ) ) ) ),
+			$check_name => new WP_Ability( $check_name, static fn() => array() ),
+			$image_tool => new WP_Ability( $image_tool, static function ( $args ) use ( $intent ) {
+				check( array( 'post_ids' => array( 8 ), 'limit' => 5, 'min_bytes' => 500001 ) === $args, 'Strict 500KB is 500001 bytes without an invented source MIME or cover exclusion.' );
+				return array(
+					'post_ids' => array( 8 ), 'matched_count' => 1, 'unknown_size_count' => 0, 'unresolved_count' => 0,
+					'scan_truncated' => false, 'items_truncated' => false,
+					'items' => array( array( 'attachment_id' => 42, 'mime_type' => 'image/png', 'body_post_ids' => array( 8 ), 'featured_post_ids' => array(), 'bytes' => 'boundary' === $intent ? 500000 : 500001 ) ),
+				);
+			} ),
+		);
+		$request->input = array( 'question' => 'list_only' === $intent ? '只列出《花园测试笔记》中超过500KB的图片' : '把《花园测试笔记》中超过500KB的图片转为WebP，保持尺寸，预览后替换原图' );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $search_name, $image_tool, $model_response ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			if ( ! isset( $user['observation'] ) ) {
+				return $model_response( array( 'action' => 'call', 'tool' => $search_name, 'args' => array( 'search' => '花园测试笔记' ) ), 'run_find_post' );
+			}
+			return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array(
+				'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '500KB', 'comparison' => 'above' ),
+			) ), 'run_filter_images' );
+		};
+		$data = $controller->smart_ask( $request )->get_data();
+		check( ( 'boundary' !== $intent ) === ( 'article_image_inventory' === $data['answer_basis'] ), 'Reject an out-of-scope result at exactly 500KB.' );
+		check( 2 === count( $GLOBALS['ability_calls'] ) && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['media_preview_review'] ), 'Inventory alone does not authorize conversion or replacement.' );
+	}
 	// Exercise the same normal REST path after the existing article composition cases.
 	$tool = 'npcink-abilities-toolkit/get-environment-snapshot';
 	$call = array( 'action' => 'call', 'tool' => $tool, 'args' => array( 'sections' => array( 'runtime' ) ) );
@@ -1171,6 +1206,10 @@ namespace {
 
 	echo "Smart Ask: bounded routing, development-only model-selected checks, and fail-closed errors passed.\n";
 
-	require __DIR__ . '/smart-ask-evidence.php';
+	if ( '--media-batch' === ( $argv[1] ?? '' ) ) {
+		require __DIR__ . '/smart-ask-media-batch.php';
+	} else {
+		require __DIR__ . '/smart-ask-evidence.php';
+	}
 
 }

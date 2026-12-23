@@ -73,10 +73,9 @@ final class Plugin {
 		add_action( 'admin_menu', array( $this->admin_page, 'register_navigation' ), 5 );
 		add_action( 'admin_menu', array( $this->admin_page, 'register_menu' ), 45 );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_page, 'enqueue' ) );
+		add_action( 'add_meta_boxes_post', array( $this->admin_page, 'register_draft_media_link' ) );
 		add_action( 'edit_form_after_title', array( $this->admin_page, 'render_attachment_smart_ask_link' ) );
 		add_action( 'admin_post_npcink_toolbox_download_scheduled_review_dry_run', array( $this->admin_page, 'download_scheduled_review_dry_run' ) );
-		add_filter( 'bulk_actions-upload', array( $this->admin_page, 'filter_media_library_bulk_actions' ) );
-		add_filter( 'handle_bulk_actions-upload', array( $this->admin_page, 'handle_media_library_bulk_action' ), 10, 3 );
 		$this->editor_content_support->register_hooks();
 		$this->article_audio_playback->register_hooks();
 		add_filter( 'plugin_action_links_' . plugin_basename( NPCINK_TOOLBOX_FILE ), array( $this, 'filter_plugin_action_links' ) );

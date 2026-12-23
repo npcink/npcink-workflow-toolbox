@@ -17,8 +17,7 @@ or hidden post-save executor remains.
 Plugin-admin governed batches, external clients, background work, media
 mutation, backend content patches, and cross-object or global writes continue
 through Core proposals unless an accepted ADR defines a narrower bounded lane.
-ADR-015 is the sole current plugin-admin batch exception and applies only to its
-present-administrator exact media manifest. Applying several explicitly reviewed links to the one
+ADR-015 no longer permits new batches. Applying several explicitly reviewed links to the one
 current article's visible editor state is not a governed batch when every
 ADR-014 condition holds. Toolbox stops after proposal creation and links to
 Core governance for all governed paths.
@@ -481,13 +480,10 @@ and `/agent-feedback`, which accept
 - `POST /wp-json/npcink-toolbox/v1/editor/content-support`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-handoff`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-health`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-manifest`
-- `GET|POST /wp-json/npcink-toolbox/v1/media-optimization-batches`
+- `GET /wp-json/npcink-toolbox/v1/media-optimization-batches`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-batches/current`
 - `GET /wp-json/npcink-toolbox/v1/media-backup-cleanup/preview`
 - `POST /wp-json/npcink-toolbox/v1/media-backup-cleanup/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/complete`
 - `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/restore`
 - `POST /wp-json/npcink-toolbox/v1/processed-image-preview`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-preview`
@@ -977,19 +973,9 @@ SEO suggestions. This keeps image-source reuse fast for editor and settings
 surfaces without turning Toolbox into an image index, provider router, media
 registry, or write executor.
 
-`media_optimization_v1` names the paused ADR-015 Media Library Optimization
-batch contract, not the default Image Processing workbench. ADR-015 permits
-one bounded exception for the present administrator: Toolbox freezes an exact
-attachment-and-SHA-256 manifest, renders representative Cloud-qualified samples,
-records one confirmation, and runs a foreground loop that delegates every
-replacement or restore to Toolkit. Cloud Addon owns signed transport, Cloud owns
-`auto_safe.v1` analysis and short-lived Artifacts, and Toolkit remains the sole
-file, backup, verification, lineage, idempotency, and restore owner.
-
-The bounded batch manifest is stored in an existing WordPress option for resume
-and history. It is not a custom table, `/workflow-runs` route, queue, scheduler,
+`media_optimization_v1` names the retired ADR-015 Media Library Optimization batch contract. The existing WordPress option supports history and restore only. Toolkit owns file operations. It is not a custom table, `/workflow-runs` route, queue, scheduler,
 retry lease, approval registry, artifact registry, or second media truth. The
-historical batch flow creates no Core proposal and cannot be invoked by OpenClaw, an
+retired batch flow cannot create new manifests and cannot be invoked by OpenClaw, an
 external Agent, Cron, or a background worker. Those callers, open-ended media
 batches, article/media creation, URL/settings repair, and single-image
 transforms continue through the governed Core/Adapter path.

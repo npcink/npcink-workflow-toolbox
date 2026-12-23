@@ -84,9 +84,8 @@ The product has two intentionally different commit paths:
 - Image import, candidate featured-image adoption, replacement, and restore use
   Adapter, Core, and Toolkit under ADR-017.
 - In plugin-admin batch execution surfaces, selected writes become Core
-  proposals unless an accepted ADR defines a narrower bounded lane. ADR-015 is
-  the sole current exception: one present administrator confirms an exact
-  media SHA-256 manifest and Toolkit owns every replacement and restore.
+  proposals unless an accepted ADR defines a narrower bounded lane. ADR-015 now covers
+  only historical restoration, not new batch replacement.
 
 The native-editor rule applies only to the current article and its normal save
 transaction. Under ADR-014, one explicit action may apply at most eight
@@ -214,15 +213,10 @@ the editor may explicitly map reviewed sections into native blocks only when the
 current Gutenberg body is empty, with persistence left to normal WordPress save.
 Any later governed cross-object or automated write still belongs outside Toolbox.
 
-Media optimization is the first fixed governed media workflow; new planning
-and execution are currently paused. Its retained default
-Media Library Optimization surface follows ADR-015: Toolbox freezes an exact
-SHA-256 manifest, shows representative Cloud-qualified samples, and records one
-present-administrator confirmation before delegating each replacement or restore
-to Toolkit. Cloud owns derivative analysis and short-lived Artifacts; Toolkit
-owns file replacement, backup, verification, lineage, and restore. This narrow
-lane creates no Core proposal and cannot be used by agents, Cron, background
-execution, or arbitrary transforms. Toolbox must not add a workflow runtime,
+P16 retired the ADR-015 optimization workbench. Use single-image compression
+or the gated Smart Ask article preview. New saves require Adapter/Core review;
+Toolkit owns files, backups and restoration. Keep historical reads, restore
+and cleanup separate from new work. Toolbox must not add a workflow runtime,
 persistent run table, media registry, approval path, provider routing UI, or a
 second media replacement implementation. Advanced and external-client media
 flows retain their separately documented review and governance boundaries.

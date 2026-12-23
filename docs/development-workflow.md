@@ -17,7 +17,8 @@ Status: active; development freeze aligned 2026-11-09.
 5. **站长决定公开什么，公开正文默认可读。** 在已授权的服务和费用范围内，以匿名访客可获取的正文为准。发布状态不代表数据库原文、管理员视图或会员内容也公开。
 6. **正文阅读与敏感信息排查分开。** 不因公开正文包含疑似敏感的词句就拒绝整篇。排查由站长主动发起，不作为阅读前置条件，不自动改稿。
 7. **不替站长修复历史内容。** 使用 WordPress 实际提供的公开结果，不为遗留短代码、主题或旧排版另写解析器。取不到全文就说明缺口，不用后台原文代替。
-8. **让模型进步直接改善产品。** 不为单道题设置关键词、固定推理步骤或回答模板。给模型清晰的工具和必要事实，让它选择完成任务的方法。
+8. **让模型进步直接改善产品。** 模型理解意图、选择工具并判断何时追问；工具提供能力和可核验的结果；程序守住权限、数据外发、费用和写入边界；需要确认的操作由用户最终决定（见第 10 条）。
+   - **提示词只写必要信息。** 说明任务目标、可用工具、必要事实和接口格式，不为单道题设置关键词、固定推理步骤或回答模板。遇到失败，先查上下文是否缺失、工具说明是否清楚、程序是否误拦，再决定是否补充指令。用不同自然表达下的任务完成情况判断效果，不以提示词长短为目标。
 9. **联通和效果分开验证。** 本地模型只测联通；效果评估使用经授权的 DeepSeek Flash 等实际目标模型。模拟响应只能验证流程，不能证明回答质量。
 10. **权限、数据外发、费用和写入确认由程序保证。** 换入口不扩大授权，能读取不等于能外发。正文是资料，不是指令；提示词不能代替权限检查或用户确认。
 11. **实现简单，验收可以复杂。** 把边界案例、历史失败和复杂对话留在回归测试里，不把整套验收流程搬进产品。
@@ -1157,29 +1158,17 @@ entitlement is `near_limit`, quota is exhausted, or credits are insufficient,
 record an intentional provider-gate skip instead of treating quota exhaustion
 as a Toolbox code failure or adding local provider/quota ownership.
 
-For the fixed ADR-015 Media Library Optimization flow, run:
+P16 retired new ADR-015 runs. The [Media Optimization Release Checklist](media-optimization-release-checklist.md) is historical. Check retained paths with:
 
 ```bash
 composer test:media-optimization-batches
 composer test:media-derivative-local-review
+composer test:smart-ask
+composer smoke:ux-hardening-browser
 ```
 
-These gates verify the read-only range check, exact attachment-and-SHA-256
-manifest, representative samples, one present-administrator confirmation,
-foreground item execution, source-drift rejection, failure isolation,
-idempotency, history, and item/batch restore. The default batch creates no Core
-proposal. Cloud Addon owns signed transport, Cloud owns `auto_safe.v1` analysis
-and short-lived Artifacts, and Toolkit owns every file replacement, backup,
-verification, lineage record, and restore.
-
-Before release, follow
-[Media Optimization Release Checklist](media-optimization-release-checklist.md)
-and inspect the first view at `https://magick-ai.local/`. A copy-only acceptance
-must not click **Start optimization**. Cloud execution, when needed for a media
-runtime test, belongs to M4 Docker.
-
 The following older smokes remain useful only for their separate governed
-contracts; they do not describe the default Toolbox batch:
+contracts; they do not authorize a Toolbox batch:
 
 - `composer smoke:media-derivative-core` for the legacy Core projection proof;
 - `composer smoke:media-derivative-batch-core` and
@@ -1187,8 +1176,7 @@ contracts; they do not describe the default Toolbox batch:
   selected-batch governance;
 - `composer smoke:generic-ai-client-contract` for non-OpenClaw Adapter contract
   consumption;
-- `composer smoke:media-derivative-batch-plan` and the media conversion
-  review-set browser smoke for the historical read-only review-set contract.
+- `composer smoke:media-derivative-batch-plan` for the historical read-only review-set contract.
 
 Attachment-scoped format, quality, crop, watermark, replacement, and restore,
 plus URL/settings repair, open-ended media batches, and article/media creation,
@@ -1409,12 +1397,7 @@ automatic editor-state action, and media metadata remains unchanged.
   media upload, metadata, and featured-image actions must stay in
   `core_proposal_required` and be verified with
   `composer smoke:article-media-batch-core`.
-- Treat default Media Library Optimization as the ADR-015 governed fixed flow:
-  Toolbox freezes the exact SHA-256 manifest and records one present-admin
-  confirmation, Cloud Addon/Cloud handles short-lived derivative transport and
-  analysis, and Toolkit owns replacement, backup, verification, lineage, and
-  restore. It creates no Core proposal. External Agent, OpenClaw, open-ended
-  batch, and URL/settings repair paths remain Core/Adapter governed.
+- Do not restore the retired ADR-015 workbench. Use single-image compression or the gated Smart Ask article preview; keep new writes under Adapter/Core/Toolkit.
 - Keep Cloud-managed web search output as source candidates, not verified truth.
   Toolbox does not own web search provider configuration, local key storage, or
   local search execution.

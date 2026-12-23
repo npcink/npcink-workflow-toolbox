@@ -179,7 +179,10 @@ $denied  = $permission->invoke( $rest_controller, new WP_REST_Request( '/npcink-
 $assert( true === $allowed, 'REST host filter can grant the matching scoped route.' );
 $assert( false === $denied, 'REST host filter does not grant a mismatched scoped route.' );
 
-$local_request = static fn( array $headers ): WP_REST_Request => new WP_REST_Request( '/npcink-toolbox/v1/media-optimization-batches/media_opt_abc/confirm', 'POST', $headers );
+foreach ( array( '/media-optimization-batches', '/media-optimization-batches/current', '/media-optimization-batches/media_opt_abc/items/41/restore', '/media-backup-cleanup/preview', '/media-backup-cleanup/confirm' ) as $history_route ) {
+	$assert( 'cap.toolbox.image_adoption' === $route_scope->invoke( $rest_controller, $history_route ), 'Historical media routes retain image adoption scope: ' . $history_route );
+}
+$local_request = static fn( array $headers ): WP_REST_Request => new WP_REST_Request( '/npcink-toolbox/v1/media-optimization-batches/media_opt_abc/items/41/restore', 'POST', $headers );
 $_COOKIE[ LOGGED_IN_COOKIE ] = 'logged-in-session';
 $assert( true === $present_admin_ui->invoke( $rest_controller, $local_request( array( 'X-WP-Nonce' => 'valid-rest-nonce', 'Origin' => 'https://example.test' ) ) ), 'Present-admin gate accepts a same-origin cookie-authenticated REST request with a valid nonce.' );
 $assert( false === $present_admin_ui->invoke( $rest_controller, $local_request( array( 'Origin' => 'https://example.test' ) ) ), 'Present-admin gate rejects an application-password-style request without a REST nonce.' );

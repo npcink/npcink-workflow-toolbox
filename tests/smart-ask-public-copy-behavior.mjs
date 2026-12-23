@@ -92,3 +92,56 @@ for (const value of [stored, { ...live, evidence: [] }, { ...live, answer_basis:
 await getActions({ answer: 'legacy', local_report: { text: '普通报告' } })[0].click();
 assert.equal(sent.pop(), '普通报告');
 console.log('Smart Ask public copy: same validated sources as display, manual fallback, budget and privacy passed.');
+
+// Reuse actual draft controls and receipt projection, not a second implementation.
+const draft = { hidden: false };
+const conversation = new Function('root', `
+ let rounds = 1, question = 'images', details = [], messages = [{ body: { answer_basis: 'clarification' } }];
+ const hadAttachments = false, imageId = 0, attachments = [];
+ ${code('draftMedia', 'const storageScope')}
+ return { canContinue, followUpDetails, next(value) { details = followUpDetails(value); rounds++; } };
+`)({ querySelector: () => draft });
+assert.equal(conversation.canContinue(), true);
+conversation.next('above 500KB');
+assert.deepEqual(conversation.followUpDetails('WebP'), ['above 500KB', 'WebP']);
+conversation.next('WebP');
+assert.equal(conversation.canContinue(), false);
+draft.hidden = true;
+assert.equal(conversation.canContinue(), true);
+const delta = new Function('t', `${code('batchDelta', 'const renderMediaPreview')} return batchDelta;`)(value => value);
+const item = (before, after) => ({ status: 'succeeded', output: { format: 'webp', source_filesize_bytes: before, filesize_bytes: after } });
+assert.match(delta([item(923793, 218094), item(923793, 218140)]), /-76.39%/);
+assert.match(delta([item(10, 15), item(10, 10)]), /[+]25.00%/);
+for (const row of [{status:'failed'}, item(undefined, 1), item(10, 0)]) assert.equal(delta([row, item(10, 5)]), '');
+console.log('Draft dialogue bounds and verified batch size changes passed.');
+const updateDraftOffers = new Function(`${code('updateDraftOffers', 'const batchDelta')} return updateDraftOffers;`)();
+const task = { cloud_batch_scope: 'first', article_id: 9, items: [{ attachment_id: 42 }, { attachment_id: 44 }] };
+const history = [{ text: 'images' }, { body: { media_preview_review: task } }, { body: { media_preview_task: task } }];
+const duplicate = { media_preview_review: { ...task, cloud_batch_scope: 'new-operation' } };
+updateDraftOffers(history, duplicate);
+assert.equal(history[1].body.media_preview_review, undefined);
+assert.equal(history[2].body.media_preview_task, task);
+assert.equal(duplicate.media_preview_review, undefined);
+const changed = { media_preview_review: { ...task, cloud_batch_scope: 'second', items: [task.items[0], { attachment_id: 45 }] } };
+updateDraftOffers(history, changed);
+assert.ok(changed.media_preview_review);
+for (const count of [1, 2, 3, 4, 5]) {
+	assert.match(delta(Array(count).fill(item(10, 5))), /-50.00%/);
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: 42 + 2 * i}));
+	const offer = {media_preview_review: {...task, items}};
+	updateDraftOffers(history, offer);
+	assert.equal(Boolean(offer.media_preview_review), count !== 2);
+}
+assert.equal(delta([]), '');
+assert.equal(delta(Array(6).fill(item(10, 5))), '');
+const readTask = new Function('validProposalId', `${code('mediaTask', 'const snapshot')} return mediaTask;`)(() => false);
+for (const count of [1, 2, 3, 4, 5, 6]) {
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: i + 1, fingerprint: 'private'}));
+	const saved = readTask({operation: 'a'.repeat(36), article_id: 9, items, cloud_batch_scope: 'b'.repeat(64)});
+	if (count === 6) assert.equal(saved, null);
+	else {
+		assert.equal(saved.cloud_batch_scope, 'b'.repeat(64));
+		assert.equal(saved.items.length, count);
+		assert.ok(!JSON.stringify(saved).includes('private'));
+	}
+}
