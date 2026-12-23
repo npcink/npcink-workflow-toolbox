@@ -161,6 +161,27 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		$GLOBALS['runtime'] = $selector;
 		$ranked = $controller->smart_ask( $editor )->get_data();
 		check( array( 44, 42 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Review order matches the numbered report.' );
+		$empty = clone $editor;
+		$empty->input['editor_selection'] = $ranked['editor_selection'];
+		$empty->input['details'] = array( '只要超过2MB的' );
+		$reader = $GLOBALS['read_abilities'][$image_tool];
+		$GLOBALS['read_abilities'][$image_tool] = new WP_Ability( $image_tool, static fn() => array(
+			'post_ids' => array( 8 ), 'items' => array(), 'matched_count' => 0, 'unknown_size_count' => 0,
+			'unresolved_count' => 0, 'scan_truncated' => false, 'items_truncated' => false,
+		) );
+		check( is_wp_error( $controller->smart_ask( $empty ) ), 'A stale size cannot override a new filter.' );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $model_response, $image_tool ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '2MB', 'comparison' => 'above' ), 'preview_format' => 'webp' ) ), 'run_empty' );
+		};
+		$zero = $controller->smart_ask( $empty )->get_data();
+		check( 'article_image_inventory' === $zero['answer_basis'] && str_contains( $zero['local_report']['sections'][2]['summary'], 'Observed matches: 0.' ) && ! isset( $zero['media_preview_review'] ), 'Valid zero matches retire the old offer.' );
+		$empty->input['editor_selection'] = $zero['editor_selection'];
+		$empty->input['details'] = array( '还是超过500KB', '预览' );
+		$GLOBALS['read_abilities'][$image_tool] = $reader;
+		$GLOBALS['runtime'] = $selector;
+		$zero = $controller->smart_ask( $empty )->get_data();
+		check( isset( $zero['editor_selection'] ) && ! isset( $zero['media_preview_review'] ) && count( $zero['local_report']['sections'] ) === 3, 'An empty selection cannot silently repopulate.' );
 		$next = clone $editor;
 		$next->input['question'] = '找出大图';
 		$next->input['details'] = array( '画质如何', '第二张不要处理，其余的转 WebP' );

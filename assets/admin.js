@@ -7348,7 +7348,7 @@
 				local_settings: t('Read directly from this site. No AI was used.'),
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
-			const renderMediaReplacement = (block, task, batchFields) => {
+			const renderMediaReplacement = (block, task, batchFields, autoRead) => {
 				const review = el('button', 'button', t('Review replacement for all images'));
 				const section = el('section');
 				const details = el('div');
@@ -7419,6 +7419,9 @@
 						status.textContent = t('The replacement review could not be verified. No replacement is reported.');
 						details.append(linkToCore(task.proposal_id));
 					}
+					appendRefresh();
+				};
+				const appendRefresh = () => {
 					const refresh = el('button', 'button', t('Refresh replacement status'));
 					refresh.type = 'button';
 					refresh.addEventListener('click', async () => {
@@ -7445,7 +7448,10 @@
 						status.textContent = formatErrorMessage(error) + ' ' + t('Check Core before requesting another replacement review.');
 					} finally { busy = false; }
 				});
-				if (task.proposal_id) void load();
+				if (task.proposal_id) {
+					if (autoRead) void load();
+					else appendRefresh();
+				}
 				else if (task.review_initiated) status.textContent = t('The review receipt was not recorded here. Check Core before requesting another replacement review.');
 				return (ready) => { batchReady = ready; review.hidden = !canReview(); };
 			};
@@ -7515,7 +7521,7 @@
 				const after = results.reduce((sum, item) => sum + item.output.filesize_bytes, 0);
 				return before.toLocaleString() + ' → ' + after.toLocaleString() + ' ' + t('bytes') + ' (' + (after > before ? '+' : '') + ((after - before) / before * 100).toFixed(2) + '%)';
 			};
-			const renderMediaPreview = (element, body) => {
+			const renderMediaPreview = (element, body, autoRead) => {
 				const review = body.media_preview_review;
 				const started = mediaTask(body.media_preview_task);
 				const task = started || mediaTask(review);
@@ -7618,10 +7624,10 @@
 				block.append(list, control);
 				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && (cloudBatch || task.batch_proof)))) {
 					if (started) body.media_preview_task = task;
-					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null);
+					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null, autoRead);
 				}
 				element.append(block);
-				if (started) window.setTimeout(() => refresh(), 0);
+				if (started && autoRead) window.setTimeout(() => refresh(), 0);
 			};
 			const evidencePublicLinks = (body) => {
 				if (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop)
@@ -7643,7 +7649,7 @@
 				}
 				return Array.from(links.values());
 			};
-			const renderAnswer = (element, body) => {
+			const renderAnswer = (element, body, autoRead = true) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
 				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
 				if (body.answer_basis === 'evidence') {
@@ -7712,7 +7718,7 @@
 					if (body.actionReceipt.at) receipt.append(document.createTextNode(' · ' + formatDateTime(body.actionReceipt.at)));
 					element.append(receipt);
 				}
-				renderMediaPreview(element, body);
+				renderMediaPreview(element, body, autoRead);
 			};
 			const answerRetryKind = (basis) => {
 				if (['site_summary', 'upload_limit', 'local_environment'].includes(basis)) return 'recheck';
@@ -7800,7 +7806,7 @@
 				mediaPanel.append(form);
 				initProcessedImageTools(form, intent, saveReceipt, (busy) => setBusy(busy, false));
 			};
-			const renderEarlier = () => {
+			const renderEarlier = (autoRead = false) => {
 				if (!past) return;
 				past.replaceChildren();
 				messages.slice(0, -2).forEach((entry) => {
@@ -7809,7 +7815,7 @@
 					if (entry.body) {
 						const card = el('div', 'npcink-toolbox__ask-answer-card');
 						const answer = el('div', 'npcink-toolbox__markdown');
-						renderAnswer(answer, entry.body);
+						renderAnswer(answer, entry.body, autoRead);
 						card.append(answer);
 						const label = basisLabel(entry.body.answer_basis);
 						if (label) {
@@ -7987,7 +7993,7 @@
 					setStatus('', '');
 					const last = messages.at(-1);
 					if (last) renderLast(last);
-					renderEarlier();
+					renderEarlier(true);
 					updateControls();
 					renderHistory(focusId);
 					scrollToLatest();

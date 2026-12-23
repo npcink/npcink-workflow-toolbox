@@ -161,3 +161,33 @@ const longThread = [...history, ...Array.from({length: 24}, (_, i) => ({text: St
 assert.equal(historyWindow(longThread)[0].body.media_preview_task, task);
 assert.ok(historyWindow(longThread).length <= 16);
 assert.equal(historyWindow(longThread).at(-1).text, '23');
+
+const old = [{body: {media_preview_review: task}}, {body: {media_preview_task: {...task, superseded:false}}}];
+updateDraftOffers(old, {answer_basis: 'article_image_inventory', editor_selection:'empty'});
+assert.equal(old[0].body.media_preview_review, undefined);
+assert.equal(old[1].body.media_preview_task.superseded, true);
+
+// Redrawing earlier tasks must not fan out GETs. Reopening and manual reads still work.
+const reads = [];
+const buttonNodes = [];
+const fixtureNode = (type, classes, label) => {
+ const node = {...el(type, classes, label), dataset:{}, isConnected:true, replaceChildren() { this.children = []; }};
+ if (type === 'button') buttonNodes.push(node);
+ return node;
+};
+const renderTask = new Function('el', 'getJson', 'window', `
+ const t = x => x, mediaTask = x => x, inFlight = false, conversationId = 'test-conversation';
+ const config = {adapterRestUrl:'adapter', coreAdminUrl:'core', restUrl:'rest'};
+ const createLink = () => el('a');
+ ${code('renderMediaReplacement', 'const renderMediaRecovery')}
+ ${code('batchDelta', 'const evidencePublicLinks')}
+ return renderMediaPreview;
+`)(fixtureNode, async (base) => { reads.push(base); return {}; }, {setTimeout: cb => cb()});
+const prior = {media_preview_task: {...task, proposal_id:'review-1', superseded:true}};
+for (let i = 0; i < 20; i++) renderTask(fixtureNode('div'), prior, false);
+assert.deepEqual(reads, []);
+await buttonNodes.find(node => node.label === 'Refresh replacement status').click();
+await buttonNodes.find(node => node.label === 'Refresh conversion progress').click();
+assert.deepEqual(reads, ['adapter', 'rest']);
+renderTask(fixtureNode('div'), prior, true);
+assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);

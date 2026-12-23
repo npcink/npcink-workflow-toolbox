@@ -342,9 +342,9 @@ PROMPT;
 			$report          = self::inventory_report( $target, $inventory, $inventory_args, $ids, $selection );
 			if ( $report ) {
 				$answer = self::answer( 'local_article_images', $report, $first_run, $run_id );
-				if ( $ids && ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
+				if ( ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
 					$hashes = array_intersect_key( $selection['hashes'] ?? array(), array_flip( $ids ) );
-					if ( $offer_webp ) {
+					if ( $ids && $offer_webp ) {
 						$review = Smart_Ask_Media_Preview::review( $target->ID, $ids, $editor_context );
 						if ( $review ) {
 							$current = array_column( $review['items'], 'fingerprint', 'attachment_id' );
@@ -500,7 +500,8 @@ PROMPT;
 			$images = array_intersect_key( $images, $order );
 			ksort( $args );
 			ksort( $selection['args'] );
-			if ( ! $images || ( ( isset( $selection['subset'] ) || $args === $selection['args'] ) && count( $images ) !== count( $wanted ) ) ) {
+			// A new filter may match nothing. Keep that signed empty set on follow-ups.
+			if ( ( isset( $selection['subset'] ) || $args === $selection['args'] ) && count( $images ) !== count( $wanted ) ) {
 				return null;
 			}
 			uksort( $images, static fn( $a, $b ) => $order[ $a ] <=> $order[ $b ] );
