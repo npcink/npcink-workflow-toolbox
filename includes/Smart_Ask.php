@@ -54,7 +54,8 @@ final class Smart_Ask {
 			}
 			if ( array_key_exists( 'editor_selection', $input ) ) {
 				$selection = Smart_Ask_Media_Batch_Preview::read_selection( $editor, $conversation, $input['editor_selection'] );
-				if ( ! $selection || empty( $input['details'] ) ) {
+				// A full-budget current request can displace all earlier text, not its signed scope.
+				if ( ! $selection ) {
 					return self::invalid_context();
 				}
 			}
@@ -69,7 +70,7 @@ final class Smart_Ask {
 		$recheck    = array_key_exists( 'recheck', $input ) ? $input['recheck'] : false;
 		$details    = array_key_exists( 'details', $input ) ? $input['details'] : array();
 		$local_only = array_key_exists( 'local_only', $input ) ? $input['local_only'] : false;
-		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || count( $details ) > self::MAX_DETAILS || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
+		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || ( '' === $editor && count( $details ) > self::MAX_DETAILS ) || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
 			return self::invalid_context();
 		}
 		if ( array_key_exists( 'evidence_context', $input ) && ( ! $details || ! is_string( $input['evidence_context'] ) || strlen( $input['evidence_context'] ) > 4160 || isset( $input['image_context_id'] ) || isset( $input['attachment_context'] ) || ! class_exists( Smart_Ask_Evidence::class ) || ! Smart_Ask_Evidence::enabled() ) ) {
@@ -322,9 +323,18 @@ FACT;
 			if ( ! $media_inventory || ! $read_preview ) {
 				return self::invalid_context();
 			}
+			// Preserve chronological filters locally; only project already redacted operator text.
+			$turns = array_merge( array( $prompt_input['question'] ), $prompt_input['details'] ?? array() );
+			if ( count( $turns ) > 1 ) {
+				$prompt_input = array(
+					'history'     => array_slice( $turns, 0, -1 ),
+					'question'    => end( $turns ),
+					'source_hint' => $hint,
+				);
+			}
 			return Smart_Ask_Read_Preview::editor_images(
 				$editor,
-				array_merge( array( $prompt_input['question'] ), $prompt_input['details'] ?? array() ),
+				$turns,
 				static function ( array $observation ) use ( $client, $payload, $prompt_input ) {
 					return self::read_preview_followup( $client, $payload, $prompt_input, $observation, Smart_Ask_Read_Preview::editor_instructions() );
 				},

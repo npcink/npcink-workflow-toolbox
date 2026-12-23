@@ -98,13 +98,13 @@ const draft = { hidden: false };
 const conversation = new Function('root', `
  let rounds = 1, question = 'images', details = [], messages = [{ body: { answer_basis: 'clarification' } }];
  let hadAttachments = false, imageId = 0, attachments = [];
- ${code('draftMedia', 'const storageScope')}
- return { canContinue, followUpDetails, reset() { question = ''; },
- mode(basis) { hadAttachments = basis === 'attachment_guidance'; attachments = hadAttachments ? [{}] : []; imageId = basis === 'local_media_action' ? 42 : 0; messages = [{body:{answer_basis:basis}}]; }, next(value) { details = followUpDetails(value); rounds++; } };
+ ${code('withinBudget', 'const storageScope')}
+ return { canContinue, followUpTurns, reset() { question = ''; },
+ mode(basis) { hadAttachments = basis === 'attachment_guidance'; attachments = hadAttachments ? [{}] : []; imageId = basis === 'local_media_action' ? 42 : 0; messages = [{body:{answer_basis:basis}}]; }, next(value) { [question, ...details] = followUpTurns(value); rounds++; } };
 `)({ querySelector: () => draft });
 assert.equal(conversation.canContinue(), true);
 conversation.next('above 500KB');
-assert.deepEqual(conversation.followUpDetails('WebP'), ['above 500KB', 'WebP']);
+assert.deepEqual(conversation.followUpTurns('WebP'), ['images', 'above 500KB', 'WebP']);
 conversation.next('WebP');
 for (const basis of ['article_image_inventory', 'attachment_guidance', 'local_media_action', 'local_settings', 'site_summary', 'evidence', 'site_content', 'general_guidance']) {
  draft.hidden = basis !== 'article_image_inventory';
@@ -112,9 +112,14 @@ for (const basis of ['article_image_inventory', 'attachment_guidance', 'local_me
  for (let i = 0; i < 12; i++) {
   assert.equal(conversation.canContinue(), true, basis);
   conversation.next(String(i));
-  assert.deepEqual(conversation.followUpDetails('next'), [String(i), 'next']);
+  const turns = conversation.followUpTurns('next');
+  if (!draft.hidden) assert.deepEqual(turns, ['images', 'above 500KB', 'WebP', ...Array.from({length:i+1}, (_, n) => String(n)), 'next']);
+  else assert.deepEqual(turns, ['images', String(i), 'next']);
  }
 }
+draft.hidden = false;
+assert.deepEqual(conversation.followUpTurns('图'.repeat(1996)), ['11', '图'.repeat(1996)]);
+assert.deepEqual(conversation.followUpTurns('😀'.repeat(2000)), ['😀'.repeat(2000)]);
 conversation.reset();
 assert.equal(conversation.canContinue(), false);
 const delta = new Function('t', `${code('batchDelta', 'const renderMediaPreview')} return batchDelta;`)(value => value);
