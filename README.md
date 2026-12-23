@@ -50,7 +50,7 @@ with stale-report warnings; see [Article review report](docs/article-review-repo
 
 Media recognition continuation ownership and failure recovery are documented in [Media Recognition Continuation](docs/media-recognition-continuation.md).
 
-The Media Library optimization implementation is retained but temporarily unavailable for new planning and execution. Historical batches and backups remain; restore and retention cleanup stay available. WordPress and Abilities Toolkit retain file mutation authority. See `docs/decisions/ADR-015-exact-manifest-local-media-optimization.md`.
+P16 removed Media Library optimization planning and execution. Historical batches, restore and backup cleanup remain. See the [retirement record](docs/smart-ask-media-dialog-proof-2026-12-14.md).
 
 Single-image import, replacement, and restore are governed external-client
 actions. OpenClaw or another client submits the Toolbox plan through Adapter to
@@ -179,8 +179,7 @@ any scope.
 Toolbox primarily returns suggestions and planning artifacts. ADR-017 retires
 the former ADR-010/011 local image import, replacement, and restore exceptions.
 Those operations now follow OpenClaw or another client -> Adapter -> Core ->
-Toolkit. The historical ADR-003 existing-attachment featured-image proof and
-the ADR-015 exact-manifest administrator batch remain narrow local exceptions.
+Toolkit. ADR-003 retains the existing-attachment featured-image exception. ADR-015 no longer authorizes new batches.
 
 ADR-006 distinguishes a non-Toolbox write path: an author-reviewed value may be
 placed into the current article's visible, editable editor state and persisted
@@ -366,13 +365,10 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/editor/content-support`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-handoff`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-health`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-manifest`
-- `GET|POST /wp-json/npcink-toolbox/v1/media-optimization-batches`
+- `GET /wp-json/npcink-toolbox/v1/media-optimization-batches`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-batches/current`
 - `GET /wp-json/npcink-toolbox/v1/media-backup-cleanup/preview`
 - `POST /wp-json/npcink-toolbox/v1/media-backup-cleanup/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/complete`
 - `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/restore`
 - `POST /wp-json/npcink-toolbox/v1/processed-image-preview`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-preview`
@@ -447,12 +443,7 @@ host-provided runtime filter.
 
 Toolbox admin result panels can render governed `operator_feedback` payloads
 from Adapter/Core handoff failures. The feedback is for operator revision only.
-The default Media Library optimization flow is the narrow ADR-015 exception:
-choose a time and image-type range, freeze the bounded attachment-and-SHA-256
-manifest, inspect representative Cloud-qualified results, confirm once, then
-let the foreground browser loop delegate each replacement to Toolkit. It creates
-no Core proposal. Toolkit owns every backup, replacement, verification, lineage
-record, and restore; Cloud never writes WordPress.
+Use Image compression for one image or the gated Smart Ask preview for selected article images. Toolkit owns backups and file changes.
 Single-image transforms, hard-coded content URL repair, settings URL repair,
 OpenClaw, external Agent, and open-ended media batches remain Core/Adapter
 governed actions.
@@ -571,13 +562,7 @@ editorial work should stay in the editor content-support sidebar.
 
 Toolbox fixed buttons should reuse canonical Toolkit abilities and established
 Cloud Addon transport rather than creating parallel registries or runtimes.
-Most external or open-ended write flows keep their Adapter/Core handoff. The
-default `media_optimization_v1` button is the explicit ADR-015 exception: a
-present administrator strongly confirms one exact SHA-256 manifest, then
-Toolbox delegates bounded foreground replacement and restore items to Toolkit.
-That exception does not create a second approval store, media registry,
-workflow runtime, prompt/model control plane, or general WordPress writer, and
-it is not inherited by OpenClaw or another external Agent.
+Most external or open-ended write flows keep their Adapter/Core handoff. P16 retired the `media_optimization_v1` button. Historical restore is not a new write lane for external agents.
 
 The article plan flow and `npcink-toolbox/build-article-write-plan` ability
 assemble a Core-ready `article_write_plan` for a reviewed draft. They do not
@@ -789,14 +774,7 @@ them. See the [admin IA](docs/admin-ia-site-and-ask-v1.md) and the
 [single-image contract](docs/processed-image-save-as-new-v1.md).
 
 `media_optimization_v1` names the fixed governed image optimization workflow,
-not a new workflow runtime or persistent run store. The paused ADR-015 batch
-contract records how Toolbox stores one bounded
-`toolbox_media_optimization_batch.v1` manifest, Cloud qualifies `auto_safe.v1`
-WebP results, the administrator confirms the exact manifest once, and the
-foreground browser loop delegates each qualified replacement or restore to
-Toolkit. The manifest is capped at 1000 items, binds each attachment to the
-current main-file SHA-256, and stops further writes when the browser closes.
-It is not a queue, Cron runner, approval registry, or media source of truth.
+not a new workflow runtime or persistent run store. The `toolbox_media_optimization_batch.v1` record is retained for history, restore and cleanup only.
 
 Single-image format, quality, crop, watermark, replacement, and restore actions
 use the Adapter/Core/Toolkit path under ADR-017. The Cloud Addon transport continues to
@@ -809,8 +787,8 @@ build a filtered settings reference repair plan with excluded formats and minimu
 image dimensions, then submit exact `patch-setting-value` actions to Core.
 Toolbox does not own Cloud credentials, an artifact registry, general approval
 truth, arbitrary media writes, post-content patches, or settings writes.
-See [Media Optimization V1](docs/media-optimization-v1.md) for the fixed
-workflow contract and expansion rule, and
+See [Media Optimization V1](docs/media-optimization-v1.md) for the historical
+workflow contract, and
 [OpenClaw Batch Media Optimization Handoff](docs/openclaw-batch-media-optimization-handoff.md)
 for the two-stage batch implementation order.
 
@@ -927,7 +905,7 @@ Standalone Cloud diagnostics are not exposed in Toolbox. Cloud Addon owns the
 WordPress-side Cloud connection, hosted runtime status, search/image-source
 diagnostics, entitlement, quota, billing, request logs, and service health
 detail. Toolbox keeps Cloud-backed calls inside explicit product workflows.
-The paused ADR-015 batch contract remains separate from current **Image
+The retired ADR-015 batch contract remains separate from current **Image
 Processing**. The [single-image workbench](docs/processed-image-save-as-new-v1.md)
 previews an artifact and can submit a reviewed proposal through Adapter/Core;
 it does not execute replacement or restore locally.

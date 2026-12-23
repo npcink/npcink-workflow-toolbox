@@ -1793,10 +1793,10 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				'group'       => __( 'Image compression', 'npcink-workflow-toolbox' ),
 				'group_id'    => 'media',
 				'id'          => 'media-batch-optimize',
-				'endpoint'    => 'media-derivative-handoff',
+				'endpoint'    => '',
 				'title'       => __( 'Image compression', 'npcink-workflow-toolbox' ),
-				'description' => __( 'Choose a range, check the expected results, then confirm once to optimize. Backups remain available for restore.', 'npcink-workflow-toolbox' ),
-				'custom'      => 'media_derivative_batch',
+				'description' => __( 'Reduce image file size. Format conversion belongs to compression.', 'npcink-workflow-toolbox' ),
+				'custom'      => 'image_compression',
 			),
 			array(
 				'surface'     => 'image',
@@ -1973,15 +1973,13 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						);
 						continue;
 					}
-					if ( 'media_derivative_batch' === (string) ( $tool['custom'] ?? '' ) ) {
-						$this->render_media_derivative_batch_tool(
-							(string) $tool['endpoint'],
-							(string) $tool['title'],
-							(string) $tool['description'],
-							(string) $tool['id'],
-							$active_tool_id === (string) $tool['id'],
-							$cloud_ready
-						);
+					if ( 'image_compression' === (string) ( $tool['custom'] ?? '' ) ) {
+						$active = $active_tool_id === (string) $tool['id'];
+						$this->render_processed_image_tool( 'compression', (string) $tool['id'], $active );
+						if ( $active && ! Settings::cloud_feature_paused( 'advanced_media' ) ) {
+							$this->render_media_recognition_recovery();
+							$this->render_media_batch_history();
+						}
 						continue;
 					}
 					if ( 'watermark_template_library' === (string) ( $tool['custom'] ?? '' ) ) {
@@ -2485,11 +2483,6 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		<?php
 	}
 
-	private function get_media_derivative_toolbox_policy(): array {
-		return $this->settings->media_optimization_policy_summary();
-	}
-
-
 	private function get_media_derivative_watermark_details( array $toolbox_policy ): string {
 		if ( 'text' === (string) ( $toolbox_policy['watermark_type'] ?? '' ) ) {
 			return sprintf(
@@ -2723,83 +2716,13 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		return 35;
 	}
 
-	private function render_media_derivative_batch_controls( array $toolbox_policy, bool $cloud_ready = true ): void {
+	private function render_media_batch_history(): void {
 		?>
-		<div class="npcink-toolbox__batch-panel">
-			<h3><?php esc_html_e( 'Optimize Media Library images', 'npcink-workflow-toolbox' ); ?></h3>
-			<div class="npcink-toolbox__split">
-				<label>
-					<span><?php esc_html_e( 'Time range', 'npcink-workflow-toolbox' ); ?></span>
-					<select name="batch_scope_preset">
-						<option value="one_month"><?php esc_html_e( 'Last month', 'npcink-workflow-toolbox' ); ?></option>
-						<option value="three_months"><?php esc_html_e( 'Last three months', 'npcink-workflow-toolbox' ); ?></option>
-						<option value="this_year"><?php esc_html_e( 'This year', 'npcink-workflow-toolbox' ); ?></option>
-						<option value="all"><?php esc_html_e( 'All images', 'npcink-workflow-toolbox' ); ?></option>
-						<option value="custom"><?php esc_html_e( 'Custom range', 'npcink-workflow-toolbox' ); ?></option>
-					</select>
-				</label>
-				<label>
-					<span><?php esc_html_e( 'Image type', 'npcink-workflow-toolbox' ); ?></span>
-					<select name="batch_image_type">
-						<option value="recommended"><?php esc_html_e( 'Recommended images', 'npcink-workflow-toolbox' ); ?></option>
-						<option value="jpeg">JPEG</option>
-						<option value="png">PNG</option>
-						<option value="webp">WebP</option>
-					</select>
-				</label>
-			</div>
-			<div class="npcink-toolbox__split" data-toolbox-custom-media-dates hidden>
-				<label><span><?php esc_html_e( 'From', 'npcink-workflow-toolbox' ); ?></span><input type="date" name="batch_date_from" /></label>
-				<label><span><?php esc_html_e( 'To', 'npcink-workflow-toolbox' ); ?></span><input type="date" name="batch_date_to" /></label>
-			</div>
-			<div class="npcink-toolbox__inline-actions">
-				<button type="button" class="button button-primary" data-toolbox-build-media-batch-plan <?php echo disabled( ! $cloud_ready, true, false ); ?>><?php esc_html_e( 'Check optimizable images', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button button-primary" data-toolbox-submit-media-batch-proposals disabled hidden><?php esc_html_e( 'Start optimization', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="button" data-toolbox-cancel-media-batch hidden><?php esc_html_e( 'Cancel optimization', 'npcink-workflow-toolbox' ); ?></button>
-			</div>
-			<div data-toolbox-media-resize-choice hidden>
-				<strong><?php esc_html_e( 'Large images found', 'npcink-workflow-toolbox' ); ?></strong>
-				<label><input type="radio" name="batch_resize_mode" value="preserve" checked /> <?php esc_html_e( 'Keep original dimensions', 'npcink-workflow-toolbox' ); ?></label>
-				<label><input type="radio" name="batch_resize_mode" value="fit" /> <?php esc_html_e( 'Limit longest side to 1920px', 'npcink-workflow-toolbox' ); ?></label>
-			</div>
-			<div class="npcink-toolbox__batch-plan" data-toolbox-media-batch-plan hidden></div>
-			<div class="npcink-toolbox__batch-progress" data-toolbox-media-batch-progress hidden aria-live="polite"></div>
+		<form data-toolbox-media-derivative>
 			<section class="npcink-toolbox__media-batch-history" data-toolbox-media-batch-history>
 				<h3><?php esc_html_e( 'History and restore', 'npcink-workflow-toolbox' ); ?></h3>
 				<p class="description"><?php esc_html_e( 'Completed batches remain recoverable for 30 days. Single-image backup files expire through daily maintenance; batch backups stay until explicitly cleaned up. The current Media Library image is never removed.', 'npcink-workflow-toolbox' ); ?></p>
 			</section>
-		</div>
-		<?php
-	}
-
-	private function render_media_derivative_batch_tool( string $endpoint, string $title, string $description, string $tool_id, bool $active = false, bool $cloud_ready = true ): void {
-		if ( Settings::cloud_feature_paused( 'advanced_media' ) ) {
-			$this->render_processed_image_tool( 'compression', $tool_id, $active );
-			return;
-		}
-
-		$toolbox_policy = $this->get_media_derivative_toolbox_policy();
-		if ( $active ) {
-			$this->render_media_recognition_recovery();
-		}
-		?>
-		<form class="npcink-toolbox__card npcink-toolbox__card--media-batch" id="npcink-toolbox-tour-batch-optimize" data-toolbox-endpoint="<?php echo esc_attr( $endpoint ); ?>" data-toolbox-tool-panel="<?php echo esc_attr( $tool_id ); ?>" data-toolbox-media-derivative data-toolbox-cloud-ready="<?php echo $cloud_ready ? '1' : '0'; ?>" <?php echo $active ? '' : 'hidden'; ?>>
-			<h2><?php echo esc_html( $title ); ?></h2>
-			<p><?php echo esc_html( $description ); ?></p>
-			<?php if ( ! $cloud_ready ) : ?>
-				<div class="npcink-toolbox__result-notice is-warning" data-toolbox-media-cloud-preflight>
-					<strong><?php esc_html_e( 'Cloud Addon is required before media optimization can run.', 'npcink-workflow-toolbox' ); ?></strong>
-					<span><?php echo esc_html( $this->cloud_runtime_unavailable_reason_label() ); ?></span>
-					<p style="margin:8px 0 0;">
-						<?php if ( $this->is_suite_submenu_registered( 'npcink-cloud-addon' ) ) : ?>
-							<a class="button" href="<?php echo esc_url( $this->cloud_addon_details_url() ); ?>"><?php esc_html_e( 'Open Npcink Cloud settings', 'npcink-workflow-toolbox' ); ?></a>
-						<?php else : ?>
-							<a class="button" href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Install the Cloud Addon plugin', 'npcink-workflow-toolbox' ); ?></a>
-						<?php endif; ?>
-					</p>
-				</div>
-			<?php endif; ?>
-			<?php $this->render_media_derivative_batch_controls( $toolbox_policy, $cloud_ready ); ?>
 			<div class="npcink-toolbox__result is-empty" aria-live="polite" hidden></div>
 		</form>
 		<?php

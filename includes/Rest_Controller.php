@@ -166,15 +166,11 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/flows/image-candidate-adoption-plan', 'image_candidate_adoption_plan' );
 		$this->post( '/flows/article-audio-adoption-plan', 'article_audio_adoption_plan' );
 		$this->post( '/local-admin-consent/featured-image', 'local_admin_consent_featured_image' );
-		$this->post( '/media-optimization-manifest', 'media_optimization_manifest' );
 		$this->get( '/media-optimization-health', 'media_optimization_health' );
-		$this->post( '/media-optimization-batches', 'media_optimization_batch_create' );
 		$this->get( '/media-optimization-batches', 'media_optimization_batches' );
 		$this->get( '/media-optimization-batches/current', 'media_optimization_batch_current' );
 		$this->get( '/media-backup-cleanup/preview', 'media_backup_cleanup_preview' );
 		$this->post( '/media-backup-cleanup/confirm', 'media_backup_cleanup_confirm' );
-		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/confirm', 'media_optimization_batch_confirm' );
-		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/complete', 'media_optimization_batch_complete_item' );
 		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/restore', 'media_optimization_batch_restore_item' );
 		$this->post( '/flows/site-knowledge-review-plan', 'site_knowledge_review_plan' );
 		$this->post( '/flows/nightly-inspection-review-plan', 'nightly_inspection_review_plan' );
@@ -266,11 +262,11 @@ final class Rest_Controller extends Rest_Controller_Support {
 			return false;
 		}
 
-		if ( in_array( $route, array( '/local-admin-consent/featured-image', '/media-optimization-manifest', '/media-optimization-batches', '/media-backup-cleanup/confirm' ), true ) ) {
+		if ( in_array( $route, array( '/local-admin-consent/featured-image', '/media-backup-cleanup/confirm' ), true ) ) {
 			return true;
 		}
 
-		return 1 === preg_match( '#^/media-optimization-batches/media_opt_[A-Za-z0-9]+(?:/confirm|/items/[0-9]+/(?:complete|restore))$#', $route );
+		return 1 === preg_match( '#^/media-optimization-batches/media_opt_[A-Za-z0-9]+/items/[0-9]+/restore$#', $route );
 	}
 
 	private function is_present_admin_ui_request( WP_REST_Request $request ): bool {
@@ -329,7 +325,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 		if ( preg_match( '#^/media-derivative-local-review/art_[0-9a-f]{32}$#', $route ) ) {
 			return 'cap.toolbox.workflow_suggest';
 		}
-		if ( preg_match( '#^/media-optimization-batches(?:/current|/media_opt_[A-Za-z0-9]+(?:/confirm|/items/[0-9]+/(?:complete|restore))?)?$#', $route ) ) {
+		if ( preg_match( '#^/media-optimization-batches(?:/current|/media_opt_[A-Za-z0-9]+/items/[0-9]+/restore)?$#', $route ) ) {
 			return 'cap.toolbox.image_adoption';
 		}
 		if ( in_array( $route, array( '/media-backup-cleanup/preview', '/media-backup-cleanup/confirm' ), true ) ) {
@@ -363,7 +359,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/flows/image-candidate-adoption-plan'     => 'cap.toolbox.workflow_suggest',
 			'/flows/article-audio-adoption-plan'       => 'cap.toolbox.workflow_suggest',
 			'/local-admin-consent' . '/featured-image' => 'cap.toolbox.local_admin_consent',
-			'/media-optimization-manifest'             => 'cap.toolbox.image_adoption',
 			'/media-optimization-health'               => 'cap.toolbox.image_adoption',
 			'/flows/site-knowledge-review-plan'        => 'cap.toolbox.workflow_suggest',
 			'/flows/nightly-inspection-review-plan'    => 'cap.toolbox.workflow_suggest',
@@ -662,28 +657,12 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $this->local_admin_consent->local_admin_consent_featured_image( $request );
 	}
 
-	public function media_optimization_batch_create( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_create( $request );
-	}
-
-	public function media_optimization_manifest( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_manifest( $request );
-	}
-
 	public function media_optimization_batches() {
 		return $this->media_optimization_bridges->media_optimization_batches();
 	}
 
 	public function media_optimization_batch_current() {
 		return $this->media_optimization_bridges->media_optimization_batch_current();
-	}
-
-	public function media_optimization_batch_confirm( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_confirm( $request );
-	}
-
-	public function media_optimization_batch_complete_item( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_complete_item( $request );
 	}
 
 	public function media_optimization_batch_restore_item( WP_REST_Request $request ) {

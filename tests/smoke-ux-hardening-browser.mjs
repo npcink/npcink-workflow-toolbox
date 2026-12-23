@@ -4,11 +4,8 @@
  *
  * Loads the real admin JavaScript in a small DOM with mocked REST responses and
  * verifies the review guards added by the UX hardening pass:
- *   1. Start optimization requires an accepted confirm dialog before any
- *      manifest confirmation request leaves the browser.
- *   2. A second click while the foreground run is active cannot start a
- *      parallel run (re-entry guard).
- *   3. Whole-batch restore reports per-item failures as an error instead of
+ *   1. Stale optimization controls cannot initiate writes.
+ *   2. Whole-batch restore reports per-item failures as an error instead of
  *      claiming universal success.
  * No WordPress, Cloud, Adapter, or Core records are created.
  */
@@ -71,11 +68,8 @@ try {
 			<body>
 				<form data-toolbox-media-derivative>
 					<div class="npcink-toolbox__result is-empty" hidden></div>
-					<label><input type="checkbox" data-toolbox-media-batch-candidate="101" checked /> first.png</label>
-					<label><input type="checkbox" data-toolbox-media-batch-candidate="102" checked /> second.png</label>
 					<button type="button" data-toolbox-submit-media-batch-proposals>Start optimization</button>
-					<button type="button" data-toolbox-restore-media-batch-all>Restore whole batch</button>
-					<div data-toolbox-media-batch-progress hidden></div>
+					<section data-toolbox-media-batch-history></section>
 				</form>
 			</body>
 		</html>
@@ -89,7 +83,6 @@ try {
 			labels: { running: 'Running...', error: 'Request failed.' },
 		};
 		window.__uxSmokeRequests = [];
-		window.__uxSmokeConfirmGate = null;
 		const jsonResponse = (status, body) => Promise.resolve({
 			ok: status >= 200 && status < 300,
 			status,
@@ -98,17 +91,10 @@ try {
 		const batchShape = (items) => ({
 			batch_id: 'media_opt_fixture',
 			manifest_digest: 'fixture-digest',
-			status: 'running',
+			status: 'completed',
 			items,
 			summary: { success: 0, skipped: 0, failed: 0, bytes_saved: 0 },
 		});
-		window.__uxSmokeSetBatch = () => {
-			const form = document.querySelector('form[data-toolbox-media-derivative]');
-			form.__npcinkMediaOptimizationBatch = Object.assign(batchShape([
-				{ attachment_id: 101, title: 'first.png', status: 'pending', cloud_request_input: {} },
-				{ attachment_id: 102, title: 'second.png', status: 'pending', cloud_request_input: {} },
-			]), { status: 'pending' });
-		};
 		window.fetch = async (url, options) => {
 			const requestUrl = String(url);
 			window.__uxSmokeRequests.push({
@@ -116,86 +102,46 @@ try {
 				method: String(options && options.method || 'GET'),
 				body: String(options && options.body || ''),
 			});
-			if (requestUrl.endsWith('/media-optimization-health')) {
-				return jsonResponse(200, { ready: true });
-			}
-			if (/media-optimization-batches\/[^/]+\/confirm$/.test(requestUrl)) {
-				if (window.__uxSmokeConfirmGate) {
-					await window.__uxSmokeConfirmGate.promise;
-				}
-				return jsonResponse(200, batchShape([]));
-			}
-			if (/items\/101\/complete$/.test(requestUrl)) {
-				return jsonResponse(200, batchShape([]));
-			}
-			if (/items\/102\/complete$/.test(requestUrl)) {
-				return jsonResponse(200, batchShape([]));
+			if (requestUrl.endsWith('/media-optimization-batches/current')) {
+				return jsonResponse(200, batchShape([
+					{ attachment_id: 101, title: 'first.png', status: 'completed' },
+					{ attachment_id: 102, title: 'second.png', status: 'completed' },
+				]));
 			}
 			if (/items\/101\/restore$/.test(requestUrl)) {
-				return jsonResponse(200, batchShape([]));
+				return jsonResponse(500, { code: 'fixture_restore_failed', message: 'Fixture restore failure.' });
 			}
 			if (/items\/102\/restore$/.test(requestUrl)) {
-				return jsonResponse(500, { code: 'fixture_restore_failed', message: 'Fixture restore failure.' });
+				return jsonResponse(200, batchShape([]));
 			}
 			return jsonResponse(200, { status: 'completed' });
 		};
-		window.__uxSmokeSetBatch();
 	});
 	await page.addScriptTag({ path: resolve('assets/admin.js') });
 
-	const confirmRequests = () => page.evaluate(() => window.__uxSmokeRequests.filter((request) => /media-optimization-batches\/[^/]+\/confirm$/.test(request.url)));
 	const resultText = () => page.evaluate(() => {
 		const node = document.querySelector('.npcink-toolbox__result');
 		return node ? node.textContent : '';
 	});
 
-	// 1. Dismissing the reviewed confirm dialog sends no manifest confirmation.
+	// Stale markup cannot start a run, even on repeated clicks.
 	let dialogs = [];
 	page.on('dialog', async (dialog) => {
-		dialogs.push({ type: dialog.type(), message: dialog.message() });
-		await dialog.dismiss().catch(() => {});
+		dialogs.push(dialog.type());
+		await dialog.accept();
 	});
-	await page.click('[data-toolbox-submit-media-batch-proposals]');
-	await page.waitForTimeout(200);
-	assert(dialogs.length === 1 && dialogs[0].type === 'confirm', 'Start optimization asks for a reviewed confirm dialog first.');
-	assert((await confirmRequests()).length === 0, 'Dismissing the confirm dialog sends no manifest confirmation request.');
-
-	// 2. Accepting starts exactly one run; a click while the run is active cannot start a second.
-	dialogs = [];
-	page.removeAllListeners('dialog');
-	page.on('dialog', async (dialog) => {
-		dialogs.push({ type: dialog.type() });
-		await dialog.accept().catch(() => {});
-	});
-	await page.evaluate(() => {
-		window.__uxSmokeConfirmGate = { promise: new Promise((resolveGate) => { window.__uxSmokeOpenGate = resolveGate; }) };
-	});
-	await page.click('[data-toolbox-submit-media-batch-proposals]');
-	await page.waitForTimeout(300);
-	await page.click('[data-toolbox-submit-media-batch-proposals]');
-	await page.waitForTimeout(300);
-	assert(dialogs.length === 1, 'A second click while the foreground run is active is rejected without another dialog.');
-	assert((await confirmRequests()).length === 1, 'The active run keeps exactly one manifest confirmation request.');
-	await page.evaluate(() => window.__uxSmokeOpenGate());
-	await page.waitForTimeout(500);
-
-	// 3. A failing whole-batch restore reports the failing item as an error.
+	await page.dblclick('[data-toolbox-submit-media-batch-proposals]');
+	assert(dialogs.length === 0, 'Retired optimization controls do not ask for confirmation.');
+	assert(await page.evaluate(() => window.__uxSmokeRequests.every(({ method }) => method === 'GET')), 'Retired controls cannot submit a run.');
+	// A failing whole-batch restore reports the failing item as an error.
 	dialogs = [];
 	page.removeAllListeners('dialog');
 	page.on('dialog', async (dialog) => {
 		dialogs.push({ type: dialog.type(), message: dialog.message() });
 		await dialog.accept().catch(() => {});
-	});
-	await page.evaluate(() => {
-		window.__uxSmokeSetBatch();
-		const form = document.querySelector('form[data-toolbox-media-derivative]');
-		form.__npcinkMediaOptimizationBatch.items = [
-			{ attachment_id: 101, title: 'first.png', status: 'completed', restore_status: '' },
-			{ attachment_id: 102, title: 'second.png', status: 'completed', restore_status: '' },
-		];
 	});
 	await page.click('[data-toolbox-restore-media-batch-all]');
-	await page.waitForTimeout(500);
+	await page.getByText(/could not be restored: first\.png/).waitFor({ timeout: 3000 });
 	assert(dialogs.length === 1 && dialogs[0].message.includes('2'), 'Whole-batch restore confirms the exact item count before running.');
 	const restoreOutcome = await resultText();
 	assert(restoreOutcome.includes('1') && restoreOutcome.toLowerCase().includes('could not be restored'), 'A failing whole-batch restore reports the per-item failure count instead of claiming success.');

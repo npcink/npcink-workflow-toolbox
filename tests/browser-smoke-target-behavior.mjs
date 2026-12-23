@@ -41,7 +41,7 @@ try {
 		assert.equal(result.status, 1, name);
 		assert.match(result.stderr, expected, name);
 	}
-	for (const name of ['editor-content-format', 'editor-contextual-alt', 'editor-image-recommendation', 'editor-progressive', 'media-alt-caption', 'media-derivative-preview', 'media-optimization-exact-manifest', 'processed-image', 'site-ops-cloud-detail']) {
+	for (const name of ['editor-content-format', 'editor-contextual-alt', 'editor-image-recommendation', 'editor-progressive', 'media-alt-caption', 'processed-image', 'site-ops-cloud-detail']) {
 		assertEarlyFailure(name, {}, /Set WP_PATH/);
 		if (name !== 'editor-content-format') {
 			assertEarlyFailure(name, { WP_PATH: root }, /Set WP_BASE_URL/);

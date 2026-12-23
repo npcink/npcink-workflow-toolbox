@@ -6,7 +6,7 @@ retained; allowed ownership descriptions below do not enable those surfaces.
 Generic content assistance and existing WordPress governance remain unchanged.
 See [pause implementation](seo-specialist-pause-implementation-2026-10-18.md).
 
-ADR-015 permits one narrow present-admin write lane for `auto_safe.v1` Media Library optimization. Toolbox owns only the frozen local manifest, foreground progress, and confirmation receipt. Cloud owns derivative analysis and short-lived Artifacts; Toolkit owns every replacement, backup, verification, lineage record, and restore. This lane creates no Core proposal because the exact manifest is strongly confirmed once by the present administrator. It is unavailable to agents, background execution, Cron, or arbitrary media transforms, and does not change Core or Adapter contracts.
+P16 retired ADR-015 new runs. Only existing history, administrator restore and backup cleanup remain. Toolkit owns files and Cloud does not write WordPress. See [retirement evidence](smart-ask-media-dialog-proof-2026-12-14.md).
 
 ADR-017 retires the Toolbox single-image import, replacement, backup-listing,
 and restore routes. Those writes use Adapter, Core, and Toolkit.
@@ -291,13 +291,10 @@ first scoped version; those actions stay administrator-facing.
 - `/editor/content-support`
 - `/media-derivative-handoff`
 - `/media-optimization-health`
-- `/media-optimization-manifest`
 - `/media-optimization-batches`
 - `/media-optimization-batches/current`
 - `/media-backup-cleanup/preview`
 - `/media-backup-cleanup/confirm`
-- `/media-optimization-batches/{batch_id}/confirm`
-- `/media-optimization-batches/{batch_id}/items/{attachment_id}/complete`
 - `/media-optimization-batches/{batch_id}/items/{attachment_id}/restore`
 - `/processed-image-preview` (single-image read-only core flow)
 - `/media-derivative-preview`
@@ -667,13 +664,7 @@ outputs, and human-required title/content fields for Core review, but it must
 not approve, preflight, execute, schedule, queue, or directly write WordPress
 content.
 
-`media_optimization_v1` is the fixed governed name for the image optimization
-workflow. The default Media
-Library Optimization workbench instead follows ADR-015: it freezes a bounded
-attachment-and-SHA-256 manifest, shows Cloud-qualified samples, and requires one
-present-administrator confirmation before Toolkit executes each replacement or
-restore. It creates no Core proposal and is not available to agents, Cron, or
-background execution. The workbench must not add a generic workflow runner,
+`media_optimization_v1` is historical. No exact-manifest workbench or local batch execution remains. Do not add a generic workflow runner,
 persistent run table, Toolbox media registry, retry worker, queue, scheduler,
 or second media write implementation.
 

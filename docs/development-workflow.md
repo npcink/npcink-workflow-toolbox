@@ -1158,29 +1158,17 @@ entitlement is `near_limit`, quota is exhausted, or credits are insufficient,
 record an intentional provider-gate skip instead of treating quota exhaustion
 as a Toolbox code failure or adding local provider/quota ownership.
 
-For the fixed ADR-015 Media Library Optimization flow, run:
+P16 retired new ADR-015 runs. The [Media Optimization Release Checklist](media-optimization-release-checklist.md) is historical. Check retained paths with:
 
 ```bash
 composer test:media-optimization-batches
 composer test:media-derivative-local-review
+composer test:smart-ask
+composer smoke:ux-hardening-browser
 ```
 
-These gates verify the read-only range check, exact attachment-and-SHA-256
-manifest, representative samples, one present-administrator confirmation,
-foreground item execution, source-drift rejection, failure isolation,
-idempotency, history, and item/batch restore. The default batch creates no Core
-proposal. Cloud Addon owns signed transport, Cloud owns `auto_safe.v1` analysis
-and short-lived Artifacts, and Toolkit owns every file replacement, backup,
-verification, lineage record, and restore.
-
-Before release, follow
-[Media Optimization Release Checklist](media-optimization-release-checklist.md)
-and inspect the first view at `https://magick-ai.local/`. A copy-only acceptance
-must not click **Start optimization**. Cloud execution, when needed for a media
-runtime test, belongs to M4 Docker.
-
 The following older smokes remain useful only for their separate governed
-contracts; they do not describe the default Toolbox batch:
+contracts; they do not authorize a Toolbox batch:
 
 - `composer smoke:media-derivative-core` for the legacy Core projection proof;
 - `composer smoke:media-derivative-batch-core` and
@@ -1188,8 +1176,7 @@ contracts; they do not describe the default Toolbox batch:
   selected-batch governance;
 - `composer smoke:generic-ai-client-contract` for non-OpenClaw Adapter contract
   consumption;
-- `composer smoke:media-derivative-batch-plan` and the media conversion
-  review-set browser smoke for the historical read-only review-set contract.
+- `composer smoke:media-derivative-batch-plan` for the historical read-only review-set contract.
 
 Attachment-scoped format, quality, crop, watermark, replacement, and restore,
 plus URL/settings repair, open-ended media batches, and article/media creation,
@@ -1410,12 +1397,7 @@ automatic editor-state action, and media metadata remains unchanged.
   media upload, metadata, and featured-image actions must stay in
   `core_proposal_required` and be verified with
   `composer smoke:article-media-batch-core`.
-- Treat default Media Library Optimization as the ADR-015 governed fixed flow:
-  Toolbox freezes the exact SHA-256 manifest and records one present-admin
-  confirmation, Cloud Addon/Cloud handles short-lived derivative transport and
-  analysis, and Toolkit owns replacement, backup, verification, lineage, and
-  restore. It creates no Core proposal. External Agent, OpenClaw, open-ended
-  batch, and URL/settings repair paths remain Core/Adapter governed.
+- Do not restore the retired ADR-015 workbench. Use single-image compression or the gated Smart Ask article preview; keep new writes under Adapter/Core/Toolkit.
 - Keep Cloud-managed web search output as source candidates, not verified truth.
   Toolbox does not own web search provider configuration, local key storage, or
   local search execution.

@@ -207,7 +207,7 @@ parameters:
 		-
 			message: '#^Call to function method_exists\(\) with WP_REST_Request and ''get_json_params'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
-			count: 5
+			count: 1
 			path: includes/Rest_Media_Optimization_Bridges.php
 
 		-
