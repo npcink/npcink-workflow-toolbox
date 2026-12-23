@@ -409,46 +409,6 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
-	public function site_knowledge_active_run_response( string $artifact_type, string $composition_role, array $runtime_payload ): array {
-		return $this->with_output_contract(
-			array(
-				'provider'          => 'npcink_cloud',
-				'contract_version'  => sanitize_text_field( (string) ( $runtime_payload['contract_version'] ?? '' ) ),
-				'cloud_ability'     => sanitize_text_field( (string) ( $runtime_payload['ability_name'] ?? '' ) ),
-				'execution_pattern' => sanitize_key( (string) ( $runtime_payload['execution_pattern'] ?? 'inline' ) ),
-				'status'            => 'syncing',
-				'results'           => array(),
-				'coverage'          => array(),
-				'sync'              => array(
-					'sync_mode'          => sanitize_key( (string) ( $runtime_payload['input']['sync_mode'] ?? 'refresh' ) ),
-					'accepted_documents' => 0,
-					'indexed_documents'  => 0,
-					'indexed_chunks'     => 0,
-					'failed_documents'   => 0,
-				),
-				'progress'          => array(
-					'status'              => 'running',
-					'stage'               => 'queued',
-					'message'             => __( 'Cloud indexing is already running for this site.', 'npcink-workflow-toolbox' ),
-					'processed_documents' => 0,
-					'total_documents'     => 0,
-					'indexed_chunks'      => 0,
-					'failed_documents'    => 0,
-					'percent'             => 0,
-				),
-				'message'           => __( 'A Cloud run is already active for this site. Refresh status before starting another sync.', 'npcink-workflow-toolbox' ),
-				'handoff'           => array(
-					'cloud_runtime'          => 'npcink_cloud_addon',
-					'final_writes'           => 'core_proposal_required',
-					'direct_wordpress_write' => false,
-				),
-			),
-			$artifact_type,
-			$composition_role
-		);
-	}
-
-
 	private function site_knowledge_source_passages( $value ): array {
 		$passages    = array();
 		$total_chars = 0;

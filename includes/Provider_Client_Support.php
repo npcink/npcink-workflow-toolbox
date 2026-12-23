@@ -363,13 +363,6 @@ abstract class Provider_Client_Support {
 	}
 
 
-	protected function is_cloud_concurrency_error( WP_Error $error ): bool {
-		$code    = (string) $error->get_error_code();
-		$message = (string) $error->get_error_message();
-		return false !== strpos( $code, 'concurrency' ) || false !== strpos( $message, 'max active cloud runs' );
-	}
-
-
 	protected function sanitize_absint_list( $value ): array {
 		if ( is_string( $value ) ) {
 			$decoded = json_decode( $value, true );

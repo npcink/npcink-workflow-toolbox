@@ -809,7 +809,7 @@ final class Provider_Client extends Provider_Client_Support {
 			'timeout_seconds'     => 'whole_run_offload' === $execution_pattern ? 60 : 20,
 			'retry_max'           => 'whole_run_offload' === $execution_pattern ? 1 : 0,
 			'policy'              => array(
-				'allow_fallback' => true,
+				'allow_fallback' => 'npcink-cloud/site-knowledge-search' !== $ability_name || 'media_library_search' === ( $input['intent'] ?? '' ),
 			),
 		);
 
@@ -838,13 +838,8 @@ final class Provider_Client extends Provider_Client_Support {
 			);
 		}
 
-		$trace_id        = $this->trace_id( 'site_knowledge' );
-		$idempotency_key = $this->trace_id( str_replace( '.', '_', $contract_version ) );
-		$response        = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
+		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
 		if ( is_wp_error( $response ) ) {
-			if ( $this->is_cloud_concurrency_error( $response ) ) {
-				return $this->site_knowledge->site_knowledge_active_run_response( $artifact_type, $composition_role, $runtime_payload );
-			}
 			return $response;
 		}
 

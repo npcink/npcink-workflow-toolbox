@@ -1905,12 +1905,6 @@ msgstr "图片来源运行时载荷无效。"
 msgid "Connect Npcink Cloud before searching managed image-source candidates. Reviewed image URLs can still be adopted from the editor image sidebar."
 msgstr "搜索托管图片来源候选前请先连接 Npcink Cloud。已审阅的图片 URL 仍可在编辑器图片侧栏中采用。"
 
-msgid "Cloud indexing is already running for this site."
-msgstr "此站点的 Cloud 索引已在运行。"
-
-msgid "A Cloud run is already active for this site. Refresh status before starting another sync."
-msgstr "此站点已有活跃 Cloud 运行。开始另一次同步前请刷新状态。"
-
 msgid "The provider returned an invalid JSON response."
 msgstr "提供方返回了无效 JSON 响应。"
 

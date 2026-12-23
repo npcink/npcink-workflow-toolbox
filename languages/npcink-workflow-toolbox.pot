@@ -4135,14 +4135,6 @@ msgstr ""
 msgid "Keep final approval, preflight, audit, and WordPress writes in Core."
 msgstr ""
 
-#: includes/Provider_Site_Knowledge_Service.php:425
-msgid "Cloud indexing is already running for this site."
-msgstr ""
-
-#: includes/Provider_Site_Knowledge_Service.php:432
-msgid "A Cloud run is already active for this site. Refresh status before starting another sync."
-msgstr ""
-
 #: includes/Provider_Site_Ops_Cloud_Service.php:44
 msgid "The Site Check Cloud runtime payload was not valid."
 msgstr ""

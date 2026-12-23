@@ -270,6 +270,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 		);
 	}
 	if ( 'npcink_toolbox_site_knowledge_cloud_request' === $hook ) {
+		if ( isset( $GLOBALS['direct_knowledge_failure'] ) ) { return null; }
 		global $npcink_toolbox_progressive_site_knowledge_inputs, $npcink_toolbox_site_knowledge_status_mode;
 		$site_knowledge_runtime = is_array( $args[0] ?? null ) ? $args[0] : array();
 		$npcink_toolbox_progressive_site_knowledge_inputs[] = is_array( $site_knowledge_runtime['input'] ?? null ) ? $site_knowledge_runtime['input'] : array();
@@ -738,6 +739,19 @@ if ( is_array( $metadata ) ) {
 	npcink_toolbox_provider_services_assert( array() === array_diff( $ability_ids, array( 'npcink-abilities-toolkit/update-post', 'npcink-abilities-toolkit/set-post-terms' ) ), 'Metadata apply plan targets only update-post and set-post-terms abilities.' );
 	npcink_toolbox_provider_services_assert( false !== strpos( wp_json_encode( $metadata ), '"create_missing":false' ) || in_array( 'npcink-abilities-toolkit/set-post-terms', $ability_ids, true ), 'Metadata apply plan keeps existing-terms-only semantics on the Toolkit path.' );
 }
+
+// Direct transport must not turn search errors into a successful indexing receipt.
+function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload, $ability, $contract ) {
+	$GLOBALS['direct_knowledge_payload'] = $payload;
+	return $GLOBALS['direct_knowledge_failure'];
+}
+$GLOBALS['direct_knowledge_failure'] = new WP_Error( 'concurrency', 'max active cloud runs' );
+foreach ( array( 'internal_links', 'writing_context', 'related_content', 'media_library_search' ) as $intent ) {
+	$response = $client->search_site_knowledge( array( 'query' => 'fixture', 'intent' => $intent ) );
+	$payload = $GLOBALS['direct_knowledge_payload'];
+	npcink_toolbox_provider_services_assert( $response === $GLOBALS['direct_knowledge_failure'] && ( 'media_library_search' === $intent ) === $payload['policy']['allow_fallback'], 'Preserve direct search errors and isolate text from fallback: ' . $intent );
+}
+unset( $GLOBALS['direct_knowledge_failure'], $GLOBALS['direct_knowledge_payload'] );
 
 // ---- Site Knowledge status round trip -----------------------------------
 
