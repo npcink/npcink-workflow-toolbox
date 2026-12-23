@@ -26,7 +26,7 @@ foreach($source['cases'] as $case){
     $blocks=array_map(static fn($b)=>array('kind'=>$b['kind'],'text'=>$b['text'],'client_id'=>'synthetic-'.$b['block_ref']),$case['blocks']);
     $request=new WP_REST_Request('POST','/npcink-toolbox/v1/editor/content-support');
     $request->set_param('article_review_snapshot',array('checks'=>$case['checks']??$source['checks'],'blocks'=>$blocks,'coverage'=>array('eligible'=>count($blocks),'excluded'=>0,'omitted'=>0,'truncated'=>0)));
-    $before=count($requests);$started=microtime(true);$report=$method->invoke($service,$request);
+    $before=count($requests);$started=microtime(true);$blocks=(new ReflectionMethod($service,'editor_article_review_blocks_from_request'))->invoke($service,$request);$report=$method->invoke($service,$request,$blocks);
     $types=array_column($report['items'],'type');
     $usable=in_array($report['status'],array('ready','partial'),true)&&($report['invalid_finding_count']??0)===0;
     foreach($case['checks']??$source['checks'] as $check){

@@ -1,5 +1,7 @@
 # Cloud 文章检查消费方契约草案 v1
 
+> v1 为历史实现。当前开发契约为 v2，三仓配套，见[职责调整归档](article-review-context-v1.md)（文末）。
+
 2026-11-01：逻辑/风险兼容扩展已合入 Toolbox #359、Addon #339、Cloud #1335。
 严格字段与状态以[扩展契约](article-review-context-v1.md)为准，实际证据见
 [开发验收](article-review-context-acceptance-2026-11-01.md)。下文的“仅 language”
