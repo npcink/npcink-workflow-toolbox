@@ -1,5 +1,7 @@
 # Article review logic and context-risk delivery v1
 
+> v1 为历史实现。当前开发契约为 v2，三仓配套，见[职责调整归档](article-review-context-v1.md)（文末）。
+
 Status: merged in Toolbox #359, Addon #339 and Cloud #1335, 2026-11-01.
 The [development acceptance](article-review-context-acceptance-2026-11-01.md)
 separates model, installed browser, clean-master M4 and source evidence. The
@@ -135,3 +137,11 @@ Toolbox 判定类别、语境和证据充分性并生成原只读报告；不搜
 经另行授权后同窗按 Cloud → Addon → Toolbox 切换，错版仅审阅不可用，本地检查继续；
 不做双读。若错判、外发或计费异常，停用调用并反序整组还原上述基线对应变更，
 仅凭真实任务失败或上游协议变化重开，不从历史 v1 文档复原第二份提示词。
+
+### v2 本地实施回填（归档 612da183 后）
+
+现由 PHP 按检查项构造固定指令，忽略客户端同名值；扩展请求每条模型发现须标明 check。
+Cloud 不生成操作策略，Toolbox 复核 kind、scope、context、引文和跨度，异常项隐藏并计入
+partial，不影响其他已完成类别。离线桥和质量脚本已按现行函数签名传入经验证的块。
+本机 `article-review-cross-repo-contract.py --extended` 六例、编辑器行为、PHPCS、PHPStan
+通过。未调用真实模型、未在共享站部署；旧质量回执不能代替 v2 的模型与人工验收。

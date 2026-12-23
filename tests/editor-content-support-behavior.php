@@ -22,7 +22,7 @@ $npcink_toolbox_article_review_response = array(
 	'run_id' => 'article-review-test-run',
 	'data'   => array(
 		'result' => array(
-			'contract_version'  => 'article_review_cloud_result.v1',
+			'contract_version'  => 'article_review_cloud_result.v2',
 			'snapshot_sha256'   => '',
 			'checks'            => array(
 				'language'     => array( 'status' => 'completed', 'reason_code' => 'none' ),
@@ -888,9 +888,8 @@ npcink_toolbox_editor_flow_assert( 'npcink_article_credential_check_hit' === ( $
 $review_response_backup = $npcink_toolbox_article_review_response;
 $npcink_toolbox_article_review_response['data']['result']['findings'] = array(
 	array(
-		'id' => 'f1', 'check' => 'language', 'severity' => 'warning', 'uncertainty' => 'context_needed', 'kind' => 'punctuation', 'reason' => '请核对重复标点。', 'review_direction' => '请作者人工确认是否有意。',
+		'check' => 'language', 'kind' => 'punctuation', 'reason' => '请核对重复标点。', 'review_direction' => '请作者人工确认是否有意。',
 		'evidence' => array( array( 'block_ref' => 'b1', 'start' => 2, 'end' => 4, 'quote' => '，，' ) ),
-		'action_policy' => 'operator_review_only_no_insert',
 	),
 );
 $cloud_review = npcink_toolbox_editor_flow_call( $controller, array(
@@ -912,16 +911,19 @@ $valid_review = $npcink_toolbox_article_review_response;
 $run_review = static function ( array $payload ) use ( $controller ): array {
 	return npcink_toolbox_editor_flow_call( $controller, $payload )['data']['sections']['article_language_review'];
 };
+$review_payload['article_review_snapshot']['instruction'] = 'untrusted-rest-override';
 $emoji_review = $run_review( $review_payload );
+npcink_toolbox_editor_flow_assert( ! str_contains( end( $GLOBALS['npcink_toolbox_article_review_inputs'] )['instruction'], 'untrusted-rest-override' ), 'REST input cannot supply the model instruction.' );
 npcink_toolbox_editor_flow_assert( 'ready' === $emoji_review['status'] && '，，' === $emoji_review['items'][0]['evidence'], 'Emoji before evidence uses UTF-16 units even without mbstring.' );
 $sent = end( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 npcink_toolbox_editor_flow_assert( $sent['blocks'][0]['text'] === $review_payload['article_review_snapshot']['blocks'][0]['text'], 'Cloud snapshot preserves exact whitespace, line separators and visible angle brackets.' );
-$canonical = json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), array( array( 'b1', 'body', $sent['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
+$canonical = json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), $sent['instruction'], array( array( 'b1', 'body', $sent['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 npcink_toolbox_editor_flow_assert( hash( 'sha256', $canonical ) === $sent['snapshot_sha256'], 'Canonical snapshot keeps Unicode line separators literal for the Cloud identity.' );
 $before_calls = count( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 $legacy = $run_review( array( 'intent' => 'publish_preflight', 'title' => 'Only legacy title', 'content' => '正文' ) );
 npcink_toolbox_editor_flow_assert( 'unavailable' === $legacy['status'] && $before_calls === count( $GLOBALS['npcink_toolbox_article_review_inputs'] ), 'A missing exact snapshot cannot silently fall back to title-only review.' );
 $bad_results = array();
+$bad = $valid_review['data']['result']; $bad['contract_version'] = 'article_review_cloud_result.v1'; $bad_results[] = $bad;
 $base_result = $valid_review['data']['result'];
 $bad_results[] = $base_result + array( 'replacement' => 'bad' );
 $bad = $base_result; $bad['snapshot_sha256'] = str_repeat( '0', 64 ); $bad_results[] = $bad;
@@ -973,17 +975,19 @@ $section = $run_review( $extended_payload );
 npcink_toolbox_editor_flow_assert( 1 === count( $section['items'] ) && 'logic-b' === $section['items'][0]['evidence_refs'][1]['client_id'], 'Cross-paragraph logic retains two independently verified author-only locations.' );
 $sent = end( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 npcink_toolbox_editor_flow_assert( $sent['checks'] === array( 'language', 'logic', 'content_risk' ), 'Explicit checks reach the fixed Addon facade without changing old callers.' );
-foreach ( array( 'duplicate', 'single_body', 'missing_scope', 'wrong_context', 'forged' ) as $case ) {
+foreach ( array( 'duplicate', 'single_body', 'missing_scope', 'wrong_context', 'wrong_kind', 'within', 'forged' ) as $case ) {
     $bad = $logic_item;
     if ( 'duplicate' === $case ) { $bad['evidence'][1] = $bad['evidence'][0]; }
     if ( 'single_body' === $case ) { $bad['evidence'][1] = array( 'block_ref' => 'b1', 'start' => 0, 'end' => 5, 'quote' => '2025年' ); }
     if ( 'missing_scope' === $case ) { unset( $bad['scope'] ); }
+    if ( 'wrong_kind' === $case ) { $bad['kind'] = 'punctuation'; }
+    if ( 'within' === $case ) { $bad['scope'] = 'within_block'; }
     if ( 'wrong_context' === $case ) { $bad['context'] = 'unknown'; }
     if ( 'forged' === $case ) { $bad['evidence'][1]['quote'] = '伪造'; }
     $npcink_toolbox_article_review_response['data']['result'] = $extended_result;
     $npcink_toolbox_article_review_response['data']['result']['findings'] = array( $bad );
     $section = $run_review( $extended_payload );
-    npcink_toolbox_editor_flow_assert( 'partial' === $section['status'] && empty( $section['items'] ), 'Invalid semantic scope, duplicate or forged logic evidence cannot be displayed.' );
+    npcink_toolbox_editor_flow_assert( 'partial' === $section['status'] && 'partial' === $section['checks']['logic']['status'] && 'completed' === $section['checks']['language']['status'] && empty( $section['items'] ), 'Invalid semantic scope, duplicate or forged logic evidence cannot be displayed.' );
 }
 $npcink_toolbox_article_review_response['data']['result'] = $extended_result;
 $npcink_toolbox_article_review_response['data']['result']['findings'] = array();
