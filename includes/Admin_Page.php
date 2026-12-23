@@ -2730,14 +2730,6 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 
 	/** Renders recovery only after the internal continuation has paused. */
 	private function render_media_recognition_recovery(): void {
-		$scan_status = apply_filters( 'npcink_toolbox_media_fingerprint_scan_status', array() );
-		if ( is_array( $scan_status ) && ! empty( $scan_status['overdue'] ) ) {
-			?>
-			<div class="npcink-toolbox__result-notice is-warning" data-toolbox-media-fingerprint-scan-overdue>
-				<p><?php esc_html_e( 'The weekly media fingerprint scan is overdue. Check the site server cron before relying on background freshness checks.', 'npcink-workflow-toolbox' ); ?></p>
-			</div>
-			<?php
-		}
 		$status = apply_filters( 'npcink_toolbox_media_recognition_status', array() );
 		if ( ! is_array( $status ) ) {
 			return;

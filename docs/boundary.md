@@ -335,16 +335,8 @@ or legacy Addon plan state. It owns no generic queue, Cloud execution truth,
 Core review, Adapter execution, or WordPress write.
 
 The weekly media fingerprint scan is the one recurring WP-Cron exception.
-`npcink_toolbox_weekly_media_fingerprint_scan` may register one custom
-`npcink_toolbox_weekly` recurrence and one recurring event from `init` only
-while the Cloud Addon is verified and Site Knowledge transport is enabled, and
-it clears its own schedule when disabled or deactivated. Each run reads at most
-100 bounded attachment fingerprint deltas through the existing Site Knowledge
-projection and emits one `npcink_abilities_toolkit_media_file_version_changed`
-action per changed attachment for Toolkit recognition staleness. It performs no
-Cloud vision call, media or attachment write, queue, retry, lease, run record,
-or WordPress content write, and it is not generic scheduler or runtime
-ownership.
+The former weekly media fingerprint scan is retired. Per-item media fingerprints remain a safety check for reviewed media handoffs, not a scheduler or freshness owner.
+
 
 **2026-12-21 · Internal candidate.** The current Addon no longer defines the
 four functions for article audio, Site Ops analysis, Nightly Inspection submission

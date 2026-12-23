@@ -18,7 +18,6 @@
         "lint:standards": "vendor/bin/phpcs -d memory_limit=2G",
         "test": "php tests/run.php",
         "test:media-recognition-provider-error": "php tests/media-recognition-provider-error-behavior.php",
-        "test:media-fingerprint-scan": "php tests/media-fingerprint-scan-behavior.php",
         "test:media-recognition-continuation": "php tests/media-recognition-continuation-behavior.php",
         "test:media-derivative-local-review": "php tests/media-derivative-local-review-behavior.php",
         "test:media-optimization-batches": "php tests/media-optimization-batches-behavior.php",

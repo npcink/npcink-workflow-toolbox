@@ -31,7 +31,6 @@ final class Plugin {
 	private Article_Audio_Playback $article_audio_playback;
 	private Site_Knowledge_Auto_Sync $site_knowledge_auto_sync;
 	private Basic_WP_Cron_Dry_Run $nightly_inspection_cron;
-	private Media_Fingerprint_Scan $media_fingerprint_scan;
 	private Media_Recognition_Continuation $media_recognition_continuation;
 	private Abilities $abilities;
 
@@ -46,7 +45,6 @@ final class Plugin {
 		$this->article_audio_playback         = new Article_Audio_Playback();
 		$this->site_knowledge_auto_sync       = new Site_Knowledge_Auto_Sync( $this->client );
 		$this->nightly_inspection_cron        = new Basic_WP_Cron_Dry_Run( $this->settings );
-		$this->media_fingerprint_scan         = new Media_Fingerprint_Scan( $this->client );
 		$this->media_recognition_continuation = new Media_Recognition_Continuation( $this->client );
 		$this->abilities                      = new Abilities( $this->settings, $this->client );
 	}
@@ -82,7 +80,6 @@ final class Plugin {
 		$this->dashboard_widget->register_hooks();
 		$this->site_knowledge_auto_sync->register_hooks();
 		$this->nightly_inspection_cron->register_hooks();
-		$this->media_fingerprint_scan->register_hooks();
 		$this->media_recognition_continuation->register_hooks();
 		add_action( 'admin_post_npcink_toolbox_resume_media_recognition', array( $this->admin_page, 'handle_resume_media_recognition' ) );
 		add_action( 'admin_post_npcink_toolbox_confirm_changed_media_recognition', array( $this->admin_page, 'handle_confirm_changed_media_recognition' ) );
@@ -98,7 +95,6 @@ final class Plugin {
 		add_filter( 'npcink_toolbox_media_recognition_status', array( $this, 'media_recognition_status' ) );
 		add_filter( 'npcink_toolbox_media_recognition_resume', array( $this, 'resume_media_recognition' ) );
 		add_filter( 'npcink_toolbox_changed_media_recognition_confirm', array( $this, 'confirm_changed_media_recognition' ) );
-		add_filter( 'npcink_toolbox_media_fingerprint_scan_status', array( $this, 'media_fingerprint_scan_status' ) );
 	}
 
 	/**
@@ -134,11 +130,6 @@ final class Plugin {
 	/** Confirms a queued changed-attachment recognition plan. */
 	public function confirm_changed_media_recognition( $value = array() ) {
 		return $this->media_recognition_continuation->confirm_changed_attachments();
-	}
-
-	/** Returns read-only weekly scan scheduling health. */
-	public function media_fingerprint_scan_status( $value = array() ): array {
-		return $this->media_fingerprint_scan->status();
 	}
 
 	/**

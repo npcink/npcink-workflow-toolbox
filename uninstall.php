@@ -60,7 +60,6 @@ function npcink_toolbox_uninstall_current_site(): void {
 		array(
 			'npcink_local_automation_runtime_nightly_inspection_dry_run',
 			'npcink_toolbox_continue_media_recognition',
-			'npcink_toolbox_weekly_media_fingerprint_scan',
 			'npcink_toolbox_process_site_knowledge_auto_sync',
 			'npcink_toolbox_reconcile_site_knowledge_auto_sync',
 		) as $hook
