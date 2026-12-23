@@ -432,3 +432,13 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 成功替换的 8 张均复核 WebP 类型，通过对话卡检查备份并申请恢复，同一浏览器会话经 Adapter `approve-and-execute` 批准恢复，逐图复核 SHA-256，最终 PNG、正文摘要与草稿状态一致。字节差不代表含备份的净磁盘节省。四笔批次的成功项数与 runs 计量均为 1/2/3/5，开发积分合计 -11，供应商预算预占记录为 0。审批拒绝不退已完成转换的计量。
 
 已恢复原 Compose 配置运行，API/worker 均为 development False；健康 200，版本不变。WP 六开关关闭，两个临时账号、试点 MU 文件、近期合成对象与当月匹配上传文件均为 0。保留审计及计量。`php tests/smart-ask-behavior.php --media-batch` 通过，部分成功、缺项和过期仅为本地替身验证，未对共享 Worker 注入故障。未证明关闭标签或重启浏览器后恢复、真实 AI 选图、共享 JS 更新、Core 页面人工验收、合并或发布。未移除旧入口。
+
+### P16-A/B｜媒体库旧批量动作归档（2026-12-23，移除前）
+
+基线 `4a0489f`。本批只计划移除原生媒体库列表向旧工作台发送选图范围的桥，不移除批量处理能力。
+
+- 原链路：`Plugin` 的 `bulk_actions-upload` → `Admin_Page::filter_media_library_bulk_actions` 注册 `npcink_toolbox_batch_optimize`；`handle_bulk_actions-upload` → `handle_media_library_bulk_action` 校验 `manage_options`、过滤图片，再由 `image_batch_tool_url` 正整数去重、最多取前 50 个，传 `attachment_ids`、`source=media-library-bulk` 到 `tools/media-batch-optimize`。此动作本身不写图。恢复代码可从本基线提取上述方法和钩子。
+- 原因：`Settings::$paused_cloud_features['advanced_media']` 固定为 true，动作不加入列表、处理器原样返回。当前旧工具书签实际落在普通压缩而非 ALT。检索本仓运行代码及 Cloud、Addon、Toolkit、Core、Adapter，未找到其他调用者；仅 `tests/run.php` 强制保留兼容代码。仅此桥需要 URL 构造器的第二参数。解除暂停也不应让旧动作重新出现。
+- 替代：已保存文章草稿的 Smart Ask 清单 → 明确要求预览 → 1～5 张有序转换 → Adapter/Core 审批 → Toolkit 备份恢复。它是开发试点，不等于任意媒体库勾选或全库优化，也不把旧的 50 项静默裁成 5 张。将来如有独立的跨文章选图需求，先验证原生勾选向对话传递范围的必要性与权限，再单独授权；不恢复第二套写入流程。
+- 保留：压缩与水印导航、识别续跑跳转仍用单参数 URL；保留草稿和附件链接。`assets/admin.js` 的 URL 解析也接受直接链接，先保留，避免去掉范围后落到默认抽样。旧表单还承载识别恢复与批次历史；`Rest_Controller` 的历史、单项恢复、备份清理及 `Rest_Media_Derivative_Previews` 的共用产物校验不能按名称连删。`auto_safe.v1` 仍受暂停保护，未授权绕过。后续先证明历史操作的可达性和消费者，再独立归档拆分。
+- 验证计划：反查两个钩子、回调、动作和来源参数，校验保留导航与 Smart Ask；跑静态契约、媒体批次、识别续跑及历史恢复相关测试。回退仅反向应用本批实现提交，不改暂停键、不操作历史数据。
