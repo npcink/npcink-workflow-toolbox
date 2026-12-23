@@ -183,3 +183,7 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 替代为 Addon 已授权的匿名变更捕获，Cloud 持有唯一生命周期。保留 `Native_Article_Search` 本地权限、`site_knowledge_search.v1` 引用/相关内容及来源复核、状态、媒体识别写回和 `site-media/index-batch` 仍用的权限、独立评论审核。验证路由不存在、无原文采集和旧收据渲染，保留后台搜索、编辑器、图片和 Core 交接收据测试。若发现真实依赖先停，回退按上述基线恢复具体消费者，不开放原文外发；只有出现已授权且自动投递无法满足的任务才重开。非部署记录。
 
 本地回填：删除手动 REST 和专用清单采集、评论拼装、同步回执展示、旧提示与对应表项。`site_knowledge_post_types` 仍用于检索结果复核，`cap.toolbox.knowledge.sync` 仍保护媒体识别，不随文章入口删除。`composer test:all` 通过（含 4,260 项静态合同、85 项文章、45 项媒体 AJAX 和 9 项列表检查）。浏览器夹具改为从实际保留的搜索结果触发 Core 交接，成功和失败回执均通过。未部署；不能据此推断 Addon 已停止双登记或 Cloud 已切换数据源。
+
+### 2026-12-23 资料检索合同复核（实施前）
+
+`7b23752f` 的 `Provider_Client::execute_site_knowledge_cloud_request` 仍给普通文章查询传 allow_fallback=true；直接调用 Addon 的分支还按英文错误消息把并发错误伪装成正在建库，与 filter 分支不同。删除无调用价值的临时 trace、状态拼装、关键词判断和专用翻译，真实回执由服务返回，两条传输均原样传播 WP_Error。文章搜索禁止回退，媒体与状态请求不扩大权限；Cloud 按独立用途授权、预算决定是否使用同一份文章向量。验证普通读、并发、真实媒体请求和原生搜索。若另有真实错误合同则先回退本组，不能用猜测状态代替证据。
