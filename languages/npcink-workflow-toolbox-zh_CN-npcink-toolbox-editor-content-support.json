@@ -85,8 +85,6 @@
       "The reading list was changed or is locked. Use the editor Undo control to preserve your edits.": ["相关阅读列表已被修改或锁定，请使用编辑器的撤销功能，以保留您的编辑。"],
       "Could not insert the reading list. Check for existing links, changed articles or editor restrictions, then refresh recommendations.": ["无法插入相关阅读列表。请检查已有链接、目标文章变化或编辑器限制，然后刷新推荐。"],
       "Details for support": ["给客服的信息"],
-      "The last nightly check did not finish. You can try it again; nothing on your site was changed.": ["上一次夜间巡检没有完成。可以重新试一次，站点内容没有任何改动。"],
-      "Nightly check": ["夜间巡检"],
       "Still checking the previous image task. Nothing is uploaded again.": ["正在继续查看上一个图片任务，不会重新上传。"],
       "Some items did not finish. Check the failed items, then try them again.": ["有部分项目没有完成。请查看失败的项目后再试。"],
       "The AI gave no suggestions for this paragraph, so the local check is shown instead.": ["AI 没有给出这段的建议，下面显示的是本地检查结果。"],

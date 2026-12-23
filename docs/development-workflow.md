@@ -1007,13 +1007,6 @@ For the bundled local automation runtime Phase 1 skeleton, run:
 composer smoke:local-automation-runtime-replay
 composer smoke:local-automation-runtime-negative-replay
 composer smoke:local-automation-media-conversion-review-set
-composer smoke:nightly-inspection-builder
-composer smoke:nightly-inspection-manual-planner
-composer smoke:nightly-inspection-snapshot-preview
-composer smoke:nightly-inspection-basic-cron
-composer smoke:nightly-inspection-cloud-batch-merge
-composer smoke:nightly-inspection-cloud-ui
-composer smoke:nightly-inspection-orchestration-boundary
 composer smoke:site-ops-insights-builder
 composer smoke:site-ops-cloud-request
 ```
@@ -1025,12 +1018,9 @@ process dead letters, approve Core proposals, call Adapter execution routes, or
 write WordPress data.
 The negative replay smoke mutates the fixture to prove scheduler, worker,
 lease, direct-write, execution-status, and blocked-count drift fail closed.
-The media conversion review-set smoke validates the first non-nightly governed
+The media conversion review-set smoke validates the first governed
 batch contract and proves that local queues and direct WordPress writes fail
 closed.
-The Nightly Inspection builder smoke validates deterministic scoring against a
-fixture snapshot and confirms the `nightly_site_inspection_result.v1` preview
-stays local, review-only, no-write, no-Cloud, and no-copy-generation.
 The Site Ops smoke validates deterministic `site_ops_insight_pack.v1` output,
 comment privacy omissions, and no-write/no-Cloud posture without requiring
 WordPress.
@@ -1082,34 +1072,9 @@ report, explicitly clicks the Cloud detail action, waits for the Cloud-backed
 server render, switches back to the Cloud tab after reload, and verifies the
 rendered Cloud result card, Cloud run id, local-governed Core/WordPress
 boundary copy, and absence of browser-side proposal or execute routes. It then
-switches to Scheduled Review, verifies the Cloud Addon runtime-runs recovery
-link, confirms local Nightly Cloud Batch controls are not exposed in Toolbox,
-clicks the scheduled review preview, and captures screenshots under
+captures screenshots under
 `build/smoke/`. It is intentionally outside `composer test:all` because it
 requires a verified Cloud Addon connection and a running Cloud runtime.
-The manual planner smoke wraps the same preview in a
-`npcink_local_automation_runtime.v1` dry-run replay with
-`manual_dry_run_preview_only` actions and verifies it still creates no cron,
-worker, scheduler, lease store, Core proposal, or WordPress write.
-The snapshot preview smoke verifies the administrator-started local collector
-can read bounded public post/page and image evidence, feed the manual planner,
-and still avoid REST routes, cron, Cloud calls, Core proposals, persistence, and
-WordPress writes.
-The Basic WP-Cron dry-run smoke verifies the disabled-by-default scheduler
-settings, bounded latest-preview option, no Cloud calls, no Core proposal, no Action Scheduler, no custom tables, and no WordPress content writes.
-The Cloud Batch merge smoke verifies that Cloud runtime detail and
-`pro_cloud_runtime` quota display remain review-only: Cloud may return scoring,
-status, result, and entitlement detail, while local scheduling, Core proposals,
-and WordPress writes stay outside Toolbox.
-The Cloud Runtime UI smoke is a source-only contract check. It verifies Pro
-Cloud Runtime quota hooks in Cloud Checks, short automatic submit/status/result follow-up,
-not-ready guidance, and no local execution or write ownership. It is
-safe for the default `composer test:all` gate because it does not open a browser
-or require Cloud credentials.
-The orchestration boundary smoke is also source-only. It verifies ADR-005,
-rejects plugin-side Action Scheduler and local runtime tables in production
-code, and keeps WP-Cron as local fallback preview while Cloud Batch Runtime
-stays runtime/detail only.
 
 ### Retired Cloud transport checks (2026-12-21)
 

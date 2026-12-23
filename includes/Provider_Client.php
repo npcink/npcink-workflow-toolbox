@@ -7,7 +7,6 @@
 
 namespace Npcink_Toolbox;
 
-use Npcink\LocalAutomationRuntime\NightlyInspection\Cloud_Batch_Result_Merger;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,8 +22,6 @@ final class Provider_Client extends Provider_Client_Support {
 	private Provider_Site_Ops_Cloud_Service $site_ops_cloud_service;
 
 	private Provider_Agent_Feedback_Service $agent_feedback_service;
-
-	private Provider_Nightly_Inspection_Service $nightly;
 
 	private Provider_Ai_Image_Service $ai_image;
 
@@ -124,8 +121,6 @@ final class Provider_Client extends Provider_Client_Support {
 
 		$this->agent_feedback_service = new Provider_Agent_Feedback_Service( $settings );
 
-		$this->nightly = new Provider_Nightly_Inspection_Service( $settings );
-
 		$this->ai_image = new Provider_Ai_Image_Service( $settings );
 
 		$this->web_search = new Provider_Web_Search_Service( $settings, $this );
@@ -149,40 +144,6 @@ final class Provider_Client extends Provider_Client_Support {
 		$this->plans = new Provider_Workflow_Plans_Service( $settings, $this );
 	}
 
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function submit_nightly_inspection_cloud_batch( array $snapshot, array $options = array() ) {
-		return $this->nightly->submit_nightly_inspection_cloud_batch( $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_status( string $run_id ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_status( $run_id );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_result( string $run_id, array $morning_brief = array() ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_result( $run_id, $morning_brief );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function retry_nightly_inspection_cloud_batch( string $run_id, array $snapshot, array $options = array() ) {
-		return $this->nightly->retry_nightly_inspection_cloud_batch( $run_id, $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_runtime_entitlement() {
-		return $this->nightly->get_nightly_inspection_cloud_runtime_entitlement();
-	}
 	/**
 	 * Delegates to the AI image service.
 	 */
@@ -359,13 +320,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function build_site_knowledge_review_plan( array $input ) {
 		return $this->plans->build_site_knowledge_review_plan( $input );
-	}
-
-	/**
-	 * Delegates to the workflow plans service.
-	 */
-	public function build_nightly_inspection_review_plan( array $input ) {
-		return $this->plans->build_nightly_inspection_review_plan( $input );
 	}
 
 	/**

@@ -273,18 +273,6 @@
       "boundary_note": "Prepares a blocked Core-ready Site Knowledge review plan; no proposal approval or write execution."
     },
     {
-      "route": "/flows/nightly-inspection-review-plan",
-      "documented_route": "/flows/nightly-inspection-review-plan",
-      "methods": [
-        "POST"
-      ],
-      "scope": "cap.toolbox.workflow_suggest",
-      "owner": "toolbox_fixed_workflow_surface",
-      "write_posture": "core_handoff_only",
-      "direct_wordpress_write": false,
-      "boundary_note": "Prepares review artifacts only; no scheduler, queue, or automatic proposal creation."
-    },
-    {
       "route": "/flows/content-metadata-apply-plan",
       "documented_route": "/flows/content-metadata-apply-plan",
       "methods": [
@@ -488,67 +476,6 @@
       "write_posture": "preview_only",
       "direct_wordpress_write": false,
       "boundary_note": "Queryless POST with cookie plus X-WP-Nonce and exact local12 JSON artifact body including v3 transform facts; bytes are received and verified through Cloud Addon with no self-signed query authorization, persistence, media registration, or write."
-    },
-    {
-      "route": "/nightly-inspection/cloud-runtime-entitlement",
-      "documented_route": "/nightly-inspection/cloud-runtime-entitlement",
-      "methods": [
-        "GET"
-      ],
-      "scope": "cap.toolbox.nightly_inspection",
-      "owner": "cloud_runtime_bridge",
-      "write_posture": "read_only",
-      "direct_wordpress_write": false,
-      "boundary_note": "Cloud runtime entitlement detail only; no local scheduler or run ownership."
-    },
-    {
-      "route": "/nightly-inspection/cloud-batch",
-      "documented_route": "/nightly-inspection/cloud-batch",
-      "methods": [
-        "POST"
-      ],
-      "scope": "cap.toolbox.nightly_inspection",
-      "owner": "cloud_runtime_bridge",
-      "write_posture": "cloud_runtime_detail",
-      "direct_wordpress_write": false,
-      "boundary_note": "Retired submission: fails before snapshot collection; no Addon dispatch or local queue."
-    },
-    {
-      "route": "/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)",
-      "documented_route": "/nightly-inspection/cloud-batch/{run_id}",
-      "methods": [
-        "GET"
-      ],
-      "scope": "cap.toolbox.nightly_inspection",
-      "owner": "cloud_runtime_bridge",
-      "write_posture": "read_only",
-      "direct_wordpress_write": false,
-      "boundary_note": "Reads Cloud-owned status detail; no local recovery workspace."
-    },
-    {
-      "route": "/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result",
-      "documented_route": "/nightly-inspection/cloud-batch/{run_id}/result",
-      "methods": [
-        "GET",
-        "POST"
-      ],
-      "scope": "cap.toolbox.nightly_inspection",
-      "owner": "cloud_runtime_bridge",
-      "write_posture": "cloud_runtime_detail",
-      "direct_wordpress_write": false,
-      "boundary_note": "Reads or merges Cloud-owned result detail; no Core proposal creation or WordPress write."
-    },
-    {
-      "route": "/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/retry",
-      "documented_route": "/nightly-inspection/cloud-batch/{run_id}/retry",
-      "methods": [
-        "POST"
-      ],
-      "scope": "cap.toolbox.nightly_inspection",
-      "owner": "cloud_runtime_bridge",
-      "write_posture": "cloud_runtime_detail",
-      "direct_wordpress_write": false,
-      "boundary_note": "Retired retry: fails before snapshot collection; no Cloud or local retry."
     },
     {
       "route": "/review-tally/mark",

@@ -105,18 +105,6 @@
       "boundary_note": "Builds a blocked Site Knowledge review plan for Core; no draft generation, proposal approval, preflight pass, or WordPress write."
     },
     {
-      "ability_id": "npcink-toolbox/build-nightly-inspection-review-plan",
-      "required_scope": "cap.toolbox.workflow_suggest",
-      "owner": "toolbox_core_handoff_planner",
-      "composition_role": "core_nightly_inspection_review_plan",
-      "data_classification": "planning_artifact",
-      "provider_execution": "none",
-      "write_posture": "core_proposal_handoff",
-      "final_write_path": "core_proposal_required",
-      "direct_wordpress_write": false,
-      "boundary_note": "Builds selected scheduled-review handoff items only; no scheduler, queue, automatic proposal creation, or WordPress write."
-    },
-    {
       "ability_id": "npcink-toolbox/build-media-derivative-handoff",
       "required_scope": "cap.toolbox.workflow_suggest",
       "owner": "toolbox_core_handoff_planner",

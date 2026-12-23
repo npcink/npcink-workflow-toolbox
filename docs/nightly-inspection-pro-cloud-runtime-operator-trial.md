@@ -1,5 +1,7 @@
 # Nightly Inspection Pro Cloud Runtime Operator Trial
 
+> Historical only. [ADR-023](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) retires this path. Do not run or restore it from this record.
+
 Status: accepted for current internal phase.
 Date: 2026-06-16
 

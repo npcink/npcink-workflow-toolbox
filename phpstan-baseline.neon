@@ -94,18 +94,6 @@ parameters:
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: includes/Provider_Nightly_Inspection_Service.php
-
-		-
-			message: '#^Call to function is_array\(\) with array\<mixed, mixed\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 2
-			path: includes/Provider_Nightly_Inspection_Service.php
-
-		-
-			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
 			path: includes/Provider_Site_Knowledge_Service.php
 
 		-
@@ -205,12 +193,6 @@ parameters:
 			path: includes/Rest_Media_Optimization_Bridges.php
 
 		-
-			message: '#^Call to function method_exists\(\) with WP_REST_Request and ''get_json_params'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 2
-			path: includes/Rest_Nightly_Inspection_Bridges.php
-
-		-
 			message: '#^Call to function method_exists\(\) with WP_REST_Request and ''get_params'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -251,21 +233,3 @@ parameters:
 			identifier: nullCoalesce.property
 			count: 1
 			path: includes/Site_Ops_Snapshot_Collector.php
-
-		-
-			message: '#^Call to function is_numeric\(\) with int\<1, max\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/local-automation-runtime/src/NightlyInspection/Basic_WP_Cron_Dry_Run.php
-
-		-
-			message: '#^Call to function is_numeric\(\) with int\<1, max\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/local-automation-runtime/src/NightlyInspection/Snapshot_Collector.php
-
-		-
-			message: '#^Offset 2 on array\{non\-falsy\-string, non\-empty\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: modules/local-automation-runtime/src/NightlyInspection/Snapshot_Collector.php

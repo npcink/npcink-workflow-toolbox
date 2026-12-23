@@ -562,27 +562,12 @@ function wp_get_attachment_url( int $attachment_id ): string {
 }
 
 function npcink_cloud_addon_get_connection_state(): array {
-	$verified = $GLOBALS['npcink_toolbox_nightly_addon_verified'] ?? false;
+	$verified = false;
 	return array( 'configured' => $verified, 'verified' => $verified );
 }
 
 function has_filter( string $hook ): bool {
 	return false;
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_run( string $run_id, string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'status', $run_id );
-	return array( 'status' => 'succeeded', 'run_id' => $run_id );
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_run_result( string $run_id, string $trace_id ): WP_Error {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'result', $run_id );
-	return new WP_Error( 'fixture_run_forbidden', 'The Addon denied this run.', array( 'status' => 403 ) );
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_entitlement( string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'entitlement' );
-	return array( 'status' => 'ok' );
 }
 
 if ( ! class_exists( 'Npcink_Toolbox\\Plugin' ) ) {
@@ -618,7 +603,6 @@ require_once dirname( __DIR__ ) . '/includes/Rest_Flow_Plan_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Media_Derivative_Previews.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Knowledge_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Web_Search_Bridges.php';
-require_once dirname( __DIR__ ) . '/includes/Rest_Nightly_Inspection_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Ops_Insight_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Content_Structure_Insight_Builder.php';
@@ -677,40 +661,10 @@ function npcink_toolbox_provider_services_error_status( $error ): int {
 
 // Verify the default pause before exercising dormant implementation below.
 $pause_before_calls = $npcink_toolbox_progressive_cloud_calls;
-$paused_inspection = $client->submit_nightly_inspection_cloud_batch( array() );
 $paused_site_ops = $client->run_site_ops_cloud_analysis( array() );
-npcink_toolbox_provider_services_assert( is_wp_error( $paused_inspection ) && 'npcink_toolbox_feature_paused' === $paused_inspection->get_error_code(), 'Cloud inspection is paused before sampling or transport.' );
 npcink_toolbox_provider_services_assert( is_wp_error( $paused_site_ops ) && 'npcink_toolbox_feature_paused' === $paused_site_ops->get_error_code(), 'Site Ops Cloud analysis is paused before transport.' );
 npcink_toolbox_provider_services_assert( $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Cloud features perform zero provider calls.' );
 
-// Exercise the REST bridge with the real provider service and an isolated Addon fixture.
-$GLOBALS['npcink_toolbox_nightly_addon_reads']    = array();
-$GLOBALS['npcink_toolbox_nightly_addon_verified'] = true;
-$nightly_bridge = new Npcink_Toolbox\Rest_Nightly_Inspection_Bridges( $settings, $client );
-$nightly_request = new WP_REST_Request( array( 'run_id' => 'fixture-run' ) );
-foreach ( array( $nightly_bridge->nightly_inspection_cloud_batch( $nightly_request ), $nightly_bridge->nightly_inspection_cloud_batch_retry( $nightly_request ), $client->retry_nightly_inspection_cloud_batch( 'fixture-run', array() ) ) as $paused_operation ) {
-	npcink_toolbox_provider_services_assert(
-		409 === npcink_toolbox_provider_services_error_status( $paused_operation ) && 'npcink_toolbox_feature_paused' === $paused_operation->get_error_code() && false === $paused_operation->get_error_data()['retryable'],
-		'Nightly submission and retry stop with a non-retryable pause even when Addon is connected.'
-	);
-}
-npcink_toolbox_provider_services_assert( array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'] && $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Nightly operations do not call Addon or the provider.' );
-$removed_collection = $nightly_bridge->nightly_inspection_cloud_batch_status( new WP_REST_Request( array( 'run_id' => 'recent' ) ) );
-npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $removed_collection ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Removed collection cannot fall through to the run ID transport.' );
-$conflict = new WP_REST_Request( array( 'run_id' => 'fixture-run', 'url_params' => array( 'run_id' => 'recent' ) ) );
-$blocked = $nightly_bridge->nightly_inspection_cloud_batch_status( $conflict );
-npcink_toolbox_provider_services_assert( 404 === npcink_toolbox_provider_services_error_status( $blocked ) && array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Query parameters cannot override the retired collection path.' );
-$nightly_status = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
-$nightly_result = $nightly_bridge->nightly_inspection_cloud_batch_result( $nightly_request );
-$nightly_entitlement = $nightly_bridge->nightly_inspection_cloud_runtime_entitlement();
-npcink_toolbox_provider_services_assert( $nightly_status instanceof WP_REST_Response && 'fixture-run' === $nightly_status->get_data()['cloud_run']['run_id'], 'Legacy status reads remain available during the pause.' );
-npcink_toolbox_provider_services_assert( 403 === npcink_toolbox_provider_services_error_status( $nightly_result ) && 'fixture_run_forbidden' === $nightly_result->get_error_code(), 'Legacy result reads preserve the Addon denial.' );
-npcink_toolbox_provider_services_assert( $nightly_entitlement instanceof WP_REST_Response && 'ok' === $nightly_entitlement->get_data()['status'], 'Legacy entitlement remains a read during the pause.' );
-$nightly_reads = array( array( 'status', 'fixture-run' ), array( 'result', 'fixture-run' ), array( 'entitlement' ) );
-$GLOBALS['npcink_toolbox_nightly_addon_verified'] = false;
-$nightly_disconnected = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
-npcink_toolbox_provider_services_assert( 503 === npcink_toolbox_provider_services_error_status( $nightly_disconnected ) && $nightly_reads === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Legacy reads use only the expected Addon calls and refuse disconnected access before transport.' );
-unset( $GLOBALS['npcink_toolbox_nightly_addon_verified'], $GLOBALS['npcink_toolbox_nightly_addon_reads'] );
 
 $paused_audio = $client->run_audio_generation( array( 'intent' => 'article_narration' ) );
 npcink_toolbox_provider_services_assert( is_wp_error( $paused_audio ) && 'npcink_toolbox_feature_paused' === $paused_audio->get_error_code(), 'Audio is paused before summary generation or transport.' );
@@ -722,12 +676,10 @@ $retained_feature_snapshot = $retained_feature_policy->getValue();
 $retained_feature_policy->setValue( null, array() );
 
 // A policy toggle alone cannot bring back a removed Addon transport.
-$retired_snapshot = array( 'posts' => array( array( 'object_id' => 1, 'title' => 'Fixture' ) ) );
+
 foreach ( array(
 	$client->run_audio_generation( array( 'text' => 'Fixture narration' ) ),
 	$client->run_site_ops_cloud_analysis( array() ),
-	$client->submit_nightly_inspection_cloud_batch( $retired_snapshot ),
-	$client->retry_nightly_inspection_cloud_batch( 'fixture-run', $retired_snapshot ),
 ) as $retired_operation ) {
 	npcink_toolbox_provider_services_assert(
 		is_wp_error( $retired_operation ) && 409 === npcink_toolbox_provider_services_error_status( $retired_operation )
@@ -998,7 +950,6 @@ foreach ( array(
 	'build-article-batch-write-plan'       => array( 'articles', 'array', 2 ),
 	'build-article-media-batch-write-plan' => array( 'articles', 'array', 1 ),
 	'build-site-knowledge-review-plan'    => array( 'proposal_input', 'object', null ),
-	'build-nightly-inspection-review-plan' => array( 'selected_items', 'array', 1 ),
 ) as $slug => list( $field, $type, $minimum ) ) {
 	$id           = 'npcink-toolbox/' . $slug;
 	$native       = $GLOBALS['toolbox_native_definitions'][ $id ];
@@ -1057,17 +1008,12 @@ $paused_media_abilities = new Npcink_Toolbox\Abilities( $pause_settings, $pause_
 $paused_media_abilities->register_native_abilities();
 npcink_toolbox_progressive_assert( ! in_array( 'npcink-toolbox/build-media-derivative-handoff', $GLOBALS['pause_native_abilities'], true ) && in_array( 'npcink-toolbox/get-site-knowledge-status', $GLOBALS['pause_native_abilities'], true ), 'Paused media planning is undiscoverable while Site Knowledge remains discoverable.' );
 $default_projection = $pause_projection_method->invoke( $pause_surface, true );
-npcink_toolbox_progressive_assert( false === $default_projection['surfaces']['nightly_inspection']['available'], 'Ready Cloud does not advertise paused inspection availability.' );
 
-$GLOBALS['npcink_toolbox_pause_options'][Npcink_Toolbox\Plugin::OPTION_NAME] = array(
-    'nightly_inspection_pro_enabled' => true,
-    'nightly_inspection_cloud_payload_mode' => 'excerpt',
-    'nightly_inspection_cloud_retention_days' => 14,
-);
-$paused_saved_settings = $pause_settings->sanitize( array( 'nightly_inspection_enabled' => true ) );
-npcink_toolbox_progressive_assert( true === $paused_saved_settings['nightly_inspection_pro_enabled'] && 'excerpt' === $paused_saved_settings['nightly_inspection_cloud_payload_mode'] && 14 === $paused_saved_settings['nightly_inspection_cloud_retention_days'], 'An ordinary local settings save preserves paused Cloud preferences exactly.' );
-npcink_toolbox_progressive_assert( false === $pause_settings->get_nightly_inspection_settings()['pro_enabled'], 'Retained enabled preference cannot restore effective Cloud inspection availability.' );
 
+npcink_toolbox_progressive_assert( ! isset( $default_projection['surfaces']['nightly_inspection'] ), 'No inspection surface even with a ready connection.' );
+$legacy = array( 'nightly_inspection_enabled' => true, 'nightly_inspection_pro_enabled' => true );
+$GLOBALS['npcink_toolbox_pause_options'][Npcink_Toolbox\Plugin::OPTION_NAME] = $legacy;
+npcink_toolbox_progressive_assert( ! array_intersect_key( $legacy, $pause_settings->get_all() + $pause_settings->sanitize( $legacy ) ), 'Saved and submitted legacy switches have no effect.' );
 
 // Backend ALT must recognize metadata-rich images too, without a text-only fallback.
 function npcink_cloud_addon_request_image_context_evidence( array $request, string $trace_id, string $idempotency_key ) {

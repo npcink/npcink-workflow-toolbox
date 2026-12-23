@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Optional browser smoke for the real Site Check Cloud detail and Scheduled Review UI.
+ * Optional browser smoke for the real Site Check Cloud detail UI.
  *
  * This opens a local WordPress admin page, generates the local Site Check,
  * explicitly runs Cloud detail, verifies the rendered Cloud result, switches
- * to Scheduled Review, and captures screenshots. It depends on a running local
+ * to the report, and captures screenshots. It depends on a running local
  * WordPress site, a verified Cloud Addon connection, a running Cloud runtime,
  * and Playwright. It is intentionally not part of composer test:all.
  */
@@ -149,23 +149,6 @@ async function openOpsTab(page, target) {
 	);
 }
 
-async function openSiteCheckTab(page, target) {
-	await page.evaluate((tabTarget) => {
-		const tab = document.querySelector(`[data-toolbox-site-check-target="${tabTarget}"]`);
-		if (tab && typeof tab.click === 'function') {
-			tab.click();
-		}
-	}, target);
-	await page.waitForFunction(
-		(tabTarget) => {
-			const tab = document.querySelector(`[data-toolbox-site-check-target="${tabTarget}"]`);
-			const panel = document.querySelector(`[data-toolbox-site-check-panel="${tabTarget}"]`);
-			return tab && panel && tab.getAttribute('aria-selected') === 'true' && !panel.hidden;
-		},
-		target,
-		{ timeout: 10000 }
-	);
-}
 
 async function captureViewportScreenshot(page, screenshotPath) {
 	mkdirSync(dirname(screenshotPath), { recursive: true });
@@ -187,7 +170,6 @@ async function captureViewportScreenshot(page, screenshotPath) {
 
 const { chromium } = await loadPlaywright();
 const cloudScreenshotPath = resolve(env('SITE_OPS_CLOUD_DETAIL_BROWSER_SCREENSHOT', 'build/smoke/site-ops-cloud-detail-browser.png'));
-const scheduledScreenshotPath = resolve(env('SITE_OPS_SCHEDULED_REVIEW_BROWSER_SCREENSHOT', 'build/smoke/site-ops-scheduled-review-browser.png'));
 const browserOptions = {
 	headless: process.env.HEADLESS !== '0',
 };
@@ -223,7 +205,7 @@ try {
 		loginHelper = createLoginHelper(baseUrl);
 		await page.goto(loginHelper.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
 		await page.waitForSelector('[data-toolbox-site-check-panel="current-check"]', { timeout: 30000 });
-		assert(await page.locator('[data-toolbox-site-check-target="current-check"]').count() === 1, 'Operations Insights current-check tab is visible after login.');
+		assert(await page.locator('[data-toolbox-site-check-panel="current-check"]').count() === 1, 'Operations Insights current-check panel is visible after login.');
 
 		await page.locator('.npcink-toolbox__ops-status-row .npcink-toolbox__ops-status-actions a.button-primary').click();
 		await page.waitForLoadState('domcontentloaded');
@@ -267,49 +249,6 @@ try {
 		assert(existsSync(cloudScreenshotPath), `Cloud detail screenshot captured at ${cloudScreenshotPath}.`);
 		assert(forbiddenWriteRequests(requests).length === 0, 'Browser flow did not request Core proposals, approve-and-execute, or media execution routes.');
 
-		await openSiteCheckTab(page, 'scheduled-review');
-		const scheduledState = await page.evaluate(() => {
-			const panel = document.querySelector('[data-toolbox-site-check-panel="scheduled-review"]');
-			const text = panel ? panel.innerText || '' : '';
-			const links = panel ? Array.from(panel.querySelectorAll('a')).map((link) => link.href) : [];
-			return {
-				text,
-				hasPreviewButton: !!panel?.querySelector('a.button-primary'),
-				hasCloudRecoveryLink: links.some((href) => href.includes('page=npcink-cloud-addon') && href.includes('tab=runtime_runs')),
-				hasLocalCloudBatchControls: !!panel?.querySelector('[data-toolbox-nightly-cloud-batch]'),
-				hasRunCloudInspectionText: text.includes('Run Cloud inspection'),
-			};
-		});
-		assert(scheduledState.hasCloudRecoveryLink, 'Scheduled review exposes the Cloud Addon runtime-runs recovery link.');
-		assert(!scheduledState.hasLocalCloudBatchControls, 'Scheduled review page does not expose local Nightly Cloud Batch controls.');
-		assert(!scheduledState.hasRunCloudInspectionText, 'Scheduled review page does not expose local Run Cloud inspection action.');
-		assert(scheduledState.hasPreviewButton, 'Scheduled review exposes one real preview action.');
-		await Promise.all([
-			page.waitForLoadState('domcontentloaded'),
-			page.locator('[data-toolbox-site-check-panel="scheduled-review"] a.button-primary').click(),
-		]);
-		await page.waitForSelector('[data-toolbox-nightly-inspection-preview]', { timeout: 30000 });
-		const previewState = await page.evaluate(() => {
-			const panel = document.querySelector('[data-toolbox-site-check-panel="scheduled-review"]');
-			const preview = panel?.querySelector('[data-toolbox-nightly-inspection-preview]');
-			const text = panel ? panel.innerText || '' : '';
-			return {
-				hasPreview: !!preview,
-				hasBoundaryCopy: text.includes('Cloud') && text.includes('Core') && text.includes('WordPress'),
-				hasLocalCloudRunActions: /Run Cloud inspection|Load Cloud recent|Retry run/.test(text),
-			};
-		});
-		assert(previewState.hasPreview, 'Scheduled review preview renders after clicking the real preview action.');
-		assert(previewState.hasBoundaryCopy, 'Scheduled review preview states the no Cloud, Core proposal, and WordPress write boundary.');
-		assert(!previewState.hasLocalCloudRunActions, 'Scheduled review preview keeps Cloud run actions out of Toolbox.');
-		await page.evaluate(() => {
-			const panel = document.querySelector('[data-toolbox-site-check-panel="scheduled-review"]');
-			if (panel) {
-				panel.scrollIntoView({ block: 'start' });
-			}
-		});
-		await captureViewportScreenshot(page, scheduledScreenshotPath);
-		assert(existsSync(scheduledScreenshotPath), `Scheduled review screenshot captured at ${scheduledScreenshotPath}.`);
 	} catch (error) {
 		await captureDiagnostics(page, requests, error);
 		throw error;

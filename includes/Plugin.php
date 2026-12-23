@@ -7,8 +7,6 @@
 
 namespace Npcink_Toolbox;
 
-use Npcink\LocalAutomationRuntime\NightlyInspection\Basic_WP_Cron_Dry_Run;
-
 defined( 'ABSPATH' ) || exit;
 
 final class Plugin {
@@ -30,7 +28,6 @@ final class Plugin {
 	private Editor_Content_Support $editor_content_support;
 	private Article_Audio_Playback $article_audio_playback;
 	private Site_Knowledge_Auto_Sync $site_knowledge_auto_sync;
-	private Basic_WP_Cron_Dry_Run $nightly_inspection_cron;
 	private Media_Recognition_Continuation $media_recognition_continuation;
 	private Abilities $abilities;
 
@@ -44,7 +41,6 @@ final class Plugin {
 		$this->editor_content_support         = new Editor_Content_Support( $this->settings );
 		$this->article_audio_playback         = new Article_Audio_Playback();
 		$this->site_knowledge_auto_sync       = new Site_Knowledge_Auto_Sync( $this->client );
-		$this->nightly_inspection_cron        = new Basic_WP_Cron_Dry_Run( $this->settings );
 		$this->media_recognition_continuation = new Media_Recognition_Continuation( $this->client );
 		$this->abilities                      = new Abilities( $this->settings, $this->client );
 	}
@@ -73,13 +69,11 @@ final class Plugin {
 		add_action( 'admin_enqueue_scripts', array( $this->admin_page, 'enqueue' ) );
 		add_action( 'add_meta_boxes_post', array( $this->admin_page, 'register_draft_media_link' ) );
 		add_action( 'edit_form_after_title', array( $this->admin_page, 'render_attachment_smart_ask_link' ) );
-		add_action( 'admin_post_npcink_toolbox_download_scheduled_review_dry_run', array( $this->admin_page, 'download_scheduled_review_dry_run' ) );
 		$this->editor_content_support->register_hooks();
 		$this->article_audio_playback->register_hooks();
 		add_filter( 'plugin_action_links_' . plugin_basename( NPCINK_TOOLBOX_FILE ), array( $this, 'filter_plugin_action_links' ) );
 		$this->dashboard_widget->register_hooks();
 		$this->site_knowledge_auto_sync->register_hooks();
-		$this->nightly_inspection_cron->register_hooks();
 		$this->media_recognition_continuation->register_hooks();
 		add_action( 'admin_post_npcink_toolbox_resume_media_recognition', array( $this->admin_page, 'handle_resume_media_recognition' ) );
 		add_action( 'admin_post_npcink_toolbox_confirm_changed_media_recognition', array( $this->admin_page, 'handle_confirm_changed_media_recognition' ) );

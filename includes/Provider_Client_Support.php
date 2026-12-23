@@ -680,7 +680,7 @@ abstract class Provider_Client_Support {
 
 	/**
 	 * Media file sha256 memo keyed on filemtime plus size: unchanged files
-	 * are never re-hashed across weekly scans and recognition batches
+	 * are never re-hashed across recognition batches
 	 * (the post meta cache is cleaned by uninstall.php). Returns the bare
 	 * lowercase hash, or '' when hashing fails.
 	 */

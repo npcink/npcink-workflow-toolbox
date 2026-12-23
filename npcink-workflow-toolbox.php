@@ -30,7 +30,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Cloud_Error_Plain_Messages.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Cloud_Image_Artifact_Transport.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Media_Optimization_Batches.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Client_Support.php';
-require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Nightly_Inspection_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Ai_Image_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Web_Search_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Media_Alt_Caption_Service.php';
@@ -61,7 +60,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Environment_Performance_Insight_Buil
 require_once NPCINK_TOOLBOX_DIR . 'includes/Site_Ops_Cloud_Request_Builder.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Ability_Surface_Metadata.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Publish_Preflight_Service.php';
-require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Nightly_Inspection_Bridges.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Controller_Support.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Web_Search_Bridges.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Insight_Pack_Answer_Guidance.php';
@@ -98,12 +96,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Rest_Controller.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Editor_Content_Format.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Editor_Code_Format.php';
 require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/Contract/Replay_Validator.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Rule_Scorer.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Morning_Brief_Builder.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Cloud_Batch_Result_Merger.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Manual_Dry_Run_Planner.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Snapshot_Collector.php';
-require_once NPCINK_TOOLBOX_DIR . 'modules/local-automation-runtime/src/NightlyInspection/Basic_WP_Cron_Dry_Run.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Admin_Page_Site_Ops_Panel.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Admin_Page.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Editor_Content_Support.php';
@@ -114,7 +106,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Abilities.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Plugin.php';
 
 register_deactivation_hook( NPCINK_TOOLBOX_FILE, array( \Npcink_Toolbox\Site_Knowledge_Auto_Sync::class, 'deactivate' ) );
-register_deactivation_hook( NPCINK_TOOLBOX_FILE, array( \Npcink\LocalAutomationRuntime\NightlyInspection\Basic_WP_Cron_Dry_Run::class, 'deactivate' ) );
 register_deactivation_hook( NPCINK_TOOLBOX_FILE, array( \Npcink_Toolbox\Media_Recognition_Continuation::class, 'deactivate' ) );
 
 add_action(

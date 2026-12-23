@@ -284,7 +284,6 @@ first scoped version; those actions stay administrator-facing.
 - `/flows/article-audio-adoption-plan`
 - `/local-admin-consent/featured-image`
 - `/flows/site-knowledge-review-plan`
-- `/flows/nightly-inspection-review-plan`
 - `/flows/content-metadata-apply-plan`
 - `/flows/media-alt-caption-review-plan`
 - `/flows/media-brief`
@@ -302,11 +301,6 @@ first scoped version; those actions stay administrator-facing.
 - `/media-derivative-preview/{run_id}/result`
 - `/media-derivative-optimization-payload`
 - `/media-derivative-local-review/{artifact_id}`
-- `/nightly-inspection/cloud-runtime-entitlement`
-- `/nightly-inspection/cloud-batch`
-- `/nightly-inspection/cloud-batch/{run_id}`
-- `/nightly-inspection/cloud-batch/{run_id}/result`
-- `/nightly-inspection/cloud-batch/{run_id}/retry`
 
 Do not add Toolbox REST routes for publishing, delivery, workflow runs, queues,
 schedulers, approvals, write confirmation, featured image setting, media
@@ -334,7 +328,6 @@ must not inspect Addon options, credentials, runtime clients, provider truth,
 or legacy Addon plan state. It owns no generic queue, Cloud execution truth,
 Core review, Adapter execution, or WordPress write.
 
-The weekly media fingerprint scan is the one recurring WP-Cron exception.
 The former weekly media fingerprint scan is retired. Per-item media fingerprints remain a safety check for reviewed media handoffs, not a scheduler or freshness owner.
 
 
@@ -347,13 +340,6 @@ reviewed adoption and historical reads. For the old call sites see Toolbox
 `8feea387` and Addon `23e9e43`; reopening requires a new scope decision and a
 verified end-to-end contract, not a settings change.
 
-Nightly Inspection has no Cloud history list. The local collection route,
-provider filter and browser cache were removed with the Addon transport.
-The remaining permission-gated reads cover known run IDs and entitlement only.
-Submission and retry stop before collecting a snapshot or contacting Addon.
-A result merge with a supplied Morning Brief is only a local
-response preview. No bridge stores Toolbox run history, creates Core proposals,
-or writes WordPress data.
 
 `local_admin_consent` is now implemented only for one narrow proof:
 `/local-admin-consent/featured-image` may set one existing WordPress image
@@ -799,11 +785,7 @@ Toolbox product surfaces stay task-owned:
   consumption and review handoff context. Cloud Addon owns connector state,
   refresh, indexing, and delivery detail.
 - **Site Check** owns the support-only manual read-only site report, retained
-  Cloud detail contracts under their runtime pause, and the path to
-  low-frequency scheduled review.
-- **Scheduled Review** owns the Nightly/Morning Brief implementation details:
-  scheduled-review preview and optional local fallback settings. Cloud Addon
-  owns Nightly Inspection run status, result reads, and recovery.
+  Cloud detail contracts under their runtime pause. No recurring checks (ADR-023).
 - **Image Processing** separates compression (including format conversion) and
   watermark templates, with shared folded backup cleanup. Compression and applying
   watermarks stay runtime-paused; only saved template settings/preview are active.
@@ -816,31 +798,9 @@ Cloud web search, image-source, and site-knowledge runtime routes may remain as
 bounded call sites for those product workflows, but their standalone diagnostic
 UI belongs outside Toolbox. Standalone diagnostics do not live in Toolbox.
 
-## Scheduled Review Surface
+## Scheduled Review retired (ADR-023)
 
-The **Scheduled Review** surface is a low-frequency sub tab inside Site Check,
-beside the **Current Check** manual report. The former Advanced and Morning
-Brief entries may remain only as compatibility routes into Site Check; they
-must not render separate directories that list Site Check detail and Scheduled
-Review preview as parallel choices. Scheduled Review owns the
-Nightly/Morning Brief preview entry and optional local fallback preview
-settings. There is no Cloud run history workspace.
-Scheduled Review must not live inside Cloud Checks and must not be presented as
-an ordinary connection diagnostic or as a second site-check product.
-
-The default Scheduled Review view should show one primary action: preview the
-scheduled review. Site Check remains a support-only manual report; ordinary
-work starts in the editor, Smart Ask or image review.
-Local fallback settings should stay folded behind an advanced disclosure inside
-Toolbox because they control only the WordPress-side WP-Cron dry-run fallback.
-They should not migrate to Cloud Addon, where operators manage Cloud runtime
-state, retention, and recovery instead.
-Toolbox may retain compatibility routes for existing Nightly Inspection Cloud
-callers, but the visible recovery workspace should link operators to Cloud
-Addon. Cloud remains
-runtime/detail owner and Toolbox must not become a local billing ledger,
-entitlement engine, retry queue, scheduler truth, local run history, Core
-proposal creator, or WordPress write owner.
+Manual Site Check only. No fallback scheduler, quota, preview download, historical run bridge or review-plan ability. Cloud retains its own history.
 
 The connector surface must not become provider billing, quota, key-rotation,
 request-log, marketplace, provider-routing, vector-provider, or vector

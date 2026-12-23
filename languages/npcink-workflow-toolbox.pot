@@ -193,14 +193,6 @@ msgstr ""
 msgid "Build a Core review proposal plan from a Cloud Site Knowledge agent handoff without writing WordPress content."
 msgstr ""
 
-#: includes/Abilities.php:256
-msgid "Build Nightly Inspection Review Plan"
-msgstr ""
-
-#: includes/Abilities.php:257
-msgid "Build a blocked Core review proposal plan from selected scheduled review items without writing WordPress content."
-msgstr ""
-
 #: includes/Abilities.php:271
 msgid "Build Media Derivative Handoff"
 msgstr ""
@@ -918,19 +910,6 @@ msgstr ""
 msgid "Run one read-only check that routes current site issues to the right fixed workflow, manual review, or optional Cloud detail. It does not create Core proposals or WordPress writes."
 msgstr ""
 
-#: includes/Admin_Page.php:804
-msgid "Site Check sections"
-msgstr ""
-
-#: includes/Admin_Page.php:805
-msgid "Current check"
-msgstr ""
-
-#: includes/Admin_Page.php:806
-#: includes/Admin_Page.php:1247
-msgid "Scheduled review"
-msgstr ""
-
 #: includes/Admin_Page.php:810
 msgid "Site Check readiness"
 msgstr ""
@@ -961,10 +940,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:814
 msgid "Optional"
-msgstr ""
-
-#: includes/Admin_Page.php:815
-msgid "Writes"
 msgstr ""
 
 #: includes/Admin_Page.php:815
@@ -1166,58 +1141,8 @@ msgstr ""
 msgid "No local trend chart is shown because Toolbox does not store historical Site Check runs. Cross-run trend analysis belongs in Cloud runtime/detail output."
 msgstr ""
 
-#: includes/Admin_Page.php:1003
-msgid "You do not have permission to download this scheduled review preview."
-msgstr ""
-
-#: includes/Admin_Page.php:1004
-msgid "Permission denied"
-msgstr ""
-
-#: includes/Admin_Page.php:1017
-#: includes/Admin_Page.php:1063
-msgid "Could not build the local scheduled review preview."
-msgstr ""
-
-#: includes/Admin_Page.php:1018
-msgid "Scheduled review download failed"
-msgstr ""
-
-#: includes/Admin_Page.php:1047
-msgid "The scheduled review preview link expired. Reload the page and try again."
-msgstr ""
-
-#: includes/Admin_Page.php:1079
-#: includes/Admin_Page.php:1095
-msgid "Scheduled review preview"
-msgstr ""
-
 #: includes/Admin_Page.php:1096
 msgid "Manual dry-run only. The preview reads local content, produces review signals, and does not schedule, call Cloud, create Core proposals, or write WordPress data."
-msgstr ""
-
-#: includes/Admin_Page.php:1098
-msgid "Refresh preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1100
-msgid "Scheduled review preview summary"
-msgstr ""
-
-#: includes/Admin_Page.php:1102
-msgid "Scanned posts"
-msgstr ""
-
-#: includes/Admin_Page.php:1102
-msgid "Oldest modified public posts and pages."
-msgstr ""
-
-#: includes/Admin_Page.php:1103
-msgid "Scanned media"
-msgstr ""
-
-#: includes/Admin_Page.php:1103
-msgid "Recent image attachments."
 msgstr ""
 
 #: includes/Admin_Page.php:1104
@@ -1240,60 +1165,8 @@ msgstr ""
 msgid "No priority review items were found in this bounded preview."
 msgstr ""
 
-#. translators: %d: number of preview signals.
-#: includes/Admin_Page.php:1115
-#, php-format
-msgid "Generated %d preview signals. This only confirms scheduled review can read local content; use Current check for ordinary site maintenance."
-msgstr ""
-
-#: includes/Admin_Page.php:1122
-msgid "Advanced: download dry-run JSON"
-msgstr ""
-
 #: includes/Admin_Page.php:1123
 msgid "Download the replay payload only for support or debugging. It is not embedded in this page, saved automatically, or used to create scheduled work."
-msgstr ""
-
-#: includes/Admin_Page.php:1124
-msgid "Download dry-run JSON"
-msgstr ""
-
-#: includes/Admin_Page.php:1138
-msgid "Local fallback preview (optional)"
-msgstr ""
-
-#: includes/Admin_Page.php:1139
-msgid "Optional WordPress-side WP-Cron dry-run fallback. Use it only when Cloud is unavailable or during trials; it is not the Cloud scheduled inspection."
-msgstr ""
-
-#: includes/Admin_Page.php:1152
-msgid "Enable optional local WP-Cron fallback preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1156
-msgid "Run time"
-msgstr ""
-
-#: includes/Admin_Page.php:1160
-msgid "Post/page scan limit"
-msgstr ""
-
-#: includes/Admin_Page.php:1164
-msgid "Media scan limit"
-msgstr ""
-
-#: includes/Admin_Page.php:1168
-msgid "Save local fallback"
-msgstr ""
-
-#. translators: 1: generated time, 2: action count.
-#: includes/Admin_Page.php:1175
-#, php-format
-msgid "Latest scheduled dry-run preview: %1$s, %2$d review items."
-msgstr ""
-
-#: includes/Admin_Page.php:1182
-msgid "No cron dry-run preview has been generated yet."
 msgstr ""
 
 #: includes/Admin_Page.php:1213
@@ -1316,36 +1189,8 @@ msgstr ""
 msgid "Check Cloud Addon transport before running hosted execution."
 msgstr ""
 
-#: includes/Admin_Page.php:1248
-msgid "Low-frequency scheduled-review preview only. Daily site maintenance starts with Current check."
-msgstr ""
-
-#: includes/Admin_Page.php:1260
-msgid "Scheduled review status"
-msgstr ""
-
-#: includes/Admin_Page.php:1261
-msgid "Use this only to preview whether the scheduled review can read local content. Cloud run history and recovery open in Cloud Addon."
-msgstr ""
-
-#: includes/Admin_Page.php:1264
-msgid "Preview scheduled review"
-msgstr ""
-
-#: includes/Admin_Page.php:1266
-msgid "Open current check"
-msgstr ""
-
 #: includes/Admin_Page.php:1268
 msgid "Open Cloud run recovery"
-msgstr ""
-
-#: includes/Admin_Page.php:1275
-msgid "Advanced: optional local fallback preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1276
-msgid "WP-Cron fallback settings stay here because they control local WordPress dry-run preview only."
 msgstr ""
 
 #: includes/Admin_Page.php:1286
@@ -2584,10 +2429,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:2631
 msgid "Completed batches remain recoverable for 30 days. Single-image backup files expire through daily maintenance; batch backups stay until explicitly cleaned up. The current Media Library image is never removed."
-msgstr ""
-
-#: includes/Admin_Page.php:2658
-msgid "The weekly media fingerprint scan is overdue. Check the site server cron before relying on background freshness checks."
 msgstr ""
 
 #. translators: %d: Number of changed image files.
@@ -4026,10 +3867,6 @@ msgstr ""
 msgid "热榜选题 %d"
 msgstr ""
 
-#: includes/Media_Fingerprint_Scan.php:36
-msgid "Once Weekly"
-msgstr ""
-
 #: includes/Provider_Agent_Feedback_Service.php:40
 msgid "Connect an updated Npcink Cloud Addon before sending Agent feedback."
 msgstr ""
@@ -4282,32 +4119,6 @@ msgstr ""
 msgid "This review set needs the Cloud hosted AI runtime. Connect Cloud in the Cloud Addon settings, then retry."
 msgstr ""
 
-#: includes/Provider_Nightly_Inspection_Service.php:92
-#: includes/Provider_Nightly_Inspection_Service.php:127
-#: includes/Provider_Nightly_Inspection_Service.php:162
-msgid "A Cloud run_id is required."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:108
-msgid "Connect an updated Npcink Cloud Addon before reading Cloud Batch status."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:143
-msgid "Connect an updated Npcink Cloud Addon before reading Cloud Batch results."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:214
-msgid "Connect an updated Npcink Cloud Addon before reading Pro Cloud Runtime entitlement."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:236
-msgid "The Nightly Inspection snapshot did not include any content items for Cloud analysis."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:281
-msgid "The Nightly Inspection Cloud batch runtime payload was not valid."
-msgstr ""
-
 #: includes/Provider_Site_Knowledge_Service.php:33
 msgid "A query is required for site knowledge search."
 msgstr ""
@@ -4464,18 +4275,6 @@ msgstr ""
 
 #: includes/Provider_Workflow_Plans_Service.php:928
 msgid "Create a blocked Core review proposal from evidence-backed Site Knowledge suggestions; human draft input is required before execution can be considered."
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:949
-msgid "Select at least one scheduled review item before creating a Core proposal."
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:992
-msgid "Scheduled review item"
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:1083
-msgid "Scheduled review found reviewable content quality signals. Human draft title and content are required before execution can be considered."
 msgstr ""
 
 #: includes/Provider_Workflow_Plans_Service.php:1105
@@ -5479,21 +5278,8 @@ msgstr ""
 msgid "Cloud Addon is required before media optimization can run."
 msgstr ""
 
-#: includes/Admin_Page.php:1179
-msgid "Saved values shown above are the values used by the preview: %1$d posts/pages and %2$d media items. Each value is constrained to the 1–50 range."
-msgstr ""
-
 #: includes/Rest_Media_Derivative_Previews.php:746
 msgid "Media derivative local review descriptor facts are invalid."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:63
-#: includes/Rest_Nightly_Inspection_Bridges.php:107
-msgid "Connect Npcink Cloud before reading Pro Nightly Inspection batches."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:95
-msgid "Connect Npcink Cloud before reading Pro Cloud Runtime entitlement."
 msgstr ""
 
 #: includes/Rest_Surface_Bridges.php:134
@@ -9608,9 +9394,6 @@ msgstr ""
 msgid "Cloud Site Check detail has been retired. This brief uses local rules only."
 msgstr ""
 
-msgid "Preview whether the local scheduled review can read public content."
-msgstr ""
-
 #: includes/Cloud_Error_Plain_Messages.php
 msgid "The previous AI task on this site has not finished yet. Wait about 3 minutes, then try again."
 msgstr ""
@@ -9642,16 +9425,7 @@ msgstr ""
 msgid "Details for support"
 msgstr ""
 
-msgid "The last nightly check did not finish. You can try it again; nothing on your site was changed."
-msgstr ""
-
-msgid "Nightly check"
-msgstr ""
-
 msgid "Still checking the previous image task. Nothing is uploaded again."
-msgstr ""
-
-msgid "Some items did not finish. Check the failed items, then try them again."
 msgstr ""
 
 msgid "The AI gave no suggestions for this paragraph, so the local check is shown instead."
@@ -9660,13 +9434,7 @@ msgstr ""
 msgid "The AI did not return a usable suggestion. Try again, or use the full-article check."
 msgstr ""
 
-msgid "Nightly check details"
-msgstr ""
-
 msgid "Needs your review"
-msgstr ""
-
-msgid "Result not loaded yet"
 msgstr ""
 
 msgid "What to do"
@@ -9678,247 +9446,31 @@ msgstr ""
 msgid "This check can be tried again."
 msgstr ""
 
-msgid "Loaded the last nightly check. You can refresh it below."
-msgstr ""
-
-msgid "AI credits used up"
-msgstr ""
-
-msgid "Credits updated"
-msgstr ""
-
-msgid "No nightly checks are left this billing period. You can still view earlier results."
-msgstr ""
-
-msgid "Shows your current plan from Npcink Cloud. Nothing here changes your site."
-msgstr ""
-
-msgid "Your plan"
-msgstr ""
-
-msgid "Last nightly check"
-msgstr ""
-
-msgid "Recent nightly checks"
-msgstr ""
-
-msgid "These are the recent nightly checks for this site. They are for viewing only and do not change your site."
-msgstr ""
-
-msgid "No recent nightly checks yet."
-msgstr ""
-
 msgid "Scheduled by"
 msgstr ""
 
 msgid "Changes your site"
 msgstr ""
 
-msgid "Unfinished items"
-msgstr ""
-
 msgid "Recent checks"
-msgstr ""
-
-msgid "Loaded this nightly check. You can refresh, load the result, or try again."
-msgstr ""
-
-msgid "Items to review"
-msgstr ""
-
-msgid "These results are for viewing only. History and follow-up are handled in Npcink Cloud."
-msgstr ""
-
-msgid "Look over the matched items first."
-msgstr ""
-
-msgid "Load the result first."
-msgstr ""
-
-msgid "Nothing needs follow-up from this check."
 msgstr ""
 
 msgid "Progress"
 msgstr ""
 
-msgid "Items checked"
-msgstr ""
-
-msgid "The check is still running in Npcink Cloud. Refresh later; nothing runs on your site."
-msgstr ""
-
-msgid "Load the result first"
-msgstr ""
-
-msgid "This page only shows results; it does not change your site."
-msgstr ""
-
-msgid "More in Npcink Cloud"
-msgstr ""
-
-msgid "See full history in Npcink Cloud. Any change to your site still needs your approval."
-msgstr ""
-
-msgid "Waiting for the check to start."
-msgstr ""
-
-msgid "Load the result after the check finishes."
-msgstr ""
-
-msgid "Suggested actions"
-msgstr ""
-
-msgid "Matched items"
-msgstr ""
-
-msgid "The results were added to your review list. Nothing on your site was changed."
-msgstr ""
-
-msgid "The check is still running. This page checks back for a short while; you can also refresh it yourself."
-msgstr ""
-
-msgid "The check finished. Load the result to see it."
-msgstr ""
-
-msgid "The check ended without a result. Nothing on your site was changed; you can try again."
-msgstr ""
-
-msgid "Nightly check status"
-msgstr ""
-
-msgid "Nightly check result"
-msgstr ""
-
-msgid "The results were added to your review list automatically. Nothing on your site was changed."
-msgstr ""
-
-msgid "Turn on nightly checks in the settings and save, then try again."
-msgstr ""
-
-msgid "Nightly check started"
-msgstr ""
-
-msgid "Npcink Cloud is checking your site. Nothing on your site will be changed."
-msgstr ""
-
-msgid "The check started, but this page stopped waiting for it. Refresh later to see the result."
-msgstr ""
-
-msgid "Nightly check finished"
-msgstr ""
-
-msgid "The check ended without a result. You can try again."
-msgstr ""
-
-msgid "Nightly check still running"
-msgstr ""
-
-msgid "The check is still running in Npcink Cloud. Refresh later to see the result; nothing runs on your site."
-msgstr ""
-
-msgid "Could not update your credits. Try again later."
-msgstr ""
-
 msgid "Could not load recent checks. Try again later."
-msgstr ""
-
-msgid "Pick a nightly check first."
-msgstr ""
-
-msgid "Latest status of this nightly check."
-msgstr ""
-
-msgid "Could not refresh the status. Try again later."
-msgstr ""
-
-msgid "Here are the results to review. Nothing on your site was changed."
-msgstr ""
-
-msgid "The result is not ready yet. Refresh after the check finishes."
-msgstr ""
-
-msgid "Could not load the result. Try again later."
-msgstr ""
-
-msgid "Trying the check again"
-msgstr ""
-
-msgid "The check will run again in Npcink Cloud. Nothing on your site was changed."
-msgstr ""
-
-msgid "Could not start the check again. Try again later."
-msgstr ""
-
-#, php-format
-msgid "Checking the status automatically (%1$d of 4). The check runs in Npcink Cloud; nothing runs on your site."
-msgstr ""
-
-msgid "Advanced: download the preview file"
-msgstr ""
-
-msgid "Advanced: check on this site (optional)"
 msgstr ""
 
 msgid "Check the Npcink Cloud connection, then try again."
 msgstr ""
 
-msgid "Could not build the preview. Try again later."
-msgstr ""
-
-msgid "Download preview file"
-msgstr ""
-
-msgid "Only needed when support asks for it. Downloading it does not change your site."
-msgstr ""
-
-msgid "Also check on this site when Npcink Cloud is unavailable"
-msgstr ""
-
-#, php-format
-msgid "Found %d things to look at. This only confirms the check can read your content; for everyday upkeep use Current check."
-msgstr ""
-
 msgid "Install and connect Npcink Cloud Addon to use this."
-msgstr ""
-
-#, php-format
-msgid "Latest preview: %1$s, %2$d items to look at."
-msgstr ""
-
-msgid "Check on this site (optional)"
-msgstr ""
-
-msgid "For an occasional look only. For everyday upkeep, start with Current check."
-msgstr ""
-
-msgid "Preview only. It reads your content and lists things to look at; it does not schedule anything, contact Npcink Cloud, or change your site."
-msgstr ""
-
-msgid "No preview yet."
-msgstr ""
-
-msgid "Nothing is scheduled, sent, or changed."
-msgstr ""
-
-msgid "Nothing important was found in this preview."
 msgstr ""
 
 msgid "Open Npcink Cloud settings"
 msgstr ""
 
-msgid "See nightly check history"
-msgstr ""
-
-msgid "Optional backup that checks on this site. Use it only when Npcink Cloud is unavailable or while trying things out; it is not the nightly check."
-msgstr ""
-
-msgid "Things to look at"
-msgstr ""
-
 msgid "Preview whether the check can read your public content."
-msgstr ""
-
-msgid "Hints only; nothing is changed."
 msgstr ""
 
 msgid "Connect this site to Npcink Cloud to use this."
@@ -9927,35 +9479,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-msgid "Use this only to check that your content can be read. Nightly check history is in Npcink Cloud."
-msgstr ""
-
-msgid "These settings only affect the preview on this site."
-msgstr ""
-
-msgid "Did not finish"
-msgstr ""
-
-msgid "Runs in Npcink Cloud."
-msgstr ""
-
-msgid "Result loaded"
-msgstr ""
-
-#, c-format
-msgid "%d matched items; please look them over."
-msgstr ""
-
-msgid "Most important"
-msgstr ""
-
 msgid "Open Npcink Cloud"
-msgstr ""
-
-msgid "Retry run"
-msgstr ""
-
-msgid "Partial Success"
 msgstr ""
 
 msgid "Ended"
@@ -10304,10 +9828,6 @@ msgstr ""
 
 #: includes/Admin_Page.php
 msgid "Media optimization is paused. Saved templates remain available to edit."
-msgstr ""
-
-#: includes/Admin_Page.php
-msgid "Check that public content can be read. This preview does not enable automatic inspections."
 msgstr ""
 
 #: includes/Admin_Page.php

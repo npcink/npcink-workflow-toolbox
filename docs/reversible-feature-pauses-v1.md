@@ -4,8 +4,8 @@ Status: development candidate, 2026-10-19. Not a WordPress.org release receipt.
 
 ## Withdrawn entrypoints
 
-- Cloud inspection submission/retry and optional Site Check Cloud analysis.
-  Local deterministic Site Check and local Scheduled Review remain usable.
+- Optional Site Check Cloud analysis.
+  Local deterministic Site Check remains usable.
 - Article narration/audio-summary generation and regeneration. The REST guard
   precedes text-context preparation and preliminary summary generation;
   direct provider entrypoints also stop before hooks/Cloud calls. Existing
@@ -22,11 +22,7 @@ Existing media snapshots, completed batches, backups, restoration, retention
 cleanup and public content remain intact. Toolkit and Core keep their current
 contracts and all final-write authority; this plugin adds no second registry.
 
-Nightly inspection's legacy recent, status, result and entitlement reads are
-not execution paths. They retain the existing REST permission and defer to
-Cloud Addon on availability and authorization. The Toolbox panel does not
-offer Cloud run controls. Entitlement reads do not override the local
-submission and retry pause.
+ADR-023 supersedes the earlier inspection pause: scheduled previews and all inspection run routes, including historical reads, are removed rather than paused.
 
 ## Toolbox-local source drafting pause — 2026-11-09
 
