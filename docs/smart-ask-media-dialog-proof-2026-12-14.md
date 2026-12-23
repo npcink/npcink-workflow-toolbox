@@ -458,3 +458,10 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 移除理由及代价：暂停路径没有对外新执行需求，跨仓源码未找到上述四条 Toolbox POST 的运行调用者；本仓旧浏览器脚本、静态和权限测试需同步更新。避免为未开放的全库范围保留另一套写入与重试策略。替代为文章对话显式预览、Adapter/Core 审批和单图压缩，不承诺全库、自动缩放或 1000 项。保留书签、单图/水印、识别续跑、GET 历史和 current、按项 restore、备份清理、共用产物校验及其原权限；不借移除让原先隐藏的历史操作或暂停功能默认上线。Toolkit 规划能力及其他仓独立契约不随本批删除。
 
 计划检查：旧表单与 POST 不可达、保留路径权限与错误、空历史、历史恢复和重复恢复、备份清理、Smart Ask 批次与单图回归。若出现无法覆盖的消费者先停该部分。回退从本基线恢复相关代码、测试及路由清单，数据另行恢复。只有明确的跨文章大批量需求且已验证对话无法覆盖、审批和恢复策略获批时才重开。
+
+### P16-6 验证回填｜2026-12-23
+
+- 归档 `515e495` → 实现 `2c96d50`。119 开发站：备份后以 option_id、名称、autoload 和二进制原值一致为条件删除 1 条选项，清缓存后新进程确认不存在。复核本机备份权限、大小和摘要与上文相符。24 项均未执行，不删除附件、不清理备份、不改试点开关。
+- 本地移除旧工作台、引导、专用浏览器脚本、四条 POST 和执行方法；旧书签保留单图压缩，历史和识别续跑仍受原暂停条件约束。Cloud、Addon、Adapter、Core、Toolkit 运行源码检索未见四条 POST 的其他调用者；未删除跨仓独立规划能力。历史 GET、restore、清理保留 image_adoption 范围和原在场管理员写入校验。
+- 本地通过：`php tests/run.php --quiet`（4625 项）、PHPStan、改动 PHP 语法、`node --check assets/admin.js`、`git diff --check`、`composer test:smart-ask`（含 1～5 图、审批和恢复）、`tests/{media-optimization-batches-behavior,media-derivative-local-review-behavior,media-recognition-continuation-behavior,smoke-security-permission-debug}.php`。覆盖空历史、跳过项、恢复幂等、统计、清理确认与过期预览拒绝、权限。`tests/browser-smoke-target-behavior.mjs` 与 `tests/smoke-ux-hardening-browser.mjs` 通过：本机浏览器使用真实管理 JS 和模拟 REST，旧按钮双击无确认或提交，历史读取后整批恢复确认 2 项，首项失败仍尝试第二项并显示失败文件名。
+- 限制：119 仅完成上述清单处置，未同步本次插件代码，未做新版本真实站点、模型或真实历史恢复验收。未推送、未跑 CI、未合并或上线。P14 的历史证据不代替本版本联调。
