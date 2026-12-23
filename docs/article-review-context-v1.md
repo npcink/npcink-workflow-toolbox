@@ -114,3 +114,24 @@ installed-browser, no-store audit and merged-master evidence are recorded in the
 [2026-11-01 acceptance](article-review-context-acceptance-2026-11-01.md).
 Addon #340 adds ten seconds of HTTP receipt headroom without extending the
 30-second model budget or retrying a failed quality case.
+
+## 2026-12-23 文章审阅 v2：职责调整归档（实施前）
+
+基线 Cloud 6aa041fd、Addon dc9911a、Toolbox 2e068de5。原发布前检查由
+Rest_Editor_Content_Support 经 Addon normalize_toolbox_article_review_request
+签名到 `/v1/runtime/execute`，Cloud `article_review/contract.py` v1 持有两份提示词，
+按 kind 分类、审核跨度、生成严重度与操作策略，Toolbox 又按原文、类别和跨度复核。
+无外部用户，决定删除重复实现而非停用审阅。通用文本调用不能替代现有的快照定位和隔离策略。
+
+计划：Toolbox PHP 固定生成指令（非 REST 入参），Addon 校验、签名，不解释业务。
+`article_review_cloud_request.v2` 哈希绑定 [版本,语言,checks,instruction,块三元组列表]，
+指令最多 4096 UTF-8 字节。扩展模型输出每条声明 check，纯语言保持原模型格式。
+Cloud 保留严格 JSON、所选类别覆盖、UTF-16 引文定位和资源限制；
+`article_review_cloud_result.v2` 不再赋予 id、严重度、不确定性或操作权限。
+Toolbox 判定类别、语境和证据充分性并生成原只读报告；不搜索、改稿、保存或发布。
+保持 wp-ai.editorial、pii/no_store、30 秒、零重试、禁回退和既有预算计费。
+
+验证计划：离线三仓往返、单项和组合、错版/伪造/拒绝、无写入与脱敏测试。
+经另行授权后同窗按 Cloud → Addon → Toolbox 切换，错版仅审阅不可用，本地检查继续；
+不做双读。若错判、外发或计费异常，停用调用并反序整组还原上述基线对应变更，
+仅凭真实任务失败或上游协议变化重开，不从历史 v1 文档复原第二份提示词。
