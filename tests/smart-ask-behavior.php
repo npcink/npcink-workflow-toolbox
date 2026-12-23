@@ -539,6 +539,13 @@ namespace {
 		reset_case(); $GLOBALS['reply']['data']['result']['output_text']=$output;
 		check( is_wp_error($controller->smart_ask($request)) && !$GLOBALS['dispatch'], 'Malformed/unknown/overbroad decisions never dispatch or fall back.' );
 	}
+	foreach ( array( 12000, 12001 ) as $bytes ) {
+		reset_case();
+		$text = str_pad( $GLOBALS['reply']['data']['result']['output_text'], $bytes );
+		$GLOBALS['reply']['data']['result'] = array( 'output' => array( 'output_text' => $text ) );
+		$result = $controller->smart_ask( $request );
+		check( 12000 === $bytes ? ! is_wp_error( $result ) : is_wp_error( $result ) && 'npcink_toolbox_ask_decision' === $result->get_error_code() && ! $GLOBALS['dispatch'], 'Bound nested decision output before decoding.' );
+	}
 	foreach ( array('running','failed','cancelled','') as $status ) {
 		reset_case(); $GLOBALS['reply']['data']['status']=$status;
 		check( is_wp_error($controller->smart_ask($request)) && !$GLOBALS['dispatch'], 'Noncompleted decisions never dispatch.' );
@@ -994,7 +1001,7 @@ namespace {
 	$GLOBALS['reply'] = $model_response( $search_call, 'run_search' );
 	check( is_wp_error( $controller->smart_ask( $request ) ) && ! str_contains( json_encode( $GLOBALS['calls'] ), $search_name ), 'Default Smart Ask neither advertises nor accepts the preview call.' );
 	define( 'NPCINK_TOOLBOX_SMART_ASK_READ_PREVIEW', true );
-	foreach ( array( 'compose', 'clarified', 'finish', 'partial', 'zero', 'ambiguous', 'ambiguous_reference', 'truncated', 'invented', 'raw_id', 'write', 'status', 'direct', 'first_failure', 'invalid_tool_result', 'post_changed', 'non_readonly', 'production', 'recheck', 'attachment', 'unauthorized' ) as $case ) {
+	foreach ( array( 'compose', 'clarified', 'finish', 'partial', 'fenced', 'missing_run', 'oversized', 'failed_run', 'zero', 'ambiguous', 'ambiguous_reference', 'truncated', 'invented', 'raw_id', 'write', 'status', 'direct', 'first_failure', 'invalid_tool_result', 'post_changed', 'non_readonly', 'production', 'recheck', 'attachment', 'unauthorized' ) as $case ) {
 		reset_case();
 		$GLOBALS['ability_calls'] = array();
 		$GLOBALS['posts'][8] = new WP_Post( 8, 'TITLE_CANARY', 'BODY_CANARY' );
@@ -1036,6 +1043,15 @@ namespace {
 			if ( in_array( $case, array( 'truncated', 'zero', 'ambiguous', 'ambiguous_reference' ), true ) ) check( ! isset( $o['reference'] ), 'No reference for zero, ambiguous or truncated searches.' );
 			if ( in_array( $case, array( 'finish', 'zero', 'ambiguous' ), true ) ) return $model_response( array( 'action' => 'finish' ), 'run_finish' );
 			if ( 'partial' === $case ) return new WP_Error( 'transport_fault', '', array( 'run_id' => 'run_partial' ) );
+			if ( in_array( $case, array( 'fenced', 'missing_run', 'oversized', 'failed_run' ), true ) ) {
+				$reply = $model_response( array( 'action' => 'finish' ), 'run_finish' );
+				$text = $reply['data']['result']['output_text'];
+				if ( 'fenced' === $case ) $reply['data']['result']['output_text'] = "```json\n$text\n```";
+				if ( 'missing_run' === $case ) unset( $reply['data']['run_id'] );
+				if ( 'oversized' === $case ) $reply['data']['result']['output_text'] = str_pad( $text, 12001 );
+				if ( 'failed_run' === $case ) $reply['data']['status'] = 'failed';
+				return $reply;
+			}
 			if ( 'post_changed' === $case ) $GLOBALS['posts'][8]->post_status = 'draft';
 			$args = 'raw_id' === $case ? array( 'post_id' => 8 ) : array( 'reference' => 'invented' === $case ? 'invented' : ( $o['reference'] ?? 'missing' ) );
 			return $model_response( array( 'action' => 'call', 'tool' => $check_name, 'args' => $args ), 'run_check' );
@@ -1045,7 +1061,7 @@ namespace {
 			'compose', 'clarified' => 'article_preflight',
 			'finish', 'zero' => 'article_search',
 			'ambiguous' => 'article_search_clarification',
-			'partial', 'invented', 'raw_id', 'ambiguous_reference', 'truncated', 'invalid_tool_result', 'post_changed' => 'article_search_partial',
+			'partial', 'fenced', 'missing_run', 'oversized', 'failed_run', 'invented', 'raw_id', 'ambiguous_reference', 'truncated', 'invalid_tool_result', 'post_changed' => 'article_search_partial',
 			default => 'error',
 		};
 		if ( 'error' === $expected ) {
