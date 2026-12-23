@@ -165,7 +165,7 @@ parameters:
 		-
 			message: '#^Call to function method_exists\(\) with WP_REST_Request and ''get_params'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
-			count: 6
+			count: 5
 			path: includes/Rest_Flow_Plan_Bridges.php
 
 		-

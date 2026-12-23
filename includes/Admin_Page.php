@@ -1119,16 +1119,6 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		<?php
 	}
 
-	private function render_start_status_item( string $title, string $status, string $label, string $description ): void {
-		?>
-		<div class="npcink-toolbox__readiness-item is-<?php echo esc_attr( $status ); ?>">
-			<span><?php echo esc_html( $title ); ?></span>
-			<strong><?php echo esc_html( $label ); ?></strong>
-			<small><?php echo esc_html( $description ); ?></small>
-		</div>
-		<?php
-	}
-
 	private function render_start_status_row( string $title, string $status, string $label, string $description, string $anchor_id = '' ): void {
 		?>
 		<div class="npcink-toolbox__start-status-row is-<?php echo esc_attr( $status ); ?>"<?php echo '' !== $anchor_id ? ' id="' . esc_attr( $anchor_id ) . '"' : ''; ?>>
