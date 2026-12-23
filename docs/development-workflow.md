@@ -301,18 +301,7 @@ path as `default` or `override`. Invalid, missing, relative, duplicate, or
 wrong-repository overrides fail as command-usage errors. The matrix never
 auto-selects another worktree.
 
-When the milestone also requires M4 runtime acceptance, run the explicit
-revision-bound gate:
-
-```bash
-composer quality:matrix:m4
-```
-
-It first requires the exact-SHA GitHub source gate, then requires M4 to report
-the same accepted, clean revision before running the full remote contract/domain
-gate. It never deploys or synchronizes M4. A stale runtime reports
-`needs_deploy`, while unavailable GitHub, SSH, or M4 evidence reports
-`blocked_environment`; neither is mislabeled as a code-test failure.
+Verify 119 runtime acceptance separately under [shared acceptance](platform/shared-development-acceptance.md). Source CI does not establish runtime readiness.
 
 When you need the same decision queue after running gates, use:
 
@@ -321,17 +310,15 @@ composer quality:observe:run
 ```
 
 `composer quality:matrix` is status-only. `composer quality:matrix:run` runs the
-configured source gates, and `composer quality:matrix:m4` adds explicit M4
-runtime acceptance. Add `--fail-on-dirty` for release closeouts that must prove
+configured source gates. Add `--fail-on-dirty` for release closeouts that must prove
 no repository has hidden local edits:
 
 ```bash
 php scripts/cross-repo-quality-matrix.php --run-gates --fail-on-dirty
 ```
 
-The commands do not fetch, stage, reset, deploy Cloud, synchronize M4, or mutate
-WordPress. An explicit `--output=PATH` may write a report, and the M4 command
-runs ephemeral remote test containers only after revision equality succeeds.
+The commands do not fetch, stage, reset, deploy Cloud, or mutate
+WordPress. An explicit `--output=PATH` may write a report.
 
 ## Five-Plugin No-Credit Acceptance
 
