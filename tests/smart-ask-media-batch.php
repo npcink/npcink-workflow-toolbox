@@ -160,6 +160,14 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 	check( in_array( $case, array( 'complete', 'tie' ), true ) === str_contains( json_encode( $parts ), '% of matching' ), 'Comparison scope: ' . $case );
 	if ( 'complete' === $case ) {
 		check( str_contains( $parts[2]['summary'], '75.0%' ) && str_contains( $parts[3]['summary'], '25.0%' ), 'Shares use total matching bytes.' );
+		// Same size question, optional next step: the answer and scope must not change.
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $image_tool, $model_response ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'preview_format' => 'webp' ) ), 'run_sizes_offer' );
+		};
+		$offered = $controller->smart_ask( $compare )->get_data();
+		check( $parts === $offered['local_report']['sections'] && array( 44, 42 ) === array_column( $offered['media_preview_review']['items'], 'attachment_id' ), 'An optional offer preserves the ranked size answer and its exact scope.' );
+		check( $before + 2 === count( $GLOBALS['calls'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls && false === $offered['proposal_created'] && ! $offered['direct_wordpress_write'], 'An offer adds no model turn, conversion, proposal or write.' );
 		$GLOBALS['runtime'] = $selector;
 		$ranked = $controller->smart_ask( $editor )->get_data();
 		check( array( 44, 42 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Review order matches the numbered report.' );
