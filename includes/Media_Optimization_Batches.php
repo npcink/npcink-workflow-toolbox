@@ -12,11 +12,11 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 final class Media_Optimization_Batches {
-	public const CONTRACT_VERSION     = 'toolbox_media_optimization_batch.v1';
-	private const OPTION_NAME         = 'npcink_toolbox_media_optimization_batches';
-	private const RESTORE_ABILITY_ID  = 'npcink-abilities-toolkit/restore-media-backup';
-	private const CLEANUP_ABILITY_ID  = 'npcink-abilities-toolkit/cleanup-media-backups';
-	private const MAX_BATCHES         = 20;
+	public const CONTRACT_VERSION    = 'toolbox_media_optimization_batch.v1';
+	private const OPTION_NAME        = 'npcink_toolbox_media_optimization_batches';
+	private const RESTORE_ABILITY_ID = 'npcink-abilities-toolkit/restore-media-backup';
+	private const CLEANUP_ABILITY_ID = 'npcink-abilities-toolkit/cleanup-media-backups';
+	private const MAX_BATCHES        = 20;
 
 	/** @return array<string,mixed>|WP_Error */
 	public function current() {
