@@ -448,3 +448,13 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 归档 `bdf1d7d` → 实现 `c2c8da9`。移除两个 WordPress 列表过滤器、两个回调、专用选图参数拼接及该动作的 POT/PO/MO 文案。`includes`、`assets/admin.js` 未检出旧钩子、回调、动作或 `media-library-bulk` 标记。保留工具 URL、单图压缩、文章与附件对话链接。当前本地候选 PHP 语法、`msgfmt -c`、`git diff --check`、`php tests/run.php --quiet`（4701 项）、`php tests/smart-ask-behavior.php --media-batch`、`php tests/media-optimization-batches-behavior.php` 和 `php tests/media-recognition-continuation-behavior.php` 均通过，包括部分回执拒绝、恢复、备份清理及续跑权限边界。无可见菜单变化；未同步插件或重做 PC，P14-C 不是本提交的实机回执。未跑 CI、合并或发布。
 
 119 只读汇总 `npcink_toolbox_media_optimization_batches`：1 批 `ready_for_review`，24 项 `pending`，无 backup_id 或可恢复项。它是未确认清单，不是运行中的 Cloud 任务，也不能推断全站没有其他备份。旧工作台 JS 的 `media-optimization-batches/current` 读取还绑定历史展示、逐项恢复与清理预览。保留记录，不执行、不删除、不自动迁入对话。继续拆分前先明确待审清单的处置；不可用历史读取缺失来证明没有历史数据。
+
+### P16-2～5 归档｜旧工作台与 auto_safe.v1 新执行路径（2026-12-23，实施前）
+
+基线 `f4af1c8`。119 开发站 `npcink_toolbox_media_optimization_batches` 的唯一一批为 `ready_for_review`，24 个 pending，未确认、无尝试、无输出、替换或备份 ID。已将该选项原始序列化值单独保存在操作机 `~/.npcink/wp119/archive-p16/pending-24.serialized`（0600，autoload off，25323 字节，SHA-256 `5caa092bc36fb9d78ca83de20414b90b136e370915f86e48c457bc8c940f1ce1`）。附件、标题和 URL 不入仓。拟以原值和记录 ID 条件清除该选项，不执行、不迁移清单、不删除媒体。若需恢复，另获授权后复核站点、备份摘要、选项不存在和源图状态，用 `add_option` 恢复反序列化数组且关闭预加载，核对摘要，禁止覆盖新记录或自动执行。
+
+旧链：`Admin_Page` 的 `media-batch-optimize` 在 advanced_media 暂停时直接显示压缩；未暂停时按时间、类型和缩放建立范围。`assets/admin.js` → POST `media-optimization-manifest` → `Rest_Media_Optimization_Bridges` → `Media_Optimization_Batches::build_manifest` 调 Toolkit 规划；POST `media-optimization-batches` 建至多 1000 项、含指纹与摘要的本地清单；代表样本估算、管理员确认 `/{batch_id}/confirm` 后前台逐项转换并 POST `/{batch_id}/items/{attachment_id}/complete`，按 ADR-015 经临时写授权委托 Toolkit 采纳，失败暂停，保留最近 20 批。参见 ADR-015 和基线测试。旧逻辑不属于对话审批授权。
+
+移除理由及代价：暂停路径没有对外新执行需求，跨仓源码未找到上述四条 Toolbox POST 的运行调用者；本仓旧浏览器脚本、静态和权限测试需同步更新。避免为未开放的全库范围保留另一套写入与重试策略。替代为文章对话显式预览、Adapter/Core 审批和单图压缩，不承诺全库、自动缩放或 1000 项。保留书签、单图/水印、识别续跑、GET 历史和 current、按项 restore、备份清理、共用产物校验及其原权限；不借移除让原先隐藏的历史操作或暂停功能默认上线。Toolkit 规划能力及其他仓独立契约不随本批删除。
+
+计划检查：旧表单与 POST 不可达、保留路径权限与错误、空历史、历史恢复和重复恢复、备份清理、Smart Ask 批次与单图回归。若出现无法覆盖的消费者先停该部分。回退从本基线恢复相关代码、测试及路由清单，数据另行恢复。只有明确的跨文章大批量需求且已验证对话无法覆盖、审批和恢复策略获批时才重开。
