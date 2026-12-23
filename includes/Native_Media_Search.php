@@ -19,6 +19,7 @@ final class Native_Media_Search {
 
 	public function register_hooks(): void {
 		add_action( 'pre_get_posts', array( $this, 'filter_list' ), 99 );
+		add_filter( 'screen_settings', array( $this, 'screen_settings' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'ajax' ) );
 	}
@@ -30,24 +31,46 @@ final class Native_Media_Search {
 			&& Transport::available();
 	}
 
+	/** Use the existing WordPress per-user screen preferences, not a site option. */
+	public function screen_settings( string $html, \WP_Screen $screen ): string {
+		if ( self::SCREEN !== $screen->id || ! $this->allowed() ) {
+			return $html;
+		}
+		return $html . sprintf(
+			'<fieldset><legend>%1$s</legend><label><input type="checkbox" id="npcink-media-default" %2$s /> %3$s</label> <span class="description">%4$s</span></fieldset>',
+			esc_html__( 'Search', 'npcink-workflow-toolbox' ),
+			checked( '1', get_user_setting( 'npcinkMediaDesc', '0' ), false ),
+			esc_html__( 'Find by description', 'npcink-workflow-toolbox' ),
+			esc_html__( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' )
+		);
+	}
+
 	public function enqueue( string $hook ): void {
 		if ( 'upload.php' !== $hook || self::SCREEN !== ( get_current_screen()->id ?? '' ) || ! $this->allowed() ) {
 			return;
 		}
+		$css = $this->asset_path( 'assets/native-media-search.css' );
+		wp_enqueue_style( self::ACTION, NPCINK_TOOLBOX_URL . $css, array(), $this->asset_version( $css ) );
 		$file = $this->asset_path( 'assets/native-description-search.js' );
-		wp_enqueue_script( self::ACTION, NPCINK_TOOLBOX_URL . $file, array(), $this->asset_version( $file ), true );
+		wp_enqueue_script( self::ACTION, NPCINK_TOOLBOX_URL . $file, array( 'utils' ), $this->asset_version( $file ), true );
 		wp_localize_script(
 			self::ACTION,
 			'npcinkMediaSearch',
 			array(
-				'action'  => self::ACTION,
-				'nonce'   => wp_create_nonce( self::ACTION ),
-				'reset'   => __( 'Media Library', 'npcink-workflow-toolbox' ),
-				'label'   => __( 'Find by description', 'npcink-workflow-toolbox' ),
-				'hint'    => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),
-				'busy'    => __( 'Finding similar images…', 'npcink-workflow-toolbox' ),
-				'error'   => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
-				'blocked' => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
+				'action'             => self::ACTION,
+				'defaultDescription' => '1' === get_user_setting( 'npcinkMediaDesc', '0' ) ? '1' : '0',
+				'nonce'              => wp_create_nonce( self::ACTION ),
+				'label'              => __( 'Search', 'npcink-workflow-toolbox' ),
+				'keywords'           => __( 'Keywords', 'npcink-workflow-toolbox' ),
+				'describe'           => __( 'Find by description', 'npcink-workflow-toolbox' ),
+				'waiting'            => __( 'Still searching…', 'npcink-workflow-toolbox' ),
+				'cancel'             => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
+				'failed'             => __( 'Request failed.', 'npcink-workflow-toolbox' ),
+				'working'            => __( 'Searching', 'npcink-workflow-toolbox' ),
+				'hint'               => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),
+				'busy'               => __( 'Finding similar images…', 'npcink-workflow-toolbox' ),
+				'error'              => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
+				'blocked'            => __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ),
 			)
 		);
 	}
