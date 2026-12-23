@@ -442,3 +442,9 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 - 替代：已保存文章草稿的 Smart Ask 清单 → 明确要求预览 → 1～5 张有序转换 → Adapter/Core 审批 → Toolkit 备份恢复。它是开发试点，不等于任意媒体库勾选或全库优化，也不把旧的 50 项静默裁成 5 张。将来如有独立的跨文章选图需求，先验证原生勾选向对话传递范围的必要性与权限，再单独授权；不恢复第二套写入流程。
 - 保留：压缩与水印导航、识别续跑跳转仍用单参数 URL；保留草稿和附件链接。`assets/admin.js` 的 URL 解析也接受直接链接，先保留，避免去掉范围后落到默认抽样。旧表单还承载识别恢复与批次历史；`Rest_Controller` 的历史、单项恢复、备份清理及 `Rest_Media_Derivative_Previews` 的共用产物校验不能按名称连删。`auto_safe.v1` 仍受暂停保护，未授权绕过。后续先证明历史操作的可达性和消费者，再独立归档拆分。
 - 验证计划：反查两个钩子、回调、动作和来源参数，校验保留导航与 Smart Ask；跑静态契约、媒体批次、识别续跑及历史恢复相关测试。回退仅反向应用本批实现提交，不改暂停键、不操作历史数据。
+
+### P16-C/D｜旧媒体库动作移除回执（2026-12-23）
+
+归档 `bdf1d7d` → 实现 `c2c8da9`。移除两个 WordPress 列表过滤器、两个回调、专用选图参数拼接及该动作的 POT/PO/MO 文案。`includes`、`assets/admin.js` 未检出旧钩子、回调、动作或 `media-library-bulk` 标记。保留工具 URL、单图压缩、文章与附件对话链接。当前本地候选 PHP 语法、`msgfmt -c`、`git diff --check`、`php tests/run.php --quiet`（4701 项）、`php tests/smart-ask-behavior.php --media-batch`、`php tests/media-optimization-batches-behavior.php` 和 `php tests/media-recognition-continuation-behavior.php` 均通过，包括部分回执拒绝、恢复、备份清理及续跑权限边界。无可见菜单变化；未同步插件或重做 PC，P14-C 不是本提交的实机回执。未跑 CI、合并或发布。
+
+119 只读汇总 `npcink_toolbox_media_optimization_batches`：1 批 `ready_for_review`，24 项 `pending`，无 backup_id 或可恢复项。它是未确认清单，不是运行中的 Cloud 任务，也不能推断全站没有其他备份。旧工作台 JS 的 `media-optimization-batches/current` 读取还绑定历史展示、逐项恢复与清理预览。保留记录，不执行、不删除、不自动迁入对话。继续拆分前先明确待审清单的处置；不可用历史读取缺失来证明没有历史数据。
