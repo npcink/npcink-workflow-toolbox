@@ -28,8 +28,8 @@ final class Settings {
 	 * @var array<string, bool>
 	 */
 	private static array $hidden_admin_ui_entries = array(
-		'flagged_media_review'               => true,
-		'site_check_ops_review_cards'        => true,
+		'flagged_media_review'        => true,
+		'site_check_ops_review_cards' => true,
 	);
 
 	public static function cloud_feature_paused( string $feature ): bool {
@@ -114,8 +114,8 @@ final class Settings {
 
 	public function defaults(): array {
 		return array(
-			'include_raw_responses'                   => false,
-			'enable_image_source'                     => true,
+			'include_raw_responses' => false,
+			'enable_image_source'   => true,
 		);
 	}
 
@@ -607,8 +607,8 @@ final class Settings {
 		$input = is_array( $input ) ? $input : array();
 
 		$sanitized = array(
-			'include_raw_responses'                   => ! empty( $input['include_raw_responses'] ),
-			'enable_image_source'                     => ! empty( $input['enable_image_source'] ),
+			'include_raw_responses' => ! empty( $input['include_raw_responses'] ),
+			'enable_image_source'   => ! empty( $input['enable_image_source'] ),
 		);
 
 		return $sanitized;
