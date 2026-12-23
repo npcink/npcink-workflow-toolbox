@@ -156,44 +156,6 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
-	public function request_site_knowledge_sync( array $input ) {
-		$sync_mode = sanitize_key( (string) ( $input['sync_mode'] ?? 'refresh' ) );
-		if ( 'refresh' !== $sync_mode ) {
-			return new WP_Error(
-				'npcink_toolbox_site_knowledge_sync_mode_not_allowed',
-				__( 'Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		$payload = array(
-			'contract_version'       => 'site_knowledge_sync.v1',
-			'sync_mode'              => 'refresh',
-			'post_ids'               => $this->sanitize_absint_list( $input['post_ids'] ?? array() ),
-			'max_posts'              => max( 1, min( 50, absint( $input['max_posts'] ?? 20 ) ) ),
-			'documents'              => array(),
-			'payload_limits'         => array(
-				'content_excerpt_chars' => self::SITE_KNOWLEDGE_CONTENT_CHARS,
-				'max_payload_bytes'     => self::SITE_KNOWLEDGE_SYNC_MAX_BYTES,
-				'max_comment_documents' => 100,
-			),
-			'write_posture'          => 'suggestion_only',
-			'direct_wordpress_write' => false,
-		);
-
-		$payload['documents'] = $this->client->collect_site_knowledge_documents( $payload['post_ids'], $payload['max_posts'] );
-
-		return $this->client->execute_site_knowledge_cloud_request(
-			'npcink-cloud/site-knowledge-sync',
-			'site_knowledge_sync.v1',
-			'whole_run_offload',
-			$payload,
-			'site_knowledge_sync_request',
-			'site_knowledge_sync_request'
-		);
-	}
-
-
 	public function normalize_site_knowledge_cloud_response( array $response, string $artifact_type, string $composition_role, array $runtime_payload ): array {
 		$result = $this->extract_cloud_runtime_result( $response );
 

@@ -199,12 +199,6 @@ final class Provider_Client extends Provider_Client_Support {
 	}
 
 	/**
-	 * Delegates to the Site Knowledge service.
-	 */
-	public function request_site_knowledge_sync( array $input ) {
-		return $this->site_knowledge->request_site_knowledge_sync( $input );
-	}
-	/**
 	 * Delegates to the content collector service.
 	 */
 	public function collect_hosted_ai_post_context( int $post_id ): array {
@@ -237,13 +231,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
 		return $this->collectors->collect_hosted_ai_selected_media_alt_snapshot( $attachment_ids, $limit, $filter );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_site_knowledge_documents( array $post_ids, int $max_posts ): array {
-		return $this->collectors->collect_site_knowledge_documents( $post_ids, $max_posts );
 	}
 
 	/**

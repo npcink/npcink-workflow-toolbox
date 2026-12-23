@@ -95,7 +95,7 @@ final class Site_Knowledge_Auto_Sync {
 				)
 			),
 			'compatibility_aliases'         => array( 'auto_sync', 'queue_count', 'next_queue_run_at' ),
-			'message'                       => __( 'Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery. Manual Site Knowledge sync remains available from Toolbox.', 'npcink-workflow-toolbox' ),
+			'message'                       => __( 'Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery.', 'npcink-workflow-toolbox' ),
 		);
 	}
 

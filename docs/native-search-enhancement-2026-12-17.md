@@ -181,3 +181,5 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 基线 `ac146ead`。旧 `POST /site-knowledge/sync` → `Rest_Controller` → `Rest_Site_Knowledge_Bridges` → `Provider_Client` → `Provider_Site_Knowledge_Service::request_site_knowledge_sync` → `Provider_Content_Collector_Service::collect_site_knowledge_documents`，直接读取数据库 `post_content`、按 30,000 字符裁切，另采集评论，提交 `site_knowledge_sync.v1`。发布状态不是访客可读证明。界面和 Ability 已无此操作，仓内仅模拟表单和合同测试还指向该 REST；这不是另一个需要维护的内容来源。按内部开发决策退役该路由、调用链、专用展示和说明，不做转发或兼容按钮。
 
 替代为 Addon 已授权的匿名变更捕获，Cloud 持有唯一生命周期。保留 `Native_Article_Search` 本地权限、`site_knowledge_search.v1` 引用/相关内容及来源复核、状态、媒体识别写回和 `site-media/index-batch` 仍用的权限、独立评论审核。验证路由不存在、无原文采集和旧收据渲染，保留后台搜索、编辑器、图片和 Core 交接收据测试。若发现真实依赖先停，回退按上述基线恢复具体消费者，不开放原文外发；只有出现已授权且自动投递无法满足的任务才重开。非部署记录。
+
+本地回填：删除手动 REST 和专用清单采集、评论拼装、同步回执展示、旧提示与对应表项。`site_knowledge_post_types` 仍用于检索结果复核，`cap.toolbox.knowledge.sync` 仍保护媒体识别，不随文章入口删除。`composer test:all` 通过（含 4,260 项静态合同、85 项文章、45 项媒体 AJAX 和 9 项列表检查）。浏览器夹具改为从实际保留的搜索结果触发 Core 交接，成功和失败回执均通过。未部署；不能据此推断 Addon 已停止双登记或 Cloud 已切换数据源。

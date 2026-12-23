@@ -4123,11 +4123,6 @@ msgstr ""
 msgid "A query is required for site knowledge search."
 msgstr ""
 
-#: includes/Provider_Site_Knowledge_Service.php:121
-#: includes/Rest_Site_Knowledge_Bridges.php:117
-msgid "Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
-msgstr ""
-
 #: includes/Provider_Site_Knowledge_Service.php:334
 msgid "Review returned site knowledge evidence before creating any local proposal."
 msgstr ""
@@ -5365,7 +5360,7 @@ msgid "Exception and special-case rules are filled when needed."
 msgstr ""
 
 #: includes/Site_Knowledge_Auto_Sync.php:84
-msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery. Manual Site Knowledge sync remains available from Toolbox."
+msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
 msgstr ""
 
 #: includes/Site_Knowledge_Auto_Sync.php:142

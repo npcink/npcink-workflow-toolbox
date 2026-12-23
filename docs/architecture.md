@@ -285,8 +285,7 @@ human-readable catalog and must stay aligned with that table and
 The advanced-media handoff, validator, specialist brief, and writing pack are
 not registered during their pauses. The general catalog is a smaller opt-in
 subset of this inventory. See [Connector Ability Exposure](connector-ability-exposure.md).
-Reviewed image generation and manual knowledge sync use explicit routes, not
-registered abilities.
+Reviewed image generation uses an explicit route, not a registered ability.
 
 Toolkit planner targets referenced by Toolbox, but not registered as Toolbox
 wrapper abilities:
@@ -396,16 +395,7 @@ with `npcink_toolbox_site_knowledge_runtime_payload`. Without a host or
 Cloud Addon runtime client, these abilities fail closed. Toolbox does not store
 Cloud credentials and does not own the Cloud index lifecycle.
 
-`/site-knowledge/sync` collects only public WordPress manifests before
-calling Cloud: published posts and pages, plus bounded approved comments for
-the selected public entries. The sync payload is constrained by post count,
-content excerpt length, comment count, and an aggregate JSON byte budget before
-it leaves WordPress. The comment manifest carries public text and source
-identifiers only. WordPress still owns moderation, edits, deletion, and final
-write decisions. Automatic public content-change delivery is owned by Cloud
-Addon after its bridge is installed and verified. Toolbox clears retired legacy
-hooks, skips local fallback queue ownership, and only displays bridge health or
-the Cloud Addon install-and-verify requirement.
+Cloud Addon alone delivers anonymous public articles and pages. Toolbox reads Cloud results and rechecks local visibility. It does not collect a separate article or comment manifest.
 
 The REST surface defaults to `manage_options` by scope, relaxed to `edit_posts`
 only for the ADR-018 `cap.toolbox.editor_suggest`, `cap.toolbox.image_source`,
@@ -449,7 +439,6 @@ and `/agent-feedback`, which accept
 - `GET /wp-json/npcink-toolbox/v1/environment-performance/insight-pack`
 - `POST /wp-json/npcink-toolbox/v1/environment-performance/insight-pack-qa` (Smart Ask; pack 4 environment inventory)
 - `POST /wp-json/npcink-toolbox/v1/site-knowledge/search`
-- `POST /wp-json/npcink-toolbox/v1/site-knowledge/sync`
 - `POST /wp-json/npcink-toolbox/v1/site-media/index-batch`
 - `POST /wp-json/npcink-toolbox/v1/agent-feedback`
 - `POST /wp-json/npcink-toolbox/v1/agent-feedback/summary`
