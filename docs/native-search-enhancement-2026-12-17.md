@@ -175,3 +175,9 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 用户反馈 #510 默认描述模式等待较长、430px 搜索区域加常驻第二行挤占工具栏，列表跳转还会丢失查询。旧路径 `Native_Media_Search::enqueue` → `native-description-search.js` 在输入时另查附件、提交时云端与本地合并、跳转仅带 ID；`native-media-search.css` 重排工具栏。计划取消默认付费提交、输入预览分支、计费与计数常驻行及容器宽度覆盖。用原生搜索配合正向描述开关和显示选项；保留显式提交、费用与权限边界、云端说明、现有混合排序和撤回。结果词只在标签页临时恢复，不写查询参数、服务器日志或共享设置。验证原生模式、切换、查询回显、取消、超时、非图片和布局。必要时按 6b52f06 成组恢复 PHP/JS/CSS；只有明确用户决定才恢复默认云端行为。检索存储归 Cloud；图片与文章使用不同 Milvus 集合，不在插件中实现数据库访问。此条为变更前记录，非切换凭证。
 
 **实施与验证**：媒体默认使用 WP 原生关键词；显示选项的复选框写入 WP 个人偏好，工具栏开关只影响当前页面。描述模式明确提交才并发查询附件和 Cloud，保留 10 条交错去重、5 秒可停止、25 秒超时。文章按 token、媒体列表按 ID 序列在当前标签页各保留最近一次成功的词，按用户隔离，10 分钟后不恢复；关闭存储仍能搜索。网格直接保留输入。119 上 WPJAM 在 jQuery ready 用空关键词覆盖描述，改为其后初始化，未改第三方插件。真实管理页面 + 模拟 Cloud 返回验证默认不外发、网格和列表回显、重复 Enter、显示选项跨页生效及重置，结果 URL 无描述。旧链路“骆驼”单次 AJAX 2180 ms、首图 2500 ms，不能作为 Milvus 加速证据。文章回显有离线用例；图片 Milvus 切换与延迟比较另验。
+
+## 2026-12-23｜唯一站点知识库：移除手动正文写入链（实施前）
+
+基线 `ac146ead`。旧 `POST /site-knowledge/sync` → `Rest_Controller` → `Rest_Site_Knowledge_Bridges` → `Provider_Client` → `Provider_Site_Knowledge_Service::request_site_knowledge_sync` → `Provider_Content_Collector_Service::collect_site_knowledge_documents`，直接读取数据库 `post_content`、按 30,000 字符裁切，另采集评论，提交 `site_knowledge_sync.v1`。发布状态不是访客可读证明。界面和 Ability 已无此操作，仓内仅模拟表单和合同测试还指向该 REST；这不是另一个需要维护的内容来源。按内部开发决策退役该路由、调用链、专用展示和说明，不做转发或兼容按钮。
+
+替代为 Addon 已授权的匿名变更捕获，Cloud 持有唯一生命周期。保留 `Native_Article_Search` 本地权限、`site_knowledge_search.v1` 引用/相关内容及来源复核、状态、媒体识别写回和 `site-media/index-batch` 仍用的权限、独立评论审核。验证路由不存在、无原文采集和旧收据渲染，保留后台搜索、编辑器、图片和 Core 交接收据测试。若发现真实依赖先停，回退按上述基线恢复具体消费者，不开放原文外发；只有出现已授权且自动投递无法满足的任务才重开。非部署记录。
