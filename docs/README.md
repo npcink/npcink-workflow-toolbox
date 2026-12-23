@@ -12,7 +12,7 @@
 | --- | --- |
 | Maintain the editor | [Editor intent decision](editor-intent-convergence-decision.md) and the applicable contract from [Current State](current-state.md#repo-map) |
 | Maintain Smart Ask, Site Check or Image Processing | [Admin IA](admin-ia-site-and-ask-v1.md) and the applicable contract from [Current State](current-state.md#repo-map) |
-| Check ownership or compatibility | [Architecture](architecture.md), [route boundary table](route-boundary-table.json), [platform standards](platform/README.md) |
+| Check ownership or compatibility | [Architecture](architecture.md), [route boundary table](route-boundary-table.json), [platform standards](platform/README.md), [共享开发与试用验收](platform/shared-development-acceptance.md) |
 | Run verification or prepare a PR or release | [Development Workflow](development-workflow.md), [version and evidence identities](version-and-evidence-identities.md), [WordPress.org release gate](wordpress-org-release-gate.md) |
 | Check outstanding work | [Known Issues](known-issues.md#open) and [Roadmap](roadmap.md); neither overrides the freeze |
 | Find the Smart Ask / Agent stage handoff | [Scope, accepted evidence and open gates](smart-ask-agent-handoff-2026-12-13.md) |
