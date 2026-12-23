@@ -252,7 +252,11 @@ foreach ( array( 45, 46, 47 ) as $id ) {
 }
 require_once dirname( __DIR__ ) . '/includes/Rest_Media_Derivative_Previews.php';
 $bridge = ( new ReflectionClass( Npcink_Toolbox\Rest_Media_Derivative_Previews::class ) )->newInstanceWithoutConstructor();
-$reflect->getProperty( 'media_derivative_previews' )->setValue( $controller, $bridge );
+$preview_property = $reflect->getProperty( 'media_derivative_previews' );
+if ( PHP_VERSION_ID < 80100 ) {
+	$preview_property->setAccessible( true );
+}
+$preview_property->setValue( $controller, $bridge );
 define( 'NPCINK_TOOLBOX_SMART_ASK_MEDIA_REPLACEMENT_PILOT', true );
 function npcink_cloud_addon_receive_media_derivative_artifact() { throw new Exception( 'No download during review.' ); }
 function rest_do_request( $request ) {
