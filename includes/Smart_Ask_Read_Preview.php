@@ -230,18 +230,18 @@ Choose one JSON response for the user's current goal (latest detail takes priori
 Outside read-only draft image inventory: {"action":"finish"}
 Missing scope or facts: {"action":"clarify","question":"<ask in the user’s language>"}
 List images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
-Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only for a requested WebP preview, add preview_format:"webp" to args. Inventory cannot measure savings or change files.
-For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format:"webp" when revising a requested WebP preview. Clarify ambiguous references.
+Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only when requested, preview_format:"webp" offers a preview button. webp_offer is not a result. No conversion or quality data is available.
+For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format when revising that offer.
 PROMPT;
 	}
 
 	/** @param list<string> $turns Sanitized operator text, oldest first. */
-	public static function editor_images( string $context, array $turns, callable $select, $conversation = null, array $selection = array() ) {
+	public static function editor_images( string $context, array $turns, callable $select, array $selection = array() ) {
 		$reference   = 'article_' . wp_generate_uuid4();
 		$observation = array( 'reference' => $reference );
 		if ( $selection ) {
-			$observation['list_count']   = count( $selection['ids'] );
-			$observation['webp_preview'] = ! empty( $selection['hashes'] );
+			$observation['list_count'] = count( $selection['ids'] );
+			$observation['webp_offer'] = ! empty( $selection['webp_offer'] );
 		}
 		$reply = $select( $observation );
 		if ( is_wp_error( $reply ) ) {
@@ -320,7 +320,7 @@ PROMPT;
 					);
 				}
 			}
-			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context, $conversation, $selection );
+			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context, $selection );
 			if ( $answer ) {
 				return $answer;
 			}
@@ -328,7 +328,7 @@ PROMPT;
 		return self::invalid( $run_id );
 	}
 
-	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '', $conversation = null, array $selection = array() ): ?array {
+	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '', array $selection = array() ): ?array {
 		$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
 		if ( $offer_webp ) {
 			unset( $choice['args']['preview_format'] );
@@ -356,14 +356,10 @@ PROMPT;
 						}
 					}
 					if ( '' !== $editor_context ) {
-						$answer['editor_selection'] = Smart_Ask_Media_Batch_Preview::selection(
-							$editor_context,
-							$conversation,
-							array(
-								'ids'    => $ids,
-								'args'   => $inventory_args,
-								'hashes' => $hashes,
-							)
+						$answer['selection_fields'] = array(
+							'ids'    => $ids,
+							'args'   => $inventory_args,
+							'hashes' => $hashes,
 						);
 					}
 				}
