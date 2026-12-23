@@ -78,6 +78,7 @@ $ask = new WP_REST_Request();
 $ask->input = array( 'question' => '把《花园测试笔记》中超过500KB的图片转为WebP，保持尺寸，预览后替换原图', 'conversation_id' => 'test-conversation' );
 $review = $controller->smart_ask( $ask )->get_data()['media_preview_review'] ?? null;
 check( $review && array( 42, 44 ) === array_column( $review['items'], 'attachment_id' ), 'Smart Ask binds both images before dispatch.' );
+check( 600 === end( $GLOBALS['calls'] )[0]['input']['params']['max_tokens'], 'Published inventory keeps its original selector budget.' );
 $draft = clone $GLOBALS['posts'][8];
 $draft->post_status = 'draft';
 $draft->post_content = 'private-editor-text';
@@ -87,6 +88,7 @@ $editor->input['question'] = '把这篇草稿超过500KB的图片转换为WebP';
 $editor->input['editor_media'] = Npcink_Toolbox\Smart_Ask_Media_Batch_Preview::editor_context( $draft );
 $selector = $GLOBALS['runtime'];
 $GLOBALS['runtime'] = static function ( $payload ) use ( $selector, $editor ) {
+	check( 1200 === $payload['input']['params']['max_tokens'] && 0 === $payload['retry_max'] && false === $payload['policy']['allow_fallback'], 'Bound the draft selector to one attempt.' );
 	$json = json_encode( $payload, JSON_UNESCAPED_UNICODE );
 	foreach ( array( 'private-editor-text', '花园测试笔记', $editor->input['editor_media'], 'test-conversation' ) as $private ) {
 		check( ! str_contains( $json, $private ), 'No draft information sent to the model.' );
@@ -161,6 +163,18 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		$GLOBALS['runtime'] = $selector;
 		$ranked = $controller->smart_ask( $editor )->get_data();
 		check( array( 44, 42 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Review order matches the numbered report.' );
+		$quality = clone $editor;
+		$quality->input['editor_selection'] = $ranked['editor_selection'];
+		$quality->input['details'] = array( '哪张图片压缩后效果不好？' );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $model_response ) {
+			$observation = json_decode( $payload['input']['messages'][1]['content'], true )['observation'];
+			unset( $observation['reference'] );
+			check( array( 'list_count' => 2, 'webp_offer' => true ) === $observation, 'A preview offer does not report conversion or quality.' );
+			return $model_response( array( 'action' => 'clarify', 'question' => '还没有效果数据，需要先预览吗？' ), 'run_effect' );
+		};
+		$effect = $controller->smart_ask( $quality )->get_data();
+		check( 'clarification' === $effect['answer_basis'] && ! isset( $effect['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Clarification neither repeats the offer nor dispatches.' );
+		$GLOBALS['runtime'] = $selector;
 		$empty = clone $editor;
 		$empty->input['editor_selection'] = $ranked['editor_selection'];
 		$empty->input['details'] = array( '只要超过2MB的' );

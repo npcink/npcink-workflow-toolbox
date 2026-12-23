@@ -230,8 +230,8 @@ Choose one JSON response for the user's current goal (latest detail takes priori
 Outside read-only draft image inventory: {"action":"finish"}
 Missing scope or facts: {"action":"clarify","question":"<ask in the user’s language>"}
 List images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
-Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only for a requested WebP preview, add preview_format:"webp" to args. Inventory cannot measure savings or change files.
-For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format:"webp" when revising a requested WebP preview. Clarify ambiguous references.
+Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only when requested, preview_format:"webp" offers a preview button. webp_offer is not a result. No conversion or quality data is available.
+For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format when revising that offer.
 PROMPT;
 	}
 
@@ -240,8 +240,8 @@ PROMPT;
 		$reference   = 'article_' . wp_generate_uuid4();
 		$observation = array( 'reference' => $reference );
 		if ( $selection ) {
-			$observation['list_count']   = count( $selection['ids'] );
-			$observation['webp_preview'] = ! empty( $selection['hashes'] );
+			$observation['list_count'] = count( $selection['ids'] );
+			$observation['webp_offer'] = ! empty( $selection['hashes'] );
 		}
 		$reply = $select( $observation );
 		if ( is_wp_error( $reply ) ) {

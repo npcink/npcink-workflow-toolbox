@@ -302,7 +302,7 @@ FACT;
 				),
 				'params'   => array(
 					'temperature' => 0,
-					'max_tokens'  => $attachments ? 1500 : ( isset( $prompt_input['previous_answer'] ) ? 1200 : 600 ),
+					'max_tokens'  => $attachments ? 1500 : ( '' !== $editor || isset( $prompt_input['previous_answer'] ) ? 1200 : 600 ),
 				),
 			),
 			'data_classification' => 'pii',
