@@ -49,6 +49,26 @@ final class Smart_Ask_Media_Batch_Preview {
 		return $post && wp_verify_nonce( $match[2], 'ask-draft:' . self::version( $post ) ) ? $post : null;
 	}
 
+	/** Local, session-bound selection only. Never a dispatch or replacement credential. */
+	public static function selection( string $context, $conversation, array $selection ): ?string {
+		if ( ! self::valid_conversation( $conversation ) || ! self::from_editor( $context ) ) {
+			return null;
+		}
+		$json = (string) wp_json_encode( $selection );
+		return wp_create_nonce( 'ask-draft:selection:' . $context . ':' . $conversation . ':' . $json ) . '.' . $json;
+	}
+
+	public static function read_selection( string $context, $conversation, $token ): ?array {
+		if ( ! self::valid_conversation( $conversation ) || ! is_string( $token ) || strlen( $token ) > 1600 || '.' !== substr( $token, 10, 1 ) ) {
+			return null;
+		}
+		$json = substr( $token, 11 );
+		if ( ! wp_verify_nonce( substr( $token, 0, 10 ), 'ask-draft:selection:' . $context . ':' . $conversation . ':' . $json ) ) {
+			return null;
+		}
+		return json_decode( $json, true );
+	}
+
 	/**
 	 * Project the already reviewed Toolkit inventory for this conversation only.
 	 * These integrity proofs cannot authorize or execute a WordPress write.

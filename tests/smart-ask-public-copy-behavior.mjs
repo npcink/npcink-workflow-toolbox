@@ -134,11 +134,12 @@ assert.equal(duplicate.media_preview_review, undefined);
 const changed = { media_preview_review: { ...task, cloud_batch_scope: 'second', items: [task.items[0], { attachment_id: 45 }] } };
 updateDraftOffers(history, changed);
 assert.ok(changed.media_preview_review);
+assert.equal(task.superseded, true);
 for (const count of [1, 2, 3, 4, 5]) {
 	assert.match(delta(Array(count).fill(item(10, 5))), /-50.00%/);
 	const items = Array.from({length: count}, (_, i) => ({attachment_id: 42 + 2 * i}));
 	const offer = {media_preview_review: {...task, items}};
-	updateDraftOffers(history, offer);
+	updateDraftOffers([{body:{media_preview_task:{...task, superseded:false}}}], offer);
 	assert.equal(Boolean(offer.media_preview_review), count !== 2);
 }
 assert.equal(delta([]), '');
@@ -154,3 +155,9 @@ for (const count of [1, 2, 3, 4, 5, 6]) {
 		assert.ok(!JSON.stringify(saved).includes('private'));
 	}
 }
+
+const historyWindow = new Function(`${code('historyWindow', 'const persistConversation')} return historyWindow;`)();
+const longThread = [...history, ...Array.from({length: 24}, (_, i) => ({text: String(i)}))];
+assert.equal(historyWindow(longThread)[0].body.media_preview_task, task);
+assert.ok(historyWindow(longThread).length <= 16);
+assert.equal(historyWindow(longThread).at(-1).text, '23');

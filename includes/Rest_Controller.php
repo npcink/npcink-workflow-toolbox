@@ -444,7 +444,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$conversation = $input['conversation_id'] ?? null;
 			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
 		}
-		$decision = Smart_Ask::resolve( $input );
+		$decision = Smart_Ask::resolve( $input, $conversation );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}
@@ -475,7 +475,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'evidence', 'evidence_stop', 'evidence_incomplete', 'evidence_runs', 'evidence_context', 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'media_preview_review', 'decision_run_id', 'diagnostic_code' ) as $key ) {
+			foreach ( array( 'evidence', 'evidence_stop', 'evidence_incomplete', 'evidence_runs', 'evidence_context', 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'editor_selection', 'media_preview_review', 'decision_run_id', 'diagnostic_code' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}
