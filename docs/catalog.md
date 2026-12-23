@@ -8,6 +8,7 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [P22 Smart Ask 对话架构审查](smart-ask-dialogue-review-p22.md) — 默认路径、开发试点、证据缺口与减法顺序。
 - [WordPress 原生搜索增强：验收与交接](native-search-enhancement-2026-12-17.md)
 
 - [Smart Ask 按需取证试点（2026-12-15）](smart-ask-evidence-pilot.md) — 开发开关、实际调用顺序与隔离 Flash 验收边界。
