@@ -515,3 +515,5 @@ Toolbox #515 已合入开发分支 `9e5df51e`。119 的 PHP 增量已核对；�
 `assets/admin.js` 只在新清单时更新本页签名选择；`Smart_Ask::resolve → read_preview_followup → Smart_Ask_Read_Preview::editor_images` 的私有模型合同只有 call、clarify/question 和 finish（固定澄清），没有表达已知事实或证据缺口的普通回答。`Rest_Controller::smart_ask` 与界面已有 guidance/general_guidance。计划复用该出口，合并两种文本响应为 action/message，移除仅此草稿选择器的 question 字段，不改其他工具。保留 finish 和清单路径。只传已有清单数量和是否提供过入口，不把它推断成已生成、未执行、已替换或可恢复；实际结果仍由本地任务和审批记录负责。
 
 验证：普通解释与必要澄清均须一次 no_store、无工具/新入口/写入，拒绝混合工具字段、链接、敏感或无效文本；再改范围仍按上次签名顺序。保留用户、草稿版本、指纹、费用和审批保护。先离线再限额实测，不能靠重复调用求通过。出现越权或范围漂移立即停试，回退本次 PHP 到基线；只有出现需读取实际任务结果的新证据并审查外发范围后才扩大上下文。
+
+P19 本地验证（归档 `9175f4e` 后）：草稿选择器已共用单一纯文本检查并返回现有 guidance/clarify，未改 REST、前端或调用预算。旧实现拒绝新响应；修改后 Smart Ask、test:all、PHPStan 和运行文件 PHPCS 通过。合成回归覆盖一次 no_store、无新清单或预览、拒绝混合指令、凭据和链接。模拟不能证明模型选择正确，119 真实验证另记。
