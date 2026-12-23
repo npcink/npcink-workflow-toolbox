@@ -6,3 +6,7 @@ assets/smart-ask-attachments/lib/**/*.bcmap binary
 assets/smart-ask-attachments/lib/**/*.gz binary
 assets/smart-ask-attachments/lib/**/*.pfb binary
 assets/smart-ask-attachments/lib/**/*.ttf binary
+
+# Exact upstream Prettier browser files (see docs/editor-code-format-pilot-v1.md).
+assets/editor-code-format/prettier-*/** -whitespace
+assets/editor-code-format/prettier-*/**/*.mjs binary

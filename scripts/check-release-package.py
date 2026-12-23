@@ -16,6 +16,16 @@ MARKDOWN_FILES = {
     MARKDOWN_ENTRY: '391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e',
     MARKDOWN_PREFIX + 'LICENSE.txt': '792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473',
 }
+CODE_FORMAT = 'assets/editor-code-format/'
+CODE_FORMAT_ENTRY = CODE_FORMAT + 'preview-worker.mjs'
+CODE_FORMAT_VENDOR = {
+    'assets/editor-code-format/prettier-3.9.6/LICENSE': 'b0f2417199889f1c0d28ec4e0244eacf1a15de5819d61f641dd7d8f45153ac9c',
+    'assets/editor-code-format/prettier-3.9.6/THIRD-PARTY-NOTICES.md': 'ed5d4b7a970a10f85a80a730a3086cf59bf3dbb0bd3c5aa5f900da1b54fdfcac',
+    'assets/editor-code-format/prettier-3.9.6/plugins/babel.mjs': 'b97b31d647e6a31e62fd2d69b02b28f257c4f7511b037d2a277138a83ef8f7d7',
+    'assets/editor-code-format/prettier-3.9.6/plugins/estree.mjs': '268ce65c6b6ad4b91e658f52d20dc2549ba89f20a2255776c25f344edd3a1545',
+    'assets/editor-code-format/prettier-3.9.6/plugins/postcss.mjs': '1a3c77bd44bf3ff5d8a0b87d312fe54594d112315d786a2eb10cab3a7e4e1bfa',
+    'assets/editor-code-format/prettier-3.9.6/standalone.mjs': 'd917d6ea3f86a82b246f9a1d8b5b38be34daf38480fc3bc482847ebd6a9c8651',
+}
 ATTACHMENTS = 'assets/smart-ask-attachments/'
 ATTACHMENT_CODE = {'reader.mjs', 'select.mjs', 'extract-worker.mjs'}
 ATTACHMENT_FILES = {
@@ -48,6 +58,10 @@ def check_entry(name, is_directory=False, is_symlink=False):
         if name in MARKDOWN_FILES:
             return
         raise ValueError('Unexpected Smart Ask Markdown runtime file: ' + name)
+    if not is_directory and name.startswith(CODE_FORMAT):
+        if name == CODE_FORMAT_ENTRY or name in CODE_FORMAT_VENDOR:
+            return
+        raise ValueError('Unexpected code formatter runtime file: ' + name)
     if not is_directory and name.startswith(ATTACHMENTS):
         relative = name.removeprefix(ATTACHMENTS)
         parent = PurePosixPath(relative).parent.as_posix()
@@ -67,6 +81,7 @@ def verify(target):
     names = set()
     attachment_digests = {}
     markdown_digests = {}
+    code_format_digests = {}
     admin_source = b''
     if target.is_dir():
         for path in target.rglob('*'):
@@ -76,6 +91,8 @@ def verify(target):
                 names.add(name)
                 if name.startswith(ATTACHMENTS):
                     attachment_digests[name[len(ATTACHMENTS):]] = sha256(path.read_bytes()).hexdigest()
+                if name == CODE_FORMAT_ENTRY or name in CODE_FORMAT_VENDOR:
+                    code_format_digests[name] = sha256(path.read_bytes()).hexdigest()
                 if name in MARKDOWN_FILES:
                     markdown_digests[name] = sha256(path.read_bytes()).hexdigest()
                 elif name == 'includes/Admin_Page.php':
@@ -97,6 +114,8 @@ def verify(target):
                     names.add(name)
                     if name.startswith(ATTACHMENTS):
                         attachment_digests[name[len(ATTACHMENTS):]] = sha256(archive.read(entry)).hexdigest()
+                    if name == CODE_FORMAT_ENTRY or name in CODE_FORMAT_VENDOR:
+                        code_format_digests[name] = sha256(archive.read(entry)).hexdigest()
                     if name in MARKDOWN_FILES:
                         markdown_digests[name] = sha256(archive.read(entry)).hexdigest()
                     elif name == 'includes/Admin_Page.php':
@@ -108,6 +127,10 @@ def verify(target):
     # Historical packages predating the enqueue can still be inspected by this verifier.
     if (markdown_digests or MARKDOWN_ENTRY.encode() in admin_source) and markdown_digests != MARKDOWN_FILES:
         raise ValueError('Missing or modified Smart Ask Markdown runtime files')
+    code_entry = Path(__file__).resolve().parents[1] / CODE_FORMAT_ENTRY
+    expected_code_files = {**CODE_FORMAT_VENDOR, CODE_FORMAT_ENTRY: sha256(code_entry.read_bytes()).hexdigest()}
+    if code_format_digests != expected_code_files:
+        raise ValueError('Missing or modified code formatter runtime files')
     if not all(ATTACHMENTS + path in names for path in ATTACHMENT_FILES):
         raise ValueError('Missing Smart Ask attachment runtime files')
     for directory, (suffixes, expected) in PDF_INVENTORY.items():
