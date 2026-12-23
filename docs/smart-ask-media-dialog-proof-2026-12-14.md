@@ -465,3 +465,10 @@ P10 复审前置补充（`c518c87`）：旧阈值在追问省略 minimum 时会�
 - 本地移除旧工作台、引导、专用浏览器脚本、四条 POST 和执行方法；旧书签保留单图压缩，历史和识别续跑仍受原暂停条件约束。Cloud、Addon、Adapter、Core、Toolkit 运行源码检索未见四条 POST 的其他调用者；未删除跨仓独立规划能力。历史 GET、restore、清理保留 image_adoption 范围和原在场管理员写入校验。
 - 本地通过：`php tests/run.php --quiet`（4625 项）、PHPStan、改动 PHP 语法、`node --check assets/admin.js`、`git diff --check`、`composer test:smart-ask`（含 1～5 图、审批和恢复）、`tests/{media-optimization-batches-behavior,media-derivative-local-review-behavior,media-recognition-continuation-behavior,smoke-security-permission-debug}.php`。覆盖空历史、跳过项、恢复幂等、统计、清理确认与过期预览拒绝、权限。`tests/browser-smoke-target-behavior.mjs` 与 `tests/smoke-ux-hardening-browser.mjs` 通过：本机浏览器使用真实管理 JS 和模拟 REST，旧按钮双击无确认或提交，历史读取后整批恢复确认 2 项，首项失败仍尝试第二项并显示失败文件名。
 - 限制：119 仅完成上述清单处置，未同步本次插件代码，未做新版本真实站点、模型或真实历史恢复验收。未推送、未跑 CI、未合并或上线。P14 的历史证据不代替本版本联调。
+
+### P17｜119 默认关闭状态下的验收（2026-12-23）
+
+- 本地候选 `8da3961`：在 `ba0388c` 上整合 `origin/master` 当时的 `5313ece`（6 个原生搜索相关提交）。未修改主工作树、未向 master 合并或推送。整合后静态契约 4627 项、Smart Ask（含 1～5 图分发和只读恢复）、媒体历史与清理、单图本地预览、识别续跑、权限、原生搜索行为及离线浏览器恢复失败用例通过。
+- 119 WordPress 开发站：15 个本批运行文件，5 个已一致，10 个经两次只读核对后按原 SHA-256 条件写入，逐项复核 15/15。没有覆盖原生搜索文件；不是整站代码一致性声明。回退来源：`Plugin.php` 用 `ff18fd4`，`Admin_Page.php` 用 `2fc04f2`，`assets/admin.js` 和中文 MO 用 `9c7b4e2`，管理 CSS、中文管理 JSON、PO、`Rest_Controller.php`、`Rest_Media_Optimization_Bridges.php` 和 `Media_Optimization_Batches.php` 用 `5313ece`。若获准回退，先核对远端仍与候选对应文件一致，再逆序恢复（先服务再路由、先页面再挂钩）；任何漂移即停止。不自动恢复 24 项选项。
+- 新进程检查：四条旧 POST 不再注册，列表仅 GET；保留历史读取、恢复、清理、单图预览、对话批次与审批路由。旧清单选项仍不存在。临时管理员浏览器未替换脚本，实际加载的 admin.js 摘要匹配；媒体库列表无旧动作，旧书签打开压缩，未选图时预览禁用、替换未选，媒体选择器可打开和取消；1440 和 1100 宽度切换压缩与水印均无页面横向溢出。Smart Ask 输入框可见，未捕获 JS 异常或插件 REST 写请求，临时账号已移除。
+- 当前历史 GET 为 404 `npcink_toolbox_media_batch_not_found`，批次试点关闭时 GET 为 403 `npcink_toolbox_ask_media_batch_unavailable`。这是空历史和关闭状态验证，并非在线处理成功。未修改开关、调用付费模型、生成真实新图、替换或恢复附件。没有发现本批需修正的默认入口问题。下次只有获得单独试点窗口、测试素材和费用授权后才做真实处理复验；不为测试恢复旧工作台。未跑远端 CI、未生产发布、未人工验收。
