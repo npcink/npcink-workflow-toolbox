@@ -226,11 +226,11 @@ PROMPT;
 
 	public static function editor_instructions(): string {
 		return <<<'PROMPT'
-Choose one JSON response for the user's current goal (latest detail takes priority).
-Outside read-only draft image inventory: {"action":"finish"}
-Missing scope or facts: {"action":"clarify","question":"<ask in the user’s language>"}
-List images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
-Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). Only when requested, preview_format:"webp" offers a preview button. webp_offer is not a result. No conversion or quality data is available.
+Help with draft images. Respond to the latest request in one JSON object.
+Explain what is known or missing: {"action":"guidance","message":"<brief plain text in the user’s language>"}. Use action "clarify" if user input is needed. Unrelated: {"action":"finish"}.
+Observation describes the previous list and whether a WebP preview was offered, not execution or results.
+List or revise images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
+Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). preview_format:"webp" offers a preview button on request.
 For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format when revising that offer.
 PROMPT;
 	}
@@ -259,16 +259,15 @@ PROMPT;
 				'run_id'  => $run_id,
 			);
 		}
-		if ( 'clarify' === ( $choice['action'] ?? null ) && 2 === count( $choice ) && is_string( $choice['question'] ?? null ) ) {
-			$question = sanitize_text_field( $choice['question'] );
-			if ( $question === $choice['question'] && ! Article_Credential_Rules::categories( $question ) && strlen( $question ) <= 600 && preg_match( '/^[^<>\[\]\x00-\x1f]+$/uD', $question ) && ! preg_match( '~https?://~i', $question ) ) {
-				return array(
-					'action'  => 'clarify',
-					'message' => $question,
-					'run_id'  => $run_id,
-				);
+		if ( in_array( $choice['action'] ?? null, array( 'guidance', 'clarify' ), true ) ) {
+			if ( 2 !== count( $choice ) || ! is_string( $choice['message'] ?? null ) ) {
+				return self::invalid( $run_id );
 			}
-			return self::invalid( $run_id );
+			$message = $choice['message'];
+			if ( strlen( $message ) > 600 || sanitize_text_field( $message ) !== $message || Article_Credential_Rules::categories( $message ) || ! preg_match( '/^[^<>\[\]\x00-\x1f]+$/uD', $message ) || preg_match( '~https?://~i', $message ) ) {
+				return self::invalid( $run_id );
+			}
+			return $choice + array( 'run_id' => $run_id );
 		}
 		if ( self::IMAGES === ( $choice['tool'] ?? null ) ) {
 			if ( ! is_array( $choice['args'] ?? null ) ) {

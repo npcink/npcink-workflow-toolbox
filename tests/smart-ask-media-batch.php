@@ -170,10 +170,22 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 			$observation = json_decode( $payload['input']['messages'][1]['content'], true )['observation'];
 			unset( $observation['reference'] );
 			check( array( 'list_count' => 2, 'webp_offer' => true ) === $observation, 'A preview offer does not report conversion or quality.' );
-			return $model_response( array( 'action' => 'clarify', 'question' => '还没有效果数据，需要先预览吗？' ), 'run_effect' );
+			return $model_response( array( 'action' => 'clarify', 'message' => '还没有效果数据，需要先预览吗？' ), 'run_effect' );
 		};
 		$effect = $controller->smart_ask( $quality )->get_data();
 		check( 'clarification' === $effect['answer_basis'] && ! isset( $effect['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Clarification neither repeats the offer nor dispatches.' );
+		$before = count( $GLOBALS['calls'] );
+		$explanation = '上次提供了两张图的预览入口，没有可比较的结果。';
+		$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'guidance', 'message' => $explanation ), 'run_guidance' );
+		$answer = $controller->smart_ask( $quality )->get_data();
+		check( 'general_guidance' === $answer['answer_basis'] && $explanation === $answer['answer'] && 'run_guidance' === $answer['run_id'], 'Explain the evidence gap as an ordinary answer.' );
+		check( ! array_intersect( array_keys( $answer ), array( 'editor_selection', 'local_report', 'media_preview_review', 'setting_review' ) ) && $before + 1 === count( $GLOBALS['calls'] ) && 'no_store' === $GLOBALS['calls'][$before][0]['storage_mode'] && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'One answer, no new selection or tool.' );
+		foreach ( array( '', 'password=FixtureValue00000', 'https://example.invalid', '<b>foo</b>', str_repeat( 'x', 601 ), array() ) as $unsafe ) {
+			$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'guidance', 'message' => $unsafe ), 'run_unsafe' );
+			check( is_wp_error( $controller->smart_ask( $quality ) ), 'Unsafe guidance rejected.' );
+		}
+		$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'guidance', 'message' => $explanation, 'tool' => $image_tool, 'args' => array() ), 'run_mixed' );
+		check( is_wp_error( $controller->smart_ask( $quality ) ), 'Guidance cannot include a tool call.' );
 		$GLOBALS['runtime'] = $selector;
 		$GLOBALS['fixture_mime'][42] = 'image/gif';
 		$mixed = $controller->smart_ask( $editor )->get_data();
@@ -256,7 +268,7 @@ $stopped = $controller->smart_ask( $unrelated )->get_data();
 check( 'clarification' === $stopped['answer_basis'] && 'run_unrelated' === $stopped['run_id'] && ! isset( $stopped['setting_review'] ) && ! isset( $stopped['media_preview_review'] ), 'A valid finish clarifies without settings or writes.' );
 $thread = clone $editor;
 $thread->input['question'] = '这篇文章有哪些大图片？';
-$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'clarify', 'question' => '请说明多大的图片需要列出来' ), 'run_clarify' );
+$GLOBALS['runtime'] = static fn() => $model_response( array( 'action' => 'clarify', 'message' => '请说明多大的图片需要列出来' ), 'run_clarify' );
 $reply = $controller->smart_ask( $thread )->get_data();
 check( 'clarification' === $reply['answer_basis'] && '请说明多大的图片需要列出来' === $reply['answer'] && ! isset( $reply['local_report'] ), 'An ambiguous scope can be clarified without choosing a default.' );
 $thread->input['details'] = array( '只列超过500KB的' );
@@ -284,7 +296,7 @@ check( 'clarification' === $missing['answer_basis'] && count( $GLOBALS['ability_
 $thread->input['previous_answer'] = 'private';
 $GLOBALS['runtime'] = static function () { throw new Exception( 'No history answers in draft requests.' ); };
 check( is_wp_error( $controller->smart_ask( $thread ) ), 'Draft refuses previous answer replay.' );
-foreach ( array( array( 'action' => 'finish', 'execute' => true ), array( 'action' => 'clarify', 'question' => 'https://example.invalid?' ), array( 'action' => 'write' ) ) as $bad ) {
+foreach ( array( array( 'action' => 'finish', 'execute' => true ), array( 'action' => 'clarify', 'message' => 'https://example.invalid?' ), array( 'action' => 'write' ) ) as $bad ) {
 	$GLOBALS['runtime'] = static fn() => $model_response( $bad, 'run_bad' );
 	check( is_wp_error( $controller->smart_ask( $editor ) ), 'Malformed decisions fail closed.' );
 }
