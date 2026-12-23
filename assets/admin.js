@@ -6985,6 +6985,7 @@
 			let question = '';
 			let details = [];
 			let rounds = 0;
+			let draftSelection = ''; // Live only; never store the scope nonce or source fingerprints.
 			let addingDetail = false;
 			let retryKind = '';
 			let sourceHint = root.getAttribute('data-source-hint') || '';
@@ -7000,7 +7001,7 @@
 			const draftMedia = root.querySelector('[data-editor-media]');
 			const draftActive = () => draftMedia && !draftMedia.hidden;
 			const ordinaryAnswer = (body) => ['general_guidance', 'site_summary', 'clarification'].includes(body?.answer_basis) && !body.local_report && !body.media_preview_review && !body.actionReceipt;
-			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!draftActive() && !hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
+			const canContinue = () => rounds > 0 && Boolean(question);
 			const followUpDetails = (value) => [...details.slice(-1), value];
 			const answerReference = (entry) => {
 				if (!entry?.live || !ordinaryAnswer(entry.body)) return '';
@@ -7032,6 +7033,7 @@
 				if (/^[0-9a-f]{64}$/.test(value.batch_proof || '')) task.batch_proof = value.batch_proof;
 				if (/^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
 				if (validProposalId(value.proposal_id)) task.proposal_id = value.proposal_id;
+				if (value.superseded === true) task.superseded = true;
 				if (value.review_initiated === true) task.review_initiated = true;
 				return task;
 			};
@@ -7168,7 +7170,7 @@
 					removeImage.disabled = inFlight;
 				}
 				if (attach) {
-					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
+					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -7346,7 +7348,7 @@
 				local_settings: t('Read directly from this site. No AI was used.'),
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
-			const renderMediaReplacement = (block, task, batchFields) => {
+			const renderMediaReplacement = (block, task, batchFields, autoRead) => {
 				const review = el('button', 'button', t('Review replacement for all images'));
 				const section = el('section');
 				const details = el('div');
@@ -7360,7 +7362,7 @@
 				const ids = task.items.map(item => item.attachment_id);
 				let busy = false;
 				let batchReady = false;
-				const canReview = () => batchReady && config.smartAskMediaReplacementPilot && (batchFields || task.batch_proof) && !task.proposal_id && !task.review_initiated;
+				const canReview = () => !task.superseded && batchReady && config.smartAskMediaReplacementPilot && (batchFields || task.batch_proof) && !task.proposal_id && !task.review_initiated;
 				const linkToCore = (id) => createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), t('Open in Core review'));
 				const proposalPath = () => 'proposals/' + encodeURIComponent(task.proposal_id);
 				const load = async () => {
@@ -7392,12 +7394,12 @@
 							list.append(entry);
 						}
 						details.append(list, linkToCore(task.proposal_id));
-						if (config.smartAskMediaReplacementPilot && !finished && ['pending', 'approved'].includes(proposal.status) && proposal?.media_replacement_readiness?.ready && rows.every(row => Date.parse(row.expires_at) > Date.now()) && (proposal.status !== 'approved' || state?.executable)) {
+						if (config.smartAskMediaReplacementPilot && !task.superseded && !finished && ['pending', 'approved'].includes(proposal.status) && proposal?.media_replacement_readiness?.ready && rows.every(row => Date.parse(row.expires_at) > Date.now()) && (proposal.status !== 'approved' || state?.executable)) {
 							const approve = el('button', 'button button-primary', proposal.status === 'pending' ? t('Approve and replace these images') : t('Execute this approved replacement'));
 							approve.type = 'button';
 							approve.dataset.smartAskMediaReplacementApply = '';
 							approve.addEventListener('click', async () => {
-								if (busy) return;
+								if (busy || inFlight || !section.isConnected || task.superseded) return;
 								busy = true;
 								approve.disabled = true;
 								status.textContent = t('Replacing reviewed images in WordPress…');
@@ -7417,6 +7419,9 @@
 						status.textContent = t('The replacement review could not be verified. No replacement is reported.');
 						details.append(linkToCore(task.proposal_id));
 					}
+					appendRefresh();
+				};
+				const appendRefresh = () => {
 					const refresh = el('button', 'button', t('Refresh replacement status'));
 					refresh.type = 'button';
 					refresh.addEventListener('click', async () => {
@@ -7427,7 +7432,7 @@
 					details.append(refresh);
 				};
 				review.addEventListener('click', async () => {
-					if (busy || !canReview()) return;
+					if (busy || inFlight || !section.isConnected || !canReview()) return;
 					busy = true;
 					task.review_initiated = true;
 					persistConversation();
@@ -7443,7 +7448,10 @@
 						status.textContent = formatErrorMessage(error) + ' ' + t('Check Core before requesting another replacement review.');
 					} finally { busy = false; }
 				});
-				if (task.proposal_id) void load();
+				if (task.proposal_id) {
+					if (autoRead) void load();
+					else appendRefresh();
+				}
 				else if (task.review_initiated) status.textContent = t('The review receipt was not recorded here. Check Core before requesting another replacement review.');
 				return (ready) => { batchReady = ready; review.hidden = !canReview(); };
 			};
@@ -7500,8 +7508,10 @@
 					if (!body) continue;
 					delete body.media_preview_review;
 					const task = body.media_preview_task;
-					if (task?.cloud_batch_scope && offer?.cloud_batch_scope && task.article_id === offer.article_id
-						&& task.items.length === offer.items.length && task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
+					if (!task?.cloud_batch_scope || task.superseded) continue;
+					if (offer?.cloud_batch_scope && task.article_id === offer.article_id && task.items.length === offer.items.length
+						&& task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
+					else if (offer || current.answer_basis === 'article_image_inventory') task.superseded = true;
 				}
 			};
 			const batchDelta = (results) => {
@@ -7511,7 +7521,7 @@
 				const after = results.reduce((sum, item) => sum + item.output.filesize_bytes, 0);
 				return before.toLocaleString() + ' → ' + after.toLocaleString() + ' ' + t('bytes') + ' (' + (after > before ? '+' : '') + ((after - before) / before * 100).toFixed(2) + '%)';
 			};
-			const renderMediaPreview = (element, body) => {
+			const renderMediaPreview = (element, body, autoRead) => {
 				const review = body.media_preview_review;
 				const started = mediaTask(body.media_preview_task);
 				const task = started || mediaTask(review);
@@ -7528,8 +7538,9 @@
 					source_budget_exceeded: t('Images exceed this site’s preview limit. Choose smaller images; nothing was sent.'),
 					result_unavailable: t('Cloud finished, but the preview could not be verified'),
 				};
-				const rows = task.items.map((item) => {
-					const row = el('li', '', '#' + item.attachment_id);
+				const itemLabel = index => (index + 1) + '. #' + task.items[index].attachment_id;
+				const rows = task.items.map((item, index) => {
+					const row = el('li', '', itemLabel(index));
 					list.append(row);
 					return row;
 				});
@@ -7555,7 +7566,7 @@
 						const source = Number.isSafeInteger(output?.source_filesize_bytes) ? output.source_filesize_bytes.toLocaleString() + ' → ' : '';
 						const facts = status === 'succeeded' && output?.format === 'webp' && Number.isSafeInteger(output.filesize_bytes)
 							? ' · WebP ' + output.width + ' × ' + output.height + ' · ' + source + output.filesize_bytes.toLocaleString() + ' ' + t('bytes') : '';
-						rows[index].textContent = '#' + task.items[index].attachment_id + ' · ' + (labels[status] || labels.unavailable) + facts;
+						rows[index].textContent = itemLabel(index) + ' · ' + (labels[status] || labels.unavailable) + facts;
 					});
 				};
 				const unavailable = () => ({ status: 'unavailable' });
@@ -7583,7 +7594,7 @@
 				};
 				let dispatched = Boolean(started);
 				control.addEventListener('click', async () => {
-					if (control.disabled) return;
+					if (control.disabled || inFlight || !block.isConnected) return;
 					if (dispatched) { await refresh(); return; }
 					body.media_preview_task = task;
 					persistConversation();
@@ -7613,10 +7624,10 @@
 				block.append(list, control);
 				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && (cloudBatch || task.batch_proof)))) {
 					if (started) body.media_preview_task = task;
-					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null);
+					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null, autoRead);
 				}
 				element.append(block);
-				if (started) window.setTimeout(() => refresh(), 0);
+				if (started && autoRead) window.setTimeout(() => refresh(), 0);
 			};
 			const evidencePublicLinks = (body) => {
 				if (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop)
@@ -7638,7 +7649,7 @@
 				}
 				return Array.from(links.values());
 			};
-			const renderAnswer = (element, body) => {
+			const renderAnswer = (element, body, autoRead = true) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
 				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
 				if (body.answer_basis === 'evidence') {
@@ -7707,7 +7718,7 @@
 					if (body.actionReceipt.at) receipt.append(document.createTextNode(' · ' + formatDateTime(body.actionReceipt.at)));
 					element.append(receipt);
 				}
-				renderMediaPreview(element, body);
+				renderMediaPreview(element, body, autoRead);
 			};
 			const answerRetryKind = (basis) => {
 				if (['site_summary', 'upload_limit', 'local_environment'].includes(basis)) return 'recheck';
@@ -7795,7 +7806,7 @@
 				mediaPanel.append(form);
 				initProcessedImageTools(form, intent, saveReceipt, (busy) => setBusy(busy, false));
 			};
-			const renderEarlier = () => {
+			const renderEarlier = (autoRead = false) => {
 				if (!past) return;
 				past.replaceChildren();
 				messages.slice(0, -2).forEach((entry) => {
@@ -7804,7 +7815,7 @@
 					if (entry.body) {
 						const card = el('div', 'npcink-toolbox__ask-answer-card');
 						const answer = el('div', 'npcink-toolbox__markdown');
-						renderAnswer(answer, entry.body);
+						renderAnswer(answer, entry.body, autoRead);
 						card.append(answer);
 						const label = basisLabel(entry.body.answer_basis);
 						if (label) {
@@ -7957,11 +7968,12 @@
 				setHistoryOpen(false);
 				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
 					conversationId = record?.id || '';
+					draftSelection = '';
 				conversationTitle = record?.title || '';
 					messages = record?.messages.slice() || [];
 					question = record?.request?.question || '';
 					details = record?.request?.details || [];
-					rounds = record ? (record.request?.rounds || 3) : 0;
+					rounds = record ? (record.request?.rounds || record.messages.filter(entry => entry.body).length) : 0;
 					addingDetail = canAddDetail();
 				retryKind = '';
 				recheckButton = null;
@@ -7981,17 +7993,24 @@
 					setStatus('', '');
 					const last = messages.at(-1);
 					if (last) renderLast(last);
-					renderEarlier();
+					renderEarlier(true);
 					updateControls();
 					renderHistory(focusId);
 					scrollToLatest();
 					if (focus) (questionField.hidden ? newAfterLimit : questionField)?.focus();
 			};
+			// Keep the latest dispatched task reachable even after its question scrolls out of saved history.
+			const historyWindow = entries => {
+				const recent = entries.slice(-16);
+				if (entries.length <= 16 || recent.some(entry => entry.body?.media_preview_task)) return recent;
+				const task = entries.findLast(entry => entry.body?.media_preview_task);
+				return task ? [task, ...recent.slice(-14)] : recent;
+			};
 			const persistConversation = () => {
 				if (messages.some(entry => entry.body?.answer_basis === 'evidence')) return;
 				const records = readHistory();
 				const title = records.find((record) => record.id === conversationId)?.title || conversationTitle || titleFor(question);
-				const storedMessages = messages.slice(-16).map((entry) => entry.body
+				const storedMessages = historyWindow(messages).map((entry) => entry.body
 					? { body: snapshot(entry.body), answeredAt: entry.answeredAt }
 					: { text: text(entry.text, 4000) });
 				storeHistory([{ id: conversationId, title, request: draftActive() || !question ? null : { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
@@ -8062,8 +8081,10 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
-					if (draftActive()) payload.editor_media = draftMedia.dataset.editorMedia;
-					else if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
+					if (draftActive()) {
+						payload.editor_media = draftMedia.dataset.editorMedia;
+						if (draftSelection) payload.editor_selection = draftSelection;
+					} else if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
 						const reference = answerReference(messages.at(-1));
 						if (reference) payload.previous_answer = reference;
 					}
@@ -8092,7 +8113,10 @@
 					const entry = { live: !imageId && !attachments.length && !localOnly && (body.answer_basis !== 'site_summary' || Boolean(body.decision_run_id)), body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
 					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), body.diagnostic_code && 'diagnostic_code: ' + String(body.diagnostic_code), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
-					if (draftActive()) updateDraftOffers(messages, entry.body);
+					if (draftActive()) {
+						if (body.answer_basis === 'article_image_inventory') draftSelection = text(body.editor_selection, 1600);
+						updateDraftOffers(messages, entry.body);
+					}
 					const retried = retryKind === 'retry';
 					renderLast(entry, support);
 					resultEl.hidden = false;
@@ -8123,7 +8147,6 @@
 							? t('The upload limit was read again. This is not a new environment summary.')
 							: t('Site information checked again.');
 					}
-					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
 					if (partialSearch) message = t('Search results are available, but there is no publish preflight result.');
 					// The localized fallback answer already explains the failure; keep stop codes in details.
 					if (incompleteEvidence) message = body.evidence_stop === 'budget' ? t('Partial answer: some details could not be verified.') : '';

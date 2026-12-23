@@ -124,7 +124,7 @@ foreach ( array( false, true ) as $single_image_enabled ) {
 	}
 }
 $GLOBALS['runtime'] = $draft_runtime;
-// Exercise the real draft controller; changing presentation must not change dispatch order.
+// Exercise the real draft controller; issue new reviews in visible order.
 $original_reader = $GLOBALS['read_abilities'][ $image_tool ];
 $original_rows = $rows;
 foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 'hidden_size', 'truncated' ) as $case ) {
@@ -154,13 +154,69 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 	$data = $controller->smart_ask( $compare )->get_data();
 	$parts = $data['local_report']['sections'];
 	check( $before + 1 === count( $GLOBALS['calls'] ) && ! isset( $data['media_preview_review'] ), 'No extra model turn or conversion offer.' );
-	check( ( 'complete' === $case ? 'Image #44' : 'Image #42' ) === $parts[2]['title'], 'Only rank complete results, preserving ties: ' . $case );
+	check( ( 'complete' === $case ? '1. Image #44' : '1. Image #42' ) === $parts[2]['title'], 'Only rank complete results, preserving ties: ' . $case );
 	check( in_array( $case, array( 'complete', 'tie' ), true ) === str_contains( json_encode( $parts ), '% of matching' ), 'Comparison scope: ' . $case );
 	if ( 'complete' === $case ) {
 		check( str_contains( $parts[2]['summary'], '75.0%' ) && str_contains( $parts[3]['summary'], '25.0%' ), 'Shares use total matching bytes.' );
 		$GLOBALS['runtime'] = $selector;
 		$ranked = $controller->smart_ask( $editor )->get_data();
-		check( array( 42, 44 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Sorting must not change the reviewed pair.' );
+		check( array( 44, 42 ) === array_column( $ranked['media_preview_review']['items'], 'attachment_id' ), 'Review order matches the numbered report.' );
+		$empty = clone $editor;
+		$empty->input['editor_selection'] = $ranked['editor_selection'];
+		$empty->input['details'] = array( '只要超过2MB的' );
+		$reader = $GLOBALS['read_abilities'][$image_tool];
+		$GLOBALS['read_abilities'][$image_tool] = new WP_Ability( $image_tool, static fn() => array(
+			'post_ids' => array( 8 ), 'items' => array(), 'matched_count' => 0, 'unknown_size_count' => 0,
+			'unresolved_count' => 0, 'scan_truncated' => false, 'items_truncated' => false,
+		) );
+		check( is_wp_error( $controller->smart_ask( $empty ) ), 'A stale size cannot override a new filter.' );
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $model_response, $image_tool ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'minimum' => array( 'literal' => '2MB', 'comparison' => 'above' ), 'preview_format' => 'webp' ) ), 'run_empty' );
+		};
+		$zero = $controller->smart_ask( $empty )->get_data();
+		check( 'article_image_inventory' === $zero['answer_basis'] && str_contains( $zero['local_report']['sections'][2]['summary'], 'Observed matches: 0.' ) && ! isset( $zero['media_preview_review'] ), 'Valid zero matches retire the old offer.' );
+		$empty->input['editor_selection'] = $zero['editor_selection'];
+		$empty->input['details'] = array( '还是超过500KB', '预览' );
+		$GLOBALS['read_abilities'][$image_tool] = $reader;
+		$GLOBALS['runtime'] = $selector;
+		$zero = $controller->smart_ask( $empty )->get_data();
+		check( isset( $zero['editor_selection'] ) && ! isset( $zero['media_preview_review'] ) && count( $zero['local_report']['sections'] ) === 3, 'An empty selection cannot silently repopulate.' );
+		$next = clone $editor;
+		$next->input['question'] = '找出大图';
+		$next->input['details'] = array( '画质如何', '第二张不要处理，其余的转 WebP' );
+		$next->input['editor_selection'] = $ranked['editor_selection'];
+		$subset_selector = static function ( $args ) use ( $image_tool, $model_response ) {
+			return static function ( $payload ) use ( $args, $image_tool, $model_response ) {
+				$user = json_decode( $payload['input']['messages'][1]['content'], true );
+				check( ! isset( $user['editor_selection'] ) && ! str_contains( json_encode( $payload ), 'sha256:' ), 'Selection stays local.' );
+				return $model_response( array( 'action' => 'call', 'tool' => $image_tool, 'args' => array( 'reference' => $user['observation']['reference'], 'preview_format' => 'webp' ) + $args ), 'run_subset' );
+			};
+		};
+		$GLOBALS['runtime'] = $subset_selector( array( 'exclude_positions' => array( 2 ) ) );
+		$subset = $controller->smart_ask( $next )->get_data();
+		check( array( 44 ) === array_column( $subset['media_preview_review']['items'], 'attachment_id' ) && $subset['media_preview_review']['cloud_batch_scope'] !== $ranked['media_preview_review']['cloud_batch_scope'] && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Narrow by visible position; new offer, no execution.' );
+		check( str_contains( $subset['local_report']['sections'][1]['summary'], '500,001' ), 'Keep size threshold outside rolling text.' );
+		$again = clone $next;
+		$again->input['editor_selection'] = $subset['editor_selection'];
+		$GLOBALS['runtime'] = $subset_selector( array() );
+		check( array( 44 ) === array_column( $controller->smart_ask( $again )->get_data()['media_preview_review']['items'], 'attachment_id' ), 'Never broaden the previous subset.' );
+		foreach ( array( 'conversation_id' => 'another-conversation', 'editor_selection' => $ranked['editor_selection'] . 'x' ) as $field => $bad ) {
+			$probe = clone $next;
+			$probe->input[ $field ] = $bad;
+			$before = count( $GLOBALS['calls'] );
+			check( is_wp_error( $controller->smart_ask( $probe ) ) && $before === count( $GLOBALS['calls'] ), 'Reject a foreign or tampered selection before the selector.' );
+		}
+		foreach ( array( array(), array( 0 ), array( 3 ), array( 2, 2 ), array( '1' ), array( 1, 2 ) ) as $bad ) {
+			$GLOBALS['runtime'] = $subset_selector( array( 'exclude_positions' => $bad ) );
+			check( is_wp_error( $controller->smart_ask( $next ) ), 'Invalid or empty subset rejected.' );
+		}
+		$GLOBALS['runtime'] = $subset_selector( array( 'positions' => array( 1 ) ) );
+		$source = file_get_contents( $batch_files[44] );
+		file_put_contents( $batch_files[44], $source . 'changed' );
+		check( is_wp_error( $controller->smart_ask( $next ) ), 'Reject a changed preview source.' );
+		file_put_contents( $batch_files[44], $source );
+		$GLOBALS['runtime'] = $selector;
 	}
 	if ( 'truncated' === $case ) check( 8 === count( $parts ) && str_contains( $parts[7]['summary'], 'Only the first' ), 'Keep the incomplete notice in the visible report.' );
 }
@@ -344,6 +400,11 @@ foreach ( range( 1, 5 ) as $n ) {
 	}
 	$GLOBALS['reference_posts'] = array( 8, 19 );
 	Npcink_Cloud_Media_Batch_Transport::$receipt = $complete;
+	if ( 3 === $n ) {
+		$narrow = clone $replace;
+		$narrow->input['attachment_ids'] = $ids[0] . ',' . $ids[2];
+		check( is_wp_error( $controller->smart_ask_media_replacement_review( $narrow ) ) && ! $GLOBALS['submitted_plans'], 'Removing the second image cannot reuse a full batch receipt.' );
+	}
 	$result = $controller->smart_ask_media_replacement_review( $replace );
 	check( ! is_wp_error( $result ) && 'review-1' === $result->get_data()['proposal_id'] && ! $result->get_data()['direct_wordpress_write'], 'Only a pending review.' );
 	check( 1 === count( $GLOBALS['submitted_plans'] ), 'One intact plan.' );

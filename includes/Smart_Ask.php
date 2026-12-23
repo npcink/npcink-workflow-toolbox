@@ -34,7 +34,7 @@ final class Smart_Ask {
 	 * @param mixed $input JSON request body.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public static function resolve( $input ) {
+	public static function resolve( $input, $conversation = null ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
@@ -45,13 +45,20 @@ final class Smart_Ask {
 			}
 			return Smart_Ask_Settings::preview( $preview['setting'], $preview['value'] );
 		}
-		$editor = '';
+		$editor    = '';
+		$selection = array();
 		if ( is_array( $input ) && array_key_exists( 'editor_media', $input ) ) {
 			$editor = $input['editor_media'];
-			if ( ! is_string( $editor ) || array_diff( array_keys( $input ), array( 'question', 'source_hint', 'editor_media', 'details' ) ) || ! Smart_Ask_Media_Batch_Preview::from_editor( $editor ) ) {
+			if ( ! is_string( $editor ) || array_diff( array_keys( $input ), array( 'question', 'source_hint', 'editor_media', 'details', 'editor_selection' ) ) || ! Smart_Ask_Media_Batch_Preview::from_editor( $editor ) ) {
 				return self::invalid_context();
 			}
-			unset( $input['editor_media'] );
+			if ( array_key_exists( 'editor_selection', $input ) ) {
+				$selection = Smart_Ask_Media_Batch_Preview::read_selection( $editor, $conversation, $input['editor_selection'] );
+				if ( ! $selection || empty( $input['details'] ) ) {
+					return self::invalid_context();
+				}
+			}
+			unset( $input['editor_media'], $input['editor_selection'] );
 		}
 		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck', 'image_context_id', 'attachment_context', 'local_only', 'previous_answer', 'evidence_context' );
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), $allowed_keys ) || ! is_string( $input['question'] ?? null ) ) {
@@ -320,7 +327,9 @@ FACT;
 				array_merge( array( $prompt_input['question'] ), $prompt_input['details'] ?? array() ),
 				static function ( array $observation ) use ( $client, $payload, $prompt_input ) {
 					return self::read_preview_followup( $client, $payload, $prompt_input, $observation, Smart_Ask_Read_Preview::editor_instructions() );
-				}
+				},
+				$conversation,
+				$selection
 			);
 		}
 		if ( $read_preview ) {

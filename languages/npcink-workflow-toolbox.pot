@@ -10952,9 +10952,6 @@ msgstr ""
 msgid "This site has not been checked for this response."
 msgstr ""
 
-msgid "This question has reached its limit. Start a new question to continue."
-msgstr ""
-
 msgid "Site information checked again."
 msgstr ""
 

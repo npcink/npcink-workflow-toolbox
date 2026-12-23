@@ -11523,9 +11523,6 @@ msgstr "问题和补充合计最多 2,000 个字符。"
 msgid "This site has not been checked for this response."
 msgstr "这次答复尚未检查本站。"
 
-msgid "This question has reached its limit. Start a new question to continue."
-msgstr "当前问题已达轮次上限。开始新问题可继续提问。"
-
 msgid "Site information checked again."
 msgstr "已重新检查站点信息。"
 
