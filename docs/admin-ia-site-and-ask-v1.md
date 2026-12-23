@@ -1,5 +1,7 @@
 # Toolbox Admin IA — 开始 / 站点与提问 / 图片处理（v1）
 
+> 2026-12-23 · [ADR-023](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) 已撤销定期巡检、晨报及 WP-Cron 预览例外。下文相关旧记录只供追溯，不能作为重建依据。
+
 状态：Active（IA-1 起；2026-10-22 折叠站点检查顶栏）。产品边界仍以 [deidentified-assistant-boundary-v1.md](deidentified-assistant-boundary-v1.md) 为准；视觉 token 见 [admin-ui-design-standard-v1.md](admin-ui-design-standard-v1.md)。当前展示规则以下方最新覆盖决议为准。
 
 ## 智能提问紧凑布局（2026-12-01）
@@ -12,7 +14,7 @@
 
 ## 支持页任务优先（2026-11-27）
 
-从支持详情或旧链接进入站点检查、巡检预览、站点画像时，只显示所选支持任务。
+从支持详情或旧链接进入站点检查、站点画像时，只显示所选支持任务。
 顶栏可返回普通「站点与提问」；检查结果的「去提问」仍携带可编辑的种子问题。
 重扫说明和入口在检查结果层显示一次，问题卡继续保留各自的处理动作。
 Npcink AI 概览在 480px 及以下纵向排列各行，保留原有表头语义与入口。
@@ -107,14 +109,13 @@ work or frozen-feature restoration. Earlier entry descriptions below are histori
 `toolbox_tab=site-and-ask&toolbox_support=site-check#npcink-toolbox-site-check`，
 按需打开只读报告。普通页面不渲染检查区，而非用 CSS 隐藏。
 
-旧 `toolbox_tab=operations-insights`、显式 `site_check_tab=current-check` /
-`scheduled-review` 与带 nonce 的扫描/预览链接继续可达；无显式请求不运行扫描。
+旧 `toolbox_tab=operations-insights`、显式 `site_check_tab=current-check` 与带 nonce 的手动扫描链接继续可达；无显式请求不运行扫描。
 报告内「去提问 / 重扫」保持，刷新与页签导航保留显式检查位置。
 `full_site_insights` 的可见性投影改为 `default_visible=false`；能力 ID 和 REST 不变。
 底层采集器和摘要问答继续供智能提问按问题使用。Cloud 分析、自动巡检及其他冻结
 功能不恢复；报告状态明确显示 Cloud 分析暂停。
 
-此前 11 月 10 日决议继续约束单入口提问、画像/边界/JSON 支持路径和巡检预览。
+此前 11 月 10 日决议继续约束单入口提问、画像/边界/JSON 支持路径。
 以下旧版产品意图和历史记录不再授权默认站点检查或资料选择器。
 
 ### 本次验证 — 2026-11-12
@@ -179,10 +180,10 @@ WordPress.org 源码规则、PHPCS、PHPStan 通过。发布构建和最终 ZIP 
 流程工具箱（Npcink AI → 流程工具箱）
 ├── 开始              toolbox_tab=start
 │     ├── 去提问 / 图片处理
-│     └── 支持详情（默认折叠）：画像偏好 / 站点检查 / 巡检预览 / Site Health
+│     └── 支持详情（默认折叠）：画像偏好 / 站点检查 / Site Health
 ├── 站点与提问         toolbox_tab=site-and-ask
 │     ├── 智能提问（单个自然语言问题，按需准备既有资料）
-│     └── 显式支持或兼容地址才显示：画像偏好 / 手动检查 / 巡检预览
+│     └── 显式支持或兼容地址才显示：画像偏好 / 手动检查
 └── 图片处理           toolbox_tab=tools
       ├── 图片压缩（格式转换属于此任务；运行暂停）
       ├── 添加水印（应用暂停；模板选择、预览与编辑可用）
@@ -222,7 +223,6 @@ UI-only；实现与文案保留，通过 `Settings::admin_ui_entry_hidden()` 不
 
 | 条目 | 键 | 默认 |
 | --- | --- | --- |
-| 定时回顾「高级：本站检查设置」 | `scheduled_review_advanced_settings` | 隐藏 |
 | 标记媒体回顾 | `flagged_media_review` | 隐藏 |
 | 评论审核 / 分类标签 / 内链 三卡片 | `site_check_ops_review_cards` | 隐藏 |
 
@@ -303,8 +303,6 @@ Logo 选择、删除/撤销和原 Settings API 表单提交字段；没有横向
 
 - 站点画像不再渲染「使用 AI 技术博客模板」，保留原模板实现、当前站点草稿和手动编辑。
 - 移除画像区重复的「去智能提问」及其私有渲染方法；保留独立智能提问区和检查结果的带上下文提问。
-- 站点检查内部的「定期巡检」显示为「巡检预览」，简短说明它只检查公开内容读取，
-  不会开启自动巡检。原 `scheduled-review` 和兼容预览 URL 保持有效。
 - 「水印与备份」先显示备份清理；水印工作台收入默认关闭的原生 `<details>`。
   暂停媒体优化时，在折叠标题下说明已有模板仍可编辑。展开后保留原模板预览、
   编辑、撤销与 Settings API 保存，备份和恢复路径保持原样。

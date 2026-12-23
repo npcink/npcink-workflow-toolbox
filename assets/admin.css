@@ -2800,11 +2800,6 @@
 	max-width: var(--npcink-ui-column);
 }
 
-.npcink-toolbox__cloud-check-workspace {
-	display: grid;
-	gap: 12px;
-}
-
 .npcink-toolbox__cloud-check-tabs {
 	display: flex;
 	flex-wrap: wrap;
@@ -4938,10 +4933,6 @@ pre.npcink-toolbox__result {
 @media (max-width: 782px) {
 	.npcink-toolbox__tabs {
 		overflow-x: auto;
-	}
-
-	[data-toolbox-morning-brief] .npcink-toolbox__section-heading {
-		flex-direction: column;
 	}
 
 	.npcink-toolbox__readiness-strip,

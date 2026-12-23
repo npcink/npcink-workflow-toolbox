@@ -1,5 +1,7 @@
 # ADR-005: Use WP-Cron Local Preview And Cloud Batch Runtime For Nightly Automation
 
+> Historical only. [ADR-023](ADR-023-retire-internal-scheduled-inspection-surfaces.md) retires this path. Do not run or restore it from this record.
+
 ## Status
 
 Accepted

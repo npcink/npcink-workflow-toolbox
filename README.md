@@ -129,15 +129,7 @@ The first version provides:
   that request to Cloud runtime for a suggestion-only
   `site_ops_cloud_analysis_result.v1`, without local queues, local run tables,
   Core proposal creation, or WordPress writes;
-- a support/compatibility **Site Check** view with two internal sections: **Current Check** for the
-  ordinary manual site report, and **Scheduled Review** for low-frequency
-  scheduled-review preview, optional local fallback settings, and a link to
-  Cloud-owned run recovery. The former Advanced and Morning Brief entries
-  remain only as compatibility routes into Site Check. Known-ID run reads use
-  Cloud Addon transport, not a local run-history console. The
-  scheduled-review preview reads bounded local public-content evidence and
-  renders a dry-run Nightly Site Inspection preview without cron, Cloud calls,
-  Core proposals, persistence, or WordPress writes. **Site Check** remains a
+- **Site Check** remains a
   manual site-check report for future reassessment, but not a default operator
   entry. Start has Ask and Images cards; folded **Support details** provides
   **Open Site Check**. The report renders only for that support link or explicit
@@ -146,12 +138,6 @@ The first version provides:
 - no local Cloud Checks or Troubleshooting Checks panel. Cloud connection,
   hosted runtime, search, image-source, quota, entitlement, and service health
   diagnostics belong in `npcink-cloud-addon` or Cloud service-plane surfaces;
-- a disabled-by-default **Local Fallback Preview (optional)** WP-Cron setting,
-  folded behind the Scheduled Review advanced disclosure, that can overwrite
-  one latest dry-run scheduled-review preview for operator review when Cloud is
-  unavailable or during trials. It is not the Cloud scheduled inspection and it
-  runs without Cloud calls, Core proposals, Action Scheduler, custom tables,
-  leases, retries, dead letters, or WordPress content writes;
 - Cloud-managed web search status, plus read-only Cloud-managed image-source
   and vector availability;
 - an administrator dashboard **Zhihu hot topics** widget that shows a cached
@@ -283,7 +269,7 @@ scheduler truth, queues, run tables, leases, retries, dead-letter processing,
 recovery workspaces, Cloud calls, Core proposal creation, or WordPress writes:
 [Local Automation Runtime Module](modules/local-automation-runtime/README.md),
 [ADR-004: Bundle Local Automation Runtime As An Isolated Module](docs/decisions/ADR-004-bundle-local-automation-runtime-as-isolated-module.md), and
-[ADR-005: Use WP-Cron Local Preview And Cloud Batch Runtime For Nightly Automation](docs/decisions/ADR-005-wp-cron-cloud-batch-orchestration.md).
+[ADR-023: Scheduled inspection retirement](docs/decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md).
 Media and hardening detail records remain indexed at
 [Media Optimization Release Checklist](docs/media-optimization-release-checklist.md),
 [Media Optimization Stage Summary](docs/media-optimization-stage-summary.md),
@@ -358,7 +344,6 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/flows/article-audio-adoption-plan`
 - `POST /wp-json/npcink-toolbox/v1/local-admin-consent/featured-image`
 - `POST /wp-json/npcink-toolbox/v1/flows/site-knowledge-review-plan`
-- `POST /wp-json/npcink-toolbox/v1/flows/nightly-inspection-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/content-metadata-apply-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/media-alt-caption-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/media-brief`
@@ -376,11 +361,6 @@ registered.
 - `GET /wp-json/npcink-toolbox/v1/media-derivative-preview/{run_id}/result`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-optimization-payload`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-local-review/{artifact_id}` (queryless, capability- and REST nonce-gated local review bytes only)
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-runtime-entitlement`
-- `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch`
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}`
-- `GET|POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/result`
-- `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/retry`
 
 High-risk entries are intentionally constrained:
 
@@ -410,25 +390,14 @@ High-risk entries are intentionally constrained:
 - ADR-010/011 image routes are retired by ADR-017. Image import, candidate
   featured-image adoption, one-attachment replacement, and restore use the
   Adapter/Core/Toolkit governed path without Toolbox compatibility routes.
-- Nightly Inspection Cloud Batch routes are compatibility bridges to
-  Cloud-owned runtime runs. Toolbox must not store server-side run history,
-  own retry policy, expose a recovery workspace, schedule work, create Core
-  proposals, or write WordPress data.
+- ADR-023 removes scheduled inspection routes. Cloud-owned runtime runs remain outside Toolbox.
 - The retired `/vector-search`, `/knowledge-search`,
   `/flows/article-brief`, and `/flows/article-assistant` compatibility routes
   have been removed outright in the pre-release cleanup; there are no external
   callers to keep compatible. Normal editorial work belongs in the editor
   content-support sidebar or reviewed Core handoff flows.
 
-The weekly media fingerprint scan is the one recurring Toolbox WP-Cron event:
-`npcink_toolbox_weekly_media_fingerprint_scan` behind a custom
-`npcink_toolbox_weekly` recurrence, scheduled from `init` only while the Cloud
-Addon is verified and Site Knowledge transport is enabled. Each run reads at
-most 100 bounded attachment fingerprint deltas through the Site Knowledge
-projection and emits per-attachment
-`npcink_abilities_toolkit_media_file_version_changed` actions for Toolkit
-recognition staleness. It performs no media or content writes and owns no
-queue, retry, run record, or scheduler truth.
+The former weekly media fingerprint scan was removed in the internal development cleanup. It was an unattended WP-Cron scanner with no real-user evidence and duplicated freshness work owned by the Cloud Addon/Toolkit boundary. Per-item media fingerprints remain part of reviewed write safety; no recurring scan is registered.
 
 The retired `/flows/article-brief` route has been removed. Normal editorial
 work stays in the editor content-support routes; there is no replacement
@@ -449,38 +418,11 @@ OpenClaw, external Agent, and open-ended media batches remain Core/Adapter
 governed actions.
 Toolbox also bundles `modules/local-automation-runtime/` as an isolated
 exception record for the future `npcink-local-automation-runtime` owner. That
-module supports Phase 1A Manual Read-Only Preview for Morning Brief evidence,
-validates dry-run replay fixtures, and contains the Phase 2 Basic WP-Cron
-Dry-Run Local Fallback Preview proof. Phase 1A is a Toolbox-hosted operator
-preview, not a runtime execution phase; that manual path does not register
-hooks, create runtime job tables, schedule workers, acquire leases, retry
-actions, dead-letter failures, persist preview results, approve proposals,
-execute Adapter actions, or write WordPress data. Phase 2 Basic WP-Cron
-Dry-Run is an accepted boundary exception only; it may register one
-disabled-by-default WP-Cron hook that overwrites a single latest-preview option.
-It must not become workflow runtime lifecycle ownership, scheduler truth, queue
-ownership, retry policy, lease storage, run recovery, Cloud scheduled
-inspection, or a Pro scheduler, and it must not call Cloud, create Core
-proposals, use Action Scheduler, create custom tables, acquire leases, retry
-actions, process dead letters, or write WordPress content. Current Pro planning
-does not introduce plugin-side Action Scheduler; Pro batch processing should
-use Cloud Batch Runtime, with the plugin
-limited to read-only entitlement detail, batch intent, status/result sync, and
-reviewed Core proposal handoff.
+module validates dry-run replay fixtures only. ADR-023 removes the scheduler exception.
 The runtime module remains bundled with Toolbox for release. It should become a
 separate plugin only after a new ADR proves independent lifecycle needs, real
 runtime state, a stable cross-plugin API, explicit data migration/uninstall
 ownership, and graceful Toolbox degradation when the runtime plugin is inactive.
-The current internal build keeps local preview and Site Check. Cloud inspection
-submission and retry are blocked; the history list, local run cache and Addon
-collection transport have been removed. Only known-ID status/result reads and
-entitlement checks remain; none of them creates a local billing ledger.
-Action Scheduler is reserved as a future local fallback/substrate candidate only
-if a confirmed local-batch requirement justifies the added plugin complexity.
-ADR-005 freezes this current split: WP-Cron is the local fallback preview or
-future bounded local submit trigger, Cloud Batch Runtime is the Pro execution
-path, and neither Toolbox nor Cloud becomes a second WordPress scheduler or
-write owner.
 The Site Knowledge review plan route builds a blocked Core handoff plan from
 Cloud evidence only; it does not approve, preflight, or execute that plan.
 
@@ -508,7 +450,6 @@ authorization:
 - `npcink-toolbox/build-article-batch-write-plan`
 - `npcink-toolbox/build-article-media-batch-write-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
 - `npcink-toolbox/build-media-derivative-handoff`
 - `npcink-toolbox/get-content-discoverability-context`
 

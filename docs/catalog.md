@@ -327,3 +327,4 @@ afterwards an archived record is edited only to fix link targets.
 - [Smart Ask media dialogue proof (2026-12-14)](smart-ask-media-dialog-proof-2026-12-14.md) — isolated model-selected read inventory, shared media entry points and the remaining governed execution proof.
 - [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — isolated and local target evidence, reusable QA procedure, production/shared-environment gates, and unmerged candidate disposition.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.
+- [ADR-023: retire internal scheduled inspection surfaces](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) — removal baseline, retained safety boundaries, replacement entry points, and reopen conditions.

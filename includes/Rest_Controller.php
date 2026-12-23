@@ -17,7 +17,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	private Settings $settings;
 	private Provider_Client $client;
-	private Rest_Nightly_Inspection_Bridges $nightly_bridges;
 	private Rest_Web_Search_Bridges $web_search_bridges;
 	private Rest_Site_Knowledge_Bridges $site_knowledge_bridges;
 	private Rest_Site_Ops_Insight_Bridges $site_ops_insight_bridges;
@@ -84,7 +83,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 	public function __construct( Settings $settings, Provider_Client $client, Publish_Preflight_Service $publish_preflight ) {
 		$this->settings                        = $settings;
 		$this->client                          = $client;
-		$this->nightly_bridges                 = new Rest_Nightly_Inspection_Bridges( $settings, $client );
 		$this->web_search_bridges              = new Rest_Web_Search_Bridges( $client );
 		$this->site_knowledge_bridges          = new Rest_Site_Knowledge_Bridges( $client );
 		$this->site_ops_insight_bridges        = new Rest_Site_Ops_Insight_Bridges( $settings );
@@ -173,7 +171,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/media-backup-cleanup/confirm', 'media_backup_cleanup_confirm' );
 		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/restore', 'media_optimization_batch_restore_item' );
 		$this->post( '/flows/site-knowledge-review-plan', 'site_knowledge_review_plan' );
-		$this->post( '/flows/nightly-inspection-review-plan', 'nightly_inspection_review_plan' );
 		$this->post( '/flows/content-metadata-apply-plan', 'content_metadata_apply_plan' );
 		$this->post( '/flows/media-alt-caption-review-plan', 'media_alt_caption_review_plan' );
 		$this->post( '/flows/media-brief', 'media_brief' );
@@ -189,12 +186,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)', 'get_media_derivative_preview' );
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'get_media_derivative_preview_result' );
 		$this->post( '/media-derivative-optimization-payload', 'build_media_derivative_optimization_payload' );
-		$this->post( '/nightly-inspection/cloud-batch', 'nightly_inspection_cloud_batch' );
-		$this->get( '/nightly-inspection/cloud-runtime-entitlement', 'nightly_inspection_cloud_runtime_entitlement' );
-		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)', 'nightly_inspection_cloud_batch_status' );
-		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
-		$this->post( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
-		$this->post( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/retry', 'nightly_inspection_cloud_batch_retry' );
 		$this->post( '/review-tally/mark', 'review_tally_mark' );
 		$this->get( '/review-tally/summary', 'review_tally_summary' );
 		$this->get( '/site-ops/insight-pack', 'site_ops_insight_pack' );
@@ -319,9 +310,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		if ( preg_match( '#^/media-derivative-preview/[A-Za-z0-9._:-]+(?:/result)?$#', $route ) ) {
 			return 'cap.toolbox.workflow_suggest';
 		}
-		if ( preg_match( '#^/nightly-inspection/cloud-batch/[A-Za-z0-9._:-]+(?:/result|/retry)?$#', $route ) ) {
-			return 'cap.toolbox.nightly_inspection';
-		}
 		if ( preg_match( '#^/media-derivative-local-review/art_[0-9a-f]{32}$#', $route ) ) {
 			return 'cap.toolbox.workflow_suggest';
 		}
@@ -361,7 +349,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/local-admin-consent' . '/featured-image' => 'cap.toolbox.local_admin_consent',
 			'/media-optimization-health'               => 'cap.toolbox.image_adoption',
 			'/flows/site-knowledge-review-plan'        => 'cap.toolbox.workflow_suggest',
-			'/flows/nightly-inspection-review-plan'    => 'cap.toolbox.workflow_suggest',
 			'/flows/content-metadata-apply-plan'       => 'cap.toolbox.workflow_suggest',
 			'/flows/media-alt-caption-review-plan'     => 'cap.toolbox.workflow_suggest',
 			'/flows/media-brief'                       => 'cap.toolbox.workflow_suggest',
@@ -370,8 +357,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/processed-image-preview'                 => 'cap.toolbox.workflow_suggest',
 			'/media-derivative-preview'                => 'cap.toolbox.workflow_suggest',
 			'/media-derivative-optimization-payload'   => 'cap.toolbox.workflow_suggest',
-			'/nightly-inspection/cloud-runtime-entitlement' => 'cap.toolbox.nightly_inspection',
-			'/nightly-inspection/cloud-batch'          => 'cap.toolbox.nightly_inspection',
 			'/content-structure/insight-pack'          => 'cap.toolbox.admin',
 			'/content-structure/insight-pack-qa'       => 'cap.toolbox.admin',
 			'/page-quality/insight-pack'               => 'cap.toolbox.admin',
@@ -591,23 +576,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			fn( array $result ): bool => ! empty( $result['images'] )
 		);
 	}
-
-	public function nightly_inspection_cloud_batch( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch( $request );
-	}
-
-	public function nightly_inspection_cloud_batch_status( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_status( $request );
-	}
-
-	public function nightly_inspection_cloud_runtime_entitlement() {
-		return $this->nightly_bridges->nightly_inspection_cloud_runtime_entitlement();
-	}
-
-	public function nightly_inspection_cloud_batch_result( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_result( $request );
-	}
-
 	public function review_tally_mark( WP_REST_Request $request ) {
 		$review_set = sanitize_key( (string) $request->get_param( 'review_set' ) );
 		$decision   = sanitize_key( (string) $request->get_param( 'decision' ) );
@@ -634,11 +602,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$days           = $requested_days ? max( 1, min( 90, $requested_days ) ) : 7;
 		return rest_ensure_response( $this->settings->review_tally_summary( $days ) );
 	}
-
-	public function nightly_inspection_cloud_batch_retry( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_retry( $request );
-	}
-
 	public function agent_feedback( WP_REST_Request $request ) {
 		return $this->surface_bridges->agent_feedback( $request );
 	}
@@ -686,10 +649,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 	public function site_knowledge_review_plan( WP_REST_Request $request ) {
 		return $this->site_knowledge_bridges->site_knowledge_review_plan( $request );
 	}
-	public function nightly_inspection_review_plan( WP_REST_Request $request ) {
-		return $this->flow_plan_bridges->nightly_inspection_review_plan( $request );
-	}
-
 	public function content_metadata_apply_plan( WP_REST_Request $request ) {
 		return $this->flow_plan_bridges->content_metadata_apply_plan( $request );
 	}

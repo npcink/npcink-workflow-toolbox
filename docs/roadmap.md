@@ -359,22 +359,15 @@ OpenClaw, external Agent, and open-ended batch replacement remain separate
 Core/Adapter contracts and do not inherit the local exact-manifest exception.
 
 The first local automation runtime step is Phase 1 only: Toolbox may bundle
-`modules/local-automation-runtime/` for contract docs, deterministic scoring,
-Phase 1A Manual Read-Only Preview, a dry-run replay validator, positive smoke
-tests, and negative fail-closed replay tests. Phase 1A is a Toolbox-hosted
-operator preview, not a runtime execution phase. It must not add workers,
+`modules/local-automation-runtime/` for contract docs, a dry-run replay validator, positive smoke
+tests, and negative fail-closed replay tests. This is contract validation, not a runtime execution phase. It must not add workers,
 schedulers, runtime job tables, leases, retries, dead-letter processors,
 unattended approval, persistence, Cloud calls, Core proposal creation, or
 execution buttons in this stage. The first implementation that adds scheduled
 or supervised execution belongs to the `npcink-local-automation-runtime`
 runtime owner boundary.
 
-Current Nightly Inspection automation should follow ADR-005: no plugin-side
-Action Scheduler for Basic or Pro, WP-Cron only as local fallback preview or
-future bounded local submit trigger, and Cloud Batch Runtime as the Pro
-orchestration path without Cloud scheduler truth or WordPress write authority.
-Site-wide or multi-article old-article source coverage overlaps with Nightly Inspection
-and should stay in Cloud Batch Runtime result detail and reviewed Core handoff; it should not become a separate Toolbox local batch surface.
+Site-wide or multi-article old-article source coverage is deferred (ADR-023); it should not become a separate Toolbox local batch surface.
 
 ## Deferred Decisions
 

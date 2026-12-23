@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const source = readFileSync(new URL('../assets/admin.js', import.meta.url), 'utf8');
 const start = source.indexOf('\tfunction renderSmartAskSetting(');
-const end = source.indexOf('\n\tfunction initSiteCheckTabs(', start);
+const end = source.indexOf('\n\tfunction setContextField(', start);
 const urlStart = source.indexOf('\tfunction updateToolboxUrl(');
 const urlEnd = source.indexOf('\n\tfunction initSettingsFormReturnUrls(', urlStart);
 const elStart = source.indexOf('\tfunction el(');
 const elEnd = source.indexOf('\n\tfunction appendMeta(', elStart);
+assert.ok(start >= 0 && end > start, "Smart Ask fixture boundaries must exist");
 const code = source.slice(elStart, elEnd) + '\n' + source.slice(urlStart, urlEnd) + '\n' + source.slice(start, end);
 class Node {
  constructor(tag = 'div') { this.tag = tag; this.textContent = ''; this.children = []; this.attrs = {}; this.handlers = {}; this.style = {}; this.hidden = true; this.classList = {add(){},remove(){},toggle(){}}; }

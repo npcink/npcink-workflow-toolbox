@@ -7,11 +7,6 @@
 
 namespace Npcink_Toolbox;
 
-use Npcink\LocalAutomationRuntime\NightlyInspection\Manual_Dry_Run_Planner;
-use Npcink\LocalAutomationRuntime\NightlyInspection\Basic_WP_Cron_Dry_Run;
-use Npcink\LocalAutomationRuntime\NightlyInspection\Morning_Brief_Builder;
-use Npcink\LocalAutomationRuntime\NightlyInspection\Snapshot_Collector;
-
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/Toolbox_Asset_Paths.php';
@@ -454,15 +449,12 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'npcink-workflow-toolbox' ) );
 		}
 
-		$settings              = $this->settings->get_all();
 		$content_context       = $this->settings->get_content_context();
 		$cloud_ready           = $this->settings->cloud_runtime_available();
 		$active_tab            = $this->requested_toolbox_tab();
-		$active_site_check_tab = $this->requested_site_check_tab();
 		$site_check_requested  = 'site-and-ask' === $active_tab && $this->site_check_requested();
 		$preferences_requested = 'site-and-ask' === $active_tab && 'content-preferences' === $this->query_text_param( 'toolbox_support' );
 		$support_view          = $site_check_requested || $preferences_requested;
-		$nightly_preview       = 'site-and-ask' === $active_tab && 'scheduled-review' === $active_site_check_tab ? $this->nightly_inspection_preview_from_request() : null;
 		$site_ops_preview      = 'site-and-ask' === $active_tab ? $this->site_ops_insights_preview_from_request( $content_context, $cloud_ready ) : null;
 		?>
 		<div class="wrap npcink-toolbox">
@@ -500,7 +492,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						<h2><?php esc_html_e( 'Site Check', 'npcink-workflow-toolbox' ); ?></h2>
 						<p><?php esc_html_e( 'Find articles and images worth reviewing, then open the relevant editor or tool.', 'npcink-workflow-toolbox' ); ?></p>
 					</div>
-					<?php $this->render_operations_insights_panel( $site_ops_preview, $content_context, $cloud_ready, $settings, $nightly_preview, $active_site_check_tab ); ?>
+					<?php $this->render_operations_insights_panel( $site_ops_preview, $content_context, $cloud_ready ); ?>
 				</section>
 				<?php elseif ( $preferences_requested ) : ?>
 					<?php $this->render_content_context_form( $content_context ); ?>
@@ -759,20 +751,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	private function site_check_requested(): bool {
 		return 'site-check' === $this->query_text_param( 'toolbox_support' )
 			|| 'operations-insights' === $this->query_text_param( 'toolbox_tab' )
-			|| in_array( $this->query_text_param( 'site_check_tab' ), array( 'current-check', 'scheduled-review' ), true )
-			|| '1' === $this->query_text_param( 'site_ops_insights_preview' )
-			|| '1' === $this->query_text_param( 'nightly_inspection_preview' );
-	}
-
-	private function requested_site_check_tab(): string {
-		$requested       = sanitize_key( $this->query_text_param( 'site_check_tab' ) );
-		$nightly_preview = $this->query_text_param( 'nightly_inspection_preview' );
-
-		if ( 'scheduled-review' === $requested || '1' === $nightly_preview ) {
-			return 'scheduled-review';
-		}
-
-		return 'current-check';
+			|| 'current-check' === $this->query_text_param( 'site_check_tab' )
+			|| '1' === $this->query_text_param( 'site_ops_insights_preview' );
 	}
 
 	private function requested_toolbox_tool(): string {
@@ -874,7 +854,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				<div class="npcink-toolbox__start-support-notes" data-toolbox-start-support-notes>
 					<p><?php esc_html_e( 'Toolbox only suggests. WordPress content still changes only after you review and confirm.', 'npcink-workflow-toolbox' ); ?></p>
 					<p><?php esc_html_e( 'For connector or runtime checks, open Npcink Cloud Addon when it is installed. Start does not list internal workflow rows here.', 'npcink-workflow-toolbox' ); ?></p>
-					<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=content-preferences' ) ); ?>"><?php esc_html_e( 'Saved content preferences', 'npcink-workflow-toolbox' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=site-check#npcink-toolbox-site-check' ) ); ?>"><?php esc_html_e( 'Open Site Check', 'npcink-workflow-toolbox' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&site_check_tab=scheduled-review' ) ); ?>"><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'WordPress Site Health', 'npcink-workflow-toolbox' ); ?></a></p>
+					<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=content-preferences' ) ); ?>"><?php esc_html_e( 'Saved content preferences', 'npcink-workflow-toolbox' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=site-check#npcink-toolbox-site-check' ) ); ?>"><?php esc_html_e( 'Open Site Check', 'npcink-workflow-toolbox' ); ?></a> · <a href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'WordPress Site Health', 'npcink-workflow-toolbox' ); ?></a></p>
 				</div>
 			</details>
 		</section>
@@ -948,25 +928,13 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		);
 	}
 
-	private function cloud_addon_runtime_runs_url(): string {
-		return add_query_arg(
-			array(
-				'page' => 'npcink-cloud-addon',
-				'tab'  => 'runtime_runs',
-			),
-			admin_url( 'admin.php' )
-		);
-	}
-
 	/**
 	 * @param array<string,mixed>|null $preview Preview payload.
 	 * @param array<string,mixed>      $content_context Content context.
-	 * @param array<string,mixed>      $settings Settings.
 	 */
-	private function render_operations_insights_panel( ?array $preview, array $content_context, bool $cloud_ready, array $settings, ?array $nightly_preview, string $active_site_check_tab ): void {
+	private function render_operations_insights_panel( ?array $preview, array $content_context, bool $cloud_ready ): void {
 		$cloud_ready = $cloud_ready && ! Settings::cloud_feature_paused( 'cloud_inspection' );
 		unset( $content_context );
-		$preview_support    = 'scheduled-review' === $active_site_check_tab;
 		$pack               = isset( $preview['pack'] ) && is_array( $preview['pack'] ) ? $preview['pack'] : array();
 		$cloud_request      = isset( $preview['cloud_request'] ) && is_array( $preview['cloud_request'] ) ? $preview['cloud_request'] : array();
 		$cloud_analysis     = $preview['cloud_analysis'] ?? null;
@@ -980,15 +948,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		}
 		?>
 
-		<div class="npcink-toolbox__ops-workspace" data-toolbox-site-check-tabs>
-			<?php if ( $preview_support ) : ?>
-			<nav class="npcink-toolbox__ops-tabs" aria-label="<?php esc_attr_e( 'Site Check sections', 'npcink-workflow-toolbox' ); ?>">
-				<button type="button" class="npcink-toolbox__ops-tab<?php echo 'current-check' === $active_site_check_tab ? ' is-active' : ''; ?>" data-toolbox-site-check-target="current-check" aria-selected="<?php echo 'current-check' === $active_site_check_tab ? 'true' : 'false'; ?>"><?php esc_html_e( 'Current check', 'npcink-workflow-toolbox' ); ?></button>
-				<button type="button" class="npcink-toolbox__ops-tab is-active" data-toolbox-site-check-target="scheduled-review" aria-selected="true"><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></button>
-			</nav>
-			<?php endif; ?>
+		<div class="npcink-toolbox__ops-workspace">
 
-			<section class="npcink-toolbox__ops-panel" data-toolbox-site-check-panel="current-check"<?php echo 'current-check' === $active_site_check_tab ? '' : ' hidden'; ?>>
+			<section class="npcink-toolbox__ops-panel" data-toolbox-site-check-panel="current-check">
 				<section class="npcink-toolbox__ops-status-row" aria-label="<?php esc_attr_e( 'Site Check readiness', 'npcink-workflow-toolbox' ); ?>">
 					<div class="npcink-toolbox__ops-status-main">
 						<span><strong><?php esc_html_e( 'Local scan', 'npcink-workflow-toolbox' ); ?></strong><?php echo esc_html( $scan_status ); ?></span>
@@ -1153,237 +1115,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			<?php endif; ?>
 		</section>
 
-			<?php if ( $preview_support ) : ?>
-			<section class="npcink-toolbox__ops-panel" data-toolbox-site-check-panel="scheduled-review"<?php echo 'scheduled-review' === $active_site_check_tab ? '' : ' hidden'; ?>>
-				<?php $this->render_morning_brief_panel( $settings, $cloud_ready, $nightly_preview, true ); ?>
-			</section>
-			<?php endif; ?>
 		</div>
-		<?php
-	}
-
-	private function nightly_inspection_preview_url(): string {
-		return wp_nonce_url(
-			add_query_arg(
-				array(
-					'page'                       => self::MENU_SLUG,
-					'toolbox_tab'                => 'site-and-ask',
-					'site_check_tab'             => 'scheduled-review',
-					'nightly_inspection_preview' => '1',
-				),
-				admin_url( 'admin.php' )
-			),
-			'npcink_toolbox_nightly_inspection_preview'
-		);
-	}
-
-	private function scheduled_review_dry_run_download_url(): string {
-		return wp_nonce_url(
-			add_query_arg(
-				array(
-					'action' => 'npcink_toolbox_download_scheduled_review_dry_run',
-				),
-				admin_url( 'admin-post.php' )
-			),
-			'npcink_toolbox_download_scheduled_review_dry_run'
-		);
-	}
-
-	public function download_scheduled_review_dry_run(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die(
-				esc_html__( 'You do not have permission to download this scheduled review preview.', 'npcink-workflow-toolbox' ),
-				esc_html__( 'Permission denied', 'npcink-workflow-toolbox' ),
-				array( 'response' => 403 )
-			);
-		}
-
-		check_admin_referer( 'npcink_toolbox_download_scheduled_review_dry_run' );
-
-		try {
-			$collector = new Snapshot_Collector();
-			$planner   = new Manual_Dry_Run_Planner();
-			$replay    = $planner->plan( $collector->collect() );
-		} catch ( \Throwable $throwable ) {
-			wp_die(
-				esc_html__( 'Could not build the preview. Try again later.', 'npcink-workflow-toolbox' ),
-				esc_html__( 'Scheduled review download failed', 'npcink-workflow-toolbox' ),
-				array( 'response' => 500 )
-			);
-		}
-
-		if ( ! headers_sent() ) {
-			$charset = (string) get_option( 'blog_charset', 'UTF-8' );
-			header( 'Content-Type: application/json; charset=' . ( '' !== $charset ? $charset : 'UTF-8' ) );
-			header( 'Content-Disposition: attachment; filename="scheduled-review-dry-run.json"' );
-			header( 'X-Content-Type-Options: nosniff' );
-		}
-
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON download response; HTML escaping would corrupt the file.
-		echo (string) wp_json_encode( $replay, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-		exit;
-	}
-
-	/**
-	 * @return array<string,mixed>|null
-	 */
-	private function nightly_inspection_preview_from_request(): ?array {
-		$requested = $this->query_text_param( 'nightly_inspection_preview' );
-		if ( '1' !== $requested ) {
-			return null;
-		}
-
-		$nonce = $this->query_text_param( '_wpnonce' );
-		if ( ! wp_verify_nonce( $nonce, 'npcink_toolbox_nightly_inspection_preview' ) ) {
-			return array(
-				'error' => __( 'The scheduled review preview link expired. Reload the page and try again.', 'npcink-workflow-toolbox' ),
-			);
-		}
-
-		try {
-			$collector = new Snapshot_Collector();
-			$planner   = new Manual_Dry_Run_Planner();
-			$snapshot  = $collector->collect();
-			$replay    = $planner->plan( $snapshot );
-
-			return array(
-				'snapshot' => $snapshot,
-				'replay'   => $replay,
-			);
-		} catch ( \Throwable $throwable ) {
-			return array(
-				'error' => __( 'Could not build the preview. Try again later.', 'npcink-workflow-toolbox' ),
-			);
-		}
-	}
-
-	/**
-	 * @param array<string,mixed>|null $preview Preview payload.
-	 */
-	private function render_nightly_inspection_preview( ?array $preview ): void {
-		if ( null === $preview ) {
-			return;
-		}
-
-		if ( isset( $preview['error'] ) ) {
-			?>
-			<section class="npcink-toolbox__card" data-toolbox-nightly-inspection-preview>
-				<h3><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></h3>
-				<div class="npcink-toolbox__result-notice is-warning"><?php echo esc_html( (string) $preview['error'] ); ?></div>
-			</section>
-			<?php
-			return;
-		}
-
-		$replay            = isset( $preview['replay'] ) && is_array( $preview['replay'] ) ? $preview['replay'] : array();
-		$download          = $this->scheduled_review_dry_run_download_url();
-		$brief             = isset( $replay['preview']['morning_brief'] ) && is_array( $replay['preview']['morning_brief'] ) ? $replay['preview']['morning_brief'] : array();
-		$summary           = isset( $brief['summary'] ) && is_array( $brief['summary'] ) ? $brief['summary'] : array();
-		$review_item_count = (int) ( $summary['actions_total'] ?? 0 );
-		?>
-		<section class="npcink-toolbox__card" data-toolbox-nightly-inspection-preview>
-			<div class="npcink-toolbox__section-heading">
-				<div>
-					<h3><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></h3>
-					<p><?php esc_html_e( 'Preview only. It reads your content and lists things to look at; it does not schedule anything, contact Npcink Cloud, or change your site.', 'npcink-workflow-toolbox' ); ?></p>
-				</div>
-				<a class="button" href="<?php echo esc_url( $this->nightly_inspection_preview_url() ); ?>"><?php esc_html_e( 'Refresh preview', 'npcink-workflow-toolbox' ); ?></a>
-			</div>
-			<div class="npcink-toolbox__readiness-strip" aria-label="<?php esc_attr_e( 'Scheduled review preview summary', 'npcink-workflow-toolbox' ); ?>">
-				<?php
-				$this->render_start_status_item( __( 'Scanned posts', 'npcink-workflow-toolbox' ), 'neutral', (string) (int) ( $summary['scanned_posts'] ?? 0 ), __( 'Oldest modified public posts and pages.', 'npcink-workflow-toolbox' ) );
-				$this->render_start_status_item( __( 'Scanned media', 'npcink-workflow-toolbox' ), 'neutral', (string) (int) ( $summary['scanned_media'] ?? 0 ), __( 'Recent image attachments.', 'npcink-workflow-toolbox' ) );
-				$this->render_start_status_item( __( 'Things to look at', 'npcink-workflow-toolbox' ), (int) ( $summary['actions_total'] ?? 0 ) > 0 ? 'warning' : 'ok', (string) (int) ( $summary['actions_total'] ?? 0 ), __( 'Hints only; nothing is changed.', 'npcink-workflow-toolbox' ) );
-				$this->render_start_status_item( __( 'Execution', 'npcink-workflow-toolbox' ), 'ok', __( 'Disabled', 'npcink-workflow-toolbox' ), __( 'Nothing is scheduled, sent, or changed.', 'npcink-workflow-toolbox' ) );
-				?>
-			</div>
-			<?php if ( $review_item_count <= 0 ) : ?>
-				<div class="npcink-toolbox__result-notice is-success"><?php esc_html_e( 'Nothing important was found in this preview.', 'npcink-workflow-toolbox' ); ?></div>
-			<?php else : ?>
-				<div class="npcink-toolbox__result-notice">
-					<?php
-					printf(
-						/* translators: %d: number of preview signals. */
-						esc_html__( 'Found %d things to look at. This only confirms the check can read your content; for everyday upkeep use Current check.', 'npcink-workflow-toolbox' ),
-						absint( $review_item_count )
-					);
-					?>
-				</div>
-			<?php endif; ?>
-			<details class="npcink-toolbox__result-details">
-				<summary><?php esc_html_e( 'Advanced: download the preview file', 'npcink-workflow-toolbox' ); ?></summary>
-				<p class="description"><?php esc_html_e( 'Only needed when support asks for it. Downloading it does not change your site.', 'npcink-workflow-toolbox' ); ?></p>
-				<p><a class="button" href="<?php echo esc_url( $download ); ?>"><?php esc_html_e( 'Download preview file', 'npcink-workflow-toolbox' ); ?></a></p>
-			</details>
-		</section>
-		<?php
-	}
-
-	private function render_nightly_inspection_basic_settings( array $settings ): void {
-		$latest_preview = Basic_WP_Cron_Dry_Run::latest_preview();
-		$brief          = isset( $latest_preview['preview']['morning_brief'] ) && is_array( $latest_preview['preview']['morning_brief'] ) ? $latest_preview['preview']['morning_brief'] : array();
-		$summary        = isset( $brief['summary'] ) && is_array( $brief['summary'] ) ? $brief['summary'] : array();
-		?>
-		<section class="npcink-toolbox__card" data-toolbox-nightly-inspection-basic-settings>
-			<div class="npcink-toolbox__section-heading">
-				<div>
-					<h3><?php esc_html_e( 'Check on this site (optional)', 'npcink-workflow-toolbox' ); ?></h3>
-					<p><?php esc_html_e( 'Optional backup that checks on this site. Use it only when Npcink Cloud is unavailable or while trying things out; it is not the nightly check.', 'npcink-workflow-toolbox' ); ?></p>
-				</div>
-			</div>
-			<form class="npcink-toolbox__settings-form" method="post" action="options.php">
-				<?php settings_fields( 'npcink_toolbox' ); ?>
-				<?php if ( ! empty( $settings['include_raw_responses'] ) ) : ?>
-					<input type="hidden" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[include_raw_responses]" value="1" />
-				<?php endif; ?>
-				<?php if ( ! empty( $settings['enable_image_source'] ) ) : ?>
-					<input type="hidden" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[enable_image_source]" value="1" />
-				<?php endif; ?>
-				<label class="npcink-toolbox__check">
-					<input type="checkbox" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[nightly_inspection_enabled]" value="1" <?php checked( ! empty( $settings['nightly_inspection_enabled'] ) ); ?> />
-					<span><?php esc_html_e( 'Also check on this site when Npcink Cloud is unavailable', 'npcink-workflow-toolbox' ); ?></span>
-				</label>
-				<div class="npcink-toolbox__split">
-					<label>
-						<span><?php esc_html_e( 'Run time', 'npcink-workflow-toolbox' ); ?></span>
-						<input type="time" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[nightly_inspection_time]" value="<?php echo esc_attr( (string) $settings['nightly_inspection_time'] ); ?>" />
-					</label>
-					<label>
-						<span><?php esc_html_e( 'Post/page scan limit', 'npcink-workflow-toolbox' ); ?></span>
-						<input type="number" min="1" max="50" step="1" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[nightly_inspection_post_limit]" value="<?php echo esc_attr( (string) $settings['nightly_inspection_post_limit'] ); ?>" />
-					</label>
-					<label>
-						<span><?php esc_html_e( 'Media scan limit', 'npcink-workflow-toolbox' ); ?></span>
-						<input type="number" min="1" max="50" step="1" name="<?php echo esc_attr( Plugin::OPTION_NAME ); ?>[nightly_inspection_media_limit]" value="<?php echo esc_attr( (string) $settings['nightly_inspection_media_limit'] ); ?>" />
-					</label>
-				</div>
-				<p class="description">
-					<?php
-					printf(
-						/* translators: 1: post/page limit, 2: media limit. */
-						esc_html__( 'Saved values shown above are the values used by the preview: %1$d posts/pages and %2$d media items. Each value is constrained to the 1–50 range.', 'npcink-workflow-toolbox' ),
-						(int) $settings['nightly_inspection_post_limit'],
-						(int) $settings['nightly_inspection_media_limit']
-					);
-					?>
-				</p>
-				<?php submit_button( __( 'Save', 'npcink-workflow-toolbox' ) ); ?>
-			</form>
-			<?php if ( array() !== $latest_preview ) : ?>
-				<div class="npcink-toolbox__result-notice is-success">
-					<?php
-					printf(
-						/* translators: 1: generated time, 2: action count. */
-						esc_html__( 'Latest preview: %1$s, %2$d items to look at.', 'npcink-workflow-toolbox' ),
-						esc_html( (string) ( $latest_preview['generated_at'] ?? '' ) ),
-						(int) ( $summary['actions_total'] ?? 0 )
-					);
-					?>
-				</div>
-			<?php else : ?>
-				<div class="npcink-toolbox__result-notice is-neutral"><?php esc_html_e( 'No preview yet.', 'npcink-workflow-toolbox' ); ?></div>
-			<?php endif; ?>
-		</section>
 		<?php
 	}
 
@@ -1440,51 +1172,6 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		}
 
 		return __( 'Check the Npcink Cloud connection, then try again.', 'npcink-workflow-toolbox' );
-	}
-
-	private function render_morning_brief_panel( array $settings, bool $cloud_ready, ?array $nightly_preview, bool $embedded = false ): void {
-		?>
-		<?php if ( ! $embedded ) : ?>
-			<div class="npcink-toolbox__panel-header">
-				<h2><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></h2>
-				<p><?php esc_html_e( 'For an occasional look only. For everyday upkeep, start with Current check.', 'npcink-workflow-toolbox' ); ?></p>
-			</div>
-		<?php endif; ?>
-		<?php
-		if ( ! $cloud_ready && ! Settings::cloud_feature_paused( 'cloud_inspection' ) ) {
-			$this->render_cloud_runtime_notice();
-		}
-		?>
-		<div class="npcink-toolbox__cloud-check-workspace" data-toolbox-morning-brief>
-			<section class="npcink-toolbox__card">
-				<div class="npcink-toolbox__section-heading">
-					<div>
-						<h3><?php esc_html_e( 'Scheduled review preview', 'npcink-workflow-toolbox' ); ?></h3>
-						<p><?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Check that public content can be read. This preview does not enable automatic inspections.', 'npcink-workflow-toolbox' ) : __( 'Use this only to check that your content can be read. Nightly check history is in Npcink Cloud.', 'npcink-workflow-toolbox' ) ); ?></p>
-					</div>
-					<div class="npcink-toolbox__inline-actions">
-						<a class="button button-primary" href="<?php echo esc_url( $this->nightly_inspection_preview_url() ); ?>"><?php esc_html_e( 'Preview scheduled review', 'npcink-workflow-toolbox' ); ?></a>
-						<?php if ( ! $embedded ) : ?>
-							<a class="button" href="<?php echo esc_url( $this->site_ops_insights_preview_url() ); ?>"><?php esc_html_e( 'Open current check', 'npcink-workflow-toolbox' ); ?></a>
-						<?php endif; ?>
-						<?php if ( ! Settings::cloud_feature_paused( 'cloud_inspection' ) ) : ?>
-						<a class="button" href="<?php echo esc_url( $this->cloud_addon_runtime_runs_url() ); ?>"><?php esc_html_e( 'See nightly check history', 'npcink-workflow-toolbox' ); ?></a>
-						<?php endif; ?>
-					</div>
-				</div>
-			</section>
-			<?php $this->render_nightly_inspection_preview( $nightly_preview ); ?>
-			<?php if ( ! Settings::admin_ui_entry_hidden( 'scheduled_review_advanced_settings' ) ) : ?>
-			<details class="npcink-toolbox__start-advanced">
-				<summary>
-					<span><?php esc_html_e( 'Advanced: check on this site (optional)', 'npcink-workflow-toolbox' ); ?></span>
-					<small><?php esc_html_e( 'These settings only affect the preview on this site.', 'npcink-workflow-toolbox' ); ?></small>
-				</summary>
-				<?php $this->render_nightly_inspection_basic_settings( $settings ); ?>
-			</details>
-			<?php endif; ?>
-		</div>
-		<?php
 	}
 
 	private function render_content_context_form( array $context ): void {
@@ -2730,14 +2417,6 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 
 	/** Renders recovery only after the internal continuation has paused. */
 	private function render_media_recognition_recovery(): void {
-		$scan_status = apply_filters( 'npcink_toolbox_media_fingerprint_scan_status', array() );
-		if ( is_array( $scan_status ) && ! empty( $scan_status['overdue'] ) ) {
-			?>
-			<div class="npcink-toolbox__result-notice is-warning" data-toolbox-media-fingerprint-scan-overdue>
-				<p><?php esc_html_e( 'The weekly media fingerprint scan is overdue. Check the site server cron before relying on background freshness checks.', 'npcink-workflow-toolbox' ); ?></p>
-			</div>
-			<?php
-		}
 		$status = apply_filters( 'npcink_toolbox_media_recognition_status', array() );
 		if ( ! is_array( $status ) ) {
 			return;

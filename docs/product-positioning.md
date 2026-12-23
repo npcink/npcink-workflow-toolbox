@@ -318,11 +318,7 @@ active Jina Reader/Reranker runtime or expose Jina toggles before a separate
 Cloud-owned workflow contract exists; it may only display Cloud-returned
 ranking or extraction evidence as result detail.
 
-The disabled Local Fallback WP-Cron dry-run preview is an accepted boundary
-exception documented in `docs/boundary-exceptions.md`, ADR-004, and ADR-005. It
-is not Toolbox-owned runtime lifecycle, scheduler truth, queue ownership, retry
-policy, lease storage, run recovery, Core proposal creation, Cloud calls, or
-WordPress writes.
+ADR-023 retires the scheduled preview exception. Site Check is manual only.
 
 Cloud-managed site knowledge is the preferred high-level surface for semantic
 site search, related content, writing context, internal links, refresh

@@ -1,5 +1,7 @@
 # Nightly Inspection Production Operator Runbook
 
+> Historical only. [ADR-023](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) retires this path. Do not run or restore it from this record.
+
 > Historical evidence only (2026-12-21): Cloud submission and retry have been removed. The former E2E command below is no longer available. See [current checks](development-workflow.md#retired-cloud-transport-checks-2026-12-21).
 
 Status: internal production-prep runbook.

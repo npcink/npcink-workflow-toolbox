@@ -33,7 +33,7 @@
  * Notes:
  *   - Retries a few times on commercial.concurrency_exceeded / invalid JSON
  *     (site often has max_active_runs=1; a hung tunnel call can occupy the slot).
- *   - Avoids paused paths: analyze-site-ops / cloud_inspection / analyze-nightly.
+ *   - Avoids paused paths: analyze-site-ops / cloud_inspection.
 
  *
  *

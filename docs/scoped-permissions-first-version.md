@@ -57,7 +57,6 @@ ownership, and runtime/write posture, use the machine-readable
 | `cap.toolbox.feedback.read` | `/agent-feedback/summary` | none | Feedback summary display only. |
 | `cap.toolbox.workflow_suggest` | `/ai/content-support`, `/ai/site-helpers`, `/flows/*`, `/media-derivative-handoff` | article, media, content context, and review-plan abilities | Suggestion or Core handoff artifacts only; `/editor/content-support` moved to `cap.toolbox.editor_suggest` by ADR-018. |
 | `cap.toolbox.local_admin_consent` | `/local-admin-consent/featured-image` | none | Narrow current-post existing-attachment featured-image proof only. |
-| `cap.toolbox.nightly_inspection` | `/nightly-inspection/*` | none | Cloud detail bridge and local preview metadata only. |
 | `cap.toolbox.admin` | fallback | fallback | Fail closed for unknown future routes until explicitly mapped. |
 
 ## Host Rules

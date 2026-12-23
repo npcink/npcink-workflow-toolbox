@@ -22,7 +22,7 @@ Use the owning contract below when summaries disagree.
 - **Admin:** Start, Site & Ask and Image Processing (`toolbox_tab=tools`). Start
   offers Ask and Image Processing, with lower-frequency actions under support
   details. Ordinary Site & Ask is question-first; explicit support and legacy
-  links open the requested Site Check, Scheduled Review preview or Site Profile.
+  links open the requested Site Check or Site Profile.
   Image Processing hosts single-image compression/conversion and watermark
   previews with reviewed Adapter/Core handoff; Toolkit owns media writes and
   recovery. Backend ALT review UI, legacy replacement routes and batch execution
@@ -43,7 +43,7 @@ Use the owning contract below when summaries disagree.
 | --- | --- | --- |
 | Article editor | [Editor intent decision](editor-intent-convergence-decision.md), [Article Check](article-review-report-v1.md), [native editor write lane](decisions/ADR-006-native-editor-commit-and-governed-batch-handoff.md) | `includes/Rest_Editor_Content_Support.php`, `includes/Editor_*`, `assets/editor-content-support.js` and its helper directory |
 | Smart Ask | [P22 dialogue architecture review](smart-ask-dialogue-review-p22.md), [Opt-in evidence pilot](smart-ask-evidence-pilot.md), [Integration lessons and acceptance](smart-ask-integration-lessons.md), [Operator scope](admin-operator-focus-2026-11-10.md), [deidentified boundary](deidentified-assistant-boundary-v1.md), [public site answers](site-content-answer-v1.md), [isolated article-read preview](smart-ask-article-read-preview-2026-12-04.md) | `includes/Smart_Ask.php`, `includes/Site_Content_Answer.php`, `includes/Rest_*_Insight_Bridges.php` |
-| Site Check and preview | [Admin IA](admin-ia-site-and-ask-v1.md), [local fallback module](../modules/local-automation-runtime/README.md) | `includes/Admin_Page_Site_Ops_Panel.php`, `includes/Site_Ops_Insight_Builder.php`, `modules/local-automation-runtime/` |
+| Manual Site Check | [Admin IA](admin-ia-site-and-ask-v1.md), [ADR-023: retired scheduling, quotas and weekly scan](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) | `includes/Admin_Page_Site_Ops_Panel.php`, `includes/Site_Ops_Insight_Builder.php` |
 | Image Processing | [Single-image contract](processed-image-save-as-new-v1.md), [runtime pauses](reversible-feature-pauses-v1.md) | `includes/Admin_Page.php`, `includes/Rest_Media_Derivative_Previews.php`, `assets/admin.js` |
 | Permissions and provider work | [Boundary](boundary.md), [route table](route-boundary-table.json), [architecture](architecture.md) | `includes/Rest_Controller.php`, `includes/Rest_*_Bridges.php`, `includes/Provider_Client.php`, `includes/Provider_*_Service.php` |
 

@@ -7,7 +7,6 @@
 
 namespace Npcink_Toolbox;
 
-use Npcink\LocalAutomationRuntime\NightlyInspection\Cloud_Batch_Result_Merger;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,8 +22,6 @@ final class Provider_Client extends Provider_Client_Support {
 	private Provider_Site_Ops_Cloud_Service $site_ops_cloud_service;
 
 	private Provider_Agent_Feedback_Service $agent_feedback_service;
-
-	private Provider_Nightly_Inspection_Service $nightly;
 
 	private Provider_Ai_Image_Service $ai_image;
 
@@ -110,7 +107,6 @@ final class Provider_Client extends Provider_Client_Support {
 	public function media_visual_evidence_reuse_policy( int $attachment_id, string $current_fingerprint, string $evidence_fingerprint, array $visual ): string {
 		return $this->media_recognition_service->media_visual_evidence_reuse_policy( ...func_get_args() );
 	}
-	private const MEDIA_FINGERPRINT_SCAN_LOOKBACK_DAYS = 7;
 
 	public function __construct( Settings $settings ) {
 		parent::__construct( $settings );
@@ -124,8 +120,6 @@ final class Provider_Client extends Provider_Client_Support {
 		$this->site_ops_cloud_service = new Provider_Site_Ops_Cloud_Service( $settings );
 
 		$this->agent_feedback_service = new Provider_Agent_Feedback_Service( $settings );
-
-		$this->nightly = new Provider_Nightly_Inspection_Service( $settings );
 
 		$this->ai_image = new Provider_Ai_Image_Service( $settings );
 
@@ -150,40 +144,6 @@ final class Provider_Client extends Provider_Client_Support {
 		$this->plans = new Provider_Workflow_Plans_Service( $settings, $this );
 	}
 
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function submit_nightly_inspection_cloud_batch( array $snapshot, array $options = array() ) {
-		return $this->nightly->submit_nightly_inspection_cloud_batch( $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_status( string $run_id ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_status( $run_id );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_result( string $run_id, array $morning_brief = array() ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_result( $run_id, $morning_brief );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function retry_nightly_inspection_cloud_batch( string $run_id, array $snapshot, array $options = array() ) {
-		return $this->nightly->retry_nightly_inspection_cloud_batch( $run_id, $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_runtime_entitlement() {
-		return $this->nightly->get_nightly_inspection_cloud_runtime_entitlement();
-	}
 	/**
 	 * Delegates to the AI image service.
 	 */
@@ -360,13 +320,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function build_site_knowledge_review_plan( array $input ) {
 		return $this->plans->build_site_knowledge_review_plan( $input );
-	}
-
-	/**
-	 * Delegates to the workflow plans service.
-	 */
-	public function build_nightly_inspection_review_plan( array $input ) {
-		return $this->plans->build_nightly_inspection_review_plan( $input );
 	}
 
 	/**
@@ -785,119 +738,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 *
 	 * @return array<int,array{attachment_id:int,media_fingerprint:string}>
 	 */
-	public function scan_media_fingerprint_changes( int $limit = 100 ): array {
-		$ids = $this->media_fingerprint_scan_candidate_ids( $limit );
-		if ( empty( $ids ) ) {
-			return array();
-		}
-
-		$status = $this->site_knowledge->get_site_knowledge_status( array( 'media_attachment_ids' => $ids ) );
-		$known  = array();
-		foreach ( (array) ( is_array( $status ) ? ( $status['media_evidence_items'] ?? array() ) : array() ) as $item ) {
-			if ( is_array( $item ) && absint( $item['attachment_id'] ?? 0 ) > 0 ) {
-				$known[ absint( $item['attachment_id'] ) ] = $this->runtime_safe_media_fingerprint( (string) ( $item['media_fingerprint'] ?? '' ) );
-			}
-		}
-
-		$changes = array();
-		foreach ( $ids as $attachment_id ) {
-			$source  = $this->local_media_visual_source( $attachment_id );
-			$current = $this->runtime_safe_media_fingerprint( (string) ( $source['media_fingerprint'] ?? '' ) );
-			if ( '' !== $current && isset( $known[ $attachment_id ] ) && $current !== $known[ $attachment_id ] ) {
-				$changes[] = array(
-					'attachment_id'     => $attachment_id,
-					'media_fingerprint' => $current,
-				);
-			}
-		}
-		return $changes;
-	}
-
-	/** @return array<int,int> */
-	private function media_fingerprint_scan_candidate_ids( int $limit ): array {
-		$limit       = max( 1, min( 100, $limit ) );
-		$lookback_at = gmdate( 'Y-m-d H:i:s', time() - ( self::MEDIA_FINGERPRINT_SCAN_LOOKBACK_DAYS * DAY_IN_SECONDS ) );
-		$ids         = array();
-		$append_ids  = static function ( array &$target, $values ): void {
-			foreach ( (array) $values as $value ) {
-				$id = absint( $value );
-				if ( $id > 0 && ! in_array( $id, $target, true ) ) {
-					$target[] = $id;
-				}
-			}
-		};
-
-		$recent_attachments = get_posts(
-			array(
-				'post_type'      => 'attachment',
-				'post_status'    => 'inherit',
-				'post_mime_type' => 'image',
-				'posts_per_page' => $limit,
-				'fields'         => 'ids',
-				'orderby'        => 'post_modified_gmt',
-				'order'          => 'DESC',
-				'date_query'     => array(
-					array(
-						'column' => 'post_modified_gmt',
-						'after'  => $lookback_at,
-					),
-				),
-			)
-		);
-		$append_ids( $ids, $recent_attachments );
-
-		$recent_posts = get_posts(
-			array(
-				'post_type'      => array( 'post', 'page' ),
-				'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
-				'posts_per_page' => min( 100, max( 20, $limit ) ),
-				'fields'         => 'ids',
-				'orderby'        => 'post_modified_gmt',
-				'order'          => 'DESC',
-				'date_query'     => array(
-					array(
-						'column' => 'post_modified_gmt',
-						'after'  => $lookback_at,
-					),
-				),
-			)
-		);
-		foreach ( (array) $recent_posts as $post_id ) {
-			$content = function_exists( 'get_post_field' ) ? (string) get_post_field( 'post_content', absint( $post_id ) ) : '';
-			$blocks  = function_exists( 'parse_blocks' ) ? parse_blocks( $content ) : array();
-			$collect = function ( $nested ) use ( &$collect, &$ids, $append_ids ): void {
-				foreach ( (array) $nested as $block ) {
-					if ( ! is_array( $block ) ) {
-						continue;
-					}
-					$name  = (string) ( $block['blockName'] ?? '' );
-					$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-					if ( in_array( $name, array( 'core/image', 'core/cover' ), true ) ) {
-						$append_ids( $ids, array( $attrs['id'] ?? 0, $attrs['mediaId'] ?? 0, $attrs['media_id'] ?? 0 ) );
-					}
-					if ( 'core/gallery' === $name ) {
-						foreach ( (array) ( $attrs['images'] ?? array() ) as $image ) {
-							$append_ids( $ids, array( is_array( $image ) ? ( $image['id'] ?? $image['mediaId'] ?? 0 ) : 0 ) );
-						}
-					}
-					$collect( $block['innerBlocks'] ?? array() );
-				}
-			};
-			$collect( $blocks );
-			if ( count( $ids ) >= $limit ) {
-				break;
-			}
-		}
-
-		$evidence_ids = apply_filters( 'npcink_toolbox_media_fingerprint_scan_evidence_attachment_ids', array(), $limit );
-		$prioritized  = array();
-		$append_ids( $prioritized, $evidence_ids );
-		$append_ids( $prioritized, $ids );
-		return array_slice( $prioritized, 0, $limit );
-	}
-
-
-
 	public function toolkit_media_inventory( array $input ) {
 		$ability_id = 'npcink-abilities-toolkit/get-media-inventory-health';
 		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {

@@ -28,7 +28,6 @@ final class Settings {
 	 * @var array<string, bool>
 	 */
 	private static array $hidden_admin_ui_entries = array(
-		'scheduled_review_advanced_settings' => true,
 		'flagged_media_review'               => true,
 		'site_check_ops_review_cards'        => true,
 	);
@@ -117,13 +116,6 @@ final class Settings {
 		return array(
 			'include_raw_responses'                   => false,
 			'enable_image_source'                     => true,
-			'nightly_inspection_enabled'              => false,
-			'nightly_inspection_time'                 => '03:00',
-			'nightly_inspection_post_limit'           => 12,
-			'nightly_inspection_media_limit'          => 8,
-			'nightly_inspection_pro_enabled'          => false,
-			'nightly_inspection_cloud_payload_mode'   => 'metadata_only',
-			'nightly_inspection_cloud_retention_days' => 7,
 		);
 	}
 
@@ -559,26 +551,6 @@ final class Settings {
 		return (bool) $this->get( 'include_raw_responses' );
 	}
 
-	/**
-	 * Returns bounded local fallback preview settings for Nightly Site Inspection.
-	 *
-	 * @return array<string,bool|int|string>
-	 */
-	public function get_nightly_inspection_settings(): array {
-		$settings = $this->get_all();
-
-		return array(
-			'enabled'              => ! empty( $settings['nightly_inspection_enabled'] ),
-			'time'                 => (string) $settings['nightly_inspection_time'],
-			'post_limit'           => (int) $settings['nightly_inspection_post_limit'],
-			'media_limit'          => (int) $settings['nightly_inspection_media_limit'],
-			'pro_enabled'          => ! self::cloud_feature_paused( 'cloud_inspection' ) && ! empty( $settings['nightly_inspection_pro_enabled'] ),
-			'cloud_payload_mode'   => (string) $settings['nightly_inspection_cloud_payload_mode'],
-			'cloud_retention_days' => (int) $settings['nightly_inspection_cloud_retention_days'],
-			'cloud_retention_ttl'  => (int) $settings['nightly_inspection_cloud_retention_days'] * ( defined( 'DAY_IN_SECONDS' ) ? DAY_IN_SECONDS : 86400 ),
-		);
-	}
-
 	public function configured_image_source_providers(): array {
 		return $this->cloud_runtime_available()
 			? array( 'cloud_image_sources' )
@@ -637,43 +609,9 @@ final class Settings {
 		$sanitized = array(
 			'include_raw_responses'                   => ! empty( $input['include_raw_responses'] ),
 			'enable_image_source'                     => ! empty( $input['enable_image_source'] ),
-			'nightly_inspection_enabled'              => ! empty( $input['nightly_inspection_enabled'] ),
-			'nightly_inspection_time'                 => $this->sanitize_nightly_inspection_time( $input['nightly_inspection_time'] ?? '03:00' ),
-			'nightly_inspection_post_limit'           => max( 1, min( 50, absint( $input['nightly_inspection_post_limit'] ?? 12 ) ) ),
-			'nightly_inspection_media_limit'          => max( 1, min( 50, absint( $input['nightly_inspection_media_limit'] ?? 8 ) ) ),
-			'nightly_inspection_pro_enabled'          => ! empty( $input['nightly_inspection_pro_enabled'] ),
-			'nightly_inspection_cloud_payload_mode'   => $this->sanitize_nightly_inspection_cloud_payload_mode( $input['nightly_inspection_cloud_payload_mode'] ?? 'metadata_only' ),
-			'nightly_inspection_cloud_retention_days' => max( 1, min( 90, absint( $input['nightly_inspection_cloud_retention_days'] ?? 7 ) ) ),
 		);
 
-		if ( self::cloud_feature_paused( 'cloud_inspection' ) ) {
-			$stored = $this->get_all();
-			foreach ( array( 'nightly_inspection_pro_enabled', 'nightly_inspection_cloud_payload_mode', 'nightly_inspection_cloud_retention_days' ) as $key ) {
-				$sanitized[ $key ] = $stored[ $key ];
-			}
-		}
-
 		return $sanitized;
-	}
-
-	private function sanitize_nightly_inspection_cloud_payload_mode( $value ): string {
-		$mode = sanitize_key( (string) $value );
-		return in_array( $mode, array( 'metadata_only', 'excerpt' ), true ) ? $mode : 'metadata_only';
-	}
-
-	private function sanitize_nightly_inspection_time( $value ): string {
-		$time = trim( sanitize_text_field( (string) $value ) );
-		if ( 1 !== preg_match( '/^([0-9]{2}):([0-9]{2})$/', $time, $matches ) ) {
-			return '03:00';
-		}
-
-		$hour   = (int) $matches[1];
-		$minute = (int) $matches[2];
-		if ( $hour > 23 || $minute > 59 ) {
-			return '03:00';
-		}
-
-		return sprintf( '%02d:%02d', $hour, $minute );
 	}
 
 	public function sanitize_media_optimization( $input ): array {
@@ -857,7 +795,6 @@ final class Settings {
 			'npcink_toolbox_hosted_ai_cloud_request',
 			'npcink_toolbox_site_knowledge_cloud_request',
 			'npcink_toolbox_image_source_cloud_request',
-			'npcink_toolbox_nightly_inspection_cloud_batch_cloud_request',
 		) as $filter ) {
 			if ( has_filter( $filter ) ) {
 				return true;

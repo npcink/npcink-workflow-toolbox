@@ -1,5 +1,7 @@
 # ADR-004: Bundle Local Automation Runtime As An Isolated Module
 
+> 2026-12-23 · [ADR-023](ADR-023-retire-internal-scheduled-inspection-surfaces.md) 已撤销定期巡检、晨报及 WP-Cron 预览例外。下文相关旧记录只供追溯，不能作为重建依据。
+
 ## Status
 
 Accepted
