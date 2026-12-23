@@ -97,7 +97,6 @@
         "git:remote-check": "GIT_TERMINAL_PROMPT=0 perl -e 'alarm 30; exec @ARGV' git ls-remote origin HEAD",
         "quality:matrix": "php scripts/cross-repo-quality-matrix.php",
         "quality:matrix:run": "php scripts/cross-repo-quality-matrix.php --run-gates",
-        "quality:matrix:m4": "php scripts/cross-repo-quality-matrix.php --run-gates --cloud-m4",
         "quality:observe": "php scripts/cross-repo-observation-brief.php",
         "quality:observe:run": "php scripts/cross-repo-observation-brief.php --run-gates",
         "accept:local-five-plugin": "sh scripts/local-five-plugin-acceptance.sh",
