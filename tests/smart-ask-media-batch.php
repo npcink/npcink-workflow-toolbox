@@ -95,6 +95,35 @@ $GLOBALS['runtime'] = static function ( $payload ) use ( $selector, $editor ) {
 };
 $draft_review = $controller->smart_ask( $editor )->get_data()['media_preview_review'] ?? null;
 check( $draft_review && $draft_review['cloud_batch_scope'] !== $review['cloud_batch_scope'], 'Only saved editor context offers the draft pair.' );
+// A draft always protects image references, regardless of the separate single-image pilot.
+$draft_runtime = $GLOBALS['runtime'];
+foreach ( array( false, true ) as $single_image_enabled ) {
+	if ( $single_image_enabled ) define( 'NPCINK_TOOLBOX_SMART_ASK_IMAGE_PILOT', true );
+	foreach ( array( 'question', 'details' ) as $turn ) {
+		foreach ( array( 'images/private.jpg?x=fixture-private', 'data:image/png;base64,aGVsbG8=', 'data:im<b>age/png;base64,aGVsbG8=', 'images/private.jpg?x="fixture-private"' ) as $index => $locator ) {
+			$probe = clone $editor;
+			if ( 'question' === $turn ) {
+				$probe->input['question'] .= ' ' . $locator;
+			} else {
+				$probe->input['details'] = array( '也看看 ' . $locator );
+			}
+			$sent = 0;
+			$GLOBALS['runtime'] = static function ( $payload ) use ( &$sent, $draft_runtime ) {
+				++$sent;
+				$json = json_encode( $payload, JSON_UNESCAPED_SLASHES );
+				check( str_contains( $json, '[image reference]' ) && ! str_contains( $json, 'fixture-private' ) && ! str_contains( $json, 'private.jpg' ) && ! str_contains( $json, 'aGVsbG8=' ), 'Draft locators never reach the selector.' );
+				return $draft_runtime( $payload );
+			};
+			$response = $controller->smart_ask( $probe );
+			if ( 0 === $index ) {
+				check( 1 === $sent && array( 42, 44 ) === array_column( $response->get_data()['media_preview_review']['items'], 'attachment_id' ), 'Redaction preserves the reviewed draft scope, not a single-image offer.' );
+			} else {
+				check( 0 === $sent && is_wp_error( $response ) && 'npcink_toolbox_ask_context' === $response->get_error_code(), 'Reject inline or ambiguous image data before model dispatch.' );
+			}
+		}
+	}
+}
+$GLOBALS['runtime'] = $draft_runtime;
 // Exercise the real draft controller; changing presentation must not change dispatch order.
 $original_reader = $GLOBALS['read_abilities'][ $image_tool ];
 $original_rows = $rows;

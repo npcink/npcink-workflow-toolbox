@@ -158,7 +158,8 @@ final class Smart_Ask {
 		$can_use_media       = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
 		$image_pilot_enabled = '' === $editor && Smart_Ask_Image_Pilot::enabled();
 		$image_context       = null;
-		if ( ! $attachments && $image_pilot_enabled ) {
+		// Draft turns share the locator guard, never the single-image routing decision.
+		if ( ! $attachments && ( '' !== $editor || $image_pilot_enabled ) ) {
 			if ( strlen( implode( "\n\n", $raw_parts ) ) > 8000 ) {
 				return self::invalid_context();
 			}
@@ -179,7 +180,7 @@ final class Smart_Ask {
 				);
 			}
 		}
-		$pilot           = $can_use_media && ! empty( $image_context['can_offer'] );
+		$pilot           = $image_pilot_enabled && $can_use_media && ! empty( $image_context['can_offer'] );
 		$media_inventory = ! $attachments && ! $image_id && ! $recheck && ! $pilot && Smart_Ask_Read_Preview::media_enabled();
 		$media           = $can_use_media && ! $image_pilot_enabled && ! $media_inventory ? self::requested_image_processing( (string) end( $parts ), $image_id > 0 ) : null;
 		if ( null !== $media ) {
