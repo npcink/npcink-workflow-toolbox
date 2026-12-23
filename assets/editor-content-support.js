@@ -3185,7 +3185,7 @@
 			.filter(Boolean)
 			.filter((chip, index, all) => all.indexOf(chip) === index)
 			.slice(0, 3);
-		if (!chips.length && !promptCandidates.length && !visualIntent) {
+		if (!promptCandidates.length && (settings.hideContext || (!chips.length && !visualIntent))) {
 			return null;
 		}
 
