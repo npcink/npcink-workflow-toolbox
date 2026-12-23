@@ -328,7 +328,6 @@ FACT;
 				static function ( array $observation ) use ( $client, $payload, $prompt_input ) {
 					return self::read_preview_followup( $client, $payload, $prompt_input, $observation, Smart_Ask_Read_Preview::editor_instructions() );
 				},
-				$conversation,
 				$selection
 			);
 		}

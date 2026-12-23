@@ -451,6 +451,12 @@ final class Rest_Controller extends Rest_Controller_Support {
 		if ( isset( $decision['media_preview_review'] ) && Smart_Ask_Media_Batch_Preview::requested() ) {
 			$decision['media_preview_review'] = Smart_Ask_Media_Batch_Preview::bind_review( $decision['media_preview_review'], $conversation );
 		}
+		if ( isset( $decision['selection_fields'] ) ) {
+			// A fingerprint protects the source, but only a bound review offers a preview.
+			$fields                       = $decision['selection_fields'];
+			$fields['webp_offer']         = isset( $decision['media_preview_review'] );
+			$decision['editor_selection'] = Smart_Ask_Media_Batch_Preview::selection( $input['editor_media'], $conversation, $fields );
+		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
 				'evidence'               => 'evidence',

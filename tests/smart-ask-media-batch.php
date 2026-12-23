@@ -15,7 +15,7 @@ function wp_salt( $scheme ) { return 'test'; }
 function get_attached_file( $id ) { return $GLOBALS['batch_files'][ $id ]; }
 function wp_filesize( $path ) { return filesize( $path ); }
 function wp_convert_hr_to_bytes( $limit ) { return -1; }
-function get_post_mime_type( $id ) { return 'image/png'; }
+function get_post_mime_type( $id ) { return $GLOBALS['fixture_mime'][ $id ] ?? 'image/png'; }
 
 final class Npcink_Cloud_Media_Batch_Transport {
 	public static array $calls = array();
@@ -174,6 +174,18 @@ foreach ( array( 'complete', 'tie', 'zero', 'unknown', 'partial', 'unresolved', 
 		};
 		$effect = $controller->smart_ask( $quality )->get_data();
 		check( 'clarification' === $effect['answer_basis'] && ! isset( $effect['media_preview_review'] ) && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Clarification neither repeats the offer nor dispatches.' );
+		$GLOBALS['runtime'] = $selector;
+		$GLOBALS['fixture_mime'][42] = 'image/gif';
+		$mixed = $controller->smart_ask( $editor )->get_data();
+		unset( $GLOBALS['fixture_mime'][42] );
+		check( ! isset( $mixed['media_preview_review'] ) && isset( $mixed['editor_selection'] ), 'Rejected mixed batch still returns a scoped inventory.' );
+		$quality->input['editor_selection'] = $mixed['editor_selection'];
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $model_response ) {
+			$user = json_decode( $payload['input']['messages'][1]['content'], true );
+			check( false === $user['observation']['webp_offer'], 'A rejected batch never offered a preview, even with source fingerprints.' );
+			return $model_response( array( 'action' => 'finish' ), 'run_no_offer' );
+		};
+		check( 'clarification' === $controller->smart_ask( $quality )->get_data()['answer_basis'] && ! Npcink_Cloud_Media_Batch_Transport::$calls, 'Rejected offer remains read-only.' );
 		$GLOBALS['runtime'] = $selector;
 		$empty = clone $editor;
 		$empty->input['editor_selection'] = $ranked['editor_selection'];

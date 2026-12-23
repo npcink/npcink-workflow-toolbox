@@ -236,12 +236,12 @@ PROMPT;
 	}
 
 	/** @param list<string> $turns Sanitized operator text, oldest first. */
-	public static function editor_images( string $context, array $turns, callable $select, $conversation = null, array $selection = array() ) {
+	public static function editor_images( string $context, array $turns, callable $select, array $selection = array() ) {
 		$reference   = 'article_' . wp_generate_uuid4();
 		$observation = array( 'reference' => $reference );
 		if ( $selection ) {
 			$observation['list_count'] = count( $selection['ids'] );
-			$observation['webp_offer'] = ! empty( $selection['hashes'] );
+			$observation['webp_offer'] = ! empty( $selection['webp_offer'] );
 		}
 		$reply = $select( $observation );
 		if ( is_wp_error( $reply ) ) {
@@ -320,7 +320,7 @@ PROMPT;
 					);
 				}
 			}
-			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context, $conversation, $selection );
+			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context, $selection );
 			if ( $answer ) {
 				return $answer;
 			}
@@ -328,7 +328,7 @@ PROMPT;
 		return self::invalid( $run_id );
 	}
 
-	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '', $conversation = null, array $selection = array() ): ?array {
+	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '', array $selection = array() ): ?array {
 		$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
 		if ( $offer_webp ) {
 			unset( $choice['args']['preview_format'] );
@@ -356,14 +356,10 @@ PROMPT;
 						}
 					}
 					if ( '' !== $editor_context ) {
-						$answer['editor_selection'] = Smart_Ask_Media_Batch_Preview::selection(
-							$editor_context,
-							$conversation,
-							array(
-								'ids'    => $ids,
-								'args'   => $inventory_args,
-								'hashes' => $hashes,
-							)
+						$answer['selection_fields'] = array(
+							'ids'    => $ids,
+							'args'   => $inventory_args,
+							'hashes' => $hashes,
 						);
 					}
 				}
