@@ -9,3 +9,11 @@
 ## 本地实现回执（非站点验收）
 
 两仓 `composer test:all` 通过。本机 PHP 加载实际 Toolkit 方法和 Toolbox 消费者、模拟 WordPress 与视觉服务：分类、标签各一次 get_terms，返回 2 项候选（选中 1、阻塞 1），不重复嵌套；仅排名跳过未消费的 count，保留分页清单总数。ALT 成功、拒绝、等待、部分、匹配指纹零新增请求及变更后重新识别通过。旧 PHP 回调缺候选拒绝，不切回本地。没有 119、CI、真实模型、实际计费或发布验收。
+
+## 第二批实施前归档：授权及环境采集
+
+基线 Toolbox aa430a7c、Core 8599113、Toolkit e5ec250。公开正文读取涉及另一会话正在替换的 Addon 交付与 Toolkit 自主读取，不交叉改动；需等合并版本与独立安装、REST 禁用、分页、匿名可见性验证后再决定是否抽取。绝不把索引授权沿用为问答授权。
+
+- ADR-003：Toolbox Operation_Classifier 镜像 Core，二者同 v1 但 import_media/adopt_reviewed_image 在 Core 归为批量，两者均要求提案。仓内实际写调用仅 Rest_Local_Admin_Consent 现有单图特色图，PHP 对照两份完整决策严格相等。替代为 Core 已有分类器，缺失时拒绝；保留对象权限、管理员、图片类型、两次审计和失败恢复。Rest_Editor_Content_Support 仅描述无写入建议，Provider_Workflow_Plans_Service 只接受必须提案的计划，不需要策略镜像。无独立在途记录。验证缺 Core、拒绝、完成、回滚以及无 Core 的只读路径。原镜像用 Git 保存，不移除历史审计或降低权限。
+- 环境 REST GET、QA 及 CLI 经 Rest_Environment_Performance_Insight_Bridges → Environment_Performance_Insight_Builder 在本地另查五组事实。Toolkit 已有 get-environment-snapshot（dac6203），含相同列表过滤器、autoload 汇总。改为与 Smart Ask 一样经 WP 能力验证并只取已有五组，限定旧输出字段，禁止新字段随快照外发。原始 WP_DEBUG_DISPLAY 与两开关共同生效不同：保留页面现有生效语义。保留原脱敏、显示及独立 Cloud 授权。缺能力或拒绝不能改走本地、不能发模型请求。验证默认及开启调试、上传大小、字段边界和拒绝。
+- 回退按批撤销 Toolbox 实现提交；仅实际安装依赖、权限或契约回归重开。无持久化更改，不改 Core、共享配置、119 或发布。另核对 ADR-023：ee967145 已退役每周媒体扫描，不再清理或恢复。
