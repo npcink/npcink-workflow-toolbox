@@ -827,7 +827,7 @@ $GLOBALS['npcink_toolbox_reading_posts'][94]['post_type'] = 'page';
 foreach ( array( 'ready', 'failed' ) as $reading_status ) {
 	$npcink_toolbox_progressive_transients = array();
 	$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => $reading_status, 'results' => array_map( static function ( $id ) {
-		return array( 'post_id' => $id, 'title' => 'Untrusted cloud title', 'url' => 'https://outside.test/', 'candidate_relevance' => 92 === $id ? 'weak' : 'strong' );
+		return array( 'source_type' => 94 === $id ? 'page' : 'post', 'post_id' => $id, 'title' => 'Untrusted cloud title', 'url' => 'https://outside.test/', 'candidate_relevance' => 92 === $id ? 'weak' : 'strong' );
 	}, array( 88, 89, 90, 91, 92, 93, 94, 95 ) ) );
 	$reading = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'related_content', 'post_id' => 31, 'context_scope' => 'selected_text', 'selected_text' => 'UNRELATED_SELECTION_ONLY' ) + $npcink_toolbox_editor_flow_draft );
 	$data = $reading['data'];
@@ -843,7 +843,7 @@ foreach ( array( 'ready', 'failed' ) as $reading_status ) {
 }
 // Self and duplicate ids cannot be inserted as separate recommendations.
 $npcink_toolbox_progressive_transients = array();
-$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( array( 'post_id' => 31 ), array( 'post_id' => 88 ), array( 'post_id' => 88 ) ) );
+$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( array( 'source_type' => 'post', 'post_id' => 31 ), array( 'source_type' => 'post', 'post_id' => 88 ), array( 'source_type' => 'post', 'post_id' => 88 ) ) );
 $reading = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'related_content', 'post_id' => 31 ) + $npcink_toolbox_editor_flow_draft );
 npcink_toolbox_editor_flow_assert( array( 88 ) === array_column( $reading['data']['sections']['related_content']['results'], 'post_id' ), 'Related reading excludes self and repeated target ids.' );
 unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'], $GLOBALS['npcink_toolbox_simulated_editable_post_ids'] );

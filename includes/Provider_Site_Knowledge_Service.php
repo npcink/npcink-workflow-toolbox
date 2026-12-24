@@ -367,42 +367,33 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 
 
 	private function filter_current_public_site_knowledge_results( array $results ): array {
-		if ( ! function_exists( 'get_post_status' ) || ! function_exists( 'get_post_type' ) ) {
-			return $results;
+		if ( ! function_exists( 'get_post' ) ) {
+			return array();
 		}
 
 		return array_values(
 			array_filter(
 				$results,
 				function ( $result ): bool {
-					if ( ! is_array( $result ) ) {
+					if ( ! is_array( $result ) || ! is_int( $result['post_id'] ?? null ) || $result['post_id'] < 1 ) {
 						return false;
 					}
-
-					$source_type = sanitize_key( (string) ( $result['source_type'] ?? '' ) );
-					$post_id     = absint( $result['post_id'] ?? 0 );
-					if ( 0 >= $post_id ) {
+					$post_id = $result['post_id'];
+					$type    = $result['source_type'] ?? '';
+					$post    = get_post( $post_id );
+					if ( ! $post || $post_id !== ( $result['source_id'] ?? $post_id ) ) {
 						return false;
 					}
-
-					if ( 'comment' === $source_type ) {
-						if ( ! function_exists( 'get_comment' ) ) {
-							return false;
-						}
-						$comment = get_comment( absint( $result['source_id'] ?? 0 ) );
-						if ( ! $comment || 'approve' !== (string) $comment->comment_approved ) {
-							return false;
-						}
-					}
-					if ( 'media' === $source_type ) {
-						$mime_type = function_exists( 'get_post_mime_type' ) ? (string) get_post_mime_type( $post_id ) : '';
-						return 'attachment' === get_post_type( $post_id )
-							&& 0 === strpos( $mime_type, 'image/' )
+					if ( 'media' === $type ) {
+						return 'attachment' === $post->post_type
+							&& wp_attachment_is_image( $post_id )
 							&& current_user_can( 'edit_post', $post_id );
 					}
 
-					return 'publish' === get_post_status( $post_id )
-						&& in_array( get_post_type( $post_id ), $this->client->site_knowledge_post_types(), true );
+					return in_array( $type, array( 'post', 'page' ), true )
+						&& $type === $post->post_type && 'publish' === $post->post_status
+						&& '' === $post->post_password
+						&& in_array( $type, $this->client->site_knowledge_post_types(), true );
 				}
 			)
 		);

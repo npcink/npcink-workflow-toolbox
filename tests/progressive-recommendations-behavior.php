@@ -221,7 +221,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 					'status'  => 'ready',
 					'intent'  => 'writing_support_plan',
 					'results' => array(
-						array( 'post_id' => 88, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
+						array( 'source_type' => 'post', 'post_id' => 88, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
 					),
 				),
 			),
@@ -426,6 +426,9 @@ function current_user_can( string $capability, $object_id = null ): bool {
 }
 
 function get_post( int $post_id ) {
+	if ( 88 === $post_id ) {
+		return (object) array( 'ID' => 88, 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => '' );
+	}
 	if ( 31 === $post_id ) {
 		return (object) array( 'ID' => 31, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
 	}

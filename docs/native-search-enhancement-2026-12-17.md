@@ -193,3 +193,5 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 ### 2026-12-24 退役知识库评论引用（待验证）
 
 `5388a8a4` 的 `Provider_Site_Knowledge_Service::filter_current_public_site_knowledge_results` 仍接受已审核评论，并以父文 publish 代替访客可见性，无法排除已加密码的文章。Cloud 退役评论导入后，删除这条读分支；在现有结果复核处只接受身份一致、仍公开且无密码的文章和页面。图片仍需本地附件、类型和编辑权限，独立评论审核不受影响。验证评论、转私密、密码 `0`、类型和 ID 不匹配、正常文章/页面及图片。回退到上述版本前必须保持不公开结果不可见；仅有新的独立授权及实际需求才考虑评论来源。
+
+验证：Provider 真实响应归一化、编辑器相关阅读、写作资料包与媒体库存夹具都按 Cloud 类型及当前 WordPress 对象核对。本地 composer test:all 通过；未部署、未调用真实模型。

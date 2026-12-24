@@ -298,7 +298,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 					'status'  => 'ready',
 					'intent'  => 'writing_support_plan',
 					'results' => array(
-						array( 'post_id' => 88, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
+						array( 'source_type' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 'media' : 'post', 'post_id' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 88 : 991, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
 					),
 				),
 			),
@@ -532,12 +532,20 @@ function npcink_cloud_addon_execute_toolbox_site_helper_runtime( array $payload,
 	return array( 'run_id' => 'site-helper-addon-run', 'result' => array( 'output_text' => 'Review only.' ) );
 }
 
+function current_user_can( $capability, $post_id = 0 ): bool {
+	return 'edit_post' === $capability && in_array( $post_id, array( 31, 88 ), true ) && ( $GLOBALS['can_edit_fixture'] ?? true );
+}
+
 function get_post( int $post_id ) {
+	if ( $post_id >= 991 && $post_id <= 994 ) {
+		return (object) array( 'ID' => $post_id, 'post_type' => 992 === $post_id ? 'page' : 'post',
+			'post_password' => 993 === $post_id ? '0' : '', 'post_status' => 994 === $post_id ? 'private' : 'publish' );
+	}
 	if ( 902 === $post_id ) {
 		return new WP_Post();
 	}
-	if ( 31 === $post_id ) {
-		return (object) array( 'ID' => 31, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
+	if ( in_array( $post_id, array( 31, 88 ), true ) ) {
+		return (object) array( 'ID' => $post_id, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
 	}
 	return null;
 }
@@ -547,7 +555,7 @@ function get_post_type( $post ): string {
 }
 
 function wp_attachment_is_image( int $attachment_id ): bool {
-	return 31 === $attachment_id;
+	return in_array( $attachment_id, array( 31, 88 ), true );
 }
 
 function wp_get_attachment_image_src( int $attachment_id, string $size ) {
@@ -759,6 +767,23 @@ $status_bridge = new Npcink_Toolbox\Rest_Site_Knowledge_Bridges( $client );
 $status_projection = new ReflectionMethod( $status_bridge, 'site_knowledge_article_index_statuses' );
 $status_projection->setAccessible( true );
 $status_service = new Npcink_Toolbox\Provider_Site_Knowledge_Service( $settings, $client );
+foreach ( array( false, true ) as $may_edit ) {
+	$GLOBALS['can_edit_fixture'] = $may_edit;
+	$filtered = $status_service->normalize_site_knowledge_cloud_response(
+		array( 'result' => array( 'results' => array(
+			array( 'source_type' => 'post', 'post_id' => 991, 'source_id' => 991 ),
+			array( 'source_type' => 'page', 'post_id' => 992 ),
+			array( 'source_type' => 'post', 'post_id' => 993 ),
+			array( 'source_type' => 'post', 'post_id' => 994 ),
+			array( 'source_type' => 'comment', 'post_id' => 991 ),
+			array( 'source_type' => 'page', 'post_id' => 991 ),
+			array( 'source_type' => 'post', 'post_id' => 991, 'source_id' => 992 ),
+			array( 'source_type' => 'media', 'post_id' => 31 ),
+		) ) ), 'site_knowledge_results', 'site_knowledge_context', array()
+	);
+	npcink_toolbox_provider_services_assert( ( $may_edit ? array( 991, 992, 31 ) : array( 991, 992 ) ) === array_column( $filtered['results'], 'post_id' ), 'Knowledge results exclude comments, wrong identities, password and private posts; retain attachment permissions.' );
+}
+unset( $GLOBALS['can_edit_fixture'] );
 foreach ( array( 80, 81, 1000, 1001 ) as $status_size ) {
 	$status_ids = range( 10000, 10000 + $status_size - 1 );
 	$compared_ids = array_slice( $status_ids, 0, 1000 );
