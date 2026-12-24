@@ -80,20 +80,72 @@ final class Native_Article_Search {
 			wp_send_json_error( null, 403 );
 		}
 		$raw   = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? wp_unslash( $_POST['query'] ) : '';
+		$query = self::checked_query( $raw );
+		if ( null === $query ) {
+			wp_send_json_error( null, 422 );
+		}
+		// Use the Addon facade before generic normalization can drop evidence or rows.
+		$hybrid   = isset( $_POST['hybrid'] ) && '1' === $_POST['hybrid'];
+		$limit    = $hybrid ? self::HYBRID_LIMIT : self::LIMIT;
+		$verified = $this->lookup( $query, $limit );
+		if ( ! $this->allowed() ) {
+			wp_send_json_error( null, 403 );
+		}
+		$ids = $verified['ids'] ?? array();
+		if ( $hybrid ) {
+			$this->hybrid( $query, $ids, $verified );
+		}
+		if ( null === $verified ) {
+			wp_send_json_error( null, 503 );
+		}
+		wp_send_json_success(
+			array(
+				'items'    => $ids,
+				'degraded' => $verified['degraded'],
+			)
+		);
+	}
+
+	/** Explicit callers must also authorize the outbound search and its cost. */
+	public function public_matches( string $raw ): ?array {
+		if ( ! $this->allowed() ) {
+			return null;
+		}
+		$query = self::checked_query( $raw );
+		if ( null === $query ) {
+			return null;
+		}
+		$result = $this->lookup( $query, self::LIMIT );
+		if ( null !== $result ) {
+			$result['ids'] = array_values(
+				array_filter(
+					$result['ids'],
+					static function ( int $id ): bool {
+						$post = get_post( $id );
+						return $post && is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id );
+					}
+				)
+			);
+		}
+		return $result;
+	}
+
+	private static function checked_query( string $raw ): ?string {
 		$query = sanitize_text_field( $raw );
 		if ( '' === $query || strlen( $raw ) > 800 ) {
-			wp_send_json_error( null, 422 );
+			return null;
 		}
 		// Unlike editor scans, block even advisory assignments in a short outbound query.
 		foreach ( array_unique( array( $raw, $query ) ) as $text ) {
 			$decoded = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			if ( Article_Credential_Rules::categories( $text ) || preg_match( '#\b(?:[sp]k-[a-z0-9_.-]{10,}|bearer\s+[a-z0-9._~+/-]{10,}=*)#i', $text . "\n" . $decoded ) ) {
-				wp_send_json_error( null, 422 );
+				return null;
 			}
 		}
-		// Use the Addon facade before generic normalization can drop evidence or rows.
-		$hybrid   = isset( $_POST['hybrid'] ) && '1' === $_POST['hybrid'];
-		$limit    = $hybrid ? self::HYBRID_LIMIT : self::LIMIT;
+		return $query;
+	}
+
+	private function lookup( string $query, int $limit ): ?array {
 		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime(
 			array(
 				'ability_name'        => 'npcink-cloud/site-knowledge-search',
@@ -123,22 +175,14 @@ final class Native_Article_Search {
 			)
 		);
 		if ( ! $this->allowed() ) {
-			wp_send_json_error( null, 403 );
+			return null;
 		}
 		$verified = is_array( $response ) ? self::verify( $response, $limit ) : null;
 		$ids      = null === $verified ? array() : array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) );
-		if ( $hybrid ) {
-			$this->hybrid( $query, $ids, $verified );
+		if ( null !== $verified ) {
+			$verified['ids'] = $ids;
 		}
-		if ( null === $verified ) {
-			wp_send_json_error( null, 503 );
-		}
-		wp_send_json_success(
-			array(
-				'items'    => $ids,
-				'degraded' => $verified['degraded'],
-			)
-		);
+		return $verified;
 	}
 
 	private function result_key( string $token ): string {

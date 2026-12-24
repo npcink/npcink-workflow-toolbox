@@ -22,7 +22,7 @@ namespace {
 		public function get_json_params() { return array( 'input' => $this->input ); }
 		public function set_param( $key, $v ) { $this->input = $v; }
 	}
-	function wp_get_ability( $n ) { return new class() {
+	function wp_get_ability( $n ) { if ( ! empty( $GLOBALS['missing'] ) ) { return null; } return new class() {
 		public function get_input_schema() { return array( 'properties' => array( 'length' => array( 'enum' => array( 'medium' ) ) ) ); }
 	}; }
 	function current_user_can( ...$args ) { return true; }
@@ -42,6 +42,9 @@ namespace {
 	$r = new WP_REST_Request( $input );
 	check_editor( null === $a->editor_input( null, $r ) && $r->input === $input && $models === $a->editor_models( $models ) );
 	$user = 5;
+	$missing = true;
+	check_editor( $a->editor_input( null, $r ) instanceof WP_Error && $r->input === $input );
+	$missing = false;
 	foreach ( array( array( 'context' => '43' ), array( 'context' => 'draft' ), array( 'length' => 'secret' ), array( 'other' => 'private' ) ) as $bad ) {
 		check_editor( $a->editor_input( null, new WP_REST_Request( $bad + $input ) ) instanceof WP_Error );
 	}

@@ -122,12 +122,25 @@ namespace Npcink_Toolbox {
 	$ids = array( 9, 1 );
 	$base = $fixture( $ids, $applied );
 	check_ajax( 'valid', $base, 200, $ids, $ids );
+	function is_post_publicly_viewable( $post ) { return 'hidden' !== $GLOBALS['case']; }
+	$search = new Native_Article_Search();
+	check_contract( $search->public_matches( 'Find a post' ) === array( 'ids' => $ids, 'degraded' => false ), 'public IDs only' );
+	$GLOBALS['case'] = 'hidden';
+	check_contract( array() === $search->public_matches( 'Find a post' )['ids'], 'hidden article excluded' );
+	$before_calls = $GLOBALS['calls'];
+	check_contract( null === $search->public_matches( 'sk-' . $token ), 'sensitive query denied' );
+	$GLOBALS['case'] = 'consent';
+	check_contract( null === $search->public_matches( 'Find a post' ) && $before_calls === $GLOBALS['calls'], 'consent required before dispatch' );
 	$GLOBALS['env'] = 'production';
 	check_ajax( 'delivery-only', null, 403 );
 	$GLOBALS['search_access'] = 'true';
 	check_ajax( 'wrong-type', null, 403 );
 	$GLOBALS['search_access'] = true;
 	check_ajax( 'authorized', $base, 200, $ids, $ids );
+	$GLOBALS['case'] = 'during-public';
+	$GLOBALS['reads'] = array();
+	check_contract( null === $search->public_matches( 'Find a post' ) && ! $GLOBALS['reads'] && 2 === $GLOBALS['calls'], 'Revoked before any local object read' );
+	$GLOBALS['search_access'] = true;
 	foreach ( array( 'manage_options', 'edit_posts', 'consent', 'nonce' ) as $case ) {
 		check_ajax( $case, null, 403 );
 	}

@@ -5,3 +5,7 @@ class Npcink_Cloud_Addon_Settings {
 }
 
 function npcink_cloud_addon_dispatch_site_knowledge_runtime( array $runtime_payload, string $ability_name = '', string $contract_version = '' ) {}
+
+class Npcink_Cloud_WordPress_AI_Connector {
+	public static function in_workspace_turn(): bool {}
+}
