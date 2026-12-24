@@ -40,21 +40,24 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 	public function editor_content_support( WP_REST_Request $request ) {
 		$intent = sanitize_key( (string) ( $request->get_param( 'intent' ) ?: '' ) );
-		$direct = array_key_exists( 'site_model', $request->get_params() ) || in_array( $intent, array( 'site_models', 'site_related_content' ), true );
+		$direct = array_key_exists( 'site_model', $request->get_params() ) || 'site_related_content' === $intent;
+		if ( $direct || in_array( $intent, array( 'related_content', 'format_content', 'body_faq' ), true ) ) {
+			$saved = Editor_Site_Model::selection();
+			// An old editor tab must not send data to a newly configured destination.
+			if ( 'disabled' === $saved || $direct !== ( '' !== $saved ) ) {
+				return Editor_Site_Model::error( 'permission', 403 );
+			}
+		}
 		if ( $direct ) {
 			$params    = $request->get_json_params();
 			$id        = $params['post_id'] ?? null;
 			$selection = $params['site_model'] ?? null;
-			if ( ! is_string( $selection ) || ! in_array( explode( '/', $selection, 2 )[0], Editor_Site_Model::providers(), true )
-				|| ! in_array( $intent, array( 'body_faq', 'format_content', 'site_related_content', 'site_models' ), true )
+			if ( $selection !== $saved || ! in_array( explode( '/', $selection, 2 )[0], Editor_Site_Model::providers(), true )
+				|| ! in_array( $intent, array( 'body_faq', 'format_content', 'site_related_content' ), true )
 				|| $intent !== ( $params['intent'] ?? null ) || ! is_int( $id ) || $id < 1 || $id !== $request->get_param( 'post_id' )
 				|| ! Rest_Controller::user_can_use_editor_support() || ! current_user_can( 'edit_post', $id )
 				|| ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
 				return Editor_Site_Model::error( 'permission', 403 );
-			}
-			if ( 'site_models' === $intent ) {
-				$models = Editor_Site_Model::models( $selection );
-				return is_wp_error( $models ) ? $models : rest_ensure_response( array( 'models' => $models ) );
 			}
 			if ( 'site_related_content' === $intent ) {
 				return $this->site_related( $id, $params['title'] ?? null, $selection );

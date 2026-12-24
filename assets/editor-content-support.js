@@ -7012,29 +7012,8 @@
 	}
 
 	function ContentSupportControls() {
-		const [siteModel, setSiteModel] = useState('');
-		const [provider, setProvider] = useState('');
-		const [models, setModels] = useState([]);
-		const [loadingModels, setLoadingModels] = useState(false);
-		const zh = String(config.locale).startsWith('zh');
-		const needsModel = Boolean((provider || (config.siteProviders?.length && config.hostedEditor === '0')) && !siteModel);
-		async function chooseProvider(value) {
-			setProvider(value);
-			setModels([]);
-			setSiteModel('');
-			if (!value) return;
-			setLoadingModels(true);
-			try {
-				const response = await postJsonWithTimeout('editor/content-support', {
-					intent: 'site_models', site_model: value, post_id: Number(postContext.post_id),
-				}, 30000, __('Model discovery timed out.', 'npcink-workflow-toolbox'));
-				setModels(response.models || []);
-			} catch {
-				setModels(null);
-			} finally {
-				setLoadingModels(false);
-			}
-		}
+		const siteModel = config.siteModel || '';
+		const needsModel = siteModel === 'disabled' || (!siteModel && config.hostedEditor === '0');
 		const postContext = usePostContext();
 		// Keep live rich-text blocks local; request context contains only the bounded text projection.
 		const internalLinkBlocks = useSelect((select) => {
@@ -9786,19 +9765,7 @@
 							openProgressiveRecommendation,
 							() => runProgressivePrefetch(progressiveRecommendationKey(postContext), true)
 						),
-						config.siteProviders?.length ? createElement(Fragment, null,
-							createElement(SelectControl, {
-								label: zh ? '编辑器 AI 来源' : __('Editor AI provider', 'npcink-workflow-toolbox'),
-								value: provider, onChange: chooseProvider, disabled: Boolean(running) || loadingModels,
-								options: [{ value: '', label: config.hostedEditor === '1' ? 'Npcink Cloud' : (zh ? '选择本站连接器' : __('Choose a connector', 'npcink-workflow-toolbox')) }, ...config.siteProviders.map((id) => ({ value: id, label: id }))],
-							}),
-							provider && models?.length ? createElement(SelectControl, {
-								label: zh ? '本站模型' : __('Site model', 'npcink-workflow-toolbox'),
-								value: siteModel, onChange: setSiteModel, disabled: Boolean(running),
-								options: [{ value: '', label: zh ? '请选择文本模型' : __('Choose a text model', 'npcink-workflow-toolbox') }, ...models.map((id) => ({ value: id, label: id }))],
-								help: zh ? '仅影响 FAQ（当前正文）、正文整理（需分段的长段落）和相关文章（当前标题及最多 48 个公开标题）。间距在本站处理。每项最多一次生成，由所选服务商按本站账户计费。' : __('Only FAQ (body), formatting (long paragraphs) and related reading (current and up to 48 public titles) use this account. Spacing is local. Up to one generation per task; provider charges apply.', 'npcink-workflow-toolbox'),
-							}) : provider ? createElement('p', { role: 'status' }, loadingModels ? (zh ? '正在获取模型…' : __('Loading models…', 'npcink-workflow-toolbox')) : (zh ? (models ? '未找到文本模型。' : '读取失败，请检查设置 → 连接器。') : (models ? __('No text models found.', 'npcink-workflow-toolbox') : __('Connection failed. Check Settings → Connectors.', 'npcink-workflow-toolbox')))) : null
-						) : null,
+						needsModel || siteModel ? createElement('p', { className: 'description' }, config.editorServiceNotice) : null,
 						defaultFlows.map((flow) => {
 							if (flow.intent === 'format_content') return window.NpcinkToolboxContentFormat ? createElement(window.NpcinkToolboxContentFormat.Control, { siteModel, key: flow.intent, disabled: Boolean(running) || needsModel }) : null;
 							const flowActionLabel = flow.intent === 'image_candidates'

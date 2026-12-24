@@ -1,5 +1,5 @@
 <?php
-/** Explicit, request-scoped WordPress connector trial for existing editor tasks. */
+/** Site-configured WordPress connector trial for existing editor tasks. */
 namespace Npcink_Toolbox;
 
 use WordPress\AiClient\AiClient;
@@ -10,8 +10,50 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 final class Editor_Site_Model {
+	public const OPTION = 'npcink_toolbox_editor_model';
+
+	public static function can_configure(): bool {
+		return current_user_can( 'manage_options' ) && in_array( wp_get_environment_type(), array( 'development', 'local' ), true );
+	}
+
+	/** Empty means the original hosted route. Never turn a broken selection into hosted consent. */
+	public static function selection(): string {
+		$saved = get_option( self::OPTION, 'npcink-cloud' );
+		if ( 'npcink-cloud' === $saved ) {
+			return '';
+		}
+		return is_string( $saved ) && str_contains( $saved, '/' ) ? $saved : 'disabled';
+	}
+
+	public static function sanitize( $value ): string {
+		if ( self::can_configure() && is_string( $value ) ) {
+			if ( 'disabled' === $value || ( 'npcink-cloud' === $value && Settings::has_hosted_editor() ) ) {
+				return $value;
+			}
+			$models = self::models( explode( '/', $value, 2 )[0] );
+			if ( is_array( $models ) && in_array( $value, $models, true ) ) {
+				return $value;
+			}
+		}
+		add_settings_error( self::OPTION, 'invalid_model', __( 'AI service unchanged. Check the connector, approval and model.', 'npcink-workflow-toolbox' ) );
+		return get_option( self::OPTION, 'npcink-cloud' );
+	}
+
+	public static function discover(): void {
+		check_ajax_referer( self::OPTION );
+		if ( ! self::can_configure() ) {
+			wp_send_json_error( null, 403 );
+		}
+		$provider = $_POST['provider'] ?? '';
+		$models   = self::models( is_string( $provider ) ? wp_unslash( $provider ) : '' );
+		if ( is_wp_error( $models ) ) {
+			wp_send_json_error( null, 502 );
+		}
+		wp_send_json_success( $models );
+	}
+
 	public static function providers(): array {
-		if ( ! in_array( wp_get_environment_type(), array( 'development', 'local' ), true ) || ! current_user_can( 'manage_options' )
+		if ( ! in_array( wp_get_environment_type(), array( 'development', 'local' ), true )
 			|| ! function_exists( 'wp_ai_client_prompt' ) || ! class_exists( AiClient::class ) ) {
 			return array();
 		}
@@ -23,7 +65,7 @@ final class Editor_Site_Model {
 	}
 
 	/** Provider discovery may contact the connector. Never run it on editor load. */
-	public static function models( string $provider ) {
+	private static function models( string $provider ) {
 		if ( ! in_array( $provider, self::providers(), true ) ) {
 			return self::error( 'permission', 403 );
 		}
@@ -47,7 +89,7 @@ final class Editor_Site_Model {
 
 	/** Pin the connector and model. No Toolbox retry or hosted fallback. */
 	public static function generate( string $selection, string $instruction, string $input, int $limit ) {
-		if ( ! Rest_Controller::user_can_use_editor_support() ) {
+		if ( ! Rest_Controller::user_can_use_editor_support() || ! $selection || self::selection() !== $selection ) {
 			return self::error( 'permission', 403 );
 		}
 		if ( strlen( $input ) > 262144 || Article_Credential_Check::guard_fields( array( $input ) ) ) {
@@ -120,7 +162,7 @@ final class Editor_Site_Model {
 			'input' => __( 'Check the size and sensitive information in the selected text. Nothing was sent.', 'npcink-workflow-toolbox' ),
 			'query' => __( 'WordPress could not search for related articles.', 'npcink-workflow-toolbox' ),
 			'candidate' => __( 'The suggestion failed validation. Nothing was changed.', 'npcink-workflow-toolbox' ),
-			'connection' => __( 'Check the selected text model in Settings → Connectors.', 'npcink-workflow-toolbox' ),
+			'connection' => __( 'Ask the administrator to check the AI service and connector approval.', 'npcink-workflow-toolbox' ),
 			default => __( 'The model did not return a complete result. No changes were applied.', 'npcink-workflow-toolbox' ),
 		};
 		return new WP_Error( 'npcink_site_model_' . $code, $message, array( 'status' => $status ) );

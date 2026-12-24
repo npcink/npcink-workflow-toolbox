@@ -11233,3 +11233,54 @@ msgstr ""
 #: includes/Smart_Ask_Read_Preview.php
 msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
 msgstr ""
+
+msgid "Editor AI service"
+msgstr ""
+
+msgid "Current service:"
+msgstr ""
+
+msgid "Not configured"
+msgstr ""
+
+msgid "Disable these three actions"
+msgstr ""
+
+msgid "Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged."
+msgstr ""
+
+msgid "Choose a provider"
+msgstr ""
+
+msgid "Default model"
+msgstr ""
+
+msgid "Loading text models…"
+msgstr ""
+
+msgid "No text models found."
+msgstr ""
+
+msgid "Could not load models. Check Settings → Connectors and Tools → Connector Approvals for Toolbox."
+msgstr ""
+
+msgid "Choose a text model"
+msgstr ""
+
+msgid "Save AI service"
+msgstr ""
+
+msgid "AI service unchanged. Check the connector, approval and model."
+msgstr ""
+
+msgid "Ask the administrator to check the AI service and connector approval."
+msgstr ""
+
+msgid "Related reading, formatting and FAQ use %s. Titles or body text may be sent to this service. Charges may apply."
+msgstr ""
+
+msgid "Ask the administrator to configure the editor AI service in Toolbox content preferences."
+msgstr ""
+
+msgid "This editor request is not authorized. Reload the editor."
+msgstr ""

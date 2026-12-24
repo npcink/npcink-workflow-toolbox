@@ -6,18 +6,17 @@ performs approved WordPress writes.
 
 ## 编辑器自备模型与轻量检索
 
-适用范围：Toolbox 候选 `a042d3e8` 的相关文章、正文整理、文末 FAQ。仅开发环境管理员试点，不代表已发布。实施归档、119 实测及未验收项见 [Current State](current-state.md) 的「第二轮候选实测」。
+适用范围：相关文章推荐、正文整理、文末 FAQ。方案二取代 `19e23e8e` 的侧栏临时选模，限 local/development 自备模型试点。归档和验证见 [Current State](current-state.md)。未发布。
 
 ### 谁决定用哪个模型
 
-1. **连接凭据**：站长在 WordPress「设置 → 连接器」配置供应商。WordPress AI Client 管理连接，Toolbox 不复制密钥。能列出型号不代表已选择、已调用或已验证效果。
-2. **本次编辑**：区块编辑器 →「Npcink 内容支持」（Npcink Content Support）侧栏主菜单 →「编辑器 AI 来源」选择 `deepseek` →「本站模型」明确选择 `deepseek/deepseek-flash` 或 `deepseek/deepseek-v4-pro`。仅列举当前连接器返回的文本模型，不按列表顺序、费用或任务自动选择。三个任务共用当前选择，切换供应商清空型号，刷新页面不会保留；不是文章选项或全站默认值。
-3. **运行请求**：`assets/editor-content-support.js` 请求 `site_models` 仅查型号；执行时传 `site_model=<provider>/<model>`。`Rest_Editor_Content_Support` 检查请求权限、文章权限和 nonce，`Editor_Site_Model::generate` 重新检查连接和型号，并使用 `getProviderModel`、`using_model` 绑定。选择失效时不自动换模型、重试或转 Cloud。切换选择只影响新请求，不撤销已提交的调用。
-4. **托管路径**：存在 Addon 托管入口时，编辑器初始来源为 Npcink Cloud，实际型号由 Cloud 决定，不读取本站 DeepSeek 选择。没有 Addon 但有可用选择器时，先选连接器和型号再运行。自备和托管路径不双跑，不互相继承外发、计费或留存授权。
+1. **WordPress 管连接和授权**：站长在「设置 → 连接器」配置供应商，有审批机制时核对 Toolbox 对该连接器的授权。Toolbox 不保存密钥。
+2. **站长统一配置**：Npcink AI → Toolbox → 开始 → 编辑器 AI 服务（现有内容偏好页）。`manage_options` 管理员选择提供方后，带 nonce 的 `wp_ajax_npcink_toolbox_editor_models` 仅查该连接器文本目录，不带文章，不生成。明确选择型号后通过独立 Settings API 表单保存；不会提交其他内容偏好。只保存一个 `npcink_toolbox_editor_model`：`供应商/型号`、`npcink-cloud` 或 `disabled`。模型失效时拒绝保存新选择。首选项缺省保留原托管路径，无 Addon 时需配置。选择托管时具体型号归 Cloud。
+3. **编辑人员使用**：三个功能共用站点选择，不再由编辑器查目录或选模。对自备请求，`site_model` 仅用于校验页面与站点选择一致。`Rest_Editor_Content_Support` 拒绝跨来源、缺失、过期和伪造选择，复核编辑建议权限、目标文章编辑权限和 REST nonce。`Editor_Site_Model::generate` 复查选择、连接与型号，用 `getProviderModel` 和 `using_model` 绑定。不会静默转 Cloud、换型号或重试；更改后刷新旧编辑页，不撤销或重放在途请求。
 
 ### 官方 AI 选模复用判断（2026-12-24，119：WordPress 7.2 / AI 1.6.0）
 
-**复用 WordPress AI Client，不新增 Toolbox 全站选模页。** 保留上面的编辑器临时选择，不依赖官方 AI 插件安装，不读取其他功能的私有选项，也不修改全站偏好。仅当上游提供可独立复用、能按调用方授权并明确绑定单一型号的接口时，重审替换临时选择器；若反复选择确实阻碍编辑，优先评估在原入口记住个人选择，记忆不等于授权。
+**复用 WordPress AI Client，不新增独立设置页面。** 管理员在现有内容偏好页配置，不依赖官方 AI 插件安装，不读取其他功能私有选项，不修改全站模型优先级。若上游提供能按调用方授权并绑定单一型号的通用设置组件，再评估替换这两个下拉框。
 
 - **组件与权限**：官方 `build/routes/ai-home/content.js` 内部 `useProviders` 按能力缓存请求，该模块仅导出 `stage`。`GET /ai/v1/providers?capability=text_generation` 需要 `manage_options`，以官方 AI 插件身份发现型号，不能替 Toolbox 证明访问权限。不要导入内部构建文件或用该接口代理 Toolbox 查询。
 - **默认不是固定型号**：`get_feature_developer_model_config()` 按功能读 `wpai_feature_{feature_id}_field_developer`。实查 `content-classification` 的 provider、model 均为空；`Abstract_Ability::set_provider_model_preference()` 在两者齐全时绑定型号，否则可使用偏好列表。119 的 `wpai_preferred_text_models` 经 Cloud Addon 过滤后首项是 `npcink-cloud/npcink-cloud-scene-text`，没有 DeepSeek。这是当时的候选顺序，不是生成回执，也不是 Toolbox 的默认设置。

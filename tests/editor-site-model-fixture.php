@@ -1,6 +1,7 @@
 <?php
 /** In-memory connector and public-title query for editor-content-support-behavior.php. */
-require_once dirname( __DIR__ ) . '/includes/Editor_Site_Model.php';
+use Npcink_Toolbox\Editor_Site_Model;
+function add_settings_error( ...$args ) { $GLOBALS['trial_errors'][] = $args; }
 class WP_Query {
 	public array $posts;
 	public function __construct( $args ) {
@@ -43,11 +44,20 @@ $trial_ids = $trial_inputs = array();
 $trial_payload = array( 'intent' => 'site_related_content', 'title' => 'Example', 'post_id' => 31, 'site_model' => 'deepseek/deepseek-flash' );
 $trial_call = static fn( $overrides = array() ) => npcink_toolbox_editor_flow_call( $controller, $overrides + $trial_payload );
 $knowledge_before = count( $npcink_toolbox_progressive_site_knowledge_inputs );
+npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $trial_call()['error'] ), 'Cannot override hosted service from an editor.' );
+$trial_saved = Editor_Site_Model::sanitize( $trial_payload['site_model'] );
+npcink_toolbox_editor_flow_assert( $trial_payload['site_model'] === $trial_saved && ! $trial_inputs, 'Admin model validation never generates.' );
+npcink_toolbox_editor_flow_assert( $trial_saved === Editor_Site_Model::sanitize( 'deepseek/invalid' ) && 1 === count( $trial_errors ), 'Invalid model preserves settings.' );
+$old_caps = $GLOBALS['npcink_toolbox_simulated_capabilities'] ?? null;
+$GLOBALS['npcink_toolbox_simulated_capabilities'] = array( 'edit_posts' );
+npcink_toolbox_editor_flow_assert( ! Editor_Site_Model::can_configure() && $trial_saved === Editor_Site_Model::sanitize( 'other/model' ) && 2 === count( $trial_errors ), 'Editors cannot configure models.' );
 npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $trial_call()['error'] ), 'A missing site-model nonce is rejected.' );
 $trial_nonce = 'test';
-$choices = $trial_call( array( 'intent' => 'site_models', 'site_model' => 'deepseek' ) );
-npcink_toolbox_editor_flow_assert( array( 'deepseek/deepseek-flash' ) === $choices['data']['models'] && ! $trial_inputs, 'Model lookup does not generate text.' );
-foreach ( array( array( 'site_model' => 'unknown' ), array( 'site_model' => 'npcink-cloud/model' ), array( 'site_model' => null ), array( 'post_id' => 96 ), array( 'intent' => 'related_content' ) ) as $bad ) {
+foreach ( array( 'related_content', 'body_faq', 'format_content' ) as $stale ) {
+	$blocked = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => $stale, 'post_id' => 31 ) );
+	npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $blocked['error'] ) && ! $trial_inputs, 'Stale hosted editor must reload, not switch providers.' );
+}
+foreach ( array( array( 'intent' => 'site_models' ), array( 'site_model' => 'deepseek/deepseek-v4-pro' ), array( 'site_model' => 'unknown' ), array( 'site_model' => 'npcink-cloud/model' ), array( 'site_model' => null ), array( 'post_id' => 96 ), array( 'intent' => 'related_content' ) ) as $bad ) {
 	npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $trial_call( $bad )['error'] ), 'Invalid routing or permission fails closed.' );
 }
 $wpdb->last_error = 'fixture';
@@ -86,4 +96,7 @@ npcink_toolbox_editor_flow_assert( 'empty' === $faq['data']['status'] && 7 === c
 $long_request['content'] = str_repeat( 'A', 50001 );
 $too_long = npcink_toolbox_editor_flow_call( $controller, $long_request );
 npcink_toolbox_editor_flow_assert( 'npcink_toolbox_faq_too_long' === $too_long['error']->get_error_code() && 7 === count( $trial_inputs ), 'Editor safety ceiling fails before generation.' );
-unset( $trial_nonce, $wpdb );
+$GLOBALS['npcink_toolbox_simulated_capabilities'] = $old_caps;
+$trial_saved = Editor_Site_Model::sanitize( 'disabled' );
+npcink_toolbox_editor_flow_assert( 'disabled' === $trial_saved && 403 === npcink_toolbox_editor_flow_error_status( $trial_call()['error'] ) && 7 === count( $trial_inputs ), 'Disabling blocks a stale direct request without generation.' );
+unset( $trial_nonce, $wpdb, $trial_saved );

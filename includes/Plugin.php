@@ -75,6 +75,7 @@ final class Plugin {
 		$this->dashboard_widget->register_hooks();
 		$this->site_knowledge_auto_sync->register_hooks();
 		$this->media_recognition_continuation->register_hooks();
+		add_action( 'wp_ajax_npcink_toolbox_editor_models', array( Editor_Site_Model::class, 'discover' ) );
 		add_action( 'admin_post_npcink_toolbox_resume_media_recognition', array( $this->admin_page, 'handle_resume_media_recognition' ) );
 		add_action( 'admin_post_npcink_toolbox_confirm_changed_media_recognition', array( $this->admin_page, 'handle_confirm_changed_media_recognition' ) );
 		add_action( 'rest_api_init', array( $this->rest_controller, 'register_routes' ) );

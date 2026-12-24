@@ -11783,3 +11783,54 @@ msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已
 
 msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
 msgstr "安装并验证 Cloud Addon 后，即可自动同步公开内容的变更。"
+
+msgid "Editor AI service"
+msgstr "编辑器 AI 服务"
+
+msgid "Current service:"
+msgstr "当前服务："
+
+msgid "Not configured"
+msgstr "未配置"
+
+msgid "Disable these three actions"
+msgstr "停用这三项功能"
+
+msgid "Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged."
+msgstr "有文章编辑权限和编辑器建议权限的用户均可使用。相关文章推荐、正文整理和文末 FAQ 可能会向所选服务发送标题或正文（包括未保存的修改），费用由所选服务账户承担。"
+
+msgid "Choose a provider"
+msgstr "请选择提供方"
+
+msgid "Default model"
+msgstr "默认模型"
+
+msgid "Loading text models…"
+msgstr "正在读取文本模型…"
+
+msgid "No text models found."
+msgstr "未找到文本模型。"
+
+msgid "Could not load models. Check Settings → Connectors and Tools → Connector Approvals for Toolbox."
+msgstr "读取失败。请检查「设置 → 连接器」，并在「工具 → 连接器审批」中核对 Toolbox 的授权。"
+
+msgid "Choose a text model"
+msgstr "请选择文本模型"
+
+msgid "Save AI service"
+msgstr "保存 AI 服务"
+
+msgid "AI service unchanged. Check the connector, approval and model."
+msgstr "未更改 AI 服务。请检查连接器、授权及型号。"
+
+msgid "Ask the administrator to check the AI service and connector approval."
+msgstr "请联系站长检查 AI 服务和连接器授权。"
+
+msgid "Related reading, formatting and FAQ use %s. Titles or body text may be sent to this service. Charges may apply."
+msgstr "相关文章推荐、正文整理和文末 FAQ 使用 %s，可能发送标题或正文并产生费用。"
+
+msgid "Ask the administrator to configure the editor AI service in Toolbox content preferences."
+msgstr "请联系站长在 Toolbox 内容偏好中配置编辑器 AI 服务。"
+
+msgid "This editor request is not authorized. Reload the editor."
+msgstr "该请求未获授权，请刷新编辑器后重试。"

@@ -148,6 +148,7 @@ final class Editor_Content_Support {
 			NPCINK_TOOLBOX_DIR . 'languages'
 		);
 
+		$site_model = Editor_Site_Model::selection();
 		wp_localize_script(
 			'npcink-toolbox-editor-content-support',
 			'NpcinkToolboxEditorSupport',
@@ -160,8 +161,12 @@ final class Editor_Content_Support {
 				'cloudAddonSiteKnowledgeUrl' => esc_url_raw( admin_url( 'admin.php?page=npcink-cloud-addon&tab=site_knowledge' ) ),
 				'coreAdminUrl'               => esc_url_raw( admin_url( 'admin.php?page=npcink-governance-core' ) ),
 				'sourceDraftingAvailable'    => ! Settings::cloud_feature_paused( 'source_drafting' ),
-				'siteProviders'              => Editor_Site_Model::providers(),
-				'hostedEditor'               => function_exists( 'npcink_cloud_addon_execute_toolbox_content_support_runtime' ) ? '1' : '0',
+				'siteModel'                  => $site_model,
+				'editorServiceNotice'        => $site_model && 'disabled' !== $site_model
+					/* translators: %s: site AI provider ID. */
+					? sprintf( __( 'Related reading, formatting and FAQ use %s. Titles or body text may be sent to this service. Charges may apply.', 'npcink-workflow-toolbox' ), explode( '/', $site_model, 2 )[0] )
+					: __( 'Ask the administrator to configure the editor AI service in Toolbox content preferences.', 'npcink-workflow-toolbox' ),
+				'hostedEditor'               => Settings::has_hosted_editor() ? '1' : '0',
 				'codeFormatPilot'            => Editor_Code_Format::enabled() ? '1' : '0',
 				'canSubmitMetadataHandoff'   => current_user_can( Rest_Controller::default_capability_for_scope( 'cap.toolbox.workflow_suggest' ) ),
 				'showRuntimeDiagnostics'     => $this->show_runtime_diagnostics(),

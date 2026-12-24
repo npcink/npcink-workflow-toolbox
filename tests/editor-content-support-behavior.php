@@ -197,6 +197,7 @@ function rest_sanitize_boolean( $value ): bool {
 }
 
 function get_option( string $key, $default = false ) {
+	if ( 'npcink_toolbox_editor_model' === $key ) { return $GLOBALS['trial_saved'] ?? $default; }
 	return $default;
 }
 
@@ -533,6 +534,7 @@ require_once dirname( __DIR__ ) . '/includes/Recommendation_Metadata.php';
 require_once dirname( __DIR__ ) . '/includes/Settings.php';
 require_once dirname( __DIR__ ) . '/tests/load-provider-client.php';
 require_once dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
+require_once dirname( __DIR__ ) . '/includes/Editor_Site_Model.php';
 require_once dirname( __DIR__ ) . '/includes/Editor_Content_Format.php';
 require_once dirname( __DIR__ ) . '/includes/Toolbox_Asset_Paths.php';
 require_once dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';

@@ -8464,6 +8464,50 @@
 	}
 	// --- End of onboarding tour ---
 
+	function initEditorService() {
+		const form = document.querySelector('[data-editor-service]');
+		if (!form) return;
+		const provider = form.querySelector('[data-service-provider]');
+		const label = form.querySelector('[data-service-model]');
+		const model = label.querySelector('select');
+		const status = form.querySelector('[role="status"]');
+		const save = form.querySelector('button[type="submit"]');
+		let version = 0;
+		model.addEventListener('change', () => { save.disabled = !model.value; });
+		provider.addEventListener('change', async () => {
+			const request = ++version;
+			const id = provider.value;
+			model.replaceChildren();
+			label.hidden = model.disabled = save.disabled = true;
+			status.textContent = '';
+			if (!id) return;
+			if (id === 'npcink-cloud' || id === 'disabled') {
+				model.add(new Option(provider.selectedOptions[0].text, id));
+				model.disabled = save.disabled = false;
+				return;
+			}
+			status.textContent = status.dataset.loading;
+			try {
+				const response = await fetch(window.ajaxurl, {
+					method: 'POST', body: new URLSearchParams({
+						action: 'npcink_toolbox_editor_models', provider: id, _ajax_nonce: form.dataset.editorService,
+					}),
+				});
+				const result = await response.json();
+				if (request !== version) return;
+				if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error();
+				status.textContent = result.data.length ? '' : status.dataset.empty;
+				if (!result.data.length) return;
+				model.add(new Option(status.dataset.choose, ''));
+				result.data.forEach((value) => model.add(new Option(value.slice(id.length + 1), value)));
+				label.hidden = model.disabled = false;
+			} catch {
+				if (request === version) status.textContent = status.dataset.failed;
+			}
+		});
+	}
+
+	initEditorService();
 	initCopyJsonButtons();
 	initTopTabs();
 	initToolSwitcher();
