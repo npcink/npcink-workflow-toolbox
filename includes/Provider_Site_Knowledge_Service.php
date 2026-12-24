@@ -128,6 +128,23 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
+	private function valid_media_receipt( $items, array $requested ): bool {
+		if ( ! is_array( $items ) || array_values( $items ) !== $items || count( $items ) > count( $requested ) ) {
+			return false;
+		}
+		$seen = array();
+		foreach ( $items as $item ) {
+			$id = $item['attachment_id'] ?? null;
+			if ( ! is_int( $id ) || ! in_array( $id, $requested, true ) || isset( $seen[ $id ] )
+				|| ! is_string( $item['media_fingerprint'] ?? null ) || ! is_array( $item['visual_evidence'] ?? null ) ) {
+				return false;
+			}
+			$seen[ $id ] = true;
+		}
+		return true;
+	}
+
+
 	private function is_status_contract( string $ability_name, string $contract_version ): bool {
 		return 'npcink-cloud/site-knowledge-status' === $ability_name && 'site_knowledge_status.v1' === $contract_version;
 	}
@@ -229,6 +246,13 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			$artifact_type,
 			$composition_role
 		);
+
+		// Only an explicit, valid list can establish a miss before a paid recognition.
+		$requested = $runtime_payload['input']['media_attachment_ids'] ?? array();
+		if ( 'site_knowledge_status' === $artifact_type && ! empty( $requested )
+			&& ( ! is_array( $requested ) || ! $this->valid_media_receipt( $result['media_evidence_items'] ?? null, $requested ) ) ) {
+			unset( $payload['media_evidence_items'] );
+		}
 
 		if ( array() !== $cloud_boundary ) {
 			$payload['site_knowledge_cloud_boundary'] = $cloud_boundary;
