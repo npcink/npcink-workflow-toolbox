@@ -2294,6 +2294,13 @@
 			return;
 		}
 
+		if (intent === 'media_alt_suggestions' && payload.status === 'processing' && payload.cloud_enrichment_status === 'review_unavailable') {
+			const notice = el('div', 'npcink-toolbox__result-notice', t('Image recognition is still processing. No ALT draft is available for those images yet. Try again later.'));
+			appendSupportMeta(notice, t('Run'), payload.run_id);
+			result.appendChild(notice);
+			return;
+		}
+
 		if (intent !== 'media_alt_suggestions') {
 			const meta = el('div', 'npcink-toolbox__result-meta');
 			appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');

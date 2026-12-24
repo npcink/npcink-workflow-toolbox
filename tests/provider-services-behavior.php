@@ -1130,6 +1130,19 @@ $GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
 $alt_processing = $client->run_hosted_ai_site_helper( $alt_input );
 npcink_toolbox_provider_services_assert( 'processing' === $alt_processing['status'] && 1 === $alt_processing['media_alt_caption_review_set']['visual_review']['pending_count'] && 0 === $alt_processing['media_alt_caption_review_set']['visual_review']['unavailable_count'] && 'vision-processing-run' === $alt_processing['run_id'] && array() === $alt_processing['media_alt_caption_review_set']['selected_items'], 'Processing recognition preserves its run id without claiming failure or generating a metadata draft.' );
 
+$good_callback = $GLOBALS['alt_review_callback'];
+foreach ( array( new WP_Error( 'failed' ), array( 'wrong' => true ) ) as $invalid ) {
+	$GLOBALS['alt_review_callback'] = static fn() => $invalid;
+	$before = count( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
+	$receipt = $client->run_hosted_ai_site_helper( $alt_input );
+	npcink_toolbox_provider_services_assert(
+		'processing' === $receipt['status'] && 'vision-processing-run' === $receipt['run_id'] && 'review_unavailable' === $receipt['cloud_enrichment_status']
+		&& empty( $receipt['media_alt_caption_review_set'] ) && 'not_available_from_preview' === $receipt['handoff']['core_submission']
+		&& $before + 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ),
+		'A failed Toolkit callback preserves the accepted job without a second submission, local review or handoff.'
+	);
+}
+$GLOBALS['alt_review_callback'] = $good_callback;
 $GLOBALS['npcink_toolbox_alt_visual_mode'] = 'partial';
 $alt_input['media_snapshot']['items'][]    = array_merge( $alt_item, array( 'attachment_id' => 43 ) );
 $alt_partial                               = $client->run_hosted_ai_site_helper( $alt_input );

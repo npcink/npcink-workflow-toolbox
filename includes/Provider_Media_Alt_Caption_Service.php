@@ -27,6 +27,12 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		$quality_contract = $this->client->hosted_ai_site_helper_quality_contract( 'media_alt_suggestions' );
 		$visual_review    = is_array( $review_set['visual_review'] ?? null ) ? $review_set['visual_review'] : array();
 
+		$receipt_only = $visual_review && empty( $review_set['contract_version'] );
+		if ( $receipt_only ) {
+			$review_set   = array();
+			$cloud_status = 'review_unavailable';
+		}
+
 		return $this->with_output_contract(
 			array(
 				'provider'                     => $visual_review ? 'cloud_visual_review' : 'local_metadata_review',
@@ -48,7 +54,7 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 				'final_write_path'             => $visual_review ? 'core_proposal_required' : 'future_core_contract_required',
 				'direct_wordpress_write'       => false,
 				'handoff'                      => array(
-					'core_submission'        => $visual_review ? 'requires_human_visual_confirmation' : 'not_available_from_preview',
+					'core_submission'        => $visual_review && ! $receipt_only ? 'requires_human_visual_confirmation' : 'not_available_from_preview',
 					'direct_wordpress_write' => false,
 				),
 			),
@@ -95,6 +101,15 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		$media_snapshot['items'] = array_merge( array_values( array_intersect_key( $sources, $requested ) ), array_values( array_diff_key( $sources, $requested ) ) );
 		$review                  = $this->toolkit_review( $callback, $media_snapshot, $max_items, $evidence );
 		if ( ! $review ) {
+			// Keep an accepted job traceable without manufacturing a Toolkit artifact.
+			if ( $pending && ! empty( $evidence['run_id'] ) ) {
+				return array(
+					'visual_review' => array(
+						'status' => 'processing',
+						'run_id' => sanitize_text_field( (string) $evidence['run_id'] ),
+					),
+				);
+			}
 			return array();
 		}
 		$selected = array();

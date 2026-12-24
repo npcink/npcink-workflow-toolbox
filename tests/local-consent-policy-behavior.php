@@ -20,12 +20,14 @@ function sanitize_key( $s ) { return $s; }
 function esc_url_raw( $s ) { return $s; }
 function get_current_user_id() { return 7; }
 function get_post_thumbnail_id( $id ) { return $GLOBALS['thumbnail']; }
-function set_post_thumbnail( $id, $image ) { $GLOBALS['writes'][] = $image; $GLOBALS['thumbnail'] = $image; return true; }
+function set_post_thumbnail( $id, $image ) { $GLOBALS['writes'][] = $image; if ( 3 === $image && ! empty( $GLOBALS['refuse_restore'] ) ) { return false; } $GLOBALS['thumbnail'] = $image; return true; }
+function delete_post_thumbnail( $id ) { $GLOBALS['writes'][] = 0; if ( ! empty( $GLOBALS['refuse_restore'] ) ) { return false; } $GLOBALS['thumbnail'] = 0; return true; }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
 function rest_ensure_response( $v ) { return $v; }
 function apply_filters( $hook, $default, $event, $data ) {
 	if ( 'set_featured_image' !== $data['operation_classification']['decision_envelope']['operation_kind'] ) { throw new RuntimeException( 'Wrong audit target' ); }
 	$GLOBALS['events'][] = $event;
+	if ( 'local_admin_consent.completed' === $event && ! empty( $GLOBALS['concurrent'] ) ) { $GLOBALS['thumbnail'] = 4; }
 	return $event === $GLOBALS['failure'] ? new WP_Error( 'audit' ) : array( 'event_id' => 1 );
 }
 function check_consent( $ok ) { if ( ! $ok ) { throw new RuntimeException( 'Unexpected consent result' ); } }
@@ -53,6 +55,20 @@ $failure = 'local_admin_consent.requested';
 check_consent( is_wp_error( $call() ) && ! $writes );
 $failure = 'local_admin_consent.completed';
 check_consent( is_wp_error( $call() ) && array( 2, 3 ) === $writes && 3 === $thumbnail );
+foreach ( array( 3, 0 ) as $original ) {
+	$refuse_restore = true;
+	$thumbnail = $original;
+	$writes = array();
+	check_consent( 'npcink_toolbox_local_featured_image_restore_unconfirmed' === $call()->code && 2 === $thumbnail && array( 2, $original ) === $writes );
+}
+$refuse_restore = false;
+$thumbnail = 0;
+check_consent( 'npcink_toolbox_local_featured_image_completion_audit_failed' === $call()->code && 0 === $thumbnail );
+$concurrent = true;
+$thumbnail = 3;
+$writes = array();
+check_consent( 'npcink_toolbox_local_featured_image_restore_unconfirmed' === $call()->code && 4 === $thumbnail && array( 2 ) === $writes );
+$concurrent = false;
 $events = array();
 $failure = '';
 check_consent( 'completed' === $call()['status'] && 2 === $thumbnail && array( 'local_admin_consent.requested', 'local_admin_consent.completed' ) === $events );

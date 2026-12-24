@@ -131,10 +131,26 @@ final class Rest_Local_Admin_Consent {
 			)
 		);
 		if ( is_wp_error( $completed_audit ) ) {
-			if ( $before_attachment_id > 0 ) {
-				set_post_thumbnail( $post_id, $before_attachment_id );
-			} else {
-				delete_post_thumbnail( $post_id );
+			// Never overwrite a different image observed after the audit callback.
+			$current = absint( get_post_thumbnail_id( $post_id ) );
+			if ( $current === $attachment_id && $current !== $before_attachment_id ) {
+				if ( $before_attachment_id > 0 ) {
+					set_post_thumbnail( $post_id, $before_attachment_id );
+				} else {
+					delete_post_thumbnail( $post_id );
+				}
+				$current = absint( get_post_thumbnail_id( $post_id ) );
+			}
+			if ( $current !== $before_attachment_id ) {
+				return new WP_Error(
+					'npcink_toolbox_local_featured_image_restore_unconfirmed',
+					__( 'The audit failed and the previous featured image could not be confirmed. Check the current image before trying again.', 'npcink-workflow-toolbox' ),
+					array(
+						'status'                    => 500,
+						'request_or_correlation_id' => $audit_base['request_or_correlation_id'],
+						'current_attachment_id'     => $current,
+					)
+				);
 			}
 
 			return new WP_Error(
