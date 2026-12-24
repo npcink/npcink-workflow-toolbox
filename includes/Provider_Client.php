@@ -109,7 +109,7 @@ final class Provider_Client extends Provider_Client_Support {
 				)
 			);
 		}
-		return $this->media_recognition_service->resolve_media_image_context_evidence( ...func_get_args() );
+		return $this->media_recognition_service->resolve_media_image_context_evidence( $request, $sync_fresh_projection, $upload_scope, $allow_recognition );
 	}
 
 	/**
