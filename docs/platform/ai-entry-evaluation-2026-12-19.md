@@ -38,3 +38,11 @@
 - Cloud `deploy/wp119/articles.js` 与网关配置是开发外发约束；日常编辑不再逐次开窗，selector、review 与未配对 Workspace 试验仍有单次许可消费者。不要把这些脚本带到正式站或绕过它们。待已授权的正式链路验证同等范围、费用、在途回执与撤权后，再归档退出临时限制。回退先停对应试点，不恢复双写或模型直连。
 
 本次离线覆盖：`tests/native-article-search-behavior.php`、`tests/daily-editor.php`、`tests/daily-article-search.php`。未在全新客户站实装、发起付费调用、切换 119 或验证生产。开发现场另有搜索计时代码，不能以整个文件覆盖主线或反向覆盖现场。
+
+## 官方客户端升级复核（WordPress 7.2 / AI 1.6.0）
+
+不能只测 PHP `prepare_input` 或手写 REST 包。升级 Core、AI 或改变入口时，从 `wp_get_abilities()` 逐项取 `wp_prepare_json_schema_for_client( $ability->get_input_schema() )`，递归查对象和数组元素。用同版 Core abilities 模块 `executeAbility` 和只回显输入的本地 callback 对照省略、显式合法值、错误类型及新增字段，不执行真实能力。将输出与 REST 省略形态分别送进对应消费者；有差异先查实际用途，不按上游全部字段放行。复核拒绝时零派发、撤权和匿名正文边界。
+
+本次 31 项 ai 能力中实测 8 项补字段：摘要 length=medium；正文 raw=false；回复 tone=friendly；分类 taxonomy=post_tag、strategy=existing_only、max_suggestions=5、method=llm；调整内容 action=rephrase；翻译 target_language=en-us；别名 number_of_suggestions=3；草稿 items 内 post_type=post、status=draft。get-site-info 根默认 {} 未把 undefined 改成对象。标题和搜索未补字段。
+
+`php tests/daily-editor.php` 覆盖标题、摘要省略及三个长度、错类型、异常枚举和额外字段；正文由 Toolkit `tests/workspace-readonly-pilot.php` 复核，只有布尔 false 等同省略，不能要求原文。其余六项不是这两个受限入口，不因此新增授权、恢复冻结功能或推断已端到端通过。升级时用实测结果更新相应消费方用例。
