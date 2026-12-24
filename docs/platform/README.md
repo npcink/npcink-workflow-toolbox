@@ -214,3 +214,5 @@ change would make any project look like one of these owners:
   its accepted runtime owner;
 - Cloud, Cloud Addon, Adapter, or Toolbox as a replacement for Core governance
   truth.
+
+[公开文章检索：站长指南与独立授权验证](public-article-search-guide.md)（119 候选，非生产开通说明）。
