@@ -76,3 +76,9 @@ F1/F2 本地验证：审阅错误与错误格式均保留 processing 和运行�
 Addon da893d6 独立归档源码运行 `php tests/behavior-site-knowledge-change-bridge.php`（包含 typed-presence 和 receipt-recovery，不能拆开运行）及 `php tests/behavior-site-knowledge-runtime-bridge.php`，分别 4501、23 条 ok。首建与增量不重复发送、授权变化停止、撤回优先、丢响应按原身份查回执不重发。非 Cloud 实例联调；未修改 Addon 或索引。
 
 仅本地离线证据；未测真实 WordPress、费用、部署、CI 或人工验收。
+
+## 编辑器视觉识别回执｜第一批实施前归档（2026-12-24）
+
+基线 Toolbox `98c3ddb`，Addon `ea768f0`。`image_alt_suggestions` → `Rest_Editor_Media_Alt` → `Provider_Media_Recognition_Service`。离线同图两个位置一次查询：查询失败和确实未命中均提示两处需要识别；同意后全部命中、零识别却报告 `explicit_visual_recognition`。原因是编辑器丢弃来源、计数及运行号，按授权和有无摘要推测执行。旧后台批量 ALT 不恢复。
+
+计划取消二次判断，沿用服务端已校验的命中、未命中、在途和新增事实；查询不可用时只允许重新查询，不把授权当执行。按附件记录请求、按出现位置审阅；不接收浏览器伪造证据，不扩展授权、外发、计费或持久化。保留文章语境优先、显式同意、人工应用、原生保存。验证同图、空结果、失败、部分成功、缓存、在途、真实新增及无写入，回退只撤本批实现，不重放已受理请求。只有实际回执契约变化或可复现误判时重审。
