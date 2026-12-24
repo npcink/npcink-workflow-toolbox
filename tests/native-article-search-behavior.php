@@ -1,6 +1,10 @@
 <?php
 /** Real native AJAX + in-memory Addon envelope. No credentials, site, or network. */
 namespace {
+	function wp_get_environment_type() { return $GLOBALS['env'] ?? 'development'; }
+	function npcink_cloud_addon_site_knowledge_change_bridge_health() {
+		return array( 'article_delivery_enabled' => true, 'article_search_enabled' => $GLOBALS['search_access'] ?? false );
+	}
 	define( 'ABSPATH', __DIR__ );
 	define( 'MINUTE_IN_SECONDS', 60 );
 	class WP_Query {
@@ -19,7 +23,7 @@ namespace {
 	$native_search = (string) file_get_contents( $root . '/includes/Native_Article_Search.php' );
 	$native_script = (string) file_get_contents( $root . '/assets/native-description-search.js' );
 	check_contract( str_contains( $native_script, '#posts-filter .search-box input[name=s]' ) && ! str_contains( $native_script, "createElement('form')" ) && str_contains( $native_script, 'npcink_matches' ), 'Description search reuses the native posts field and results.' );
-	check_contract( str_contains( $plugin, 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && str_contains( $plugin, "wp_get_environment_type(), array( 'local', 'development' )" ) && str_contains( $native_search, "'edit-post'" ), 'Native article search is an opt-in development Posts list pilot.' );
+	check_contract( str_contains( $plugin, 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && str_contains( $plugin, "wp_get_environment_type(), array( 'local', 'development' )" ) && str_contains( $native_search, "'edit-post'" ), 'Development retains the opt-in Posts list pilot.' );
 	check_contract( str_contains( $native_search, "current_user_can( 'manage_options' )" ) && str_contains( $native_search, 'check_ajax_referer' ) && str_contains( $native_search, 'Article_Credential_Rules::categories' ) && str_contains( $native_search, 'is_site_knowledge_delivery_enabled' ), 'Native article search requires operator permission, consent, nonce and outbound screening.' );
 	check_contract( str_contains( $native_search, 'wordpress_native_articles_v1' ) && str_contains( $native_search, "'vector_order' ===" ) && ! str_contains( $native_search, "'ollama'" ) && str_contains( $native_search, "'succeeded' !==" ) && str_contains( $native_search, "current_user_can( 'edit_post'," ) && str_contains( $native_search, 'post_password' ) && ! str_contains( $native_script, 'innerHTML' ), 'Native article search excludes unverified fallback and projects only locally authorized objects.' );
 
@@ -115,6 +119,18 @@ namespace Npcink_Toolbox {
 	$ids = array( 9, 1 );
 	$base = $fixture( $ids, $applied );
 	check_ajax( 'valid', $base, 200, $ids, $ids );
+	$GLOBALS['env'] = 'production';
+	check_ajax( 'delivery-only', null, 403 );
+	$GLOBALS['search_access'] = 'true';
+	check_ajax( 'wrong-type', null, 403 );
+	$GLOBALS['search_access'] = true;
+	check_ajax( 'authorized', $base, 200, $ids, $ids );
+	foreach ( array( 'manage_options', 'edit_posts', 'consent', 'nonce' ) as $case ) {
+		check_ajax( $case, null, 403 );
+	}
+	$GLOBALS['search_access'] = false;
+	check_ajax( 'revoked', null, 403 );
+	unset( $GLOBALS['env'], $GLOBALS['search_access'] );
 	check_ajax( 'other_provider', $fixture( $ids, array_replace( $applied, array( 'provider' => 'mock' ) ) ), 200, $ids, $ids );
 	check_ajax( 'short', $fixture( array(), $zero ), 200, array(), array(), false, '查找 PK-123 教程' );
 	check_ajax( 'zero', $fixture( array(), $zero ), 200 );

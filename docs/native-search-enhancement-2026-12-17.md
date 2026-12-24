@@ -199,3 +199,5 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 ## 2026-12-24 新站文章搜索接入前记录（b10ab744）
 
 原 Plugin 只在 local/development 试点常量开启后注册 Native_Article_Search，客户即使单独获 Cloud 文章搜索许可也无法使用。保留旧试点边界；仅在 production 后台接入 Addon 同站状态，管理员、编辑、同意、nonce、查询与本地对象检查继续有效。仅复用文章列表原入口，不变更关键词流程、媒体或 Workspace/MCP，不由投递许可推断搜索。缓存仅是入口提示，Cloud 仍在每个请求检查授权与报价。离线检查无授权、错类型、撤销、无权限、成功、未命中与失败和调用次数；回退本次入口提交即停止正式入口，不清数据。未部署；与 d0ab0cc7 的工作区代码分开整合。
+
+离线候选：生产后台复用原 Posts AJAX，Addon 仅返回严格布尔提示，不接受仅投递许可。原生文章 93、媒体 45、列表 9 例和 composer test:all 通过。三仓本机夹具用真实 Cloud 测试回包经 PHP Addon 形成提示和 post 42 投递，再用签名测试客户端搜索并交 Toolbox AJAX 校验返回同一 ID；模拟入库与搜索各一次，非浏览器或真实计费。MCP 会话确认 d0ab0cc7 未合入；本候选不含该分支，不能整包覆盖 119。

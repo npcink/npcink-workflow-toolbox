@@ -1,5 +1,5 @@
 <?php
-/** Read-only pilot for the Posts list. @package Npcink_Toolbox */
+/** Read-only search for the Posts list. @package Npcink_Toolbox */
 
 namespace Npcink_Toolbox;
 
@@ -34,7 +34,11 @@ final class Native_Article_Search {
 		return current_user_can( 'manage_options' ) && current_user_can( 'edit_posts' )
 			&& function_exists( 'npcink_cloud_addon_dispatch_site_knowledge_runtime' )
 			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
-			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
+			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+			&& ( in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
+				|| ( 'production' === wp_get_environment_type()
+					&& function_exists( 'npcink_cloud_addon_site_knowledge_change_bridge_health' )
+					&& true === ( npcink_cloud_addon_site_knowledge_change_bridge_health()['article_search_enabled'] ?? false ) ) );
 	}
 
 	public function enqueue( string $hook ): void {
