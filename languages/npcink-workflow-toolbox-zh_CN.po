@@ -11630,3 +11630,27 @@ msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已
 
 msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
 msgstr "安装并验证 Cloud Addon 后，即可自动同步公开内容的变更。"
+
+#: includes/Public_Article_Grants.php:76
+msgid "Public article search"
+msgstr "公开文章搜索"
+
+#: includes/Public_Article_Grants.php:77
+msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
+msgstr "每个工具可指定一名编辑或管理员。仅搜索该账号能编辑的公开文章。选择“关闭”并保存即可撤销。"
+
+#: includes/Public_Article_Grants.php:78
+msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
+msgstr "搜索在本站完成，无需连接 Npcink Cloud。标题、链接和正文片段可能发送给所选客户端及其模型，并保存在历史记录中。工作区还可能附带用户 ID 和角色。模型可能收费，撤销授权不会删除已有历史。"
+
+#: includes/Public_Article_Grants.php:80
+msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
+msgstr "请启用兼容的 Npcink Abilities Toolkit，才能使用搜索。"
+
+#: includes/Public_Article_Grants.php:104
+msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+msgstr "各工具还需要各自的使用权限。更改后请重新连接 MCP。本地搜索请指定 keyword 模式。"
+
+#: includes/Public_Article_Grants.php:105
+msgid "Save search access"
+msgstr "保存搜索授权"
