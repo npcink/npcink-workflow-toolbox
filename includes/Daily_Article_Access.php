@@ -10,6 +10,8 @@ final class Daily_Article_Access {
 	public const OPTION = 'npcink119_daily';
 	public const ABILITY = 'npcink-toolbox/search-public-articles';
 	private const EXECUTOR = 'mcp-adapter/execute-ability';
+	private ?\WP_REST_Request $editor = null;
+	private ?string $expected = null;
 	private int $round_limit = 3;
 	private array $memo = array();
 	private ?array $pending = null;
@@ -22,6 +24,10 @@ final class Daily_Article_Access {
 			return;
 		}
 		$self = new self();
+		add_filter( 'rest_dispatch_request', array( $self, 'editor_input' ), PHP_INT_MAX, 2 );
+		add_filter( 'rest_request_after_callbacks', array( $self, 'editor_done' ), PHP_INT_MIN, 3 );
+		add_filter( 'wpai_preferred_text_models', array( $self, 'editor_models' ), PHP_INT_MAX );
+		add_filter( 'pre_http_request', array( $self, 'editor_http' ), PHP_INT_MAX, 3 );
 		add_filter( 'wpai_workspace_max_output_tokens', fn( $n ) => $self->workspace() ? min( 2048, $n ) : $n, PHP_INT_MAX );
 		add_filter( 'wpai_workspace_max_rounds', static function ( $n ) use ( $self ) {
 			if ( ! $self->workspace() ) {
@@ -84,21 +90,96 @@ final class Daily_Article_Access {
 		}
 	}
 
+	/** Only the explicit editor account, independently of MCP and Workspace. */
+	private function editor_allowed(): bool {
+		$id = get_current_user_id();
+		return $id > 0 && $id === ( get_option( self::OPTION )['editor_user'] ?? null )
+			&& current_user_can( 'edit_posts' ) && ! defined( 'Npcink119Trial\OWNER' );
+	}
+
+	/** Runs after core REST permissions. Never forward editor buffers, stored context or private metadata. */
+	public function editor_input( $result, $request ) {
+		if ( null !== $result || 'POST' !== $request->get_method() || ! $this->editor_allowed()
+			|| ! in_array( $request->get_route(), array( '/wp-abilities/v1/abilities/ai/title-generation/run', '/wp-abilities/v1/abilities/ai/summarization/run' ), true ) ) {
+			return $result;
+		}
+		$input = $request->get_json_params()['input'] ?? null;
+		$deny = new \WP_Error( 'npcink_editor_public_only', '119 仅支持使用已发布文章的公开正文，请检查文章权限与连接。', array( 'status' => 403 ) );
+		if ( $this->editor || ! is_array( $input ) || array_diff( array_keys( $input ), array( 'context', 'content' ) )
+			|| ! is_string( $input['context'] ?? null ) || ! preg_match( '/^[1-9][0-9]{0,9}$/D', $input['context'] )
+			|| ! is_string( $input['content'] ?? null ) || ! is_callable( array( Smart_Ask_Projection::class, 'public_article_text' ) ) ) {
+			return $deny;
+		}
+		$id = (int) $input['context'];
+		if ( 'post' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			return $deny;
+		}
+		$text = Smart_Ask_Projection::public_article_text( $id );
+		if ( ! is_string( $text ) || '' === trim( $text ) || strlen( $text ) > 40960 || ! $this->editor_allowed() ) {
+			return $deny;
+		}
+		$request->set_param( 'input', array( 'content' => $text ) );
+		if ( ( $request->get_json_params()['input'] ?? null ) !== array( 'content' => $text ) ) {
+			return $deny;
+		}
+		$this->editor = $request;
+		$this->expected = '<content>' . \WordPress\AI\normalize_content( $text ) . '</content>';
+		return null;
+	}
+
+	public function editor_done( $response, $handler, $request ) {
+		if ( $this->editor === $request ) {
+			$this->editor = null;
+			$this->expected = null;
+		}
+		return $response;
+	}
+
+	public function editor_models( array $models ): array {
+		$cloud = array( 'npcink-cloud', 'npcink-cloud-scene-text' );
+		return $this->editor ? ( in_array( $cloud, $models, true ) ? array( $cloud ) : array() ) : $models;
+	}
+
+	/** No provider-direct fallback, including model discovery. Keep signed entitlement and receipt reads. */
+	public function editor_http( $value, $args, $url ) {
+		if ( ! $this->editor ) {
+			return $value;
+		}
+		$base = 'http://127.0.0.1:18010/v1/';
+		if ( ( 'GET' === $args['method'] && ( $base . 'entitlements/current' === explode( '?', $url )[0] || str_starts_with( $url, $base . 'runs/' ) ) )
+			|| ( 'POST' === $args['method'] && $base . 'runtime/execute' === $url && isset( $args['headers']['X-Npcink-Workspace-Proof'] ) ) ) {
+			return $value;
+		}
+		return new \WP_Error( 'npcink_editor_cloud_only', '119 编辑器只能使用已授权的 Cloud 连接。' );
+	}
+
 	public function authorize( array $args, string $url ): array {
 		if ( ! is_array( $args['headers'] ?? null ) ) {
 			return $args;
 		}
 		$key = $args['headers']['Idempotency-Key'] ?? '';
-		if ( ! str_ends_with( $url, '/v1/runtime/execute' ) || ! is_string( $key ) || ! str_starts_with( $key, 'wp_ai_workspace_' )
-			|| ! $this->workspace() || ! is_string( $args['body'] ?? null ) || strlen( $args['body'] ) > 49152 ) {
+		if ( ! str_ends_with( $url, '/v1/runtime/execute' ) || ! is_string( $key )
+			|| ! is_string( $args['body'] ?? null ) || strlen( $args['body'] ) > 49152 ) {
 			return $args;
 		}
 		$body = json_decode( $args['body'], true );
+		$op = $body['input']['operation_contract'] ?? array();
 		$grant = get_option( self::OPTION );
-		if ( 'workspace_readonly' === ( $body['input']['operation_contract']['task'] ?? null )
-			&& preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ?? '' ) && $this->reserve() ) {
+		$domain = '';
+		if ( $this->editor ) {
+			if ( 'http://127.0.0.1:18010/v1/runtime/execute' !== $url || ! str_starts_with( $key, 'wp_ai_connector_' )
+				|| ! $this->editor_allowed() || 'text_generation' !== ( $op['task'] ?? null ) || null === $this->expected
+				|| $this->expected !== ( $op['request']['source_text'] ?? null ) ) {
+				return $args;
+			}
+			$this->expected = null;
+			$domain = 'editor:';
+		} elseif ( ! str_starts_with( $key, 'wp_ai_workspace_' ) || ! $this->workspace() || 'workspace_readonly' !== ( $op['task'] ?? null ) ) {
+			return $args;
+		}
+		if ( preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ?? '' ) && $this->reserve() ) {
 			$secret = wp_hash( 'npcink119-daily:' . $grant['generation'], 'auth', 'sha256' );
-			$args['headers']['X-Npcink-Workspace-Proof'] = hash_hmac( 'sha256', hash( 'sha256', $key . "\n" . $args['body'] ), $secret );
+			$args['headers']['X-Npcink-Workspace-Proof'] = hash_hmac( 'sha256', $domain . hash( 'sha256', $key . "\n" . $args['body'] ), $secret );
 		}
 		return $args;
 	}
