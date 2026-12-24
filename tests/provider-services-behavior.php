@@ -1077,9 +1077,7 @@ $alt_input    = array(
 	'intent'         => 'media_alt_suggestions',
 	'media_snapshot' => array( 'items' => array( $alt_item ) ),
 );
-function current_user_can( $capability ) {
-	return 'upload_files' === $capability && ! empty( $GLOBALS['can_review_alt'] );
-}
+require_once __DIR__ . '/fixtures/provider-alt-permission.php';
 $denied_review = $client->run_hosted_ai_site_helper( $alt_input );
 npcink_toolbox_provider_services_assert( is_wp_error( $denied_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'No visual dispatch for denied upload permission.' );
 $GLOBALS['can_review_alt'] = true;
