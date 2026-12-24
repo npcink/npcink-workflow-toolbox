@@ -382,6 +382,12 @@ function get_terms( array $args ): array {
 }
 
 function npcink_abilities_toolkit_get_registered(): array {
+	if ( isset( $GLOBALS['link_calls'] ) ) {
+		return array( 'npcink-abilities-toolkit/resolve-internal-link-targets' => array( 'execute_callback' => static function () {
+			++$GLOBALS['link_calls'];
+			return array( 'internal_link_candidates' => array( 'items' => array( array( 'title' => 'Local candidate', 'target_post_id' => 88 ) ) ) );
+		} ) );
+	}
 	return array(
 		'npcink-abilities-toolkit/suggest-post-taxonomy-terms' => array(
 			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
@@ -801,34 +807,56 @@ $GLOBALS['npcink_toolbox_reading_posts'][88] = array( 'ID' => 88, 'post_type' =>
 $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array(
 	array( 'source_type' => 'post', 'post_id' => 88, 'title' => 'Cached title', 'excerpt' => 'Cached excerpt' ),
 ) );
+$GLOBALS['npcink_toolbox_abstention_test_result']['agent_handoff'] = array(
+	'handoff_type' => 'proposal_input', 'evidence_count' => 2,
+	'proposal_input' => array( 'evidence_refs' => array(
+		array( 'source_type' => 'post', 'post_id' => 88, 'source_id' => 88, 'title' => 'Cached title', 'url' => 'https://example.test/withdrawn' ),
+		array( 'source_type' => 'comment', 'post_id' => 88, 'source_id' => 98, 'title' => 'Legacy comment' ),
+	) ),
+);
 $duplicate_probe = static function () use ( $controller, $npcink_toolbox_editor_flow_draft ) {
 	return npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'publish_preflight' ) + $npcink_toolbox_editor_flow_draft )['data']['sections']['duplicate_check'];
 };
 $first_duplicate = $duplicate_probe();
 npcink_toolbox_editor_flow_assert( 'miss' === $first_duplicate['cache_status'] && array( 88 ) === array_column( $first_duplicate['results'], 'post_id' ), 'Public duplicate candidate is cached.' );
+npcink_toolbox_editor_flow_assert( 1 === $first_duplicate['agent_handoff']['evidence_count'] && ! str_contains( wp_json_encode( $first_duplicate ), 'Legacy comment' ), 'Only current evidence survives in proposal inputs.' );
 foreach ( array( 'password', 'private', 'deleted' ) as $change ) {
 	$GLOBALS['npcink_toolbox_reading_posts'][88]['post_password'] = 'password' === $change ? '0' : '';
 	if ( 'private' === $change ) { $GLOBALS['npcink_toolbox_reading_posts'][88]['post_status'] = 'private'; }
 	if ( 'deleted' === $change ) { unset( $GLOBALS['npcink_toolbox_reading_posts'][88] ); }
 	$duplicate = $duplicate_probe();
+	npcink_toolbox_editor_flow_assert( ! preg_match( '/Cached title|Cached excerpt|withdrawn|Legacy comment/', wp_json_encode( $duplicate ) ), 'No stale titles or URLs in either handoff.' );
 	npcink_toolbox_editor_flow_assert( 'hit' === $duplicate['cache_status'] && array() === $duplicate['results'] && 1 === $GLOBALS['knowledge_fixture_calls'], 'Cached evidence must respect ' . $change . ' without another query.' );
 }
+$npcink_toolbox_progressive_transients = array();
+$removed = $duplicate_probe();
+npcink_toolbox_editor_flow_assert( 'miss' === $removed['cache_status'] && ! preg_match( '/Cached title|Cached excerpt|withdrawn|Legacy comment/', wp_json_encode( $removed ) ), 'Stale Cloud handoff cannot restore withdrawn references on a fresh search.' );
 $npcink_toolbox_progressive_transients = $before_visibility;
 unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'] );
 
 // A healthy explicit v2 abstention bypasses an absent Toolkit, never a Cloud failure.
 $before_abstention_transients = $npcink_toolbox_progressive_transients;
-foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty', 'scope_required', 'model_mismatch', 'malformed' ) as $mode ) {
+foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty', 'scope_required', 'model_mismatch', 'malformed', 'bad_row', 'bad_map', 'registered_empty' ) as $mode ) {
+ if ( 'legacy_empty' !== $mode ) { $GLOBALS['link_calls'] = 0; } else { unset( $GLOBALS['link_calls'] ); }
  $npcink_toolbox_progressive_transients = array();
  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'failed_v2' === $mode ? 'failed' : 'ready', 'results' => array(),
   'result_grouping' => array( 'ranking_version' => 'legacy_empty' === $mode ? 'internal_links.v1' : 'internal_links.v2', 'recommendation_quality' => array( 'abstained' => true ) ) );
  if ( in_array( $mode, array( 'scope_required', 'model_mismatch' ), true ) ) {
   $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'not_ready', 'results' => array(), 'retrieval_readiness' => array( 'reason' => $mode ) );
+ } elseif ( in_array( $mode, array( 'bad_row', 'bad_map', 'registered_empty' ), true ) ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( 'bad_row' => array( null ), 'bad_map' => array( 'error' => 'bad' ), 'registered_empty' => array() )[ $mode ] );
  } elseif ( 'malformed' === $mode ) {
   $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => 'invalid' );
  }
  $empty = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'internal_links' ) + $npcink_toolbox_editor_flow_draft );
  $section = $empty['data']['sections']['internal_links'];
+ if ( 'registered_empty' === $mode ) {
+  npcink_toolbox_editor_flow_assert( 1 === $GLOBALS['link_calls'] && $section['fallback_used'], 'A healthy legacy miss may use the registered resolver once.' );
+  continue;
+ }
+ if ( isset( $GLOBALS['link_calls'] ) ) {
+  npcink_toolbox_editor_flow_assert( 0 === $GLOBALS['link_calls'] && empty( $section['items'] ), 'No resolver invocation or local items for ' . $mode );
+ }
  if ( 'healthy_v2' === $mode ) {
   npcink_toolbox_editor_flow_assert( 'internal_links.v2' === $section['ranking_version'] && 'no_evidence' === $section['retrieval_source'] && false === $section['fallback_used'] && array() === $section['recommendation_candidates'], 'Healthy v2 abstention remains versioned empty evidence without local fallback.' );
   npcink_toolbox_editor_flow_assert( 'internal_link_candidates.v1' === $section['artifact_type'] && 'current_article_multi_link_result.v1' === $section['editor_transaction']['schema'] && false === $section['direct_wordpress_write'], 'Healthy abstention preserves the editor artifact and transaction contracts.' );
@@ -839,7 +867,7 @@ foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty', 'scope_required', 'm
   npcink_toolbox_editor_flow_assert( true === $section['fallback_used'] && true === $section['toolkit_required'], 'Legacy empty responses retain their original Toolkit fallback contract.' );
  }
 }
-unset( $GLOBALS['npcink_toolbox_abstention_test_result'] );
+unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['link_calls'] );
 $npcink_toolbox_progressive_transients = $before_abstention_transients;
 
 // Related reading reuses full-article retrieval and verifies each local target.

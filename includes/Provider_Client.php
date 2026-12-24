@@ -187,8 +187,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the Site Knowledge service.
 	 */
-	public function filter_current_public_site_knowledge_results( array $results ): array {
-		return $this->site_knowledge->filter_current_public_site_knowledge_results( $results );
+	public function revalidate_cached_knowledge( array $results ): array {
+		return $this->site_knowledge->revalidate_cached_knowledge( $results );
 	}
 
 

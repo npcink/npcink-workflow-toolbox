@@ -36,8 +36,7 @@ abstract class Rest_Editor_Flow_Cache extends Rest_Controller_Support {
 			}
 		);
 		if ( is_array( $result ) && 'hit' === ( $result['cache_status'] ?? '' ) ) {
-			$result['results'] = $this->client->filter_current_public_site_knowledge_results( is_array( $result['results'] ?? null ) ? $result['results'] : array() );
-			unset( $result['cloud_response'] );
+			return $this->client->revalidate_cached_knowledge( $result );
 		}
 		return $result;
 	}

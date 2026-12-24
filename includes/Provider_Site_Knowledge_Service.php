@@ -159,13 +159,22 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	public function normalize_site_knowledge_cloud_response( array $response, string $artifact_type, string $composition_role, array $runtime_payload ): array {
 		$result = $this->extract_cloud_runtime_result( $response );
 
-		if ( 'internal_links' === ( $runtime_payload['input']['intent'] ?? '' ) && ! is_array( $result['results'] ?? null ) && 'ready' === ( $result['status'] ?? '' ) ) {
-			$result['status'] = 'failed';
+		if ( 'internal_links' === ( $runtime_payload['input']['intent'] ?? '' ) ) {
+			$rows = $result['results'] ?? null;
+			if ( 'ready' === ( $result['status'] ?? '' ) && ( ! is_array( $rows ) || array_values( $rows ) !== $rows
+				|| array_filter( $rows, static fn( $row ) => ! is_array( $row ) || ! is_int( $row['post_id'] ?? null ) || $row['post_id'] < 1
+					|| ! is_string( $row['source_type'] ?? null ) || '' === $row['source_type'] ) ) ) {
+				$result['status'] = 'failed';
+			}
+			if ( 'ready' !== ( $result['status'] ?? '' ) ) {
+				$result['results'] = array();
+			}
 		}
 		$results        = is_array( $result['results'] ?? null ) ? $this->sanitize_payload( $result['results'] ) : array();
 		$results        = $this->filter_current_public_site_knowledge_results( $results );
 		$results        = $this->sanitize_item_url_fields( $results, 3 );
 		$agent_handoff  = is_array( $result['agent_handoff'] ?? null ) ? $this->sanitize_item_url_fields( $this->sanitize_payload( $result['agent_handoff'] ), 3 ) : array();
+		$agent_handoff  = $this->current_handoff( $agent_handoff, $results );
 		$cloud_boundary = $this->normalize_site_knowledge_cloud_boundary( $result, $response, $runtime_payload );
 
 		$payload = $this->with_output_contract(
@@ -199,7 +208,7 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			$payload['site_knowledge_cloud_boundary'] = $cloud_boundary;
 		}
 
-		if ( $this->settings->raw_responses_enabled() ) {
+		if ( 'site_knowledge_search.v1' !== ( $runtime_payload['contract_version'] ?? '' ) && $this->settings->raw_responses_enabled() ) {
 			$payload['cloud_response'] = $this->sanitize_debug_payload( $response );
 		}
 
@@ -369,7 +378,38 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
-	public function filter_current_public_site_knowledge_results( array $results ): array {
+	public function revalidate_cached_knowledge( array $payload ): array {
+		$payload['results'] = $this->filter_current_public_site_knowledge_results( is_array( $payload['results'] ?? null ) ? $payload['results'] : array() );
+		$payload['agent_handoff'] = $this->current_handoff( is_array( $payload['agent_handoff'] ?? null ) ? $payload['agent_handoff'] : array(), $payload['results'] );
+		$payload['handoff'] = $this->site_knowledge_handoff_for_display( $payload['agent_handoff'] );
+		unset( $payload['cloud_response'] );
+		return $payload;
+	}
+
+	private function current_handoff( array $agent, array $results ): array {
+		if ( ! $agent || ! $results ) { return array(); }
+		$agent['evidence_count'] = min( 5, count( $results ) );
+		if ( 'proposal_input' !== ( $agent['handoff_type'] ?? '' ) ) {
+			unset( $agent['proposal_input'] );
+			return $agent;
+		}
+		$refs = $agent['proposal_input']['evidence_refs'] ?? array();
+		if ( ! is_array( $refs ) ) { return array(); }
+		$visible = array();
+		foreach ( $results as $row ) {
+			$visible[ $row['source_type'] ][ $row['post_id'] ] = true;
+		}
+		$refs = array_values( array_filter( $refs, static function ( $ref ) use ( $visible ) {
+			return is_array( $ref ) && is_string( $ref['source_type'] ?? null ) && is_int( $ref['post_id'] ?? null )
+				&& $ref['post_id'] === ( $ref['source_id'] ?? null ) && isset( $visible[ $ref['source_type'] ][ $ref['post_id'] ] );
+		} ) );
+		if ( ! $refs ) { return array(); }
+		$agent['proposal_input']['evidence_refs'] = $refs;
+		$agent['evidence_count'] = count( $refs );
+		return $agent;
+	}
+
+	private function filter_current_public_site_knowledge_results( array $results ): array {
 		if ( ! function_exists( 'get_post' ) ) {
 			return array();
 		}
