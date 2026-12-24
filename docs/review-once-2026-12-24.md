@@ -100,3 +100,7 @@ Cloud b2173105 的 `_project_background_media_evidence` 已写视觉证据。旧
 第三批本地验证（归档 eca0b1e9，实现 a596764c）：已受理同指纹的后台任务，编辑器刷新和明确确认均新增上传 0、识别 0，不传后台运行号；不同字节重新要求确认。锁冲突不释放他人的锁，cron 延后唤醒。保护限于同站现有锁与保留的后台回执，不是跨站锁或供应商扣费证明；编辑器先完成但异步投影尚不可见的窗口仍需独立交付证据。旧在途无指纹时保守等待。
 
 整合 #541 后 `composer test:all`、PHPStan、变更 PHP 实现 PHPCS、文章搜索授权、翻译专项 149 项、隔离 Chromium 1366/1100 四状态均通过。用合并后的 PO 编译 MO，两父版本已有非空词条逐条校验无差异。交接知识库负责人：沿用 status.media_delivery 与 result.site_knowledge_projection；请核对旧桥接 `media_document` 重算元数据指纹与字节指纹的区别、撤回竞态、原生交付及补漏，勿据视觉成功推断原生交付。未变更 Addon、Cloud、共享 119；未做真实付费、CI、部署或人工验收。
+
+### 回执串联复核（eeaf23ff，修复前）
+
+实际 Cloud `image_context_evidence/service.py` 把运行号放在 result.run_id。原 advance_cloud_run 仅检查外层，`inner_run` 负例复现：内层属于另一运行仍推进游标。原 absint 还会把非规范附件身份和负数转换为有效数字。计划对新批次严格核对内层运行号、附件、进度及投影；旧在途兼容缺失的可选字段但不接受冲突。异常只重读原回执，不重投。若协议有变先核对真实响应；Git 恢复不触碰历史数据。
