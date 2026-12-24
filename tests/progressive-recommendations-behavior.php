@@ -325,8 +325,8 @@ function get_terms( array $args ): array {
 
 function npcink_abilities_toolkit_get_registered(): array {
 	return array(
-		'npcink-abilities-toolkit/suggest-post-taxonomy-terms' => array(
-			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
+		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
+			'execute_callback' => $GLOBALS['review_fixture'] ?? 'npcink_toolbox_progressive_taxonomy_suggestions',
 		),
 	);
 }
@@ -348,7 +348,10 @@ function npcink_toolbox_progressive_taxonomy_suggestion_item( string $taxonomy, 
 	);
 }
 
-function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array {
+function npcink_toolbox_progressive_taxonomy_suggestions( array $input, bool $include_candidates ): array {
+	if ( ! $include_candidates ) {
+		throw new RuntimeException( 'Expected candidates from the same review.' );
+	}
 	global $npcink_toolbox_progressive_taxonomy_inputs;
 	$npcink_toolbox_progressive_taxonomy_inputs[] = $input;
 
@@ -386,7 +389,9 @@ function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array 
 	return array(
 		'success' => true,
 		'data'    => array(
-			'artifact_type'          => 'article_taxonomy_suggestions.v1',
+			'artifact_type'          => 'taxonomy_tag_review_set',
+			'contract_version'       => 'taxonomy_tag_review_set.v1',
+			'proposal_created'       => false,
 			'write_posture'          => 'suggestion_only',
 			'final_write_path'       => 'core_proposal_required',
 			'direct_wordpress_write' => false,
@@ -638,6 +643,7 @@ npcink_toolbox_progressive_assert(
 	'Progressive taxonomy delegation does not locally add generic WordPress taxonomy tokens such as post and format.'
 );
 
+$before_ranking = count( $npcink_toolbox_progressive_taxonomy_inputs );
 $exact_title_section = npcink_toolbox_progressive_section(
 	npcink_toolbox_progressive_request(
 		$controller,
@@ -660,6 +666,7 @@ npcink_toolbox_progressive_assert(
 	'Progressive taxonomy delegation displays Toolkit exact title term-name evidence.'
 );
 global $npcink_toolbox_progressive_taxonomy_inputs;
+npcink_toolbox_progressive_assert( $before_ranking + 1 === count( $npcink_toolbox_progressive_taxonomy_inputs ), 'One editor request uses one taxonomy review.' );
 $latest_taxonomy_input = end( $npcink_toolbox_progressive_taxonomy_inputs );
 npcink_toolbox_progressive_assert(
 	is_array( $latest_taxonomy_input )
@@ -1250,3 +1257,12 @@ npcink_toolbox_progressive_assert(
 );
 
 $drafting_policy->setValue( null, $drafting_policy_snapshot );
+
+$rank = new ReflectionMethod( $editor_service, 'editor_taxonomy_term_candidates' );
+$rank->setAccessible( true );
+foreach ( array( new WP_Error( 'toolkit_denied' ), array( 'data' => array( 'artifact_type' => 'taxonomy_tag_review_set' ) ) ) as $invalid ) {
+	$GLOBALS['review_fixture'] = static fn() => $invalid;
+	$rejected = $rank->invoke( $editor_service, array(), 'AI Workflow' );
+	npcink_toolbox_progressive_assert( ! empty( $rejected['error_code'] ) && ! $rejected['items'] && ! isset( $rejected['taxonomy_tag_review_set'] ), 'Old or denied reviews do not cause a second ranking or fallback.' );
+}
+unset( $GLOBALS['review_fixture'] );

@@ -422,8 +422,11 @@ function npcink_toolbox_provider_services_media_inventory( array $input ): array
 
 function npcink_abilities_toolkit_get_registered(): array {
 	return array(
-		'npcink-abilities-toolkit/suggest-post-taxonomy-terms' => array(
+		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
 			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
+		),
+		'npcink-abilities-toolkit/build-media-alt-caption-review-set' => array(
+			'execute_callback' => $GLOBALS['alt_review_callback'] ?? null,
 		),
 		'npcink-abilities-toolkit/get-media-inventory-health' => array(
 			'execute_callback' => 'npcink_toolbox_provider_services_media_inventory',
@@ -448,7 +451,10 @@ function npcink_toolbox_progressive_taxonomy_suggestion_item( string $taxonomy, 
 	);
 }
 
-function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array {
+function npcink_toolbox_progressive_taxonomy_suggestions( array $input, bool $include_candidates ): array {
+	if ( ! $include_candidates ) {
+		throw new RuntimeException( 'Expected candidates from the same review.' );
+	}
 	global $npcink_toolbox_progressive_taxonomy_inputs;
 	$npcink_toolbox_progressive_taxonomy_inputs[] = $input;
 
@@ -486,7 +492,9 @@ function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array 
 	return array(
 		'success' => true,
 		'data'    => array(
-			'artifact_type'          => 'article_taxonomy_suggestions.v1',
+			'artifact_type'          => 'taxonomy_tag_review_set',
+			'contract_version'       => 'taxonomy_tag_review_set.v1',
+			'proposal_created'       => false,
 			'write_posture'          => 'suggestion_only',
 			'final_write_path'       => 'core_proposal_required',
 			'direct_wordpress_write' => false,
@@ -1108,6 +1116,26 @@ $alt_input    = array(
 	'intent'         => 'media_alt_suggestions',
 	'media_snapshot' => array( 'items' => array( $alt_item ) ),
 );
+require_once __DIR__ . '/fixtures/provider-alt-permission.php';
+$denied_review = $client->run_hosted_ai_site_helper( $alt_input );
+npcink_toolbox_provider_services_assert( is_wp_error( $denied_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'No visual dispatch for denied upload permission.' );
+$GLOBALS['can_review_alt'] = true;
+$missing_review = $client->run_hosted_ai_site_helper( $alt_input );
+npcink_toolbox_provider_services_assert( is_wp_error( $missing_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Missing Toolkit stops ALT before visual dispatch.' );
+$GLOBALS['alt_review_callback'] = static function ( array $input ) {
+	return array(
+		'contract_version' => 'media_alt_caption_review_set.v1', 'artifact_type' => 'media_alt_caption_review_set',
+		'runtime_owner' => 'npcink-abilities-toolkit', 'direct_wordpress_write' => false,
+		'proposal_created' => false, 'execution_created' => false,
+		'selected_items' => array_slice( $input['media_snapshot']['items'], 0, $input['review_set_limit'] ), 'blocked_items' => array(),
+	);
+};
+foreach ( array( new WP_Error( 'failed' ), array(), array_merge( ( $GLOBALS['alt_review_callback'] )( $alt_input + array( 'review_set_limit' => 1 ) ), array( 'direct_wordpress_write' => true ) ) ) as $bad_review ) {
+	$good_callback = $GLOBALS['alt_review_callback'];
+	$GLOBALS['alt_review_callback'] = static fn() => $bad_review;
+	npcink_toolbox_provider_services_assert( ! $client->build_media_alt_caption_review_set( $alt_input['media_snapshot'], 1 ), 'Invalid Toolkit review never falls back to metadata.' );
+	$GLOBALS['alt_review_callback'] = $good_callback;
+}
 $alt_response = $client->run_hosted_ai_site_helper( $alt_input );
 $alt_review   = $alt_response['media_alt_caption_review_set'];
 $alt_row      = $alt_review['selected_items'][0] ?? array();
@@ -1141,6 +1169,19 @@ $GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
 $alt_processing = $client->run_hosted_ai_site_helper( $alt_input );
 npcink_toolbox_provider_services_assert( 'processing' === $alt_processing['status'] && 1 === $alt_processing['media_alt_caption_review_set']['visual_review']['pending_count'] && 0 === $alt_processing['media_alt_caption_review_set']['visual_review']['unavailable_count'] && 'vision-processing-run' === $alt_processing['run_id'] && array() === $alt_processing['media_alt_caption_review_set']['selected_items'], 'Processing recognition preserves its run id without claiming failure or generating a metadata draft.' );
 
+$good_callback = $GLOBALS['alt_review_callback'];
+foreach ( array( new WP_Error( 'failed' ), array( 'wrong' => true ) ) as $invalid ) {
+	$GLOBALS['alt_review_callback'] = static fn() => $invalid;
+	$before = count( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
+	$receipt = $client->run_hosted_ai_site_helper( $alt_input );
+	npcink_toolbox_provider_services_assert(
+		'processing' === $receipt['status'] && 'vision-processing-run' === $receipt['run_id'] && 'review_unavailable' === $receipt['cloud_enrichment_status']
+		&& empty( $receipt['media_alt_caption_review_set'] ) && 'not_available_from_preview' === $receipt['handoff']['core_submission']
+		&& $before + 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ),
+		'A failed Toolkit callback preserves the accepted job without a second submission, local review or handoff.'
+	);
+}
+$GLOBALS['alt_review_callback'] = $good_callback;
 $GLOBALS['npcink_toolbox_alt_visual_mode'] = 'partial';
 $alt_input['media_snapshot']['items'][]    = array_merge( $alt_item, array( 'attachment_id' => 43 ) );
 $alt_partial                               = $client->run_hosted_ai_site_helper( $alt_input );

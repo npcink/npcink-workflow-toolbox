@@ -195,7 +195,7 @@ toolbox_assert( false !== strpos( $main, 'includes/Site_Knowledge_Auto_Sync.php'
 toolbox_assert( false !== strpos( $main, 'includes/Site_Ops_Snapshot_Collector.php' ) && false !== strpos( $main, 'includes/Site_Ops_Insight_Builder.php' ) && false !== strpos( $main, 'includes/Site_Ops_Cloud_Request_Builder.php' ), 'Plugin bootstrap loads the Operations Insights collector, builder, and Cloud request contract builder.' );
 toolbox_assert( false !== strpos( $main, 'includes/Ability_Surface_Metadata.php' ), 'Plugin bootstrap loads the read-only ability surface metadata projection.' );
 toolbox_assert( false !== strpos( $main, 'includes/Publish_Preflight_Service.php' ), 'Plugin bootstrap loads the publish-preflight artifact service.' );
-toolbox_assert( false !== strpos( $main, 'includes/Operation_Classifier.php' ), 'Plugin bootstrap loads the operation classification helper.' );
+toolbox_assert( false === strpos( $main, 'includes/Operation_Classifier.php' ), 'Plugin does not load a copy of Core policy.' );
 toolbox_assert( false !== strpos( $main, 'includes/Cloud_Image_Artifact_Transport.php' ) && false === strpos( $main, 'includes/Single_Article_Image_Adoption.php' ) && false === strpos( $main, 'includes/Single_Image_Media_Optimization.php' ) && ! file_exists( $root . '/includes/Single_Article_Image_Adoption.php' ) && ! file_exists( $root . '/includes/Single_Image_Media_Optimization.php' ), 'Plugin bootstrap retains Cloud artifact transport and rejects retired single-image local-write classes.' );
 toolbox_assert( false !== strpos( $main, 'includes/Media_Recognition_Continuation.php' ) && false === strpos( $main, 'includes/Media_Fingerprint_Scan.php' ) && ! file_exists( $root . '/includes/Media_Fingerprint_Scan.php' ), 'Plugin bootstrap keeps media recognition but removes the unattended weekly fingerprint scanner.' );
 $media_recognition_continuation = file_get_contents( $root . '/includes/Media_Recognition_Continuation.php' );
@@ -565,80 +565,8 @@ toolbox_assert( false !== strpos( $rest_controller, 'EDITOR_FLOW_CACHE_TTL' ) &&
 toolbox_assert( false !== strpos( $rest_controller, "get_param( 'refresh_variant' )" ) && false !== strpos( $rest_controller, "get_param( 'image_mode' )" ) && false !== strpos( $rest_controller, "'refresh_variant' => sanitize_text_field" ) && false !== strpos( $rest_controller, "'image_mode'                 => sanitize_key" ), 'REST media brief route forwards image direction refresh variants and image mode to the provider client.' );
 toolbox_assert( false !== strpos( $rest_controller, "current_user_can( 'manage_options' )" ) && false !== strpos( $rest_controller, 'npcink_toolbox_local_featured_image_admin_required' ), 'Local Admin Consent route hard-requires administrator capability after shared REST permission filters.' );
 
-$operation_classifier = file_get_contents( $root . '/includes/Operation_Classifier.php' );
-foreach ( array( 'suggestion_only', 'local_admin_consent', 'strong_local_confirmation', 'core_proposal_required', 'operation-classification-v1', 'set_featured_image', 'import_media', 'adopt_reviewed_image', 'batch_plan' ) as $required_classifier_text ) {
-	toolbox_assert( false !== strpos( $operation_classifier, $required_classifier_text ), 'Operation classifier preserves contract text: ' . $required_classifier_text );
-}
-toolbox_assert( false !== strpos( $operation_classifier, "'decision_envelope'" ) && false !== strpos( $operation_classifier, "'decision_version'" ) && false !== strpos( $operation_classifier, 'risk_factors_for_context' ), 'Operation classifier returns a stable decision envelope for governance evidence.' );
-
 require_once $root . '/includes/Cloud_Error_Plain_Messages.php';
-require_once $root . '/includes/Operation_Classifier.php';
-$classifier                = new \Npcink_Toolbox\Operation_Classifier();
-$suggestion_classification = $classifier->classify(
-	array(
-		'operation_kind'         => 'suggest',
-		'writes_wordpress_state' => false,
-	)
-);
-toolbox_assert( 'suggestion_only' === (string) ( $suggestion_classification['classification'] ?? '' ), 'Operation classifier returns suggestion_only for candidate-only output.' );
-$local_classification = $classifier->classify(
-	array(
-		'request_source'       => 'wp_admin_ui',
-		'actor_presence'       => 'present_click',
-		'preview_completeness' => 'exact_final',
-		'scope'                => 'one_object',
-		'reversibility'        => 'easy_undo',
-		'operation_kind'       => 'set_featured_image',
-	)
-);
-toolbox_assert( 'local_admin_consent' === (string) ( $local_classification['classification'] ?? '' ), 'Operation classifier recognizes a low-risk single visible admin action.' );
-toolbox_assert( 'operation-classification-v1' === (string) ( $local_classification['decision_envelope']['decision_version'] ?? '' ), 'Operation classifier local consent decision envelope keeps the current policy version.' );
-toolbox_assert( 'set_featured_image' === (string) ( $local_classification['decision_envelope']['operation_kind'] ?? '' ), 'Operation classifier local consent decision envelope preserves the operation kind.' );
-$import_classification = $classifier->classify(
-	array(
-		'request_source'       => 'wp_admin_ui',
-		'actor_presence'       => 'present_click',
-		'preview_completeness' => 'exact_final',
-		'scope'                => 'one_object',
-		'reversibility'        => 'backup_restore',
-		'operation_kind'       => 'import_media',
-	)
-);
-toolbox_assert( 'core_proposal_required' === (string) ( $import_classification['classification'] ?? '' ) && in_array( 'operation_kind_requires_core_proposal', $import_classification['reasons'] ?? array(), true ), 'Operation classifier sends every media import to Core proposal review.' );
-$reviewed_image_adoption_classification = $classifier->classify(
-	array(
-		'request_source'       => 'wp_admin_ui',
-		'actor_presence'       => 'present_click',
-		'preview_completeness' => 'exact_final',
-		'scope'                => 'one_object',
-		'reversibility'        => 'backup_restore',
-		'operation_kind'       => 'adopt_reviewed_image',
-	)
-);
-toolbox_assert( 'core_proposal_required' === (string) ( $reviewed_image_adoption_classification['classification'] ?? '' ) && in_array( 'operation_kind_requires_core_proposal', $reviewed_image_adoption_classification['reasons'] ?? array(), true ), 'Operation classifier sends every reviewed image adoption to Core proposal review.' );
-$replace_file_classification = $classifier->classify(
-	array(
-		'request_source'       => 'wp_admin_ui',
-		'actor_presence'       => 'present_click',
-		'preview_completeness' => 'exact_final',
-		'scope'                => 'one_object',
-		'reversibility'        => 'backup_restore',
-		'operation_kind'       => 'replace_file',
-	)
-);
-toolbox_assert( 'core_proposal_required' === (string) ( $replace_file_classification['classification'] ?? '' ) && in_array( 'operation_kind_requires_core_proposal', $replace_file_classification['reasons'] ?? array(), true ), 'Operation classifier sends every media file replacement to Core proposal review.' );
-$batch_classification = $classifier->classify(
-	array(
-		'request_source'       => 'external_adapter',
-		'actor_presence'       => 'delegated',
-		'preview_completeness' => 'partial',
-		'scope'                => 'multiple_objects',
-		'reversibility'        => 'hard_restore',
-		'operation_kind'       => 'batch_plan',
-	)
-);
-toolbox_assert( 'core_proposal_required' === (string) ( $batch_classification['classification'] ?? '' ), 'Operation classifier sends external batch writes to Core proposal review.' );
-
+toolbox_assert( ! file_exists( $root . '/includes/Operation_Classifier.php' ), 'Toolbox no longer owns a parallel write policy.' );
 $provider_client_source_files = glob( $root . '/includes/*.php' );
 $provider_client              = '';
 foreach ( $provider_client_source_files as $provider_client_source_file ) {
@@ -2127,7 +2055,7 @@ foreach ( array( '/strong-local-confirmation/image-adoption', '/strong-local-con
 foreach ( array( '/local-admin-consent/metadata', '/local-admin-consent/seo', '/local-admin-consent/media', '/local-admin-consent/settings', '/local-admin-consent/batch' ) as $forbidden_local_consent_route ) {
 	toolbox_assert( ! in_array( $forbidden_local_consent_route, $registered_rest_routes, true ), 'REST Local Admin Consent excludes route: ' . $forbidden_local_consent_route );
 }
-toolbox_assert( false !== strpos( $rest, 'wp_attachment_is_image' ) && false !== strpos( $rest, 'Operation_Classifier::KIND_SET_FEATURED_IMAGE' ) && false !== strpos( $rest, 'Operation_Classifier::LOCAL_ADMIN_CONSENT' ), 'REST local featured image path requires an image attachment and classifier approval.' );
+toolbox_assert( false !== strpos( $rest, 'wp_attachment_is_image' ) && false !== strpos( $rest, 'Operation_Classifier::KIND_SET_FEATURED_IMAGE' ) && false !== strpos( $rest, 'Operation_Classifier::CLASSIFICATION_LOCAL_ADMIN_CONSENT' ), 'REST local featured image path requires an image attachment and classifier approval.' );
 toolbox_assert( false !== strpos( $rest, 'delete_post_thumbnail' ) && false !== strpos( $rest, 'completion_audit_failed' ), 'REST local featured image path rolls back when completion audit fails.' );
 toolbox_assert( false !== strpos( $rest, 'editor_image_support_query' ) && false !== strpos( $rest, 'digital marketing workspace analytics' ), 'REST editor image candidates use a short visual image-source query instead of the full support query.' );
 toolbox_assert( false !== strpos( $rest, "'seo'       => 'search engine optimization'" ) && false !== strpos( $rest, "'ai'        => 'artificial intelligence'" ), 'REST editor image query maps abstract SEO/AEO/GEO/AI topics to image-source search terms.' );
@@ -2155,10 +2083,10 @@ toolbox_assert( false !== strpos( $rest, 'editor_contextual_match_score' ) && fa
 toolbox_assert( false !== strpos( $rest, 'editor_preflight_recommendation_candidates' ) && false !== strpos( $rest, "'kind'           => 'preflight'" ) && false !== strpos( $rest, "'operator_review_only_no_write'" ), 'REST editor progressive recommendations convert local preflight warnings into no-write candidates.' );
 toolbox_assert( false !== strpos( $rest, "'title'          => 10" ) && false !== strpos( $rest, "'featured_media' => 40" ), 'REST editor progressive recommendations keep local preflight candidates in a stable review order.' );
 toolbox_assert( false !== strpos( $rest, 'EDITOR_PROGRESSIVE_CANDIDATE_LIMIT = 8' ) && false !== strpos( $rest, 'editor_filter_high_confidence_taxonomy_recommendations' ) && false !== strpos( $rest, "'operator_review_only_no_write'" ), 'REST editor progressive recommendations keep candidate lists short and downgrade weak local media references.' );
-toolbox_assert( false === strpos( $rest, 'editor_taxonomy_evidence_tokens' ) && false === strpos( $rest, 'editor_is_generic_taxonomy_match_token' ) && false !== strpos( $rest, 'editor_toolkit_taxonomy_suggestions' ), 'REST editor progressive recommendations no longer keep local taxonomy-token filtering outside Toolkit.' );
-toolbox_assert( false !== strpos( $rest, 'editor_toolkit_taxonomy_suggestions' ) && false !== strpos( $rest, "'npcink-abilities-toolkit/suggest-post-taxonomy-terms'" ) && false !== strpos( $rest, "'execute_callback'" ), 'REST editor taxonomy recommendations delegate candidate ranking to the Toolkit taxonomy suggestion ability.' );
+toolbox_assert( false === strpos( $rest, 'editor_taxonomy_evidence_tokens' ) && false === strpos( $rest, 'editor_is_generic_taxonomy_match_token' ) && false !== strpos( $rest, 'editor_toolkit_taxonomy_review_set' ), 'REST editor progressive recommendations no longer keep local taxonomy-token filtering outside Toolkit.' );
+toolbox_assert( false === strpos( $rest, 'editor_toolkit_taxonomy_suggestions' ), 'Editor does not request a second ranking.' );
 toolbox_assert( false !== strpos( $rest, 'editor_toolkit_taxonomy_review_set' ) && false !== strpos( $rest, "'npcink-abilities-toolkit/build-taxonomy-tag-review-set'" ) && false !== strpos( $rest, "'taxonomy_tag_review_set'" ), 'REST editor taxonomy recommendations prefer the Toolkit taxonomy review-set builder.' );
-toolbox_assert( false !== strpos( $rest, 'editor_taxonomy_review_set_from_suggestions' ) && false !== strpos( $rest, "'preferred_source_ability_id' => 'npcink-abilities-toolkit/build-taxonomy-tag-review-set'" ) && false !== strpos( $rest, "'runtime_owner'                     => 'npcink-workflow-toolbox'" ), 'REST editor taxonomy review-set keeps a bounded fallback for older Toolkit installs.' );
+toolbox_assert( false === strpos( $rest, 'editor_taxonomy_review_set_from_suggestions' ), 'Editor does not synthesize a fallback review.' );
 toolbox_assert( false !== strpos( $rest, 'description_only_match' ) && false !== strpos( $rest, 'low_specificity_match' ) && false !== strpos( $rest, "'weak' === (string) ( \$candidate['quality_status'] ?? '' )" ), 'REST editor progressive taxonomy recommendations filter weak description-only and low-specificity matches.' );
 toolbox_assert( false !== strpos( $rest, "'recency_rank'" ), 'REST editor progressive media-library recommendations keep recent-first ordering when local scores tie.' );
 toolbox_assert( false !== strpos( $rest, "if ( 'progressive_recommendations' === \$intent )" ) && false !== strpos( $rest, "if ( 'article_narration' === \$intent )" ) && strpos( $rest, "if ( 'progressive_recommendations' === \$intent )" ) < strpos( $rest, "if ( 'article_narration' === \$intent )" ), 'REST editor progressive recommendations use an early local branch before any Cloud-backed editor flow.' );
@@ -2199,8 +2127,8 @@ toolbox_assert( false !== strpos( $rest, 'editor_taxonomy_only_suggestion_sectio
 toolbox_assert( false !== strpos( $rest, 'editor_taxonomy_recommendation_candidates' ) && false !== strpos( $rest, "'no_toolbox_term_creation' => true" ) && false !== strpos( $rest, "'new_terms_deferred'       => true" ) && false !== strpos( $rest, "'action_policy'  => 'core_proposal_required'" ), 'REST editor taxonomy shortcuts expose existing-term recommendation candidates without creating terms.' );
 toolbox_assert( false !== strpos( $rest, 'editor_content_metadata_delta' ) && false !== strpos( $rest, "'artifact_type'          => 'content_metadata_delta'" ) && false !== strpos( $rest, "'version'                => 1" ), 'REST editor summary/terms optimization embeds the P0 content_metadata_delta artifact.' );
 toolbox_assert( false !== strpos( $rest, "'issue_record'" ) && false !== strpos( $rest, "'diagnosis'" ) && false !== strpos( $rest, "'delta'" ) && false !== strpos( $rest, "'authorization'" ) && false !== strpos( $rest, "'outcome_contract'" ) && false !== strpos( $rest, "'learning_candidates'" ), 'REST content_metadata_delta returns issue, diagnosis, delta, authorization, outcome, and learning sections.' );
-toolbox_assert( false !== strpos( $rest, 'new Operation_Classifier()' ) && false !== strpos( $rest, 'Operation_Classifier::KIND_SUGGEST' ) && false !== strpos( $rest, "'policy_version'" ), 'REST content_metadata_delta uses the shared operation classifier for authorization.' );
-toolbox_assert( false !== strpos( $rest, 'Operation_Classifier::SUGGESTION_ONLY' ) && false !== strpos( $rest, 'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance' ) && false !== strpos( $rest, 'local_admin_consent_note' ), 'REST content_metadata_delta classifies the current artifact as suggestion-only while documenting stricter write paths.' );
+toolbox_assert( false !== strpos( $rest, 'new Operation_Classifier()' ) && false !== strpos( $rest, 'Npcink\\GovernanceCore\\Governance\\Operation_Classifier' ) && false !== strpos( $rest, "'policy_version'" ), 'Only Core classifies writes.' );
+toolbox_assert( false !== strpos( $rest, "'no_wordpress_write'" ) && false !== strpos( $rest, 'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance' ) && false !== strpos( $rest, 'local_admin_consent_note' ), 'REST content_metadata_delta classifies the current artifact as suggestion-only while documenting stricter write paths.' );
 toolbox_assert( false !== strpos( $rest, "'/flows/content-metadata-apply-plan'" ) && false !== strpos( $rest, 'build_content_metadata_apply_plan' ), 'REST metadata handoff uses the dedicated apply-plan route instead of editor-side proposal target scaffolding.' );
 toolbox_assert( false !== strpos( $rest, "'/flows/media-alt-caption-review-plan'" ) && false !== strpos( $rest, 'media_alt_caption_review_plan' ) && false !== strpos( $rest, 'build_media_alt_caption_review_plan' ), 'REST media ALT/caption batch review uses a dedicated local handoff preview route without editor-side writes.' );
 toolbox_assert( false !== strpos( $rest, "'/flows/article-audio-adoption-plan'" ) && false !== strpos( $rest, 'build_article_audio_adoption_plan' ), 'REST article audio adoption uses a dedicated Core review planning route without editor-side writes.' );
@@ -2219,7 +2147,7 @@ toolbox_assert( false === strpos( $rest . $admin_js . $editor_js, 'auto_apply_ac
 toolbox_assert( false !== strpos( $rest, "'core_auto_approval_policy'" ) && false !== strpos( $rest, "'request_supported'          => true" ) && false !== strpos( $rest, "'toolbox_direct_apply'  => false" ) && false !== strpos( $rest, "'core_auto_approval_eligible'" ) && false !== strpos( $rest, "'generate_apply_summary'" ) && false !== strpos( $rest, "'recommend_apply_tags'" ) && false !== strpos( $rest, "'recommend_categories'" ), 'REST metadata apply actions can request Core auto-approval without Toolbox direct writes.' );
 toolbox_assert( false === strpos( $rest, "'target_operation'      => 'create_post_tags_and_assign'" ), 'REST does not expose a current create-tags-and-assign handoff candidate.' );
 toolbox_assert( false !== strpos( $rest, "'source_ability_id'" ) && false !== strpos( $rest, 'npcink-abilities-toolkit/suggest-post-taxonomy-terms' ) && false !== strpos( $rest, "'toolkit_required'" ), 'REST taxonomy candidate generation is sourced from the Toolkit ability without local fallback ranking.' );
-toolbox_assert( false !== strpos( $rest, "'source_ability_id'           => 'npcink-abilities-toolkit/suggest-post-taxonomy-terms'" ) && false !== strpos( $rest, "'preferred_source_ability_id' => 'npcink-abilities-toolkit/build-taxonomy-tag-review-set'" ), 'REST taxonomy review-set fallback is explicitly marked as a compatibility fallback from Toolkit suggestions.' );
+toolbox_assert( false !== strpos( $rest, "unset( \$data['taxonomy_terms'] )" ), 'Editor returns ranked terms only once.' );
 toolbox_assert( false !== strpos( $rest, 'editor_taxonomy_term_candidates( $context, $query, $related_content )' ) && false !== strpos( $rest, 'editor_related_content_term_evidence' ) && false !== strpos( $rest, "'related_term_evidence'" ) && false !== strpos( $rest, 'ranking_evidence_only_no_term_creation_or_assignment' ), 'REST taxonomy candidates pass related Site Knowledge terms to Toolkit as ranking evidence only.' );
 toolbox_assert( false !== strpos( $rest, 'editor_related_content_context_for_ai' ) && false !== strpos( $rest, "'related_content_context' =>" ) && false !== strpos( $rest, 'related_context_for_summary_and_term_review_only_no_new_facts_no_writes' ), 'REST hosted AI content support receives bounded related-content context for summary review.' );
 toolbox_assert( false !== strpos( $rest, 'related_content_terms_used_for_ranking_only' ) && false !== strpos( $rest, 'ranking_evidence_only_no_term_creation_or_assignment' ), 'REST metadata delta records that related-content terms are ranking evidence, not a feedback store or write path.' );
@@ -2589,7 +2517,7 @@ toolbox_assert( false !== strpos( $client, "\$input['sample_size']" ) && false !
 toolbox_assert( false !== strpos( $client, 'hosted_ai_media_alt_attachment_ids_from_input' ) && false !== strpos( $client, 'collect_hosted_ai_selected_media_alt_snapshot' ) && false !== strpos( $client, 'selected_media_library_metadata_only' ), 'Provider client can build batch ALT review sets from explicit media-library selected attachment ids.' );
 toolbox_assert( 2 === substr_count( $client, '$flagged_media_sample, $taxonomy_tag_review_set, $internal_link_review_set );' ) && false !== strpos( $client, "'internal_link_review_set'      => 'internal_link_suggestions' === \$intent ? \$this->sanitize_payload( \$internal_link_review_set ) : array()" ) && false !== strpos( $client, "'taxonomy_tag_review_set'       => 'taxonomy_tag_suggestions' === \$intent ? \$this->sanitize_payload( \$taxonomy_tag_review_set ) : array()" ), 'Site-helper filter and Addon responses preserve sanitized, intent-scoped local review sets.' );
 toolbox_assert( false !== strpos( $client, 'hosted_ai_site_helper_quality_contract' ) && false !== strpos( $client, 'needs_human_visual_check' ) && false !== strpos( $client, 'full site audit' ), 'Provider client attaches site-helper guardrails for media ALT and snapshot suggestions.' );
-toolbox_assert( false !== strpos( $client, 'build_media_alt_caption_review_set_from_toolkit' ) && false !== strpos( $client, "'npcink-abilities-toolkit/build-media-alt-caption-review-set'" ) && false !== strpos( $client, 'media_alt_caption_review_set.v1' ) && false !== strpos( $client, 'current_article_media_metadata_only_no_pixel_vision' ) && false !== strpos( $client, 'media_library_metadata_only_no_pixel_vision' ), 'Provider client prefers the Toolkit media ALT/caption review-set ability and keeps a local metadata-only fallback.' );
+toolbox_assert( false !== strpos( $client, 'toolkit_review' ) && false !== strpos( $client, 'npcink-abilities-toolkit/build-media-alt-caption-review-set' ) && false === strpos( $client, 'media_alt_caption_review_source_policy' ), 'Only Toolkit builds ALT review sets.' );
 toolbox_assert( false !== strpos( $client, 'build_visual_media_alt_caption_review_set' ) && false !== strpos( $client, 'cloud_visual_review' ) && false !== strpos( $client, 'required_visual_evidence' ) && false !== strpos( $client, 'requires_human_visual_confirmation' ), 'Backend ALT returns an honest visual-review status without metadata fallback or automatic Core submission.' );
 toolbox_assert( false !== strpos( $client, 'media_alt_caption_candidate_quality' ) && false !== strpos( $client, 'candidate_quality_insufficient' ) && false !== strpos( $client, 'source_attribution_or_url' ) && false !== strpos( $client, 'runtime_provenance' ) && false !== strpos( $client, 'metadata_conflict' ) && false !== strpos( $client, "'caption_review_only'" ) && false !== strpos( $client, "'review_caption_manually_or_skip_alt_handoff'" ) && false !== strpos( $client, 'media_alt_caption_candidate_quality_assessment' ) && false !== strpos( $client, "'candidate_quality_score'" ) && false !== strpos( $client, "'automation_recommendation'" ) && false !== strpos( $client, "'eligible_for_local_preview_after_visual_check'" ) && false === strpos( $client, "'ready_for_core_handoff_after_visual_check'" ), 'Provider client filters low-quality media ALT/caption candidates and keeps machine-readable quality guidance without treating caption-only rows as ready ALT handoff.' );
 toolbox_assert( false !== strpos( $client, 'media_alt_caption_review_quality_summary' ) && false !== strpos( $client, "'local_preview_candidate_count'" ) && false === strpos( $client, "'ready_for_handoff_count'" ) && false !== strpos( $client, "'visual_evidence_request_count'" ), 'Provider client summarizes media ALT/caption quality buckets for UI and eval triage with local-preview fields and no deprecated ready-for-handoff output.' );
@@ -2598,10 +2526,10 @@ toolbox_assert( false !== strpos( $client, 'media_alt_caption_is_runtime_provena
 toolbox_assert( false !== strpos( $client, 'image_context_evidence_request.v1' ) && false !== strpos( $client, 'image_context_evidence.v1' ) && false !== strpos( $client, 'cloud_or_host_runtime' ) && false !== strpos( $client, "'no_local_model'             => true" ), 'Provider media ALT/caption review set can request Cloud-owned image context evidence without adding local vision runtime.' );
 toolbox_assert( false !== strpos( $client, 'maybe_request_media_alt_caption_image_context_evidence' ) && false !== strpos( $client, 'npcink_cloud_addon_request_image_context_evidence(' ) && false !== strpos( $client, 'request_image_context_evidence(' ) && false !== strpos( $client, 'return array();' ), 'Provider media ALT/caption review set uses the Cloud Addon image context helper when available and falls back locally when unavailable.' );
 toolbox_assert( false !== strpos( $client, 'media_alt_caption_index_image_context_evidence' ) && false !== strpos( $client, 'media_alt_caption_apply_image_context_evidence' ) && false !== strpos( $client, 'image_context_visual_summary' ) && false !== strpos( $client, "'direct_wordpress_write' => false" ), 'Provider media ALT/caption review set can use supplied image context evidence as review-only candidate basis.' );
-toolbox_assert( false !== strpos( $client, 'media_alt_caption_candidate_basis' ) && false !== strpos( $client, "'candidate_basis'          =>" ) && false !== strpos( $client, 'media_alt_caption_caption_from_alt' ), 'Provider media ALT/caption candidates expose source basis and avoid title-only caption fallback.' );
-toolbox_assert( false !== strpos( $client, "'current_alt'              =>" ) && false !== strpos( $client, "'current_caption'            =>" ) && false !== strpos( $client, "'thumbnail_url' =>" ), 'Provider media ALT/caption candidates carry current metadata and thumbnails for operator review tables.' );
-toolbox_assert( false !== strpos( $client, "'proposal_created'           => false" ) && false !== strpos( $client, "'execution_created'          => false" ) && false !== strpos( $client, "'media_derivative_run_created' => false" ), 'Provider media ALT/caption review set does not create proposals, executions, or derivative runs.' );
-toolbox_assert( false !== strpos( $client, "'selected_items'              => \$selected" ) && false !== strpos( $client, "'blocked_items'               => \$blocked" ) && false !== strpos( $client, "'operator_next_action'           => 'review_selected_alt_caption_suggestions'" ) && false !== strpos( $client, "'retry_guidance'" ), 'Provider media ALT/caption review set exposes selected items, blocked items, next action, and retry guidance.' );
+toolbox_assert( false !== strpos( $client, "'candidate_basis'" ) && false === strpos( $client, 'media_alt_caption_caption_from_alt' ), 'Visual candidates preserve basis without local caption synthesis.' );
+toolbox_assert( false !== strpos( $client, "'current_alt_status'" ) && false !== strpos( $client, "'thumbnail_url'" ), 'Visual review preserves metadata status and thumbnail.' );
+toolbox_assert( false !== strpos( $client, "false !== ( \$data['proposal_created']" ) && false !== strpos( $client, "false !== ( \$data['execution_created']" ), 'Visual review rejects proposals or executions.' );
+toolbox_assert( false !== strpos( $client, "\$review['selected_items']" ) && false !== strpos( $client, "\$review['blocked_items']" ) && false !== strpos( $client, 'retry_visual_recognition_or_skip' ), 'Visual review exposes selected, blocked and retry guidance.' );
 toolbox_assert( false !== strpos( $client, 'build_media_alt_caption_review_plan' ) && false !== strpos( $client, 'media_alt_caption_core_handoff_plan' ) && false !== strpos( $client, 'media_alt_caption_core_handoff_plan.v1' ) && false !== strpos( $client, "'blocked_actions'           => \$blocked_actions" ), 'Provider client builds a selected media ALT/caption local handoff preview artifact and reports rejected selected fields.' );
 toolbox_assert( false !== strpos( $client, "'context_confirmation_required'" ) && false !== strpos( $client, "'confirm_context_terms_or_edit_alt'" ) && false !== strpos( $client, "'context_terms_confirmed_or_removed'" ) && false !== strpos( $client, "'context_confirmed'" ), 'Provider media ALT/caption handoff draft blocks unconfirmed context terms before dry-run preview payloads.' );
 toolbox_assert( false !== strpos( $client, "'plan_route'             => '/wp-json/npcink-toolbox/v1/flows/media-alt-caption-review-plan'" ) && false !== strpos( $client, "'plan_surface'           => 'toolbox_rest_route'" ) && false === strpos( $client, "'plan_ability_id'        => 'npcink-toolbox/build-media-alt-caption-review-plan'" ), 'Provider media ALT/caption handoff draft exposes a route-only planner instead of a nonexistent Toolbox ability id.' );
@@ -2676,7 +2604,7 @@ toolbox_assert( false !== strpos( $rest, "\$this->post( '/ai/content-support', '
 toolbox_assert( false !== strpos( $rest, "\$this->post( '/ai/site-helpers', 'hosted_ai_site_helper' )" ) && false !== strpos( $rest, 'run_hosted_ai_site_helper' ), 'REST exposes the dedicated AI site-helper runtime route.' );
 $summary_terms_source = (string) file_get_contents( $root . '/includes/Rest_Editor_Summary_Terms.php' );
 $hosted_ai_service_source = (string) file_get_contents( $root . '/includes/Provider_Hosted_AI_Service.php' );
-toolbox_assert( false !== strpos( $summary_terms_source, 'toolkit_taxonomy_dependency_message' ) && false !== strpos( $summary_terms_source, 'npcink_toolbox_taxonomy_review_set_toolkit_unavailable' ) && false !== strpos( $summary_terms_source, 'npcink_toolbox_taxonomy_toolkit_unavailable' ) && false !== strpos( $summary_terms_source, 'Ask a site administrator to install and activate it' ) && false !== strpos( $summary_terms_source, 'Ask a site administrator to update or enable it' ), 'Taxonomy dependency errors preserve their machine codes and 503 posture while giving authors actionable Toolkit guidance.' );
+toolbox_assert( false !== strpos( $summary_terms_source, 'toolkit_taxonomy_dependency_message' ) && false !== strpos( $summary_terms_source, 'npcink_toolbox_taxonomy_toolkit_unavailable' ) && false !== strpos( $summary_terms_source, 'Ask a site administrator to install and activate it' ) && false !== strpos( $summary_terms_source, 'Ask a site administrator to update or enable it' ), 'Taxonomy dependency errors preserve their machine codes and 503 posture while giving authors actionable Toolkit guidance.' );
 toolbox_assert( false !== strpos( $hosted_ai_service_source, 'hosted_ai_dependency_message' ) && false !== strpos( $hosted_ai_service_source, 'npcink_toolbox_hosted_ai_cloud_unavailable' ) && false !== strpos( $hosted_ai_service_source, 'npcink_toolbox_hosted_ai_site_helper_cloud_unavailable' ) && false !== strpos( $hosted_ai_service_source, 'cloud_addon_not_installed' ) && false !== strpos( $hosted_ai_service_source, 'cloud_addon_not_connected' ) && false !== strpos( $hosted_ai_service_source, 'Open its settings, verify the connection' ) && false !== strpos( $hosted_ai_service_source, 'Ask a site administrator to verify the connection' ), 'Hosted AI dependency errors distinguish missing, disconnected, and unavailable Cloud Addon states with administrator-aware guidance.' );
 toolbox_assert( false !== strpos( $rest, "\$this->post( '/ai/image-generation', 'ai_image_generation' )" ) && false !== strpos( $rest, "'ai_image_generation'" ) && false !== strpos( $rest, "'direct_wordpress_write' => false" ), 'REST keeps the legacy image-generation route as a hosted image candidate request without WordPress write authority.' );
 toolbox_assert( is_file( $root . '/includes/Rest_Controller_Support.php' ) && is_file( $root . '/includes/Rest_Web_Search_Bridges.php' ) && false !== strpos( $main, 'includes/Rest_Controller_Support.php' ) && false !== strpos( $main, 'includes/Rest_Web_Search_Bridges.php' ) && false === strpos( (string) file_get_contents( $root . '/includes/Plugin.php' ), 'Rest_Web_Search_Bridges' ), 'The web-search cluster and shared REST support files exist and load through the plugin bootstrap only.' );
@@ -3267,6 +3195,8 @@ toolbox_assert( false !== strpos( $article_check_render, 'renderArticleCheckScop
 // Plugin Check policy: filtered population and fetch must agree without loosening public scope.
 foreach ( array( 'Content_Structure', 'Page_Quality' ) as $pack_query_prefix ) {
 	$pack_query_source = (string) file_get_contents( $root . '/includes/' . $pack_query_prefix . '_Insight_Builder.php' );
+	toolbox_assert( str_contains( $pack_query_source, 'use Public_Insight_Sampling;' ), $pack_query_prefix . ' uses shared public sampling.' );
+	$pack_query_source .= (string) file_get_contents( $root . '/includes/Public_Insight_Sampling.php' );
 	toolbox_assert( 2 === preg_match_all( "/'suppress_filters'\\s*=> false/", $pack_query_source ) && false === strpos( $pack_query_source, "'suppress_filters'       => true" ), $pack_query_prefix . ' respects host filters in both sampling queries.' );
 	toolbox_assert( false !== strpos( $pack_query_source, "'publish' !== \$post->post_status" ) && false !== strpos( $pack_query_source, 'isset( $stratum_of[ $post_id ] )' ) && false !== strpos( $pack_query_source, 'isset( $sample[ $post_id ] )' ) && false !== strpos( $pack_query_source, "in_array( \$post->post_type, array( 'post', 'page' ), true )" ), $pack_query_prefix . ' revalidates public type, planned membership and uniqueness after result filters.' );
 }

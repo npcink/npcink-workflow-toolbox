@@ -67,6 +67,12 @@ namespace {
 		function apply_filters( string $tag, $value, ...$args ) {
 			if ( 'npcink_toolbox_site_knowledge_cloud_request' === $tag ) {
 				if ( 'npcink-cloud/site-knowledge-status' === ( $args[1] ?? '' ) ) {
+					if ( isset( $GLOBALS['invalid_receipt'] ) ) {
+						return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready' ) + $GLOBALS['invalid_receipt'] ) );
+					}
+					if ( ! empty( $GLOBALS['fail_evidence_lookup'] ) ) {
+						return new WP_Error( 'evidence_lookup_failed' );
+					}
 					return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready', 'media_evidence_items' => $GLOBALS['npcink_toolbox_media_cache'] ?? array() ) ) );
 				}
 				$GLOBALS['npcink_toolbox_media_projection'][] = $args[0]['input'];
@@ -209,6 +215,27 @@ namespace {
 		'items' => array( array( 'attachment_id' => 42, 'status' => 'ready', 'visual_summary' => 'A red sunset over the sea.', 'source' => 'hosted_vision_model' ) ),
 	);
 	$request['items'][0]['url'] = 'https://site.local/uploads/sunset.png';
+	$GLOBALS['fail_evidence_lookup'] = true;
+	$before = $GLOBALS['npcink_toolbox_media_provider_calls'];
+	$interactive = $client->resolve_media_image_context_evidence( $request, true, 'test-upload' );
+	$background = $client->resolve_media_image_context_evidence( $request + array( 'dispatch_mode' => 'background_completion' ), true, 'test-upload' );
+	npcink_toolbox_media_recognition_error_assert(
+		array() === $interactive && is_wp_error( $background ) && 'evidence_lookup_failed' === $background->get_error_code()
+		&& 0 === $GLOBALS['npcink_toolbox_media_upload_calls'] && $before === $GLOBALS['npcink_toolbox_media_provider_calls'] && ! $GLOBALS['npcink_toolbox_media_projection'],
+		'Unknown evidence stops interactive and background uploads, recognition and projection.'
+	);
+	unset( $GLOBALS['fail_evidence_lookup'] );
+	$foreign = array( 'attachment_id' => 99, 'visual_evidence' => array(), 'media_fingerprint' => 'foreign' );
+	foreach ( array( array(), array( 'media_evidence_items' => false ), array( 'media_evidence_items' => array( null ) ), array( 'media_evidence_items' => array( $foreign ) ) ) as $invalid_receipt ) {
+		$interactive = $client->resolve_media_image_context_evidence( $request, true, 'test-upload' );
+		$background = $client->resolve_media_image_context_evidence( $request + array( 'dispatch_mode' => 'background_completion' ), true, 'test-upload' );
+		npcink_toolbox_media_recognition_error_assert(
+			array() === $interactive && is_wp_error( $background ) && 0 === $GLOBALS['npcink_toolbox_media_upload_calls']
+			&& $before === $GLOBALS['npcink_toolbox_media_provider_calls'] && ! $GLOBALS['npcink_toolbox_media_projection'],
+			'An incomplete or foreign receipt cannot authorize a fresh upload or recognition.'
+		);
+	}
+	unset( $GLOBALS['invalid_receipt'] );
 	$first = $client->resolve_media_image_context_evidence( $request, true, 'test-upload' );
 	$projection = $GLOBALS['npcink_toolbox_media_projection'][0]['media_items'][0] ?? array();
 	$vision_request = $GLOBALS['npcink_toolbox_media_last_request']['items'][0] ?? array();

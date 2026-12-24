@@ -128,6 +128,23 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
+	private function valid_media_receipt( $items, array $requested ): bool {
+		if ( ! is_array( $items ) || array_values( $items ) !== $items || count( $items ) > count( $requested ) ) {
+			return false;
+		}
+		$seen = array();
+		foreach ( $items as $item ) {
+			$id = $item['attachment_id'] ?? null;
+			if ( ! is_int( $id ) || ! in_array( $id, $requested, true ) || isset( $seen[ $id ] )
+				|| ! is_string( $item['media_fingerprint'] ?? null ) || ! is_array( $item['visual_evidence'] ?? null ) ) {
+				return false;
+			}
+			$seen[ $id ] = true;
+		}
+		return true;
+	}
+
+
 	private function is_status_contract( string $ability_name, string $contract_version ): bool {
 		return 'npcink-cloud/site-knowledge-status' === $ability_name && 'site_knowledge_status.v1' === $contract_version;
 	}
@@ -162,8 +179,11 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 		if ( 'internal_links' === ( $runtime_payload['input']['intent'] ?? '' ) ) {
 			$rows = $result['results'] ?? null;
 			if ( 'ready' === ( $result['status'] ?? '' ) && ( ! is_array( $rows ) || array_values( $rows ) !== $rows
-				|| array_filter( $rows, static fn( $row ) => ! is_array( $row ) || ! is_int( $row['post_id'] ?? null ) || $row['post_id'] < 1
-					|| ! is_string( $row['source_type'] ?? null ) || '' === $row['source_type'] ) ) ) {
+				|| array_filter(
+					$rows,
+					static fn( $row ) => ! is_array( $row ) || ! is_int( $row['post_id'] ?? null ) || $row['post_id'] < 1
+					|| ! is_string( $row['source_type'] ?? null ) || '' === $row['source_type']
+				) ) ) {
 				$result['status'] = 'failed';
 			}
 			if ( 'ready' !== ( $result['status'] ?? '' ) ) {
@@ -203,6 +223,13 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			$artifact_type,
 			$composition_role
 		);
+
+		// Only an explicit, valid list can establish a miss before a paid recognition.
+		$requested = $runtime_payload['input']['media_attachment_ids'] ?? array();
+		if ( 'site_knowledge_status' === $artifact_type && ! empty( $requested )
+			&& ( ! is_array( $requested ) || ! $this->valid_media_receipt( $result['media_evidence_items'] ?? null, $requested ) ) ) {
+			unset( $payload['media_evidence_items'] );
+		}
 
 		if ( array() !== $cloud_boundary ) {
 			$payload['site_knowledge_cloud_boundary'] = $cloud_boundary;
@@ -379,33 +406,44 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 
 
 	public function revalidate_cached_knowledge( array $payload ): array {
-		$payload['results'] = $this->filter_current_public_site_knowledge_results( is_array( $payload['results'] ?? null ) ? $payload['results'] : array() );
+		$payload['results']       = $this->filter_current_public_site_knowledge_results( is_array( $payload['results'] ?? null ) ? $payload['results'] : array() );
 		$payload['agent_handoff'] = $this->current_handoff( is_array( $payload['agent_handoff'] ?? null ) ? $payload['agent_handoff'] : array(), $payload['results'] );
-		$payload['handoff'] = $this->site_knowledge_handoff_for_display( $payload['agent_handoff'] );
+		$payload['handoff']       = $this->site_knowledge_handoff_for_display( $payload['agent_handoff'] );
 		unset( $payload['cloud_response'] );
 		return $payload;
 	}
 
 	private function current_handoff( array $agent, array $results ): array {
-		if ( ! $agent || ! $results ) { return array(); }
+		if ( ! $agent || ! $results ) {
+			return array();
+		}
 		$agent['evidence_count'] = min( 5, count( $results ) );
 		if ( 'proposal_input' !== ( $agent['handoff_type'] ?? '' ) ) {
 			unset( $agent['proposal_input'] );
 			return $agent;
 		}
 		$refs = $agent['proposal_input']['evidence_refs'] ?? array();
-		if ( ! is_array( $refs ) ) { return array(); }
+		if ( ! is_array( $refs ) ) {
+			return array();
+		}
 		$visible = array();
 		foreach ( $results as $row ) {
 			$visible[ $row['source_type'] ][ $row['post_id'] ] = true;
 		}
-		$refs = array_values( array_filter( $refs, static function ( $ref ) use ( $visible ) {
-			return is_array( $ref ) && is_string( $ref['source_type'] ?? null ) && is_int( $ref['post_id'] ?? null )
-				&& $ref['post_id'] === ( $ref['source_id'] ?? null ) && isset( $visible[ $ref['source_type'] ][ $ref['post_id'] ] );
-		} ) );
-		if ( ! $refs ) { return array(); }
+		$refs = array_values(
+			array_filter(
+				$refs,
+				static function ( $ref ) use ( $visible ) {
+					return is_array( $ref ) && is_string( $ref['source_type'] ?? null ) && is_int( $ref['post_id'] ?? null )
+					&& $ref['post_id'] === ( $ref['source_id'] ?? null ) && isset( $visible[ $ref['source_type'] ][ $ref['post_id'] ] );
+				}
+			)
+		);
+		if ( ! $refs ) {
+			return array();
+		}
 		$agent['proposal_input']['evidence_refs'] = $refs;
-		$agent['evidence_count'] = count( $refs );
+		$agent['evidence_count']                  = count( $refs );
 		return $agent;
 	}
 

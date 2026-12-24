@@ -2,7 +2,7 @@
 /**
  * Media ALT/caption review-set service for the provider client.
  *
- * Builds the metadata-only media_alt_caption_review_set.v1 artifacts for
+ * Uses Toolkit media_alt_caption_review_set.v1 artifacts for
  * editor current-article review and explicit backend review sets, including
  * candidate quality assessment, rejection screening, and bounded Cloud
  * visual-evidence reuse. Suggestion-only: no media metadata write, import,
@@ -27,6 +27,12 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		$quality_contract = $this->client->hosted_ai_site_helper_quality_contract( 'media_alt_suggestions' );
 		$visual_review    = is_array( $review_set['visual_review'] ?? null ) ? $review_set['visual_review'] : array();
 
+		$receipt_only = $visual_review && empty( $review_set['contract_version'] );
+		if ( $receipt_only ) {
+			$review_set   = array();
+			$cloud_status = 'review_unavailable';
+		}
+
 		return $this->with_output_contract(
 			array(
 				'provider'                     => $visual_review ? 'cloud_visual_review' : 'local_metadata_review',
@@ -48,7 +54,7 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 				'final_write_path'             => $visual_review ? 'core_proposal_required' : 'future_core_contract_required',
 				'direct_wordpress_write'       => false,
 				'handoff'                      => array(
-					'core_submission'        => $visual_review ? 'requires_human_visual_confirmation' : 'not_available_from_preview',
+					'core_submission'        => $visual_review && ! $receipt_only ? 'requires_human_visual_confirmation' : 'not_available_from_preview',
 					'direct_wordpress_write' => false,
 				),
 			),
@@ -62,6 +68,10 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 	 * removes metadata-only candidates before they reach the operator.
 	 */
 	public function build_visual_media_alt_caption_review_set( array $media_snapshot, int $max_items ): array {
+		$callback = $this->review_callback();
+		if ( ! $callback ) {
+			return array(); // No visual request without a consumer.
+		}
 		$max_items = max( 1, min( 10, $max_items ) );
 		$sources   = array();
 		$requested = array();
@@ -89,9 +99,21 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		$pending  = in_array( $evidence['status'] ?? '', array( 'accepted', 'queued', 'running', 'processing' ), true );
 		// Caption-only rows must not consume the bounded ALT selection slots.
 		$media_snapshot['items'] = array_merge( array_values( array_intersect_key( $sources, $requested ) ), array_values( array_diff_key( $sources, $requested ) ) );
-		$review                  = $this->build_media_alt_caption_review_set( $media_snapshot, $max_items, $evidence );
-		$selected                = array();
-		$blocked                 = (array) ( $review['blocked_items'] ?? array() );
+		$review                  = $this->toolkit_review( $callback, $media_snapshot, $max_items, $evidence );
+		if ( ! $review ) {
+			// Keep an accepted job traceable without manufacturing a Toolkit artifact.
+			if ( $pending && ! empty( $evidence['run_id'] ) ) {
+				return array(
+					'visual_review' => array(
+						'status' => 'processing',
+						'run_id' => sanitize_text_field( (string) $evidence['run_id'] ),
+					),
+				);
+			}
+			return array();
+		}
+		$selected = array();
+		$blocked  = (array) ( $review['blocked_items'] ?? array() );
 		foreach ( (array) ( $review['selected_items'] ?? array() ) as $row ) {
 			$id     = absint( $row['attachment_id'] ?? 0 );
 			$source = $sources[ $id ] ?? array();
@@ -102,8 +124,7 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 			$status  = $this->media_alt_caption_item_status( $source );
 			$quality = $this->media_alt_caption_candidate_quality(
 				$this->media_alt_caption_apply_image_context_evidence( $source, $visual ),
-				$status,
-				true
+				$status
 			);
 			if ( ! empty( $visual ) && ! empty( $quality['alt_candidates'] ) ) {
 				$selected[] = array_merge( $row, $quality, array( 'image_context_evidence' => $this->media_alt_caption_public_image_context_evidence( $visual ) ) );
@@ -163,200 +184,17 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 
 
 	public function build_media_alt_caption_review_set( array $media_snapshot, int $max_items, array $image_context_evidence = array() ): array {
-		$toolkit_review_set = $this->build_media_alt_caption_review_set_from_toolkit( $media_snapshot, $max_items, $image_context_evidence );
-		if ( is_array( $toolkit_review_set ) ) {
-			return $toolkit_review_set;
-		}
-
-		$items                        = is_array( $media_snapshot['items'] ?? null ) ? $media_snapshot['items'] : array();
-		$image_context_evidence_by_id = $this->media_alt_caption_index_image_context_evidence( $image_context_evidence );
-		$source_policy                = $this->media_alt_caption_review_source_policy( $media_snapshot );
-		$media_scope                  = sanitize_key( (string) ( $media_snapshot['media_scope'] ?? ( 'current_article_media_metadata_only' === (string) ( $media_snapshot['snapshot_policy'] ?? '' ) ? 'current_article_used_images' : 'media_library_sample' ) ) );
-		$post_context                 = is_array( $media_snapshot['post_context'] ?? null ) ? $this->sanitize_payload( $media_snapshot['post_context'] ) : array();
-		$selected                     = array();
-		$blocked                      = array();
-		$scanned                      = 0;
-
-		foreach ( $items as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-
-			++$scanned;
-			$attachment_id = absint( $item['attachment_id'] ?? 0 );
-			if ( 0 >= $attachment_id ) {
-				$blocked[] = array(
-					'attachment_id'        => 0,
-					'status'               => 'blocked',
-					'blocked_reason'       => 'missing_attachment_id',
-					'operator_next_action' => 'skip_or_adjust_media_snapshot',
-				);
-				continue;
-			}
-
-			$item_evidence = $image_context_evidence_by_id[ $attachment_id ] ?? array();
-			if ( ! empty( $item_evidence ) ) {
-				$item = $this->media_alt_caption_apply_image_context_evidence( $item, $item_evidence );
-			}
-			$item_status = $this->media_alt_caption_item_status( $item );
-			if ( empty( $item_status['review_reasons'] ) ) {
-				$blocked[] = array(
-					'attachment_id'          => $attachment_id,
-					'status'                 => 'blocked',
-					'blocked_reason'         => 'metadata_complete_for_p0',
-					'current_alt_status'     => $item_status['current_alt_status'],
-					'current_caption_status' => $item_status['current_caption_status'],
-					'operator_next_action'   => 'skip_or_adjust_filters',
-				);
-				continue;
-			}
-
-			$candidate_quality = $this->media_alt_caption_candidate_quality( $item, $item_status );
-			if ( empty( $candidate_quality['alt_candidates'] ) && '' === (string) ( $candidate_quality['caption_candidate'] ?? '' ) ) {
-				$blocked[] = array(
-					'attachment_id'              => $attachment_id,
-					'status'                     => 'blocked',
-					'blocked_reason'             => 'candidate_quality_insufficient',
-					'current_alt_status'         => $item_status['current_alt_status'],
-					'current_caption_status'     => $item_status['current_caption_status'],
-					'review_reasons'             => $item_status['review_reasons'],
-					'title'                      => sanitize_text_field( (string) ( $item['title'] ?? '' ) ),
-					'filename'                   => sanitize_file_name( (string) ( $item['filename'] ?? '' ) ),
-					'thumbnail_url'              => esc_url_raw( (string) ( $item['thumbnail_url'] ?? '' ) ),
-					'url'                        => esc_url_raw( (string) ( $item['url'] ?? '' ) ),
-					'mime_type'                  => sanitize_text_field( (string) ( $item['mime_type'] ?? '' ) ),
-					'candidate_quality_flags'    => $candidate_quality['candidate_quality_flags'],
-					'filtered_candidate_notes'   => $candidate_quality['filtered_candidate_notes'],
-					'candidate_fact_types'       => $candidate_quality['candidate_fact_types'],
-					'candidate_confidence'       => $candidate_quality['candidate_confidence'],
-					'candidate_review_status'    => $candidate_quality['candidate_review_status'],
-					'needs_context_confirmation' => $candidate_quality['needs_context_confirmation'],
-					'candidate_quality'          => $candidate_quality['candidate_quality'],
-					'candidate_quality_score'    => $candidate_quality['candidate_quality_score'],
-					'candidate_quality_tier'     => $candidate_quality['candidate_quality_tier'],
-					'automation_recommendation'  => $candidate_quality['automation_recommendation'],
-					'visual_evidence_required'   => $candidate_quality['visual_evidence_required'],
-					'operator_next_action'       => 'request_ai_vision_evidence_or_skip',
-				);
-				continue;
-			}
-
-			if ( count( $selected ) >= $max_items ) {
-				$blocked[] = array(
-					'attachment_id'          => $attachment_id,
-					'status'                 => 'blocked',
-					'blocked_reason'         => 'selection_limit_reached',
-					'current_alt_status'     => $item_status['current_alt_status'],
-					'current_caption_status' => $item_status['current_caption_status'],
-					'operator_next_action'   => 'review_current_selection_then_rebuild',
-				);
-				continue;
-			}
-
-			$selected[] = array_merge(
-				array(
-					'id'                         => 'media-alt-caption:' . $attachment_id,
-					'attachment_id'              => $attachment_id,
-					'object_type'                => 'attachment',
-					'status'                     => 'selected',
-					'result_ref'                 => 'attachment:' . $attachment_id,
-					'title'                      => sanitize_text_field( (string) ( $item['title'] ?? '' ) ),
-					'filename'                   => sanitize_file_name( (string) ( $item['filename'] ?? '' ) ),
-					'thumbnail_url'              => esc_url_raw( (string) ( $item['thumbnail_url'] ?? '' ) ),
-					'url'                        => esc_url_raw( (string) ( $item['url'] ?? '' ) ),
-					'current_alt'                => sanitize_text_field( (string) ( $item['alt'] ?? '' ) ),
-					'current_caption'            => sanitize_textarea_field( (string) ( $item['caption'] ?? '' ) ),
-					'alt_candidates'             => $candidate_quality['alt_candidates'],
-					'caption_candidate'          => $candidate_quality['caption_candidate'],
-					'candidate_basis'            => $candidate_quality['candidate_basis'],
-					'candidate_quality_flags'    => $candidate_quality['candidate_quality_flags'],
-					'filtered_candidate_notes'   => $candidate_quality['filtered_candidate_notes'],
-					'candidate_fact_types'       => $candidate_quality['candidate_fact_types'],
-					'candidate_confidence'       => $candidate_quality['candidate_confidence'],
-					'candidate_review_status'    => $candidate_quality['candidate_review_status'],
-					'needs_context_confirmation' => $candidate_quality['needs_context_confirmation'],
-					'candidate_quality'          => $candidate_quality['candidate_quality'],
-					'candidate_quality_score'    => $candidate_quality['candidate_quality_score'],
-					'candidate_quality_tier'     => $candidate_quality['candidate_quality_tier'],
-					'automation_recommendation'  => $candidate_quality['automation_recommendation'],
-					'visual_evidence_required'   => $candidate_quality['visual_evidence_required'],
-					'image_context_evidence'     => ! empty( $item_evidence ) ? $this->media_alt_caption_public_image_context_evidence( $item_evidence ) : array(),
-					'needs_human_visual_check'   => true,
-					'target_write_path'          => 'core_proposal_required',
-					'direct_wordpress_write'     => false,
-					'operator_next_action'       => $candidate_quality['operator_next_action'],
-				),
-				$item_status
-			);
-		}
-
-		$quality_summary = $this->media_alt_caption_review_quality_summary( $selected, $blocked );
-		return array(
-			'contract_version'               => 'media_alt_caption_review_set.v1',
-			'artifact_type'                  => 'media_alt_caption_review_set',
-			'mode'                           => 'governed_review_set',
-			'runtime_owner'                  => 'toolbox',
-			'write_posture'                  => 'suggestion_only',
-			'final_write_path'               => 'core_proposal_required',
-			'direct_wordpress_write'         => false,
-			'proposal_created'               => false,
-			'execution_created'              => false,
-			'source_policy'                  => $source_policy,
-			'media_scope'                    => $media_scope,
-			'post_context'                   => $post_context,
-			'eligibility_summary'            => array(
-				'scanned_count'  => $scanned,
-				'eligible_count' => count( $selected ) + count(
-					array_filter(
-						$blocked,
-						static function ( array $item ): bool {
-							return 'selection_limit_reached' === ( $item['blocked_reason'] ?? '' );
-						}
-					)
-				),
-				'selected_count' => count( $selected ),
-				'blocked_count'  => count( $blocked ),
-				'max_items'      => $max_items,
-			) + $quality_summary,
-			'selected_items'                 => $selected,
-			'blocked_items'                  => $blocked,
-			'image_context_evidence_request' => $this->media_alt_caption_image_context_evidence_request( $blocked, $max_items ),
-			'operator_next_action'           => 'review_selected_alt_caption_suggestions',
-			'retryable'                      => true,
-			'retry_guidance'                 => array(
-				'retryable'            => true,
-				'reason'               => 'review_set_can_be_rebuilt',
-				'operator_next_action' => 'adjust_focus_or_media_filters_then_rebuild',
-			),
-			'safety'                         => array(
-				'local_queue_created'          => false,
-				'core_proposal_created'        => false,
-				'direct_wordpress_write'       => false,
-				'media_derivative_run_created' => false,
-				'requires_human_visual_check'  => true,
-			),
-			'handoff'                        => array(
-				'current_stage'               => 'review_only',
-				'future_apply_path'           => 'Core proposal only after a media metadata WordPress ability contract exists.',
-				'blocked_direct_apply_reason' => 'Toolbox does not own media metadata writes.',
-			),
-		);
+		$callback = $this->review_callback();
+		return $callback ? $this->toolkit_review( $callback, $media_snapshot, $max_items, $image_context_evidence ) : array();
 	}
 
+	private function review_callback(): ?callable {
+		$registered = function_exists( 'npcink_abilities_toolkit_get_registered' ) ? npcink_abilities_toolkit_get_registered() : array();
+		$callback   = $registered['npcink-abilities-toolkit/build-media-alt-caption-review-set']['execute_callback'] ?? null;
+		return is_callable( $callback ) ? $callback : null;
+	}
 
-	private function build_media_alt_caption_review_set_from_toolkit( array $media_snapshot, int $max_items, array $image_context_evidence ) {
-		$ability_id = 'npcink-abilities-toolkit/build-media-alt-caption-review-set';
-		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {
-			return null;
-		}
-
-		$registered = npcink_abilities_toolkit_get_registered();
-		$ability    = is_array( $registered ) ? ( $registered[ $ability_id ] ?? null ) : null;
-		$callback   = is_array( $ability ) ? ( $ability['execute_callback'] ?? null ) : null;
-		if ( ! is_callable( $callback ) ) {
-			return null;
-		}
-
+	private function toolkit_review( callable $callback, array $media_snapshot, int $max_items, array $image_context_evidence ): array {
 		$result = call_user_func(
 			$callback,
 			array(
@@ -366,32 +204,25 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 			)
 		);
 		if ( is_wp_error( $result ) || ! is_array( $result ) ) {
-			return null;
+			return array();
 		}
 
 		$data = is_array( $result['data'] ?? null ) ? $result['data'] : $result;
 		if (
 			'media_alt_caption_review_set.v1' !== (string) ( $data['contract_version'] ?? '' )
 			|| 'media_alt_caption_review_set' !== (string) ( $data['artifact_type'] ?? '' )
-			|| false !== (bool) ( $data['direct_wordpress_write'] ?? true )
+			|| 'npcink-abilities-toolkit' !== ( $data['runtime_owner'] ?? null )
+			|| false !== ( $data['direct_wordpress_write'] ?? null )
+			|| false !== ( $data['proposal_created'] ?? null )
+			|| false !== ( $data['execution_created'] ?? null )
+			|| ! is_array( $data['selected_items'] ?? null ) || ! is_array( $data['blocked_items'] ?? null )
+			|| array_filter( $data['selected_items'], 'is_array' ) !== $data['selected_items']
+			|| array_filter( $data['blocked_items'], 'is_array' ) !== $data['blocked_items']
 		) {
-			return null;
+			return array();
 		}
 
 		return $data;
-	}
-
-
-	private function media_alt_caption_review_source_policy( array $media_snapshot ): string {
-		$snapshot_policy = sanitize_key( (string) ( $media_snapshot['snapshot_policy'] ?? '' ) );
-		if ( 'current_article_media_metadata_only' === $snapshot_policy ) {
-			return 'current_article_media_metadata_only_no_pixel_vision';
-		}
-		if ( 'operator_supplied_media_metadata_only' === $snapshot_policy ) {
-			return 'operator_supplied_media_metadata_only_no_pixel_vision';
-		}
-
-		return 'media_library_metadata_only_no_pixel_vision';
 	}
 
 
@@ -554,7 +385,7 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 	}
 
 
-	private function media_alt_caption_candidate_quality( array $item, array $item_status, bool $visual_only = false ): array {
+	private function media_alt_caption_candidate_quality( array $item, array $item_status ): array {
 		$flags                      = array();
 		$notes                      = array();
 		$basis                      = array();
@@ -565,11 +396,9 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		$needs_context_confirmation = false;
 
 		if ( 'present' !== (string) ( $item_status['current_alt_status'] ?? '' ) ) {
-			$alt_fields = $visual_only ? array( 'image_context_visual_summary', 'image_context_scene', 'image_context_objects_summary' ) : array( 'image_context_visual_summary', 'image_context_scene', 'image_context_objects_summary', 'description', 'caption', 'title', 'filename' );
+			$alt_fields = array( 'image_context_visual_summary', 'image_context_scene', 'image_context_objects_summary' );
 			foreach ( $alt_fields as $field ) {
-				$value     = 'filename' === $field
-					? $this->media_alt_caption_filename_descriptor( (string) ( $item['filename'] ?? '' ) )
-					: (string) ( $item[ $field ] ?? '' );
+				$value     = (string) ( $item[ $field ] ?? '' );
 				$candidate = $this->media_alt_caption_clean_candidate( $value );
 				if ( '' === $candidate ) {
 					continue;
@@ -592,7 +421,7 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		}
 
 		if ( 'missing' === (string) ( $item_status['current_caption_status'] ?? '' ) ) {
-			$caption_fields = $visual_only ? array( 'image_context_visual_summary', 'image_context_scene' ) : array( 'image_context_visual_summary', 'image_context_scene', 'description', 'alt', 'title' );
+			$caption_fields = array( 'image_context_visual_summary', 'image_context_scene' );
 			foreach ( $caption_fields as $field ) {
 				$candidate = $this->media_alt_caption_clean_candidate( (string) ( $item[ $field ] ?? '' ) );
 				if ( '' === $candidate ) {
@@ -866,77 +695,6 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 	}
 
 
-	private function media_alt_caption_alt_candidates( array $item ): array {
-		$current_alt = $this->media_alt_caption_clean_candidate( (string) ( $item['alt'] ?? '' ) );
-		if ( '' !== $current_alt && $this->hosted_ai_text_length( $current_alt ) >= 18 && ! $this->media_alt_caption_is_filename_like( $current_alt, $item ) ) {
-			return array( $this->trim_chars( $current_alt, 140 ) );
-		}
-
-		$descriptors = array_filter(
-			array(
-				$current_alt,
-				$this->media_alt_caption_clean_candidate( (string) ( $item['description'] ?? '' ) ),
-				$this->media_alt_caption_clean_candidate( (string) ( $item['caption'] ?? '' ) ),
-				$this->media_alt_caption_clean_candidate( (string) ( $item['title'] ?? '' ) ),
-				$this->media_alt_caption_clean_candidate( $this->media_alt_caption_filename_descriptor( (string) ( $item['filename'] ?? '' ) ) ),
-			)
-		);
-		$candidates  = array();
-		foreach ( $descriptors as $descriptor ) {
-			if ( $this->media_alt_caption_is_filename_like( $descriptor, $item ) ) {
-				continue;
-			}
-			$candidates[] = $this->trim_chars( $descriptor, 140 );
-		}
-
-		if ( empty( $candidates ) ) {
-			$candidates[] = 'Add concise ALT text after visual review.';
-		}
-
-		return array_slice( array_values( array_unique( array_filter( $candidates ) ) ), 0, 2 );
-	}
-
-
-	private function media_alt_caption_caption_candidate( array $item ): string {
-		$caption = trim( sanitize_textarea_field( (string) ( $item['caption'] ?? '' ) ) );
-		if ( '' !== $caption ) {
-			return $this->trim_chars( $caption, 180 );
-		}
-
-		$description = $this->media_alt_caption_clean_candidate( (string) ( $item['description'] ?? '' ) );
-		if ( '' !== $description && ! $this->media_alt_caption_is_filename_like( $description, $item ) ) {
-			return $this->trim_chars( $this->media_alt_caption_sentence( $description ), 180 );
-		}
-
-		$alt = $this->media_alt_caption_clean_candidate( (string) ( $item['alt'] ?? '' ) );
-		if ( '' !== $alt && ! $this->media_alt_caption_is_filename_like( $alt, $item ) ) {
-			return $this->trim_chars( $this->media_alt_caption_caption_from_alt( $alt ), 180 );
-		}
-
-		$title = $this->media_alt_caption_clean_candidate( (string) ( $item['title'] ?? '' ) );
-		if ( '' !== $title && ! $this->media_alt_caption_is_filename_like( $title, $item ) ) {
-			return $this->trim_chars( $this->media_alt_caption_sentence( $title ), 180 );
-		}
-
-		return 'Add a caption only if the image needs visible context beyond ALT.';
-	}
-
-
-	private function media_alt_caption_candidate_basis( array $item ): array {
-		$basis = array();
-		foreach ( array( 'image_context_visual_summary', 'image_context_scene', 'image_context_objects_summary', 'alt', 'description', 'caption', 'title', 'filename' ) as $field ) {
-			$value = 'filename' === $field
-				? $this->media_alt_caption_filename_descriptor( (string) ( $item['filename'] ?? '' ) )
-				: (string) ( $item[ $field ] ?? '' );
-			if ( '' !== $this->media_alt_caption_clean_candidate( $value ) ) {
-				$basis[] = $field;
-			}
-		}
-
-		return array_values( array_unique( $basis ) );
-	}
-
-
 	public function media_alt_caption_clean_candidate( string $value ): string {
 		$value = trim( sanitize_textarea_field( wp_strip_all_tags( $value ) ) );
 		$value = preg_replace( '/\s+/u', ' ', $value ) ?? $value;
@@ -1100,22 +858,6 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		}
 
 		return $value . '.';
-	}
-
-
-	private function media_alt_caption_caption_from_alt( string $alt ): string {
-		$alt = preg_replace( '/\bcropped to\s+/i', '', $alt ) ?? $alt;
-		$alt = preg_replace( '/\bvisual\b/i', 'image', $alt ) ?? $alt;
-		$alt = preg_replace( '/\s+/', ' ', $alt ) ?? $alt;
-		$alt = trim( $alt );
-		if ( '' === $alt ) {
-			return '';
-		}
-		if ( preg_match( '/\bhero image\b/i', $alt ) ) {
-			return $this->media_alt_caption_sentence( $alt );
-		}
-
-		return $this->media_alt_caption_sentence( $alt );
 	}
 
 

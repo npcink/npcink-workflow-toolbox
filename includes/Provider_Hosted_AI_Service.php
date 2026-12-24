@@ -484,7 +484,13 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			: array();
 		$review_set_limit   = max( 1, min( 10, absint( $input['review_set_limit'] ?? ( $input['max_items'] ?? 5 ) ) ?: 5 ) );
 		if ( 'media_alt_suggestions' === $intent ) {
+			if ( ! current_user_can( 'upload_files' ) ) {
+				return new WP_Error( 'npcink_toolbox_media_recognition_permission_denied', __( 'You do not have permission to start media recognition.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+			}
 			$review = $this->client->build_visual_media_alt_caption_review_set( $media_snapshot, $review_set_limit );
+			if ( ! $review ) {
+				return new WP_Error( 'npcink_toolbox_alt_review_unavailable', __( 'The required Toolkit ability is unavailable. Update or enable it, then try again.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+			}
 			return $this->client->local_media_alt_caption_review_response( array(), $review, 'visual_evidence_required' );
 		}
 		$media_alt_caption_review_set = array();

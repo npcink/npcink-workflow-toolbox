@@ -1232,9 +1232,9 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 	 */
 	private function normalize_content_metadata_apply_plan_contract( array $data ): array {
 		$authorization  = is_array( $data['authorization'] ?? null ) ? $data['authorization'] : array();
-		$classification = sanitize_key( (string) ( $authorization['classification'] ?? Operation_Classifier::CORE_PROPOSAL_REQUIRED ) );
+		$classification = sanitize_key( (string) ( $authorization['classification'] ?? 'core_proposal_required' ) );
 		if ( '' === $classification ) {
-			$classification = Operation_Classifier::CORE_PROPOSAL_REQUIRED;
+			$classification = 'core_proposal_required';
 		}
 
 		$reasons = $this->sanitize_string_list( $authorization['reasons'] ?? array() );

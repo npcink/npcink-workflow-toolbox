@@ -257,10 +257,34 @@ environment_performance_rest_assert( false !== strpos( $builder_source, "'secret
 environment_performance_rest_assert( false !== strpos( $builder_source, "'speed_score_returned'     => false" ), 'Safety marks speed_score_returned false.' );
 environment_performance_rest_assert( false !== strpos( $builder_source, "'absolute_paths_returned'  => false" ), 'Safety marks absolute_paths_returned false.' );
 
+if ( ! function_exists( 'wp_get_ability' ) ) {
+	function wp_get_ability( $id ) {
+		if ( 'npcink-abilities-toolkit/get-environment-snapshot' !== $id || ! empty( $GLOBALS['snapshot_missing'] ) ) {
+			return null;
+		}
+		return new class() {
+			public function check_permissions( $args ) { return empty( $GLOBALS['snapshot_denied'] ); }
+			public function execute( $args ) {
+				$GLOBALS['snapshot_calls'][] = $args['sections'];
+				return array(
+					'runtime' => array( 'php_version' => PHP_VERSION, 'wordpress_version' => '6.6.2', 'memory_limit' => '128M', 'max_execution_time' => 0, 'is_multisite' => false, 'home_is_https' => true, 'site_is_https' => true, 'uploads_dir_writable' => true, 'wp_upload_max_bytes' => wp_max_upload_size(), 'uploads_dir' => 'PRIVATE' ),
+					'theme' => array( 'stylesheet' => 'demo-theme', 'version' => '1.0' ),
+					'plugins' => array( 'active_plugin_count' => 1, 'listed_plugin_count' => 1, 'list_truncated' => false, 'list_limit' => 40, 'active_plugins' => array( array( 'slug' => 'hello', 'version' => '1', 'path' => 'PRIVATE' ) ), 'common_cache_plugins' => array( 'unknown' => 'PRIVATE' ) ),
+					'volume' => array( 'published_posts' => 10, 'published_pages' => 2, 'attachment_count' => 1, 'cron_event_hook_count' => 0, 'autoload_options' => array( 'available' => false ) ),
+					'cache_and_debug' => array( 'wp_debug' => WP_DEBUG, 'wp_debug_display' => true, 'wp_debug_log' => false, 'using_ext_object_cache' => false, 'object_cache_dropin' => false, 'script_debug' => false, 'savequeries' => false ),
+				);
+			}
+		};
+	}
+}
 $settings = new Npcink_Toolbox\Settings();
 $bridge   = new Npcink_Toolbox\Rest_Environment_Performance_Insight_Bridges( $settings );
 $pack     = $bridge->assemble_pack();
 
+environment_performance_rest_assert( ! str_contains( wp_json_encode( $pack ), 'PRIVATE' ), 'Snapshot additions do not expand the pack.' );
+if ( isset( $GLOBALS['snapshot_calls'] ) ) {
+	environment_performance_rest_assert( array( array( 'runtime', 'theme', 'plugins', 'volume', 'cache_and_debug' ) ) === $GLOBALS['snapshot_calls'], 'One bounded snapshot per pack.' );
+}
 environment_performance_rest_assert( is_array( $pack ), 'assemble_pack returns an array.' );
 environment_performance_rest_assert( Npcink_Toolbox\Environment_Performance_Insight_Builder::CONTRACT_VERSION === ( $pack['contract_version'] ?? null ), 'Pack contract_version is environment_performance_insight_pack.v1.' );
 environment_performance_rest_assert( 'environment_performance_insight_pack' === ( $pack['artifact_type'] ?? null ), 'Pack artifact_type matches.' );
@@ -315,7 +339,6 @@ environment_performance_rest_assert( false !== strpos( $sys_prompt, '禁止编�
 environment_performance_rest_assert( '只列出了前 40 个插件名称（共 55 个在用），结论仅供参考。' === $guidance_cls::plugin_list_sample_note( 40, 55, true ), 'Truncated plugin list yields Chinese caveat.' );
 environment_performance_rest_assert( '' === $guidance_cls::plugin_list_sample_note( 40, 40, false ), 'Full plugin list adds no caveat.' );
 environment_performance_rest_assert( false !== strpos( $bridge_source, 'Insight_Pack_Answer_Guidance::system_prompt' ), 'Bridge uses shared guidance.' );
-environment_performance_rest_assert( 40 === Npcink_Toolbox\Environment_Performance_Insight_Builder::plugin_list_limit(), 'Default plugin list limit is 40.' );
 
 
 $fake_speed_answers = array(
@@ -334,17 +357,28 @@ environment_performance_rest_assert( false !== strpos( $sys_prompt, '可能拖�
 environment_performance_rest_assert( empty( $pack['safety']['speed_score_returned'] ) && empty( $pack['safety']['lighthouse_run'] ), 'Safety forbids speed_score_returned and lighthouse_run.' );
 
 
-$GLOBALS['environment_performance_filters'][ Npcink_Toolbox\Environment_Performance_Insight_Builder::PLUGIN_LIST_LIMIT_FILTER ] = 9999;
-environment_performance_rest_assert( 80 === Npcink_Toolbox\Environment_Performance_Insight_Builder::plugin_list_limit(), 'The existing plugin-list hook name remains upper-clamped.' );
-$GLOBALS['environment_performance_filters'][ Npcink_Toolbox\Environment_Performance_Insight_Builder::PLUGIN_LIST_LIMIT_FILTER ] = -9;
-environment_performance_rest_assert( 10 === Npcink_Toolbox\Environment_Performance_Insight_Builder::plugin_list_limit(), 'The existing plugin-list hook name remains lower-clamped.' );
-unset( $GLOBALS['environment_performance_filters'] );
+environment_performance_rest_assert( 40 === $pack['plugins']['list_limit'], 'Snapshot keeps the default plugin limit.' );
+if ( ! isset( $GLOBALS['snapshot_calls'] ) ) {
+	foreach ( array( 120 => 80, 1 => 10 ) as $configured => $expected ) {
+		$GLOBALS['environment_performance_filters']['npcink_toolbox_environment_performance_plugin_list_limit'] = $configured;
+		environment_performance_rest_assert( $expected === $bridge->assemble_pack()['plugins']['list_limit'], 'Real Toolkit retains the clamped plugin-list hook.' );
+	}
+	unset( $GLOBALS['environment_performance_filters'] );
+}
 
 require_once __DIR__ . '/fixtures/insight-question-budget.php';
 assert_insight_question_budget( array( $bridge, 'environment_performance_insight_pack_qa' ), 'environment_performance_rest_assert' );
 
 $upload_question = new WP_REST_Request();
 $upload_question->set_param( 'question', "图片为什么上传不了？\n\n18 MB 的图片在媒体库提示超限。" );
+if ( isset( $GLOBALS['snapshot_calls'] ) ) {
+	foreach ( array( 'snapshot_missing', 'snapshot_denied' ) as $failure ) {
+		$GLOBALS[ $failure ] = true;
+		Npcink_Cloud_Runtime_Client_Factory::$requests = array();
+		environment_performance_rest_assert( is_wp_error( $bridge->environment_performance_insight_pack_qa( $upload_question ) ) && ! Npcink_Cloud_Runtime_Client_Factory::$requests, 'Unavailable or denied snapshot stops before Cloud.' );
+		unset( $GLOBALS[ $failure ] );
+	}
+}
 foreach ( array( 8388608, 33554432 ) as $limit ) {
 	$GLOBALS['environment_upload_limit'] = $limit;
 	Npcink_Cloud_Runtime_Client_Factory::$requests = array();

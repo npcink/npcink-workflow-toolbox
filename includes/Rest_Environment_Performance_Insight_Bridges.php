@@ -33,6 +33,9 @@ final class Rest_Environment_Performance_Insight_Bridges {
 
 		try {
 			$pack = $this->assemble_pack();
+			if ( is_wp_error( $pack ) ) {
+				return $pack;
+			}
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_environment_performance_insight_pack_failed',
@@ -45,9 +48,9 @@ final class Rest_Environment_Performance_Insight_Bridges {
 	}
 
 	/**
-	 * @return array<string,mixed>
+	 * @return array<string,mixed>|WP_Error
 	 */
-	public function assemble_pack(): array {
+	public function assemble_pack() {
 		$builder = new Environment_Performance_Insight_Builder();
 
 		return $builder->build();
@@ -98,6 +101,9 @@ final class Rest_Environment_Performance_Insight_Bridges {
 
 		try {
 			$pack = $this->assemble_pack();
+			if ( is_wp_error( $pack ) ) {
+				return $pack;
+			}
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_environment_performance_insight_pack_failed',

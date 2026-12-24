@@ -1549,18 +1549,6 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		$evidence_refs = $this->editor_content_metadata_evidence_refs( $context, $related_content, $discoverability );
 		$summary_items = is_array( $summary_layers['items'] ?? null ) ? $summary_layers['items'] : array();
 		$excerpt_item  = $summary_items[0] ?? array();
-		$authorization = ( new Operation_Classifier() )->classify(
-			array(
-				'request_source'         => Operation_Classifier::SOURCE_WP_ADMIN_UI,
-				'actor_presence'         => Operation_Classifier::ACTOR_PRESENT_CLICK,
-				'preview_completeness'   => Operation_Classifier::PREVIEW_SUFFICIENT,
-				'scope'                  => Operation_Classifier::SCOPE_ONE_OBJECT,
-				'reversibility'          => Operation_Classifier::REVERSIBILITY_EASY_UNDO,
-				'operation_kind'         => Operation_Classifier::KIND_SUGGEST,
-				'writes_wordpress_state' => false,
-			)
-		);
-
 		return array(
 			'artifact_type'          => 'content_metadata_delta',
 			'version'                => 1,
@@ -1607,22 +1595,15 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 				'new_term_candidates' => $this->editor_content_metadata_new_term_delta_items( $proposed_new_terms ),
 			),
 			'authorization'          => array(
-				'classification'           => sanitize_key( (string) ( $authorization['classification'] ?? Operation_Classifier::SUGGESTION_ONLY ) ),
+				'classification'           => 'suggestion_only',
 				'reason'                   => __( 'This Content Metadata Delta only recommends excerpt and existing-term changes. Accepted writes must use the Core handoff preview and reusable WordPress abilities.', 'npcink-workflow-toolbox' ),
-				'reasons'                  => array_values( array_map( 'sanitize_key', (array) ( $authorization['reasons'] ?? array() ) ) ),
-				'required_evidence'        => array_values(
-					array_unique(
-						array_merge(
-							array_map( 'sanitize_key', (array) ( $authorization['required_evidence'] ?? array() ) ),
-							array(
-								'operator_selected_final_excerpt_or_existing_terms',
-								'exact_or_sufficient_preview_before_any_apply_action',
-								'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance',
-							)
-						)
-					)
+				'reasons'                  => array( 'no_wordpress_write' ),
+				'required_evidence'        => array(
+					'operator_selected_final_excerpt_or_existing_terms',
+					'exact_or_sufficient_preview_before_any_apply_action',
+					'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance',
 				),
-				'policy_version'           => sanitize_text_field( (string) ( $authorization['policy_version'] ?? 'operation-classification-v1' ) ),
+				'policy_version'           => 'operation-classification-v1',
 				'local_admin_consent_note' => __( 'A later local-admin-consent path requires a present administrator, one post, exact preview, and activity evidence before any direct local apply can be considered.', 'npcink-workflow-toolbox' ),
 				'handoff_preview_ref'      => sanitize_text_field( (string) ( $handoff_preview['artifact_type'] ?? 'summary_terms_handoff_preview.v1' ) ),
 			),
@@ -1811,7 +1792,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 		// Neither a failed query nor an explicit abstention permits local retrieval.
 		$skip_resolver = $abstained || 'ready' !== $cloud_status;
-		$result = $skip_resolver
+		$result        = $skip_resolver
 			? array(
 				'data' => array(
 					'internal_link_candidates' => array(
@@ -2785,14 +2766,20 @@ CONTEXT_REVIEW;
 			$input['related_term_evidence'] = array_values( $related_term_evidence );
 		}
 
-		$result = Rest_Editor_Summary_Terms::editor_toolkit_taxonomy_suggestions( $input );
+		$result = Rest_Editor_Summary_Terms::editor_toolkit_taxonomy_review_set( $input );
 		if ( is_wp_error( $result ) ) {
 			return $this->empty_toolkit_taxonomy_term_candidates( $result, $related_term_evidence );
 		}
 
 		$data           = is_array( $result['data'] ?? null ) ? $result['data'] : $result;
 		$taxonomy_terms = is_array( $data['taxonomy_terms'] ?? null ) ? $data['taxonomy_terms'] : array();
-		if ( empty( $taxonomy_terms['candidate_type'] ) || 'taxonomy_tag_candidates' !== (string) $taxonomy_terms['candidate_type'] ) {
+		if ( 'taxonomy_tag_review_set.v1' !== ( $data['contract_version'] ?? null )
+			|| 'taxonomy_tag_review_set' !== ( $data['artifact_type'] ?? null )
+			|| false !== ( $data['direct_wordpress_write'] ?? null )
+			|| false !== ( $data['proposal_created'] ?? null )
+			|| 'taxonomy_tag_candidates' !== ( $taxonomy_terms['candidate_type'] ?? null )
+			|| ! is_array( $taxonomy_terms['items'] ?? null )
+			|| false !== ( $taxonomy_terms['direct_wordpress_write'] ?? null ) ) {
 			return $this->empty_toolkit_taxonomy_term_candidates(
 				new WP_Error(
 					'npcink_toolbox_taxonomy_toolkit_invalid_artifact',
@@ -2805,22 +2792,8 @@ CONTEXT_REVIEW;
 
 		$taxonomy_terms['source_ability_id']                      = 'npcink-abilities-toolkit/suggest-post-taxonomy-terms';
 		$taxonomy_terms['ranking_context']['related_term_policy'] = 'ranking_evidence_only_no_term_creation_or_assignment';
-		$review_set_result                                        = Rest_Editor_Summary_Terms::editor_toolkit_taxonomy_review_set( $input );
-		if ( is_wp_error( $review_set_result ) ) {
-			$taxonomy_terms['taxonomy_tag_review_set'] = Rest_Editor_Taxonomy_Shaping::editor_taxonomy_review_set_from_suggestions( $taxonomy_terms, $review_set_result );
-		} else {
-			$review_set_data                           = is_array( $review_set_result['data'] ?? null ) ? $review_set_result['data'] : $review_set_result;
-			$taxonomy_terms['taxonomy_tag_review_set'] = is_array( $review_set_data ) && 'taxonomy_tag_review_set' === (string) ( $review_set_data['artifact_type'] ?? '' )
-				? $review_set_data
-				: Rest_Editor_Taxonomy_Shaping::editor_taxonomy_review_set_from_suggestions(
-					$taxonomy_terms,
-					new WP_Error(
-						'npcink_toolbox_taxonomy_review_set_invalid_artifact',
-						__( 'The Toolkit taxonomy review-set ability returned an invalid artifact.', 'npcink-workflow-toolbox' ),
-						array( 'status' => 500 )
-					)
-				);
-		}
+		unset( $data['taxonomy_terms'] );
+		$taxonomy_terms['taxonomy_tag_review_set'] = $data;
 
 		return $taxonomy_terms;
 	}
