@@ -53,6 +53,7 @@ namespace {
 	function get_post( $id ) { return $GLOBALS['posts'][ $id ]; }
 	function get_posts( $args ) {
 		if ( 'error' === $args['s'] ) { $GLOBALS['wpdb']->last_error = 'failed'; return array(); }
+		if ( 'local-revoke' === $args['s'] ) { unset( $GLOBALS['grant']['local_article_read'], $GLOBALS['grant']['mcp_public_results'] ); }
 		if ( 'revoke' === $args['s'] ) { $GLOBALS['grant']['workspace_public_results'] = false; }
 		if ( 'many' === $args['s'] ) { return array_map( 'get_post', array( 1, 3, 4, 5, 6, 7 ) ); } return 'none' === $args['s'] ? array() : array( get_post( 1 ) ); }
 	function is_post_publicly_viewable( $post ) { return true; }
@@ -71,6 +72,9 @@ namespace {
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! wp_has_ability( Access::LOCAL_SEARCH ) );
+	foreach ( array( null, array(), 'unknown' ) as $bad_mode ) {
+		verify_search( ! $specs[ Access::ABILITY ]['permission_callback']( array( 'mode' => $bad_mode ) ) );
+	}
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];
 	$search = static function ( $query, $mode ) use ( $hooks, $execute ) {
 		$args = compact( 'query', 'mode' );
@@ -126,5 +130,22 @@ namespace {
 	verify_search( 'knowledge_denied' === $tool( array( 'query' => 'revoke' ) )->code );
 	verify_search( $before === $reads );
 	verify_search( ! $local['permission_callback']() && ! $discover( array() ) && 5 === $calls );
+	// No paid entry granted. Local consent belongs to each destination separately.
+	$grant = array( 'user' => 1, 'local_article_read' => true, 'mcp_public_results' => true );
+	verify_search( ! $discover( array() ) && 'Public test' === $search( 'test', 'keyword' )['results'][0]['match'] );
+	foreach ( array( 'semantic', 'hybrid' ) as $paid ) {
+		verify_search( $search( 'test', $paid ) instanceof WP_Error && 5 === $calls );
+	}
+	$grant['workspace_public_results'] = true;
+	$grant['mcp_public_results'] = false;
+	verify_search( $local['permission_callback']() && 'Public test' === $tool( array( 'query' => 'test' ) )['results'][0]['match'] );
+	verify_search( $search( 'test', 'keyword' ) instanceof WP_Error );
+	$grant['mcp_public_results'] = true;
+	$grant['mcp'] = true;
+	$before = $reads;
+	verify_search( 'knowledge_denied' === $search( 'local-revoke', 'keyword' )->code && $before === $reads );
+	$grant['local_article_read'] = false;
+	verify_search( ! $local['permission_callback']() && $search( 'test', 'keyword' ) instanceof WP_Error );
+	verify_search( $search( 'test', 'hybrid' ) instanceof WP_Error && 5 === $calls );
 	echo "Public search modes and authorization passed\n";
 }
