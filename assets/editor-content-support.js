@@ -5911,7 +5911,7 @@
 		return { intent: 'body_faq', ...source };
 	}
 
-	function BodyFaqPreview({ onClose }) {
+	function BodyFaqPreview({ onClose, siteModel = false }) {
 		const [phase, setPhase] = useState('idle');
 		const [items, setItems] = useState([]);
 		const [selected, setSelected] = useState({});
@@ -5958,6 +5958,7 @@
 			active.current = request;
 			setPhase('running');
 			const payload = bodyFaqPayload(source);
+			if (siteModel) payload.site_model = 'deepseek-flash';
 			try {
 				const response = await postJsonWithTimeout('/editor/content-support', payload, 45000, __('FAQ generation timed out. Nothing was written.', 'npcink-workflow-toolbox'), 'npcink_toolbox_faq_timeout', controller?.signal);
 				if (active.current !== request) return;
@@ -6047,7 +6048,7 @@
 		});
 
 		return createElement(Modal, { title: __('FAQ from article body', 'npcink-workflow-toolbox'), onRequestClose: onClose, size: 'medium' },
-			createElement('p', null, __('Generating sends only the current article body to Cloud, including unsaved edits.', 'npcink-workflow-toolbox')),
+			createElement('p', null, siteModel ? (String(config.locale).startsWith('zh') ? '仅向 DeepSeek 发送当前正文，包括未保存的修改。' : __('Only the current body, including unsaved edits, goes to DeepSeek.', 'npcink-workflow-toolbox')) : __('Generating sends only the current article body to Cloud, including unsaved edits.', 'npcink-workflow-toolbox')),
 			window.NpcinkToolboxCredentialCheck ? createElement(window.NpcinkToolboxCredentialCheck.Advisory, { bodyOnly: true }) : null,
 			createElement(Button, { type: 'button', variant: phase === 'ready' ? 'secondary' : 'primary', isBusy: phase === 'running', disabled: phase === 'running', onClick: generate }, __('Generate FAQ', 'npcink-workflow-toolbox')),
 			createElement('div', { className: 'npcink-toolbox-editor-support__faq-status', role: 'status' },
@@ -6070,11 +6071,11 @@
 		);
 	}
 
-	function BodyFaqControl({ disabled }) {
+	function BodyFaqControl({ disabled, siteModel }) {
 		const [open, setOpen] = useState(false);
 		return createElement(Fragment, null,
 			createElement(Button, { type: 'button', variant: 'secondary', disabled, onClick: () => setOpen(true) }, __('FAQ from article body', 'npcink-workflow-toolbox')),
-			open ? createElement(BodyFaqPreview, { onClose: () => setOpen(false) }) : null
+			open ? createElement(BodyFaqPreview, { siteModel, onClose: () => setOpen(false) }) : null
 		);
 	}
 
@@ -7011,6 +7012,7 @@
 	}
 
 	function ContentSupportControls() {
+		const [siteModel, setSiteModel] = useState(false);
 		const postContext = usePostContext();
 		// Keep live rich-text blocks local; request context contains only the bounded text projection.
 		const internalLinkBlocks = useSelect((select) => {
@@ -7200,7 +7202,7 @@
 				const recommendationIntent = intent === 'internal_links'
 					? 'internal_links'
 					: (intent === 'related_content' || sections.related_content ? 'related_content' : '');
-				if (supportView !== 'result' || !result || !recommendationIntent) {
+				if (supportView !== 'result' || !result || !recommendationIntent || sections.related_content?.candidate_source === 'wordpress_titles') {
 					return;
 				}
 				const previous = recommendationImpressionRef.current;
@@ -7572,7 +7574,9 @@
 						if (intent === 'source_adaptation_review' && sourceStage === 'draft' && (!reviewedWritingPack || (!writingPackConfirmed && !runOptions.confirmWritingPack))) {
 							throw new Error(__('Review and confirm the current writing pack before generating a draft.', 'npcink-workflow-toolbox'));
 						}
-					const payload = Object.assign({}, runContext, {
+					const payload = siteModel && intent === 'related_content'
+						? { intent: 'site_related_content', site_model: 'deepseek-flash', post_id: Number(runContext.post_id), title: runContext.title }
+						: Object.assign({}, runContext, {
 							intent,
 							category_ids: Array.isArray(runContext.category_ids) ? runContext.category_ids.join(',') : '',
 							tag_ids: Array.isArray(runContext.tag_ids) ? runContext.tag_ids.join(',') : '',
@@ -8013,7 +8017,7 @@
 			}
 
 			function submitContentImplicitFeedback(action, outcome, labels, options) {
-				if (!result) {
+				if (!result || result.sections?.related_content?.candidate_source === 'wordpress_titles') {
 					return;
 				}
 				const localProposalId = extractProposalId([metadataHandoffResult, seoHandoffResult, result], 0);
@@ -8168,7 +8172,7 @@
 			setRelatedContentRunning('reading:insert');
 			let targetReadTimer = null;
 			try {
-				if (!section || section.artifact_type !== 'related_reading_candidates.v1' || section.status !== 'ready' || section.candidate_source !== 'cloud_vector') throw new Error('missing_evidence');
+				if (!section || section.artifact_type !== 'related_reading_candidates.v1' || section.status !== 'ready' || !['cloud_vector', 'wordpress_titles'].includes(section.candidate_source)) throw new Error('missing_evidence');
 				if (typeof window.AbortController !== 'function') throw new Error('editor_unavailable');
 				const targetReadController = new window.AbortController();
 				targetReadTimer = window.setTimeout(() => targetReadController.abort(), 15000);
@@ -9759,8 +9763,13 @@
 							openProgressiveRecommendation,
 							() => runProgressivePrefetch(progressiveRecommendationKey(postContext), true)
 						),
+						config.siteModelTrial === '1' ? createElement(CheckboxControl, {
+							checked: siteModel, onChange: setSiteModel, disabled: Boolean(running),
+							label: String(config.locale).startsWith('zh') ? '本次编辑使用本站 DeepSeek Flash' : __('Use this site’s DeepSeek Flash in this editor', 'npcink-workflow-toolbox'),
+							help: String(config.locale).startsWith('zh') ? '仅影响 FAQ（当前正文）、正文整理（普通段落，最多 1200 字）和相关文章（当前标题及最近 8 篇公开标题）。运行时发送给 DeepSeek，由本站账户付费，适用其数据政策。其他工具不变。' : __('Only FAQ (body), formatting (plain paragraphs, up to 1200 characters) and related reading (current title and up to 8 recent public titles) use DeepSeek. Its data policy and charges apply to this site’s account. Other tools are unchanged.', 'npcink-workflow-toolbox'),
+						}) : null,
 						defaultFlows.map((flow) => {
-							if (flow.intent === 'format_content') return window.NpcinkToolboxContentFormat ? createElement(window.NpcinkToolboxContentFormat.Control, { key: flow.intent, disabled: Boolean(running) }) : null;
+							if (flow.intent === 'format_content') return window.NpcinkToolboxContentFormat ? createElement(window.NpcinkToolboxContentFormat.Control, { siteModel, key: flow.intent, disabled: Boolean(running) }) : null;
 							const flowActionLabel = flow.intent === 'image_candidates'
 								? __('Open', 'npcink-workflow-toolbox')
 								: (flow.intent === 'source_adaptation_review'
@@ -9802,7 +9811,7 @@
 								row,
 								createElement('div', { className: 'npcink-toolbox-editor-support__flow' },
 									createElement('div', { className: 'npcink-toolbox-editor-support__flow-main' }, createElement('strong', null, 'FAQ')),
-									createElement('div', { className: 'npcink-toolbox-editor-support__flow-actions' }, createElement(BodyFaqControl, { disabled: Boolean(running) }))
+									createElement('div', { className: 'npcink-toolbox-editor-support__flow-actions' }, createElement(BodyFaqControl, { siteModel, disabled: Boolean(running) }))
 								)
 							) : row;
 						})

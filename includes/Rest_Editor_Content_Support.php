@@ -40,6 +40,21 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 	public function editor_content_support( WP_REST_Request $request ) {
 		$intent = sanitize_key( (string) ( $request->get_param( 'intent' ) ?: '' ) );
+		$direct = null !== $request->get_param( 'site_model' ) || 'site_related_content' === $intent;
+		if ( $direct ) {
+			$params = $request->get_json_params();
+			$id     = $params['post_id'] ?? null;
+			if ( 'deepseek-flash' !== ( $params['site_model'] ?? null ) || ! Editor_Site_Model::available()
+				|| ! in_array( $intent, array( 'body_faq', 'format_content', 'site_related_content' ), true )
+				|| $intent !== ( $params['intent'] ?? null ) || ! is_int( $id ) || $id < 1 || $id !== $request->get_param( 'post_id' )
+				|| ! Rest_Controller::user_can_use_editor_support() || ! current_user_can( 'edit_post', $id )
+				|| ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
+				return Editor_Site_Model::error( 'permission', 403 );
+			}
+			if ( 'site_related_content' === $intent ) {
+				return $this->site_related( $id, $params['title'] ?? null );
+			}
+		}
 		if ( 'source_adaptation_review' === $intent && Settings::cloud_feature_paused( 'source_drafting' ) ) {
 			return Settings::cloud_feature_pause_error( 'source_drafting' );
 		}
@@ -47,10 +62,10 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 			return Settings::cloud_feature_pause_error( 'audio_generation' );
 		}
 		if ( 'format_content' === $intent ) {
-			return Editor_Content_Format::request( $request );
+			return Editor_Content_Format::request( $request, $direct );
 		}
 		if ( 'body_faq' === $intent ) {
-			return Editor_Body_FAQ::request( $request );
+			return Editor_Body_FAQ::request( $request, $direct );
 		}
 		if ( 'format_code_block' === $intent ) {
 			return Editor_Code_Format::request( $request );
@@ -1681,8 +1696,59 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		);
 	}
 
-	private function editor_related_reading_candidates( array $context, string $query ): array {
-		$section = $this->editor_support_section(
+	private function site_related( int $id, $title ) {
+		if ( ! is_string( $title ) || '' === trim( $title ) || strlen( $title ) > 600 ) {
+			return Editor_Site_Model::error( 'input', 422 );
+		}
+		global $wpdb;
+		$query = new \WP_Query(
+			array(
+				'post_type'           => array( 'post', 'page' ),
+				'post_status'         => 'publish',
+				'has_password'        => false,
+				'post__not_in'        => array( $id ),
+				'posts_per_page'      => 8,
+				'ignore_sticky_posts' => true,
+				'no_found_rows'       => true,
+				'cache_results'       => false,
+				'fields'              => 'ids',
+			)
+		);
+		if ( $wpdb->last_error ) {
+			return Editor_Site_Model::error( 'query' );
+		}
+		$local   = array(
+			'status'  => 'ready',
+			'results' => array_map( static fn( $post_id ) => array( 'post_id' => $post_id ), $query->posts ),
+		);
+		$section = $this->editor_related_reading_candidates( array( 'post_id' => $id ), '', $local );
+		$items   = $section['results'];
+		if ( $items ) {
+			$ranked = Editor_Site_Model::rank( sanitize_text_field( $title ), $items );
+			if ( is_wp_error( $ranked ) ) {
+				return $ranked;
+			}
+			$section['results'] = $ranked;
+		}
+		$response = rest_ensure_response(
+			array(
+				'intent'                 => 'related_content',
+				'post_context'           => array( 'post_id' => $id ),
+				'sections'               => array( 'related_content' => $section ),
+				'final_write_path'       => 'native_editor_commit',
+				'direct_wordpress_write' => false,
+				'handoff'                => array(
+					'final_writes'           => 'wordpress_native_save',
+					'direct_wordpress_write' => false,
+				),
+			)
+		);
+		$response->header( 'Cache-Control', 'no-store' );
+		return $response;
+	}
+
+	private function editor_related_reading_candidates( array $context, string $query, ?array $local = null ): array {
+		$section = $local ?? $this->editor_support_section(
 			$this->editor_cached_site_knowledge(
 				array(
 					'query'           => $query,
@@ -1702,7 +1768,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 				}
 				// Author-scoped routes expose only verified public local destinations.
 				$post = get_post( $post_id );
-				if ( ! $post || 'publish' !== $post->post_status || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || '' !== (string) $post->post_password ) {
+				if ( ! $post || ( null !== $local && ! is_post_publicly_viewable( $post ) ) || 'publish' !== $post->post_status || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || '' !== (string) $post->post_password ) {
 					continue;
 				}
 				$url   = esc_url_raw( (string) get_permalink( $post_id ), array( 'http', 'https' ) );
@@ -1731,6 +1797,10 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		$section['candidate_source']       = 'ready' === ( $section['status'] ?? '' ) ? 'cloud_vector' : '';
 		$section['write_posture']          = 'suggestion_only';
 		$section['direct_wordpress_write'] = false;
+		if ( null !== $local ) {
+			$section['candidate_source'] = 'wordpress_titles';
+			return $section;
+		}
 		return Recommendation_Metadata::project_section( $section, 'related_content' );
 	}
 

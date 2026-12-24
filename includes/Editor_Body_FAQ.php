@@ -13,9 +13,12 @@ final class Editor_Body_FAQ {
 	private const MAX_TEXT_CHARS = 4000;
 	private const MAX_ITEMS      = 3;
 
-	public static function request( WP_REST_Request $request ) {
+	public static function request( WP_REST_Request $request, bool $direct = false ) {
 		$params = $request->get_json_params();
-		$keys   = is_array( $params ) ? array_keys( $params ) : array();
+		if ( $direct ) {
+			unset( $params['site_model'] );
+		}
+		$keys = is_array( $params ) ? array_keys( $params ) : array();
 		sort( $keys );
 		$post_id = $params['post_id'] ?? null;
 		$content = $params['content'] ?? null;
@@ -79,20 +82,28 @@ final class Editor_Body_FAQ {
 		if ( false === $encoded || strlen( $encoded ) > 32768 ) {
 			return self::too_long();
 		}
-		if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_content_support_runtime' ) ) {
-			return new WP_Error( 'npcink_toolbox_faq_unavailable', __( 'Cloud is not available for FAQ suggestions.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
-		}
-
-		$trace  = 'editor_body_faq_' . wp_generate_uuid4();
-		$remote = npcink_cloud_addon_execute_toolbox_content_support_runtime( $payload, $trace, $trace );
-		if ( ! is_array( $remote ) || 'succeeded' !== ( $remote['data']['status'] ?? null ) ) {
-			if ( self::is_timeout( $remote ) ) {
-				return new WP_Error( 'npcink_toolbox_faq_timeout', __( 'FAQ generation timed out. Nothing was written.', 'npcink-workflow-toolbox' ), array( 'status' => 504 ) );
+		if ( $direct ) {
+			$text = Editor_Site_Model::generate( $payload['input']['messages'][0]['content'], $body_json, 1000 );
+			if ( is_wp_error( $text ) ) {
+				return $text;
 			}
-			return new WP_Error( 'npcink_toolbox_faq_cloud', __( 'FAQ generation is temporarily unavailable. Try again later.', 'npcink-workflow-toolbox' ), array( 'status' => 502 ) );
+			$result = array( 'output_text' => $text );
+		} else {
+			if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_content_support_runtime' ) ) {
+				return new WP_Error( 'npcink_toolbox_faq_unavailable', __( 'Cloud is not available for FAQ suggestions.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+			}
+
+			$trace  = 'editor_body_faq_' . wp_generate_uuid4();
+			$remote = npcink_cloud_addon_execute_toolbox_content_support_runtime( $payload, $trace, $trace );
+			if ( ! is_array( $remote ) || 'succeeded' !== ( $remote['data']['status'] ?? null ) ) {
+				if ( self::is_timeout( $remote ) ) {
+					return new WP_Error( 'npcink_toolbox_faq_timeout', __( 'FAQ generation timed out. Nothing was written.', 'npcink-workflow-toolbox' ), array( 'status' => 504 ) );
+				}
+				return new WP_Error( 'npcink_toolbox_faq_cloud', __( 'FAQ generation is temporarily unavailable. Try again later.', 'npcink-workflow-toolbox' ), array( 'status' => 502 ) );
+			}
+			$result = $remote['data']['result'] ?? null;
 		}
-		$result = $remote['data']['result'] ?? null;
-		$items  = self::review_items( $body, $result );
+		$items = self::review_items( $body, $result );
 		if ( null === $items ) {
 			return new WP_Error( 'npcink_toolbox_faq_result', __( 'The FAQ result could not be verified against the article body.', 'npcink-workflow-toolbox' ), array( 'status' => 422 ) );
 		}

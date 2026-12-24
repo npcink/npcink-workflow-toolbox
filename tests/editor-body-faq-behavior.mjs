@@ -190,4 +190,13 @@ insert().props.onClick();
 assert.equal(editorBlocks.filter(({ name, attributes }) => name === 'core/heading' && attributes.level === 2).length, 1, 'A final FAQ section is reused');
 assert.equal(insertions[2].length, 2, 'Only a Q&A pair is appended to an existing final section');
 
+harness.config = { locale: 'zh_CN' };
+cursor = 0;
+const direct = preview({ onClose: () => {}, siteModel: true });
+assert.match(JSON.stringify(direct), /DeepSeek/);
+const generating = find(direct, (node) => node.type === 'Button' && node.children.includes('Generate FAQ')).props.onClick();
+assert.equal(pending[8].payload.site_model, 'deepseek-flash');
+pending[8].reject({ code: 'npcink_site_model_generation', message: 'Unavailable' });
+await generating;
+assert.equal(pending.length, 9, 'No Cloud retry on connector failure');
 console.log('Editor body FAQ UI behavior passed.');
