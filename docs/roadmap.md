@@ -150,9 +150,8 @@ Target features:
   internal-link candidates, current-article
   contextual ALT review, and image candidates; new article audio is paused. The
   ALT flow keeps each image occurrence separate, uses nearby article context
-  first, and automatically fills missing block ALT after Core audit. When useful
-  context is absent, the existing Cloud visual-evidence runtime may run silently
-  once as a non-blocking fallback. Existing ALT and media-library ALT remain
+  first, and applies reviewed missing ALT only on explicit action. New visual
+  recognition requires consent. Existing ALT and media-library ALT remain
   unchanged; native WordPress save is still required. Standalone generic editor
   title, summary, outline, discoverability, article-checkup, comment-reply, and
   combined-taxonomy intents are retired. Existing-category and existing-tag
@@ -207,9 +206,6 @@ Target features:
   and restore items to Toolkit without a Core proposal;
 - keep external Agent, OpenClaw, open-ended media batches, article/media
   creation, and URL/settings repairs on their Core/Adapter paths;
-- selected media ALT/caption review-set planning for recent weak metadata
-  images, with operator selection and a local handoff preview only; Toolbox does
-  not create the proposal, approve, execute, or write media metadata;
 - OpenClaw/Adapter selected-batch execution proof before any Toolbox batch
   "replace original image" button is treated as product-ready;
 - before any new batch review-set button becomes product-ready, run the
@@ -286,7 +282,6 @@ Candidate buttons:
 - run current-post publish/readiness preflight for source coverage, duplicate
   risk, and missing media metadata;
 - optimize old article;
-- complete media alt and caption suggestions for site-level media review;
 - build FAQ suggestions;
 - check source coverage for the current editor or one explicit operator review.
 - generate article outline with references only through bounded editor support
@@ -299,16 +294,7 @@ Candidate buttons:
   license evidence, risk tags, and media SEO suggestions.
 
 The historical first batch candidate was the review-only P0:
-`media_alt_caption_review_set.v1`. It extends the existing AI Site Helpers
-media ALT suggestions response with bounded eligibility, selected items,
-blocked reasons, retry guidance, and an explicit no-write posture. It defaults
-to current article used image metadata only; the recent media-library metadata
-sample remains an explicit advanced fallback. Every selected item requires
-human visual confirmation. It must pass the adversarial boundary review before
-it is exposed as a default fixed button, and any proposal creation, approval,
-execution, media metadata write, import, or replacement behavior stays outside
-Toolbox until a separate boundary decision exists.
-Before extracting any reusable logic to Toolkit, run the
+`media_alt_caption_review_set.v1`. [Retired in Toolbox](media-alt-caption-review-set.md); do not restart the historical
 [Media ALT/Caption Toolkit Validation Plan](media-alt-caption-toolkit-validation-plan.md).
 
 The media optimization operator trial has accepted the current low-risk flow;
@@ -333,10 +319,7 @@ pending comments per request, approved-would-be-public fields only, `pii`
 no-store classification, suggestion-only output with
 `comment_status_unchanged`, and no local queue or comment status writes.
 
-These should remain bounded planning or Core handoff surfaces. The media
-ALT/caption P0 must not become direct media metadata writes, automatic proposal
-creation, or media-library batch execution until Abilities, Core, and Adapter
-have an accepted media metadata update path. Do not add another write-like batch
+These should remain bounded planning or Core handoff surfaces. Do not add another write-like batch
 surface beyond `media_optimization_v1` without a new trial and boundary
 decision.
 

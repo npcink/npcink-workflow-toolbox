@@ -404,9 +404,6 @@
 		});
 		delete form.__npcinkToolboxInFlight;
 		form.removeAttribute('data-toolbox-in-flight');
-		if (form.matches('[data-toolbox-media-alt-caption-review]')) {
-			updateMediaAltCaptionScope(form);
-		}
 	}
 
 	function errorContainsCode(value, code, seen) {
@@ -516,15 +513,6 @@
 		return details;
 	}
 
-	function createTextDetails(text, title) {
-		const details = el('details', 'npcink-toolbox__result-details');
-		details.appendChild(el('summary', '', title || 'Advanced details'));
-		const pre = el('pre', 'npcink-toolbox__result-raw');
-		pre.textContent = String(text || '');
-		details.appendChild(pre);
-		return details;
-	}
-
 	function providerLabel(payload) {
 		if (payload && payload.provider_label) {
 			return formatLabel(payload.provider_label);
@@ -577,7 +565,6 @@
 		['data-toolbox-taxonomy-tag-review', 'taxonomy_tag'],
 		['data-toolbox-internal-link-review', 'internal_link'],
 		['data-toolbox-flagged-media-review', 'flagged_media'],
-		['data-toolbox-media-alt-caption-review', 'media_alt'],
 	];
 	let reviewTallySummaryPromise = null;
 
@@ -2134,16 +2121,11 @@
 		}
 
 		const meta = el('div', 'npcink-toolbox__result-meta');
-		if (intent === 'media_alt_suggestions') {
-			appendMeta(meta, t('Service'), providerLabel(payload));
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-		} else {
-			appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
-			appendMeta(meta, t('Model'), payload.model_id || '');
-			appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-			appendSupportMeta(meta, t('Run'), payload.run_id || '');
-		}
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Model'), payload.model_id || '');
+		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
+		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
+		appendSupportMeta(meta, t('Run'), payload.run_id || '');
 		result.appendChild(meta);
 
 		renderHostedAiQualityGuardrails(result, payload);
@@ -2242,13 +2224,11 @@
 	function renderHostedAiSiteHelper(form, payload) {
 		const intent = String(payload.intent || '');
 		const titleByIntent = {
-			media_alt_suggestions: 'Review image ALT suggestions',
 			content_snapshot_suggestions: 'Content opportunities',
 			comment_moderation_suggestions: 'Review pending comment classifications',
 			flagged_media_suggestions: 'Review flagged media'
 		};
 		const summaryByIntent = {
-			media_alt_suggestions: 'Review and edit missing ALT drafts. Visually confirmed rows may be submitted to Core review; this scan does not change media ALT.',
 			content_snapshot_suggestions: 'Review opportunities from a bounded sample. This is not a full site audit and does not change content.',
 			comment_moderation_suggestions: 'Cloud classification hints for pending comments. Handle moderation in WordPress; this review does not change comment status.',
 			flagged_media_suggestions: 'Stored Cloud safety statuses for a bounded recent image sample. Handle flagged images in WordPress; this review does not change media.'
@@ -2263,44 +2243,28 @@
 			return;
 		}
 
-		if (intent === 'media_alt_suggestions' && payload.status === 'processing' && payload.cloud_enrichment_status === 'review_unavailable') {
-			const notice = el('div', 'npcink-toolbox__result-notice', t('Image recognition is still processing. No ALT draft is available for those images yet. Try again later.'));
-			appendSupportMeta(notice, t('Run'), payload.run_id);
-			result.appendChild(notice);
-			return;
-		}
+		const meta = el('div', 'npcink-toolbox__result-meta');
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Model'), payload.model_id || '');
+		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
+		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
+		appendSupportMeta(meta, t('Run'), payload.run_id || '');
+		result.appendChild(meta);
 
-		if (intent !== 'media_alt_suggestions') {
-			const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
-			appendMeta(meta, t('Model'), payload.model_id || '');
-			appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-			appendSupportMeta(meta, t('Run'), payload.run_id || '');
-			result.appendChild(meta);
-		}
-
-		if (intent !== 'media_alt_suggestions') {
-			renderHostedAiQualityGuardrails(result, payload);
-		}
-
-		renderMediaAltCaptionReviewSet(result, payload.media_alt_caption_review_set, form, payload);
-
+		renderHostedAiQualityGuardrails(result, payload);
 		renderCommentModerationReviewSet(result, payload.comment_moderation_review_set, form);
 
 		renderFlaggedMediaReviewSet(result, payload.flagged_media_review_set, form);
 
 		const renderedOpportunities = intent === 'content_snapshot_suggestions' ? renderContentOpportunitySuggestions(result, payload) : false;
-		if (payload.output_text && intent !== 'media_alt_suggestions' && !renderedOpportunities) {
+		if (payload.output_text && !renderedOpportunities) {
 			const pre = el('pre', 'npcink-toolbox__result-raw');
 			pre.textContent = String(payload.output_text);
 			result.appendChild(pre);
 		}
 
-		if (intent !== 'media_alt_suggestions') {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Suggestions only. No media or WordPress content was changed.'));
-			result.appendChild(createRawDetails(payload, 'Complete payload'));
-		}
+		result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Suggestions only. No media or WordPress content was changed.'));
+		result.appendChild(createRawDetails(payload, 'Complete payload'));
 	}
 
 	function renderCommentModerationReviewSet(container, reviewSet, form) {
@@ -2476,386 +2440,6 @@
 		if (reviewSet.retry_guidance) {
 			section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', String(reviewSet.retry_guidance)));
 		}
-		container.appendChild(section);
-	}
-
-	function selectedMediaAltCaptionReviewItems(container) {
-		return Array.from(container.querySelectorAll('[data-toolbox-media-alt-caption-item]'))
-			.filter((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked)
-			.map((checkbox) => {
-				const row = checkbox.closest('.npcink-toolbox__batch-row');
-				if (!row || !row.__npcinkMediaAltCaptionItem) {
-					return null;
-				}
-				const item = Object.assign({}, row.__npcinkMediaAltCaptionItem);
-				const altInput = row.querySelector('[data-toolbox-media-alt-caption-accepted-alt]');
-				if (altInput instanceof HTMLInputElement) {
-					item.accepted_alt = altInput.value.trim();
-				}
-				const contextConfirm = row.querySelector('[data-toolbox-media-alt-caption-context-confirmed]');
-				if (contextConfirm instanceof HTMLInputElement) {
-					item.context_confirmed = contextConfirm.checked;
-				}
-				const visualConfirm = row.querySelector('[data-toolbox-media-alt-caption-visual-confirmed]');
-				if (visualConfirm instanceof HTMLInputElement) {
-					item.visual_confirmed = visualConfirm.checked;
-				}
-				return item;
-			})
-			.filter(Boolean);
-	}
-
-	function renderMediaAltCaptionCoreReceipts(container, receipts, failures) {
-		const section = createSection('Core review submission');
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Submitted'), receipts.length);
-		appendMeta(meta, t('Failed'), failures.length);
-		appendMeta(meta, t('Status'), failures.length ? 'Needs attention' : 'Waiting for Core review');
-		section.appendChild(meta);
-		section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Toolbox stopped after proposal submission. Core owns review and approval; Adapter and Toolkit perform any later governed write.'));
-		receipts.forEach((receipt) => {
-			const node = renderCoreHandoffReceipt(receipt);
-			if (node) {
-				section.appendChild(node);
-			}
-		});
-		failures.forEach((failure) => {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-error', '#' + String(failure.attachment_id || '') + ': ' + String(failure.message || 'Core proposal submission failed.')));
-		});
-		if (!receipts.length && !failures.length) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'No eligible missing ALT rows were submitted.'));
-		}
-		container.appendChild(section);
-	}
-
-	function mediaAltCaptionEligibleForCore(item) {
-		const status = String(item.current_alt_status || '').toLowerCase();
-		return (status === 'missing' || status === 'empty')
-			&& !!String(item.accepted_alt || '').trim()
-			&& item.visual_confirmed === true
-			&& (!mediaAltCaptionNeedsContext(item) || item.context_confirmed === true);
-	}
-
-	function updateMediaAltCaptionHandoffButton(section) {
-		const selectedCount = selectedMediaAltCaptionReviewItems(section).filter(mediaAltCaptionEligibleForCore).length;
-		const button = section.querySelector('[data-toolbox-media-alt-caption-handoff]');
-		const count = section.querySelector('[data-toolbox-media-alt-caption-selected-count]');
-		if (count) {
-			count.textContent = String(selectedCount);
-		}
-		if (button instanceof HTMLButtonElement) {
-			button.disabled = selectedCount < 1;
-		}
-	}
-
-	function mediaAltCaptionStatusLabel(value) {
-		const labels = {
-			missing: 'Missing',
-			present: 'Present',
-			weak: 'Weak',
-			filename_like: 'Looks like a filename',
-			long_or_keyword_stuffed: 'Too long or keyword-stuffed',
-			empty: 'Missing'
-		};
-		return t(labels[String(value || '').toLowerCase()] || formatLabel(value));
-	}
-
-	function firstMediaAltCandidate(item) {
-		const candidates = asArray(item.alt_candidates).filter(Boolean);
-		return String(item.accepted_alt || candidates[0] || '');
-	}
-
-	function mediaAltCaptionNeedsContext(item) {
-		item = asObject(item);
-		const flags = asArray(item.candidate_quality_flags).map((flag) => String(flag));
-		return item.needs_context_confirmation === true
-			|| String(item.candidate_review_status || '') === 'needs_context_confirmation'
-			|| flags.indexOf('needs_context_confirmation') !== -1;
-	}
-
-	function mediaAltCaptionReasonLabel(value) {
-			const labels = {
-				missing_alt: 'Missing ALT',
-				weak_alt: 'Weak ALT',
-			missing_caption: 'Missing caption',
-			title_filename_like: 'Title looks like a filename',
-			candidate_quality_insufficient: 'Suggestion quality was too weak',
-			visual_evidence_unavailable: 'Image recognition did not produce a usable ALT. Check the image and try again.',
-			visual_evidence_pending: 'Image recognition is still processing. Try again later.',
-			caption_review_only: 'Caption review only',
-			context_confirmation_required: 'Location or proper-name context needs confirmation',
-			needs_context_confirmation: 'Confirm location or proper-name context',
-				context_only: 'Context-only metadata',
-				visual_fact: 'External visual evidence, unconfirmed',
-				metadata_fact: 'Existing metadata evidence',
-				metadata_conflict: 'Metadata needs human review',
-			source_attribution_or_url: 'Looks like source attribution or URL',
-			runtime_provenance: 'Looks like AI generation details'
-		};
-		return t(labels[String(value || '').toLowerCase()] || formatLabel(value));
-	}
-
-	function renderMediaAltCaptionReviewSet(container, reviewSet, form, payload) {
-		reviewSet = asObject(reviewSet);
-		if (!reviewSet.contract_version) {
-			return;
-		}
-
-		payload = asObject(payload);
-		const section = createSection('Scan results');
-		const eligibility = asObject(reviewSet.eligibility_summary);
-		const visualReview = asObject(reviewSet.visual_review);
-		if (Number(visualReview.pending_count || 0) > 0) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice', 'Image recognition is still processing. No ALT draft is available for those images yet. Try again later.'));
-		}
-		if (Number(visualReview.unavailable_count || 0) > 0) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Some images could not be recognized. No ALT was generated for them from metadata. Check Cloud and the image files, then try again.'));
-		}
-
-		const allSelectedItems = asArray(reviewSet.selected_items);
-		const captionOnlyItems = allSelectedItems.filter((item) => String(item.candidate_review_status || '') === 'caption_review_only');
-		const selectedItems = allSelectedItems.filter((item) => {
-			const altStatus = String(item.current_alt_status || '').toLowerCase();
-			return String(item.candidate_review_status || '') !== 'caption_review_only'
-				&& (altStatus === 'missing' || altStatus === 'empty')
-				&& asArray(item.alt_candidates).filter(Boolean).length > 0;
-		});
-		const blockedItems = asArray(reviewSet.blocked_items);
-		const imageContextRequest = asObject(reviewSet.image_context_evidence_request);
-		const imageContextRequestItems = asArray(imageContextRequest.items);
-		const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Scanned images'), eligibility.scanned_count);
-			appendMeta(meta, t('ALT draft rows'), selectedItems.length);
-			appendMeta(meta, t('Local preview rows'), eligibility.local_preview_candidate_count || eligibility.ready_for_handoff_count);
-		appendMeta(meta, t('Need context confirmation'), eligibility.context_confirmation_count);
-		appendMeta(meta, t('Need manual check'), imageContextRequestItems.length);
-		appendMeta(meta, t('Need visual evidence'), eligibility.visual_evidence_request_count);
-		appendMeta(meta, t('Excluded'), eligibility.blocked_count || blockedItems.length);
-		appendMeta(meta, t('Caption-only rows'), captionOnlyItems.length);
-		if (meta.childNodes.length) {
-			section.appendChild(meta);
-		}
-
-		if (!selectedItems.length) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'No ALT suggestions are ready for review from this sample. Try another sample or review excluded images.'));
-		} else {
-				const noticeText = imageContextRequestItems.length
-					? 'Review the rows below. Some images still need visual confirmation before their ALT draft is usable.'
-					: 'Review the image and edit the suggested ALT before submitting it to Core review.';
-				section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', noticeText));
-				section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Only missing ALT is eligible. Submission creates one Core proposal per confirmed image; Toolbox does not approve, execute, poll, or write media metadata.'));
-			const list = el('div', 'npcink-toolbox__alt-review-table');
-			const header = el('div', 'npcink-toolbox__alt-review-header');
-			header.appendChild(el('span', '', 'Use'));
-			header.appendChild(el('span', '', 'Image'));
-			header.appendChild(el('span', '', 'ALT review'));
-			list.appendChild(header);
-			selectedItems.slice(0, 10).forEach((item, index) => {
-				const row = el('div', 'npcink-toolbox__batch-row npcink-toolbox__alt-review-row');
-				const needsContext = mediaAltCaptionNeedsContext(item);
-				const checkbox = document.createElement('input');
-				checkbox.type = 'checkbox';
-				checkbox.checked = false;
-				checkbox.setAttribute('aria-label', t('Select image for Core ALT review'));
-				checkbox.setAttribute('data-toolbox-media-alt-caption-item', String(item.attachment_id || index + 1));
-				checkbox.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-				row.appendChild(checkbox);
-				if (item.thumbnail_url) {
-					const image = document.createElement('img');
-					image.className = 'npcink-toolbox__media-thumb';
-					image.src = String(item.thumbnail_url);
-					image.alt = '';
-					row.appendChild(image);
-				} else {
-					row.appendChild(el('span', 'npcink-toolbox__media-thumb is-empty', 'No preview'));
-				}
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				const title = item.title || item.filename || 'Media item ' + (index + 1);
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + String(title)));
-				const detail = [
-					item.current_alt_status ? t('ALT status: ') + mediaAltCaptionStatusLabel(item.current_alt_status) : '',
-					Array.isArray(item.review_reasons) && item.review_reasons.length ? t('Why review: ') + item.review_reasons.map(mediaAltCaptionReasonLabel).join(t(', ')) : '',
-				].filter(Boolean).join(t(' | '));
-				if (detail) {
-					body.appendChild(el('small', '', detail));
-				}
-				const candidateDetail = [
-					item.candidate_review_status ? t('Candidate status: ') + mediaAltCaptionReasonLabel(item.candidate_review_status) : '',
-					item.candidate_confidence ? t('Confidence: ') + formatLabel(item.candidate_confidence) : '',
-					item.candidate_quality_score || item.candidate_quality_tier ? t('Quality: ') + String(item.candidate_quality_score || 0) + (item.candidate_quality_tier ? ' / ' + formatLabel(item.candidate_quality_tier) : '') : '',
-					item.automation_recommendation ? t('Review hint: ') + formatLabel(item.automation_recommendation) : '',
-					Array.isArray(item.candidate_fact_types) && item.candidate_fact_types.length ? t('Basis type: ') + item.candidate_fact_types.map(mediaAltCaptionReasonLabel).join(t(', ')) : '',
-				].filter(Boolean).join(t(' | '));
-				body.appendChild(el('small', '', t('Current ALT: ') + (item.current_alt ? String(item.current_alt) : t('Empty'))));
-				const altField = el('label', 'npcink-toolbox__alt-review-field');
-				altField.appendChild(el('span', '', 'Suggested ALT'));
-				const altInput = document.createElement('input');
-				altInput.type = 'text';
-				altInput.value = firstMediaAltCandidate(item);
-				altInput.setAttribute('data-toolbox-media-alt-caption-accepted-alt', '');
-				altInput.placeholder = t('Write concise ALT text');
-				altInput.addEventListener('input', () => updateMediaAltCaptionHandoffButton(section));
-				altField.appendChild(altInput);
-				body.appendChild(altField);
-				if (needsContext) {
-					body.appendChild(el('small', 'npcink-toolbox__result-notice is-warning', 'Location or proper-name context must be confirmed or removed before this draft can be selected.'));
-					const contextLabel = el('label', 'npcink-toolbox__inline-check');
-					const contextInput = document.createElement('input');
-					contextInput.type = 'checkbox';
-					contextInput.setAttribute('data-toolbox-media-alt-caption-context-confirmed', '');
-					contextInput.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-					contextLabel.appendChild(contextInput);
-					contextLabel.appendChild(el('span', '', 'I confirm this location or proper-name context'));
-					body.appendChild(contextLabel);
-				}
-				const visualLabel = el('label', 'npcink-toolbox__inline-check');
-				const visualInput = document.createElement('input');
-				visualInput.type = 'checkbox';
-				visualInput.setAttribute('data-toolbox-media-alt-caption-visual-confirmed', '');
-				visualInput.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-				visualLabel.appendChild(visualInput);
-				visualLabel.appendChild(el('span', '', 'I reviewed this image and confirm the ALT describes it in context'));
-				body.appendChild(visualLabel);
-				const evidence = asObject(item.image_context_evidence);
-				const technicalDetails = document.createElement('details');
-				technicalDetails.className = 'npcink-toolbox__result-details npcink-toolbox__alt-technical-details';
-				technicalDetails.appendChild(el('summary', '', 'Quality and evidence details'));
-				if (candidateDetail) {
-					technicalDetails.appendChild(el('small', '', candidateDetail));
-				}
-				if (evidence.visual_summary) {
-					technicalDetails.appendChild(el('small', '', t('Image clue: ') + String(evidence.visual_summary)));
-				}
-				body.appendChild(technicalDetails);
-				if (item.needs_human_visual_check) {
-					body.appendChild(el('small', 'npcink-toolbox__muted', 'Check the image before accepting this ALT draft.'));
-				}
-				row.appendChild(body);
-				row.__npcinkMediaAltCaptionItem = item;
-				list.appendChild(row);
-			});
-			section.appendChild(list);
-			const actions = el('div', 'npcink-toolbox__result-actions');
-			actions.appendChild(el('span', 'npcink-toolbox__result-meta-item', 'Selected images: '));
-			const selectedCount = el('strong', '', '0');
-			selectedCount.setAttribute('data-toolbox-media-alt-caption-selected-count', '');
-			actions.appendChild(selectedCount);
-			const handoffButton = el('button', 'button button-primary', 'Submit selected to Core review');
-			handoffButton.type = 'button';
-			handoffButton.setAttribute('data-toolbox-media-alt-caption-handoff', '');
-			handoffButton.addEventListener('click', async () => {
-				const selected = selectedMediaAltCaptionReviewItems(section).filter(mediaAltCaptionEligibleForCore);
-				if (!selected.length) {
-					return;
-				}
-				handoffButton.disabled = true;
-				handoffButton.textContent = t('Submitting to Core review...');
-				const receipts = [];
-				const failures = [];
-				for (const item of selected) {
-					const input = {
-						attachment_id: Number(item.attachment_id || 0),
-						alt: String(item.accepted_alt || '').trim(),
-						expected_current_alt: '',
-						operator_visual_review_confirmed: true,
-						review_set_contract: 'media_alt_caption_review_set.v1',
-						source_item_id: String(item.source_item_id || ('media-alt-caption:' + String(item.attachment_id || ''))),
-						evidence_refs: asArray(item.evidence_refs).slice(0, 20),
-					};
-					try {
-						const planEnvelope = await postJson(config.adapterRestUrl, 'run-read-ability', {
-							ability_id: 'npcink-abilities-toolkit/build-media-alt-apply-plan',
-							input,
-						});
-						const plan = planDataFromEnvelope(planEnvelope) || {};
-						const bridge = await postJson(config.adapterRestUrl, 'proposals/from-plan', {
-							plan_ability_id: 'npcink-abilities-toolkit/build-media-alt-apply-plan',
-							plan,
-							plan_input: input,
-						});
-						receipts.push(coreHandoffReceipt(bridge, {
-							sourceItemId: input.source_item_id,
-							handoffType: 'missing_media_alt_apply_plan',
-							targetAbilityId: 'npcink-abilities-toolkit/update-media-details',
-							operatorNextAction: 'review_in_core',
-						}));
-						const submittedRow = Array.from(section.querySelectorAll('.npcink-toolbox__alt-review-row')).find((row) => {
-							return Number(row.__npcinkMediaAltCaptionItem?.attachment_id || 0) === input.attachment_id;
-						});
-						if (submittedRow) {
-							submittedRow.querySelectorAll('input').forEach((field) => {
-								if (field instanceof HTMLInputElement) {
-									field.checked = false;
-									field.disabled = true;
-								}
-							});
-							const body = submittedRow.querySelector('.npcink-toolbox__batch-row-body');
-							if (body) {
-								body.appendChild(el('small', 'npcink-toolbox__result-notice is-pending', t('Submitted to Core review. Re-scan before creating a revised proposal.')));
-							}
-						}
-					} catch (error) {
-						failures.push({
-							attachment_id: input.attachment_id,
-							message: error && error.message ? error.message : 'Core proposal submission failed.',
-						});
-					}
-				}
-				renderMediaAltCaptionCoreReceipts(section, receipts, failures);
-				handoffButton.textContent = t('Submit selected to Core review');
-				updateMediaAltCaptionHandoffButton(section);
-			});
-			actions.appendChild(handoffButton);
-			section.appendChild(actions);
-			updateMediaAltCaptionHandoffButton(section);
-		}
-
-		if (blockedItems.length) {
-			const details = document.createElement('details');
-			details.className = 'npcink-toolbox__result-details';
-			details.appendChild(el('summary', '', 'Review excluded images'));
-			const blockedList = el('div', 'npcink-toolbox__batch-list');
-			blockedItems.slice(0, 10).forEach((item) => {
-				const row = el('div', 'npcink-toolbox__batch-row is-skipped');
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + t('excluded')));
-				body.appendChild(el('small', '', mediaAltCaptionReasonLabel(item.blocked_reason || 'not_selected')));
-				row.appendChild(body);
-				blockedList.appendChild(row);
-			});
-			details.appendChild(blockedList);
-			section.appendChild(details);
-		}
-
-		if (captionOnlyItems.length) {
-			const details = document.createElement('details');
-			details.className = 'npcink-toolbox__result-details';
-			details.setAttribute('data-toolbox-media-alt-caption-caption-only', String(captionOnlyItems.length));
-			details.appendChild(el('summary', '', 'Caption-only items (not part of ALT review)'));
-			const captionList = el('div', 'npcink-toolbox__batch-list');
-			captionOnlyItems.slice(0, 10).forEach((item) => {
-				const row = el('div', 'npcink-toolbox__batch-row is-skipped');
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + String(item.title || item.filename || 'Media item')));
-				body.appendChild(el('small', '', 'This image has no actionable ALT draft; caption review belongs in a separate workflow.'));
-				row.appendChild(body);
-				captionList.appendChild(row);
-			});
-			details.appendChild(captionList);
-			section.appendChild(details);
-		}
-
-		if (imageContextRequest.contract_version && imageContextRequestItems.length) {
-			section.appendChild(createRawDetails(imageContextRequest, 'Advanced: image context request'));
-		}
-
-		if (payload.output_text) {
-			section.appendChild(createTextDetails(payload.output_text, 'Advanced: AI raw output'));
-		}
-		if (Object.keys(payload).length) {
-			section.appendChild(createRawDetails(payload, 'Advanced: full payload'));
-		}
-
 		container.appendChild(section);
 	}
 
@@ -4750,11 +4334,6 @@
 		if (!endpoint || !config.restUrl) {
 			return;
 		}
-		if (form.matches('[data-toolbox-media-alt-caption-review]')) {
-			updateMediaAltCaptionScope(form);
-			const submit = form.querySelector('button[type="submit"]');
-			if (!(submit instanceof HTMLButtonElement) || submit.disabled) return;
-		}
 		if (!beginToolboxInFlight(form, 'tool')) {
 			return;
 		}
@@ -5623,35 +5202,13 @@
 		});
 	}
 
-	function updateMediaAltCaptionScope(form) {
-		const scope = form.querySelector('[data-toolbox-media-alt-scope]');
-		const postField = form.querySelector('[data-toolbox-media-alt-post-field]');
-		const postInput = postField ? postField.querySelector('input[name="post_id"]') : null;
-		const selectedIds = parseAttachmentIds(form.querySelector('[data-toolbox-selected-attachment-ids]') instanceof HTMLInputElement ? form.querySelector('[data-toolbox-selected-attachment-ids]').value : '');
-		const useArticle = scope instanceof HTMLSelectElement && scope.value === 'current_article_used_images';
-		if (postField) {
-			postField.hidden = !useArticle || selectedIds.length > 0;
-		}
-		if (postInput instanceof HTMLInputElement) {
-			postInput.required = useArticle && selectedIds.length <= 0;
-			if (!useArticle || selectedIds.length > 0) {
-				postInput.value = '';
-			}
-		}
-		const sample = form.querySelector('.npcink-toolbox__alt-sample-options');
-		const submit = form.querySelector('button[type="submit"]');
-		if (submit instanceof HTMLButtonElement) {
-			submit.disabled = Boolean(form.__npcinkToolboxInFlight) || (selectedIds.length === 0 && !(sample instanceof HTMLDetailsElement && sample.open));
-		}
-	}
-
 	function prefillSelectedAttachmentIds(form) {
 		const field = form.querySelector('[data-toolbox-selected-attachment-ids]');
 		if (!(field instanceof HTMLInputElement)) {
 			return;
 		}
 		const ids = selectedAttachmentIdsFromUrl();
-		if (ids.length && !field.value.trim() && !form.matches('[data-toolbox-media-alt-caption-review]')) {
+		if (ids.length && !field.value.trim()) {
 			field.value = ids.join(', ');
 		}
 		const summary = form.querySelector('[data-toolbox-selected-attachment-summary]');
@@ -5667,27 +5224,6 @@
 				? t('Using selected media-library images: ') + currentIds.join(', ')
 				: t('You can start from the media library bulk action, or leave this empty to use the bounded sample below.');
 		}
-	}
-
-	function initMediaAltCaptionControls() {
-		document.querySelectorAll('[data-toolbox-media-alt-caption-review]').forEach((form) => {
-			prefillSelectedAttachmentIds(form);
-			updateMediaAltCaptionScope(form);
-			const sample = form.querySelector('.npcink-toolbox__alt-sample-options');
-			if (sample) {
-				sample.addEventListener('toggle', () => updateMediaAltCaptionScope(form));
-			}
-			form.addEventListener('input', () => updateMediaAltCaptionScope(form));
-			form.addEventListener('change', (event) => {
-				if (event.target instanceof Element && event.target.matches('[data-toolbox-media-alt-scope]')) {
-					updateMediaAltCaptionScope(form);
-				}
-				if (event.target instanceof Element && event.target.matches('[data-toolbox-selected-attachment-ids]')) {
-					prefillSelectedAttachmentIds(form);
-					updateMediaAltCaptionScope(form);
-				}
-			});
-		});
 	}
 
 	function activateContextSection(target) {
@@ -8477,7 +8013,6 @@
 	initWatermarkTemplateLibrary();
 	initMediaDerivativeControls();
 	initProcessedImageTools();
-	initMediaAltCaptionControls();
 	initUrlState();
 	initOnboardingTour();
 

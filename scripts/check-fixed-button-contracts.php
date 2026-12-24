@@ -25,7 +25,7 @@ npcink_fixed_button_check( 'npcink-governance-core' === (string) ( $decoded['gov
 npcink_fixed_button_check( 'npcink-ai-client-adapter' === (string) ( $decoded['external_client_owner'] ?? '' ), 'Adapter remains the external-client owner' );
 
 $buttons      = is_array( $decoded['buttons'] ?? null ) ? $decoded['buttons'] : array();
-$expected_ids = array( 'format_content', 'site_check', 'source_adaptation_review', 'publish_preflight', 'category_suggestions', 'tag_suggestions', 'internal_link_candidates', 'related_reading', 'article_image_alt', 'image_candidates', 'article_narration', 'article_audio_summary', 'image_compression', 'batch_alt_review', 'flagged_media_review' );
+$expected_ids = array( 'format_content', 'site_check', 'source_adaptation_review', 'publish_preflight', 'category_suggestions', 'tag_suggestions', 'internal_link_candidates', 'related_reading', 'article_image_alt', 'image_candidates', 'article_narration', 'article_audio_summary', 'image_compression', 'flagged_media_review' );
 $actual_ids   = array();
 $allowed_lanes = array( 'review_only', 'native_editor_commit', 'core_proposal_required', 'mixed_review_and_core_handoff' );
 $allowed_parity = array( 'workflow_projection_proven', 'ability_parity_ready', 'ability_parity_ready_editor_commit_excluded', 'partial_contract_reuse' );
@@ -57,10 +57,10 @@ foreach ( $buttons as $button ) {
 
 sort( $actual_ids );
 sort( $expected_ids );
-npcink_fixed_button_check( $expected_ids === $actual_ids, 'The table covers exactly the fifteen fixed-button contracts' );
+npcink_fixed_button_check( $expected_ids === $actual_ids, 'The table covers exactly the fourteen fixed-button contracts' );
 npcink_fixed_button_check(
-	array( 'article_narration', 'article_audio_summary', 'batch_alt_review' ) === array_values( array_map( static fn( array $button ): string => (string) $button['button_id'], array_filter( $buttons, static fn( array $button ): bool => false === ( $button['default_visible'] ?? true ) ) ) ),
-	'Audio and ALT compatibility contracts remain absent from the default menu'
+	array( 'article_narration', 'article_audio_summary' ) === array_values( array_map( static fn( array $button ): string => (string) $button['button_id'], array_filter( $buttons, static fn( array $button ): bool => false === ( $button['default_visible'] ?? true ) ) ) ),
+	'Audio compatibility contracts remain absent from the default menu'
 );
 npcink_fixed_button_check( 0 === count( array_filter( $buttons, static fn( array $button ): bool => 'workflow_projection_proven' === ( $button['adapter_parity_status'] ?? '' ) ) ), 'No remaining button claims full workflow projection parity' );
 

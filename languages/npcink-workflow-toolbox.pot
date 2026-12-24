@@ -288,10 +288,6 @@ msgstr ""
 msgid "Site Knowledge"
 msgstr ""
 
-#: includes/Ability_Surface_Metadata.php:26
-msgid "Batch ALT Review Handoff"
-msgstr ""
-
 #: includes/Ability_Surface_Metadata.php:27
 #: assets/editor-content-support.js:347
 #: assets/editor-content-support.js:2083
@@ -495,20 +491,12 @@ msgstr ""
 msgid "Review this image from the media library."
 msgstr ""
 
-#: includes/Admin_Page.php:265
-msgid "Complete ALT for this image"
-msgstr ""
-
 #: includes/Admin_Page.php:266
 msgid "Use the Media Library bulk action for governed image optimization."
 msgstr ""
 
 #: includes/Admin_Page.php:293
 msgid "Npcink ALT"
-msgstr ""
-
-#: includes/Admin_Page.php:308
-msgid "Npcink: complete ALT for selected images"
 msgstr ""
 
 #: includes/Admin_Page.php:355
@@ -1572,10 +1560,6 @@ msgstr ""
 msgid "Image ALT Review"
 msgstr ""
 
-#: includes/Admin_Page.php:1564
-msgid "Generate missing or weak ALT drafts by looking at the images. Review each draft before submitting it."
-msgstr ""
-
 #: includes/Admin_Page.php:1566
 msgid "Build ALT review preview"
 msgstr ""
@@ -1610,10 +1594,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:1623
 msgid "Choose a range, check the expected results, then confirm once to optimize. Restore from history when needed."
-msgstr ""
-
-#: includes/Admin_Page.php:1627
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media."
 msgstr ""
 
 #: includes/Admin_Page.php:1631
@@ -1958,10 +1938,6 @@ msgstr ""
 msgid "This review is read-only: Toolbox never deletes, trashes, detaches, or replaces media. Handle flagged images manually in WordPress; deletion belongs to a future governed path."
 msgstr ""
 
-#: includes/Admin_Page.php:2197
-msgid "Connect Cloud Addon to recognize these images. Metadata alone cannot generate ALT drafts."
-msgstr ""
-
 #: includes/Admin_Page.php:2201
 msgid "Look at images to draft ALT"
 msgstr ""
@@ -2041,14 +2017,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:2247
 msgid "Problem type"
-msgstr ""
-
-#: includes/Admin_Page.php:2249
-msgid "Missing ALT only"
-msgstr ""
-
-#: includes/Admin_Page.php:2250
-msgid "Missing or weak ALT"
 msgstr ""
 
 #: includes/Admin_Page.php:2251
@@ -3230,7 +3198,7 @@ msgstr ""
 #: includes/Admin_Page_Site_Ops_Panel.php:1353
 #: includes/Admin_Page_Site_Ops_Panel.php:1470
 #: includes/Site_Ops_Insight_Builder.php:357
-msgid "Start with a media ALT/caption review set; do not update media metadata until a governed path is selected."
+msgid "Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor."
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1354
@@ -3367,7 +3335,7 @@ msgid "Group repeated comment questions without raw text"
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1441
-msgid "Sample a media ALT and caption review set"
+msgid "Review attachment details in the Media Library"
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1442
@@ -9638,21 +9606,6 @@ msgstr ""
 msgid "Find images in this site's Media Library, search external sources, or generate a candidate for this article."
 msgstr ""
 
-msgid "Generate ALT drafts from nearby article context. Review and confirm to apply to this draft's image blocks, then save or update in WordPress. Media Library ALT is unchanged."
-msgstr ""
-
-msgid "Ask about your site, run local checks, and review image ALT drafts. AI suggestions require human review."
-msgstr ""
-
-msgid "Preview image ALT drafts and review image settings. Media optimization is paused."
-msgstr ""
-
-msgid "Select a small Media Library sample and preview ALT drafts. This step does not update media."
-msgstr ""
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media. To apply ALT to the current article, use Image ALT Review in the editor Publish preflight results."
-msgstr ""
-
 msgid "Review these suggestions in the WordPress Categories or Tags panel and select existing terms there. Creating a Core review proposal requires administrator permission."
 msgstr ""
 
@@ -9806,9 +9759,6 @@ msgstr ""
 msgid "Save cleanup mode"
 msgstr ""
 
-msgid "Review ALT drafts here; media optimization is paused."
-msgstr ""
-
 #: includes/Admin_Page.php
 msgid "Manage backup cleanup. Expand watermark settings when needed."
 msgstr ""
@@ -9920,28 +9870,13 @@ msgstr ""
 msgid "Image recognition is still processing. Try again later."
 msgstr ""
 
-msgid "Image recognition is still processing. No ALT draft is available for those images yet. Try again later."
-msgstr ""
-
-msgid "Ask about your site and review image ALT drafts. AI suggestions require human review."
-msgstr ""
-
 msgid "Describe what you need help with. Suggestions do not change your site."
 msgstr ""
 
 msgid "Ask a question about your site. Relevant background is prepared automatically."
 msgstr ""
 
-msgid "Select images in the Media Library to complete ALT, or manage watermarks and backups."
-msgstr ""
-
 msgid "Media Library"
-msgstr ""
-
-msgid "Complete ALT for selected images"
-msgstr ""
-
-msgid "Draft missing ALT for the images you selected. Review each draft before submitting it for approval."
 msgstr ""
 
 msgid "Generate ALT drafts"
@@ -9950,19 +9885,10 @@ msgstr ""
 msgid "Choose images where you manage them."
 msgstr ""
 
-msgid "Review missing ALT drafts for your selection."
-msgstr ""
-
 msgid "Work with images in the Media Library"
 msgstr ""
 
-msgid "Select the images that need ALT, then choose the Npcink bulk action to draft missing descriptions."
-msgstr ""
-
 msgid "For images in an article, use the article editor so the description fits its context. Decorative images may need empty ALT."
-msgstr ""
-
-msgid "Open ALT support page"
 msgstr ""
 
 #. translators: %d: number of selected media-library images.
@@ -9973,13 +9899,7 @@ msgstr ""
 msgid "Select images in the Media Library first. Sampling and attachment IDs are available in Support details."
 msgstr ""
 
-msgid "Draft generation does not change images. Only missing ALT can be submitted for approval."
-msgstr ""
-
 msgid "Attachment IDs"
-msgstr ""
-
-msgid "Enable JavaScript to generate ALT drafts and use the sample options."
 msgstr ""
 
 #: includes/Admin_Page.php

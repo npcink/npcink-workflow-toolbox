@@ -45,10 +45,9 @@ Status: MVP architecture.
 | `Provider_Client_Support` | Abstract shared base for the facade and every provider service: Settings dependency plus payload classification, payload/debug sanitization, output contracts, and bounded text helpers. Internal plumbing, not an extension point. |
 | `Provider_Ai_Image_Service` | Reviewed-prompt hosted AI image generation runtime request, AI-generated candidate extraction/normalization, and the shared `image_candidate.v1` contract normalization. |
 | `Provider_Web_Search_Service` | Cloud web search test/diagnostic bridges, evidence helpers for article and discoverability flows, and Cloud web search response normalization. |
-| `Provider_Media_Alt_Caption_Service` | Metadata-only `media_alt_caption_review_set.v1` building with candidate quality assessment, rejection screening, and bounded visual-evidence reuse. |
-| `Provider_Hosted_AI_Service` | Hosted content-support and site-helper runtime requests with bounded source preparation, prompts, quality contracts, structured output decoding, and media ALT snapshot input assembly. |
+| `Provider_Hosted_AI_Service` | Hosted content-support and site-helper runtime requests with bounded source preparation, prompts, quality contracts, structured output decoding, and flagged media sample preparation. |
 | `Provider_Site_Knowledge_Service` | Site Knowledge search/status/sync ability calls, Cloud boundary and ownership projections, and Cloud agent handoff display filtering. |
-| `Provider_Content_Collector_Service` | Read-only bounded collectors: hosted AI post/site snapshots, article and media-library ALT metadata snapshots, and Site Knowledge sync manifest documents/comments. |
+| `Provider_Content_Collector_Service` | Read-only bounded collectors: hosted AI post/site snapshots, recent flagged-media metadata samples, and Site Knowledge sync manifest documents/comments. |
 | `Provider_Discoverability_Service` | Bounded discoverability source resolution and suggestion-only SEO/AEO/GEO field and slug candidates. |
 | `Provider_Workflow_Plans_Service` | Review-only fixed-flow planning artifacts: article write/batch/media-batch plans, image and audio adoption plans, review plans, media briefs, derivative handoffs, writing packs, and the discoverability brief. |
 | `Rest_Controller` | Admin-facing REST routes for tool execution. |
@@ -453,7 +452,6 @@ and `/agent-feedback`, which accept
 - `POST /wp-json/npcink-toolbox/v1/local-admin-consent/featured-image`
 - `POST /wp-json/npcink-toolbox/v1/flows/site-knowledge-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/content-metadata-apply-plan`
-- `POST /wp-json/npcink-toolbox/v1/flows/media-alt-caption-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/media-brief`
 - `POST /wp-json/npcink-toolbox/v1/editor/content-support`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-handoff`
@@ -500,18 +498,15 @@ Toolbox UI contract from a connected Cloud Addon or host runtime that can
 actually execute the request.
 
 `/ai/site-helpers` is the hosted AI contract for narrow site-helper suggestions:
-bounded content opportunity samples, editor/sidebar current-article image
-metadata, or an explicitly selected media review set. The content opportunity
+bounded content opportunity samples and other suggestion-only reviews. The content opportunity
 intent remains route-only/internal; operator-facing site opportunity review
 belongs in Site Check, not a standalone backend tool. Single-article
-media ALT/caption review belongs in the editor sidebar, and batch media review
-needs a selected review-set surface. The route returns a
+contextual ALT belongs in the editor sidebar. [Backend ALT](media-alt-caption-review-set.md)
+is retired. The site-helper route returns a
 `hosted_ai_site_helper` artifact and must not become a crawler, scoring engine,
 batch media updater, proposal creator, or local queue.
-When the post editor needs ALT suggestions, `/editor/content-support` passes a
-bounded `current_article_media_metadata_only` snapshot of images already used
-by the current draft into the same hosted helper runtime; it does not trigger
-the site-level media-library sample.
+The editor uses `/editor/content-support` for current article image occurrences,
+not the site helper or a library sample.
 
 `/ai/image-generation` is a candidate-only image-source extension. It accepts a
 reviewed prompt from an image-source handoff, calls Cloud Addon runtime, and
@@ -561,14 +556,10 @@ suggestions, internal-link candidates, current-article contextual ALT review,
 and image candidates. Article narration and audio summary remain callable but
 hidden compatibility flows. Contextual ALT operates on each image
 occurrence and uses the nearest heading, adjacent article text, and caption as
-the primary source. Missing ALT is automatically applied to the current
-Gutenberg editor state as Native Commit state. Only when useful occurrence context is
-absent may the backend silently reuse the existing Cloud Addon
-`image_context_evidence.v1` runtime for bounded visual facts. That fallback adds
-no button, retry, or blocking state; existing ALT is preserved and Cloud failure
-falls back locally. The browser changes only Gutenberg block state, creates no
-Core trace, calls no Adapter execution route, writes no attachment data, and
-leaves persistence to native Save draft or Update. SEO, external-image
+the primary source. The editor can reuse current visual evidence. New recognition
+requires explicit consent. Applying reviewed missing ALT changes only the
+Gutenberg draft, preserves existing ALT and writes no attachment metadata.
+Native Save draft or Update persists it. SEO, external-image
 adoption, and article-audio adoption stop after Core proposal creation and show
 the governance link.
 The article writing-pack draft remains a hosted suggestion artifact. After
@@ -622,32 +613,6 @@ The discoverability result may show a current-draft image ALT/caption check and
 CTA that reuses the `image_alt_suggestions` intent; generated suggestions merge
 back into the discoverability panel while preserving the
 `current_article_media_metadata_only` and no-media-write boundary.
-The retired backend ALT review surface (formerly under Image Handling) used the
-same hosted site-helper intent for a small selected media-library review set.
-The retained contract is not a current admin entry. For missing ALT only, operators could
-select a row, edit the suggestion, confirm that they reviewed the image, run
-`npcink-abilities-toolkit/build-media-alt-apply-plan` through Adapter, and send
-the returned `media_alt_apply_plan.v1` to `/proposals/from-plan`. Each row creates
-an independent Core proposal. Toolbox then stops: it does not request
-`approve-and-execute`, poll, or write media metadata. Caption edits stay outside
-this contract. Media ALT/caption quality fields
-such as `candidate_quality.*`, `automation_recommendation`, and
-`local_preview_candidate_count` are local review/eval hints, not Toolbox-owned
-ability schema, workflow registry state, or write authorization. Deprecated
-ready-for-handoff aliases are not emitted by P0 responses and must not enter
-future `npcink-abilities-toolkit/update-media-details` target contracts.
-`future_contract_preview` is a non-request preview wrapper; candidate quality
-fields and preview wrapper metadata are excluded from ability input schemas and
-must not be forwarded to Adapter/Core/Abilities execution routes.
-Backend ALT now requires `image_context_evidence.v1` through the existing Cloud
-Addon recognition helper, including metadata-rich images. The current-file resolver
-reuses valid visual evidence and recognizes only misses within the review limit;
-metadata-only candidates are removed before preview. Failed/partial recognition is
-visible and cannot fall back to local metadata drafts or hosted text suggestions.
-Toolkit still owns the shared review-set ability; Toolbox owns this stricter
-backend presentation. The editor's contextual-ALT policy is unchanged. Toolbox
-runs no local vision model, stores no provider credentials and creates no queue
-or WordPress write. See [the current backend contract](media-alt-caption-review-set.md#backend-visual-evidence-requirement--2026-11-10).
 The standalone discoverability result is a post-publish optimization task
 panel: SEO title, SEO description, slug, and excerpt are shown as actionable
 review tasks. SEO title and description use the governed SEO handoff, then ask

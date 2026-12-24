@@ -27,8 +27,6 @@ final class Provider_Client extends Provider_Client_Support {
 
 	private Provider_Web_Search_Service $web_search;
 
-	private Provider_Media_Alt_Caption_Service $media_alt;
-
 	private Provider_Comment_Moderation_Service $comment_moderation;
 
 	private Provider_Flagged_Media_Service $flagged_media;
@@ -125,8 +123,6 @@ final class Provider_Client extends Provider_Client_Support {
 
 		$this->web_search = new Provider_Web_Search_Service( $settings, $this );
 
-		$this->media_alt = new Provider_Media_Alt_Caption_Service( $settings, $this );
-
 		$this->comment_moderation = new Provider_Comment_Moderation_Service( $settings, $this );
 
 		$this->flagged_media        = new Provider_Flagged_Media_Service( $settings, $this );
@@ -220,22 +216,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the content collector service.
 	 */
-	public function collect_hosted_ai_media_alt_snapshot( int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		return $this->collectors->collect_hosted_ai_media_alt_snapshot( $limit, $filter );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_hosted_ai_current_article_media_alt_snapshot( int $post_id, int $limit ): array {
-		return $this->collectors->collect_hosted_ai_current_article_media_alt_snapshot( $post_id, $limit );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		return $this->collectors->collect_hosted_ai_selected_media_alt_snapshot( $attachment_ids, $limit, $filter );
+	public function collect_hosted_ai_media_alt_snapshot( int $limit ): array {
+		return $this->collectors->collect_hosted_ai_media_alt_snapshot( $limit );
 	}
 
 	/**
@@ -252,26 +234,6 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->hosted_ai->hosted_ai_media_alt_snapshot_item( $attachment_id, $source );
 	}
 
-	/**
-	 * Delegates to the hosted AI service.
-	 */
-	public function hosted_ai_content_image_attachment_ids( string $content ): array {
-		return $this->hosted_ai->hosted_ai_content_image_attachment_ids( $content );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_is_too_short( string $value ): bool {
-		return $this->media_alt->media_alt_caption_candidate_is_too_short( $value );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_is_filename_like( string $value, array $item ): bool {
-		return $this->media_alt->media_alt_caption_is_filename_like( $value, $item );
-	}
 	/**
 	 * Delegates to the workflow plans service.
 	 */
@@ -324,13 +286,6 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the workflow plans service.
 	 */
-	public function build_media_alt_caption_review_plan( array $input ): array {
-		return $this->plans->build_media_alt_caption_review_plan( $input );
-	}
-
-	/**
-	 * Delegates to the workflow plans service.
-	 */
 	public function build_content_discoverability_brief( array $input ) {
 		return $this->plans->build_content_discoverability_brief( $input );
 	}
@@ -378,27 +333,6 @@ final class Provider_Client extends Provider_Client_Support {
 	}
 
 	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_clean_candidate( string $value ): string {
-		return $this->media_alt->media_alt_caption_clean_candidate( $value );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_rejection_reason( string $candidate, array $item, string $target_field ): string {
-		return $this->media_alt->media_alt_caption_candidate_rejection_reason( $candidate, $item, $target_field );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_needs_context_confirmation( string $candidate ): bool {
-		return $this->media_alt->media_alt_caption_candidate_needs_context_confirmation( $candidate );
-	}
-
-	/**
 	 * Delegates to the discoverability service.
 	 */
 	public function resolve_discoverability_source( array $input ) {
@@ -424,34 +358,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function content_discoverability_candidate( string $field, array $source, array $context ) {
 		return $this->discoverability->content_discoverability_candidate( $field, $source, $context );
-	}
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function build_media_alt_caption_review_set( array $media_snapshot, int $max_items, array $image_context_evidence = array() ): array {
-		return $this->media_alt->build_media_alt_caption_review_set( $media_snapshot, $max_items, $image_context_evidence );
-	}
-
-
-	/**
-	 * Builds the backend review using current Cloud visual evidence only.
-	 */
-	public function build_visual_media_alt_caption_review_set( array $media_snapshot, int $max_items ): array {
-		return $this->media_alt->build_visual_media_alt_caption_review_set( $media_snapshot, $max_items );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function maybe_request_media_alt_caption_image_context_evidence( array $review_set ): array {
-		return $this->media_alt->maybe_request_media_alt_caption_image_context_evidence( $review_set );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function local_media_alt_caption_review_response( array $runtime_payload, array $review_set, string $cloud_status = 'optional_not_requested' ): array {
-		return $this->media_alt->local_media_alt_caption_review_response( $runtime_payload, $review_set, $cloud_status );
 	}
 
 	/**
