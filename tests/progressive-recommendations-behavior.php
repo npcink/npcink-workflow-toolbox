@@ -326,7 +326,7 @@ function get_terms( array $args ): array {
 function npcink_abilities_toolkit_get_registered(): array {
 	return array(
 		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
-			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
+			'execute_callback' => $GLOBALS['review_fixture'] ?? 'npcink_toolbox_progressive_taxonomy_suggestions',
 		),
 	);
 }
@@ -1254,3 +1254,12 @@ npcink_toolbox_progressive_assert(
 );
 
 $drafting_policy->setValue( null, $drafting_policy_snapshot );
+
+$rank = new ReflectionMethod( $editor_service, 'editor_taxonomy_term_candidates' );
+$rank->setAccessible( true );
+foreach ( array( new WP_Error( 'toolkit_denied' ), array( 'data' => array( 'artifact_type' => 'taxonomy_tag_review_set' ) ) ) as $invalid ) {
+	$GLOBALS['review_fixture'] = static fn() => $invalid;
+	$rejected = $rank->invoke( $editor_service, array(), 'AI Workflow' );
+	npcink_toolbox_progressive_assert( ! empty( $rejected['error_code'] ) && ! $rejected['items'] && ! isset( $rejected['taxonomy_tag_review_set'] ), 'Old or denied reviews do not cause a second ranking or fallback.' );
+}
+unset( $GLOBALS['review_fixture'] );

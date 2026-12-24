@@ -49,18 +49,27 @@ final class Environment_Performance_Insight_Builder {
 			}
 			$snapshot[ $section ] = array_intersect_key( $snapshot[ $section ], $keys );
 		}
-		$runtime     = $snapshot['runtime'];
-		$theme       = $snapshot['theme'];
-		$plugins     = $snapshot['plugins'];
-		$volume      = $snapshot['volume'];
-		$cache_debug = $snapshot['cache_and_debug'];
-		$plugins['active_plugins'] = array_map( static fn( array $row ): array => array_intersect_key( $row, array( 'slug' => true, 'version' => true ) ), $plugins['active_plugins'] );
+		$runtime                         = $snapshot['runtime'];
+		$theme                           = $snapshot['theme'];
+		$plugins                         = $snapshot['plugins'];
+		$volume                          = $snapshot['volume'];
+		$cache_debug                     = $snapshot['cache_and_debug'];
+		$plugins['active_plugins']       = array_map(
+			static fn( array $row ): array => array_intersect_key(
+				$row,
+				array(
+					'slug'    => true,
+					'version' => true,
+				)
+			),
+			$plugins['active_plugins']
+		);
 		$plugins['common_cache_plugins'] = array_intersect_key( $plugins['common_cache_plugins'], array_flip( array( 'redis_object_cache', 'memcached', 'wp_super_cache', 'w3_total_cache', 'litespeed_cache' ) ) );
-		$volume['autoload_options'] = array_intersect_key( $volume['autoload_options'], array_flip( array( 'available', 'option_count', 'approx_bytes', 'reason' ) ) );
+		$volume['autoload_options']      = array_intersect_key( $volume['autoload_options'], array_flip( array( 'available', 'option_count', 'approx_bytes', 'reason' ) ) );
 		// Report the effective flag, not WP_DEBUG_DISPLAY in isolation.
 		$cache_debug['wp_debug_display'] = $cache_debug['wp_debug'] && $cache_debug['wp_debug_display'];
-		$signals      = $this->inventory_signals( $runtime, $theme, $plugins, $volume, $cache_debug );
-		$findings     = $this->build_findings( $signals, $plugins );
+		$signals                         = $this->inventory_signals( $runtime, $theme, $plugins, $volume, $cache_debug );
+		$findings                        = $this->build_findings( $signals, $plugins );
 
 		usort(
 			$findings,

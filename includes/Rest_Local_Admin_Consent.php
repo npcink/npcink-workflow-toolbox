@@ -72,7 +72,7 @@ final class Rest_Local_Admin_Consent {
 				array( 'status' => 503 )
 			);
 		}
-		$operation = array(
+		$operation      = array(
 			'request_source'         => Operation_Classifier::SOURCE_WP_ADMIN_UI,
 			'actor_presence'         => Operation_Classifier::ACTOR_PRESENT_CLICK,
 			'preview_completeness'   => Operation_Classifier::PREVIEW_EXACT_FINAL,

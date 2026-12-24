@@ -97,8 +97,8 @@ final class Provider_Media_Alt_Caption_Service extends Provider_Client_Support {
 		if ( ! $review ) {
 			return array();
 		}
-		$selected                = array();
-		$blocked                 = (array) ( $review['blocked_items'] ?? array() );
+		$selected = array();
+		$blocked  = (array) ( $review['blocked_items'] ?? array() );
 		foreach ( (array) ( $review['selected_items'] ?? array() ) as $row ) {
 			$id     = absint( $row['attachment_id'] ?? 0 );
 			$source = $sources[ $id ] ?? array();

@@ -3197,6 +3197,8 @@ toolbox_assert( false !== strpos( $article_check_render, 'renderArticleCheckScop
 // Plugin Check policy: filtered population and fetch must agree without loosening public scope.
 foreach ( array( 'Content_Structure', 'Page_Quality' ) as $pack_query_prefix ) {
 	$pack_query_source = (string) file_get_contents( $root . '/includes/' . $pack_query_prefix . '_Insight_Builder.php' );
+	toolbox_assert( str_contains( $pack_query_source, 'use Public_Insight_Sampling;' ), $pack_query_prefix . ' uses shared public sampling.' );
+	$pack_query_source .= (string) file_get_contents( $root . '/includes/Public_Insight_Sampling.php' );
 	toolbox_assert( 2 === preg_match_all( "/'suppress_filters'\\s*=> false/", $pack_query_source ) && false === strpos( $pack_query_source, "'suppress_filters'       => true" ), $pack_query_prefix . ' respects host filters in both sampling queries.' );
 	toolbox_assert( false !== strpos( $pack_query_source, "'publish' !== \$post->post_status" ) && false !== strpos( $pack_query_source, 'isset( $stratum_of[ $post_id ] )' ) && false !== strpos( $pack_query_source, 'isset( $sample[ $post_id ] )' ) && false !== strpos( $pack_query_source, "in_array( \$post->post_type, array( 'post', 'page' ), true )" ), $pack_query_prefix . ' revalidates public type, planned membership and uniqueness after result filters.' );
 }
