@@ -145,6 +145,8 @@
             "@php tests/asset-paths-behavior.php",
             "@php tests/local-consent-policy-behavior.php",
             "@php tests/native-article-search-behavior.php",
+            "@php tests/daily-article-search.php",
+            "@php tests/daily-editor.php",
             "@php tests/native-media-search-behavior.php",
             "node tests/native-description-search.mjs",
             "@lint:php",

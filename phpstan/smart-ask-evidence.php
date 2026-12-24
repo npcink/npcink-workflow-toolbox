@@ -3,6 +3,8 @@
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions;
 
 final class Smart_Ask_Projection {
+	public static function public_article_text( int $id ): ?string {}
+	public static function public_match( int $id, string $query ): ?string {}
 	public static function limit_body( array $data, int $budget ): array {}
 	public static function meaning( string $name, array $args, array $data ): array {}
 	public static function with_queries( \Closure $guard ): self {}
@@ -14,4 +16,17 @@ final class Smart_Ask_Projection {
 	public function prepare( string $name, array $args, string &$issue = '', bool &$post_window = false, bool &$unavailable = false ): ?array {}
 	public function read_post_window( array $input ): array|\WP_Error {}
 	public function project( string $name, array $args, array $raw ): array {}
+}
+
+namespace WordPress\AI;
+
+function normalize_content( string $content ): string {}
+
+namespace WordPress\AI\Experiments\AI_Workspace;
+
+class AI_Workspace {
+	public static function user_can_use(): bool {}
+}
+class Turn_Context {
+	public static function is_active(): bool {}
 }
