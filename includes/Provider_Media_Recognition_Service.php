@@ -87,7 +87,7 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 	 * @param array<string,mixed> $request Image context evidence request.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true ) {
+	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true, bool $busy = false, array $pending = array() ) {
 		$requested_items = is_array( $request['items'] ?? null ) ? $request['items'] : array();
 		$prepared_items  = array();
 		$fingerprints    = array();
@@ -163,9 +163,14 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			);
 		}
 
+		$waiting    = array();
 		$miss_items = array();
 		foreach ( $prepared_items as $attachment_id => $item ) {
 			if ( isset( $cached_by_id[ $attachment_id ] ) ) {
+				continue;
+			}
+			if ( $busy || ( isset( $pending[ $attachment_id ] ) && ( '' === $fingerprints[ $attachment_id ] || $pending[ $attachment_id ] === $fingerprints[ $attachment_id ] ) ) ) {
+				$waiting[] = $attachment_id;
 				continue;
 			}
 			if ( ! $allow_recognition ) {
@@ -236,6 +241,7 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			'contract_version'                    => 'image_context_evidence.v1',
 			'items'                               => $this->sanitize_payload( $resolved_items ),
 			'requested_count'                     => count( $prepared_items ),
+			'waiting_attachment_ids'              => $waiting,
 			'managed_media'                       => ! empty( $status['managed_media'] ),
 			'submitted_fingerprints'              => $allow_recognition ? array_intersect_key( $fingerprints, array_flip( array_column( $miss_items, 'attachment_id' ) ) ) : array(),
 			'submitted_count'                     => $allow_recognition ? count( $miss_items ) : 0,
@@ -246,6 +252,9 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			'write_posture'                       => 'suggestion_only',
 			'direct_wordpress_write'              => false,
 		);
+		if ( $waiting ) {
+			$result['status'] = 'processing';
+		}
 		if ( '' !== $fresh_run_id ) {
 			$result['run_id'] = $fresh_run_id;
 			if ( '' === $fresh_status && ! empty( $fresh_by_id ) ) {

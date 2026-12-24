@@ -24,6 +24,14 @@ namespace {
 		}
 	}
 
+	function get_option( $key, $default ) { return $GLOBALS['media_options'][ $key ] ?? $default; }
+	function add_option( $key, $value ) {
+		if ( isset( $GLOBALS['media_options'][ $key ] ) ) { return false; }
+		$GLOBALS['media_options'][ $key ] = $value;
+		return true;
+	}
+	function delete_option( $key ) { unset( $GLOBALS['media_options'][ $key ] ); }
+	function wp_generate_uuid4() { return 'editor-test-lock'; }
 	function is_wp_error( $value ): bool {
 		return $value instanceof WP_Error;
 	}
@@ -323,6 +331,24 @@ namespace {
 		'contract_version' => 'image_context_evidence.v1', 'run_id' => 'run_pending', 'status' => 'queued',
 		'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false, 'items' => array(),
 	);
+	$background = $client->resolve_media_image_context_evidence( $request + array( 'dispatch_mode' => 'background_completion' ), false, 'plan-1' );
+	$plan = 'npcink_toolbox_media_recognition_continuation';
+	$GLOBALS['media_options'][ $plan ] = array( 'state' => 'processing', 'run_id' => 'private-background-id', 'submitted_fingerprints' => $background['submitted_fingerprints'] );
+	$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+	$uploads = $GLOBALS['npcink_toolbox_media_upload_calls'];
+	foreach ( array( $context, $consent ) as $check ) {
+		$held = $editor->editor_article_image_alt_suggestions( $check );
+		npcink_toolbox_media_recognition_error_assert( 'processing' === $held['items'][0]['visual_evidence_status'] && 0 === $held['visual_recognition_required_count'] && '' === $held['visual_receipt']['run_id'] && 0 === $held['visual_receipt']['submitted_count'] && $calls === $GLOBALS['npcink_toolbox_media_provider_calls'] && $uploads === $GLOBALS['npcink_toolbox_media_upload_calls'], 'Pending background bytes block editor resubmission without leaking the run.' );
+	}
+	$GLOBALS['npcink_toolbox_media_files'][42] = $changed_file;
+	$replacement = $editor->editor_article_image_alt_suggestions( $context );
+	npcink_toolbox_media_recognition_error_assert( 2 === $replacement['visual_recognition_required_count'], 'A different file does not inherit the pending byte identity.' );
+	$GLOBALS['npcink_toolbox_media_files'][42] = $first_file;
+	unset( $GLOBALS['media_options'][ $plan ] );
+	$GLOBALS['media_options'][ $plan . '_lock' ] = array( 'token' => 'other', 'acquired_at' => time() );
+	$busy = $editor->editor_article_image_alt_suggestions( $consent );
+	npcink_toolbox_media_recognition_error_assert( 'processing' === $busy['items'][0]['visual_evidence_status'] && 'other' === $GLOBALS['media_options'][ $plan . '_lock' ]['token'] && $calls === $GLOBALS['npcink_toolbox_media_provider_calls'], 'Busy cron lock is neither bypassed nor released by the editor.' );
+	unset( $GLOBALS['media_options'][ $plan . '_lock' ] );
 	$pending = $editor->editor_article_image_alt_suggestions( $consent );
 	npcink_toolbox_media_recognition_error_assert(
 		'processing' === $pending['items'][0]['visual_evidence_status'] && 0 === $pending['visual_recognition_required_count']

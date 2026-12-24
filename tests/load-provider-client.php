@@ -31,3 +31,4 @@ require_once dirname( __DIR__ ) . '/includes/Provider_Article_Audio_Service.php'
 require_once dirname( __DIR__ ) . '/includes/Provider_Image_Source_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Media_Recognition_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Client.php';
+require_once dirname( __DIR__ ) . '/includes/Media_Recognition_Continuation.php';

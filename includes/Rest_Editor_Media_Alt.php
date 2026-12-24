@@ -152,7 +152,9 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 			if ( $needs_visual_evidence ) {
 				$visual_evidence_status = $visual_evidence_used ? $item_visual_evidence['evidence_reuse'] : 'unavailable';
 				if ( ! $visual_evidence_used && in_array( $attachment_id, $visual_evidence['recognition_required_attachment_ids'], true ) ) {
-					if ( empty( $context['visual_recognition_consent'] ) ) {
+					if ( in_array( $attachment_id, $visual_evidence['waiting_attachment_ids'] ?? array(), true ) ) {
+						$visual_evidence_status = 'processing';
+					} elseif ( empty( $context['visual_recognition_consent'] ) ) {
 						$visual_evidence_status = 'recognition_required';
 					} elseif ( in_array( $visual_evidence['status'], array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true ) ) {
 						$visual_evidence_status = 'processing';
@@ -376,6 +378,7 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 
 		return array(
 			'items'                               => $indexed,
+			'waiting_attachment_ids'              => $evidence['waiting_attachment_ids'] ?? array(),
 			'run_id'                              => sanitize_text_field( (string) ( $evidence['run_id'] ?? '' ) ),
 			'status'                              => sanitize_key( (string) ( $evidence['status'] ?? '' ) ),
 			'reused_count'                        => absint( $evidence['reused_count'] ?? 0 ),

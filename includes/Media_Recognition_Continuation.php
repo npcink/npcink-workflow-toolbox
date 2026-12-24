@@ -152,6 +152,28 @@ final class Media_Recognition_Continuation {
 		return $state;
 	}
 
+	/** Serialize confirmed editor submissions with cron, never pass another user's run to the editor. */
+	public function guard_editor_request( bool $submit, callable $resolve ) {
+		$token = $submit ? $this->acquire_lock() : '';
+		try {
+			$state   = $this->status();
+			$busy    = $submit ? '' === $token : $this->lock_is_current();
+			$pending = array();
+			if ( '' !== $state['run_id'] && ! in_array( $state['pause_reason'], array( 'cloud_run_failed', 'cloud_run_error' ), true ) ) {
+				$pending = $state['submitted_fingerprints'];
+				if ( ! $pending ) {
+					// Pre-upgrade plans lack file identities. Do not guess a miss.
+					$busy = true;
+				}
+			}
+			return $resolve( $busy, $pending );
+		} finally {
+			if ( '' !== $token ) {
+				$this->release_lock( $token );
+			}
+		}
+	}
+
 	public function process(): void {
 		$state = $this->status();
 		if ( ! in_array( $state['state'], array( 'queued', 'processing', 'retrying' ), true ) ) {
@@ -166,11 +188,15 @@ final class Media_Recognition_Continuation {
 
 		$lock_token = $this->acquire_lock();
 		if ( '' === $lock_token ) {
+			$this->schedule( 30 );
 			return;
 		}
 
 		$previous_user_id = get_current_user_id();
 		try {
+			if ( $state !== $this->status() ) {
+				return;
+			}
 			$initiated_by = absint( $state['initiated_by'] ?? 0 );
 			if ( $initiated_by <= 0 ) {
 				$this->pause_for_permission( $state );

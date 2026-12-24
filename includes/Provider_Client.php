@@ -96,6 +96,19 @@ final class Provider_Client extends Provider_Client_Support {
 	 * Delegates to the media_recognition_service service.
 	 */
 	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true ) {
+		if ( 'local_attachment_current_fingerprint_only' === ( $request['source_policy'] ?? '' ) ) {
+			return ( new Media_Recognition_Continuation( $this ) )->guard_editor_request(
+				$allow_recognition,
+				fn( bool $busy, array $pending ) => $this->media_recognition_service->resolve_media_image_context_evidence(
+					$request,
+					$sync_fresh_projection,
+					$upload_scope,
+					$allow_recognition,
+					$busy,
+					$pending
+				)
+			);
+		}
 		return $this->media_recognition_service->resolve_media_image_context_evidence( ...func_get_args() );
 	}
 
