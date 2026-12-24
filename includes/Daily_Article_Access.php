@@ -9,17 +9,18 @@ use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
 defined( 'ABSPATH' ) || exit;
 
 final class Daily_Article_Access {
-	public const OPTION               = 'npcink119_daily';
-	public const ABILITY              = 'npcink-toolbox/search-public-articles';
-	public const LOCAL_SEARCH         = 'npcink-toolbox/find-public-text';
-	private const EXECUTOR            = 'mcp-adapter/execute-ability';
-	private ?\WP_REST_Request $editor = null;
-	private ?string $expected         = null;
-	private int $round_limit          = 3;
-	private array $memo               = array();
-	private ?array $pending           = null;
-	private array $fragments          = array();
-	private string $status            = '';
+	public const OPTION                    = 'npcink119_daily';
+	public const ABILITY                   = 'npcink-toolbox/search-public-articles';
+	public const LOCAL_SEARCH              = 'npcink-toolbox/find-public-text';
+	private const EXECUTOR                 = 'mcp-adapter/execute-ability';
+	private ?\WP_REST_Request $editor      = null;
+	private ?\WP_Ability $workspace_search = null;
+	private ?string $expected              = null;
+	private int $round_limit               = 3;
+	private array $memo                    = array();
+	private ?array $pending                = null;
+	private array $fragments               = array();
+	private string $status                 = '';
 
 	public static function register(): void {
 		if ( 'development' !== wp_get_environment_type() || 'http://127.0.0.1:18020' !== home_url()
@@ -55,18 +56,54 @@ final class Daily_Article_Access {
 			3
 		);
 		add_filter( 'npcink_workspace_search_status', fn( $status ) => $self->workspace() ? $self->status : $status );
+		// The first selector call may precede lazy Abilities initialization.
+		add_filter(
+			'wpai_workspace_tool_candidates',
+			static function ( $candidates ) use ( $self ) {
+				if ( is_array( $candidates ) && $self->local_grant() && function_exists( 'wp_has_ability' )
+					&& wp_has_ability( self::LOCAL_SEARCH ) && null !== $self->workspace_search
+					&& wp_get_ability( self::LOCAL_SEARCH ) === $self->workspace_search ) {
+					$candidates[ self::LOCAL_SEARCH ] = 'manage_options';
+				}
+				return $candidates;
+			}
+		);
 		add_action( 'wp_abilities_api_init', array( $self, 'register_workspace_search' ), 90 );
 		add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
 	}
 
-	private function allowed( string $entry ): bool {
+	private function paired( string $entry ): bool {
 		$grant = get_option( self::OPTION );
 		return is_array( $grant ) && true === ( $grant[ $entry ] ?? false )
 			&& ( $grant['user'] ?? null ) === get_current_user_id() && get_current_user_id() > 0
 			&& current_user_can( 'manage_options' ) && current_user_can( 'edit_posts' )
-			&& ! defined( 'Npcink119Trial\\OWNER' )
+			&& ! defined( 'Npcink119Trial\\OWNER' );
+	}
+
+	private function allowed( string $entry ): bool {
+		return $this->paired( $entry )
 			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
 			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
+	}
+
+	/** Explicit local grants never fall back to another grant after revocation. */
+	private function local_results( string $entry ): bool {
+		return $this->paired( $entry . '_public_results' )
+			&& true === ( get_option( self::OPTION )['local_article_read'] ?? false )
+			&& is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
+	}
+
+	private function mcp_grant( string $mode ): bool {
+		if ( 'semantic' !== $mode && $this->independent( 'mcp' ) ) {
+			return $this->local_results( 'mcp' ) && ( 'keyword' === $mode || $this->allowed( 'mcp' ) );
+		}
+		return $this->allowed( 'mcp' );
+	}
+
+	private function independent( string $entry ): bool {
+		$grant = get_option( self::OPTION );
+		return is_array( $grant ) && ( array_key_exists( 'local_article_read', $grant )
+			|| ( 'mcp' === $entry && array_key_exists( 'mcp_public_results', $grant ) ) );
 	}
 
 	private function workspace(): bool {
@@ -303,7 +340,10 @@ final class Daily_Article_Access {
 	}
 
 	private function search( string $query, string $mode, string $entry = 'mcp' ) {
-		if ( 'workspace' === $entry && ( 'keyword' !== $mode || ! $this->local_turn() ) ) {
+		$independent = $this->independent( $entry );
+		$grant       = fn() => ( 'semantic' === $mode || $independent === $this->independent( $entry ) )
+			&& ( 'workspace' === $entry ? 'keyword' === $mode && $this->local_turn() : $this->mcp_grant( $mode ) );
+		if ( ! self::still_authorized( $grant ) ) {
 			return new \WP_Error( 'knowledge_denied', '当前会话未授权。' );
 		}
 		if ( 'semantic' === $mode ) {
@@ -330,7 +370,6 @@ final class Daily_Article_Access {
 		if ( $wpdb->last_error || ! is_array( $posts ) ) {
 			return new \WP_Error( 'keyword_unavailable', '本地查询失败。' );
 		}
-			$grant = fn() => 'workspace' === $entry ? $this->local_turn() : $this->allowed( 'mcp' );
 		if ( ! self::still_authorized( $grant ) ) {
 			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
 		}
@@ -380,7 +419,7 @@ final class Daily_Article_Access {
 
 	/** Consent covers public fragments in Workspace history and its configured models. */
 	private function local_grant(): bool {
-		return $this->allowed( 'workspace' )
+		return ( $this->independent( 'workspace' ) ? $this->local_results( 'workspace' ) : $this->allowed( 'workspace' ) )
 			&& true === ( get_option( self::OPTION )['workspace_public_results'] ?? false )
 			&& defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) && true === NPCINK_WORKSPACE_READONLY_PILOT
 			&& defined( 'NPCINK_WORKSPACE_PUBLIC_READS' ) && true === NPCINK_WORKSPACE_PUBLIC_READS
@@ -438,20 +477,15 @@ final class Daily_Article_Access {
 			)
 		);
 		if ( $ability instanceof \WP_Ability ) {
-			add_filter(
-				'wpai_workspace_tool_candidates',
-				function ( $candidates ) use ( $ability ) {
-					if ( is_array( $candidates ) && $this->local_grant() && wp_get_ability( self::LOCAL_SEARCH ) === $ability ) {
-						$candidates[ self::LOCAL_SEARCH ] = 'manage_options';
-					}
-					return $candidates;
-				}
-			);
+			$this->workspace_search = $ability;
 		}
 	}
 
 	public function register_mcp(): void {
-		if ( wp_has_ability( self::ABILITY ) || true !== ( get_option( self::OPTION )['mcp'] ?? false ) ) {
+		$grant = get_option( self::OPTION );
+		if ( wp_has_ability( self::ABILITY ) || ( true !== ( $grant['mcp'] ?? false )
+			&& ( true !== ( $grant['local_article_read'] ?? false ) || true !== ( $grant['mcp_public_results'] ?? false )
+				|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) ) ) {
 			return;
 		}
 		add_action(
@@ -474,7 +508,8 @@ final class Daily_Article_Access {
 					}
 					$query           = $input['parameters']['query'] ?? null;
 					$mode            = $input['parameters']['mode'] ?? 'semantic';
-					$this->pending   = $this->allowed( 'mcp' ) && is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true ) ? array( $query, $mode ) : null;
+					$this->pending   = is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true )
+						&& $this->mcp_grant( $mode ) ? array( $query, $mode, $this->independent( 'mcp' ) ) : null;
 					$this->fragments = array();
 					$this->memo      = array();
 				}
@@ -495,7 +530,7 @@ final class Daily_Article_Access {
 			array(
 				'category'            => 'npcink-toolbox',
 				'label'               => '搜索公开文章',
-				'description'         => '只输入公开信息。keyword 本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+				'description'         => '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'query' ),
@@ -523,11 +558,14 @@ final class Daily_Article_Access {
 						'idempotent'  => false,
 					),
 				),
-				'permission_callback' => fn() => $this->allowed( 'mcp' ),
+				'permission_callback' => fn( $args = null ) => is_array( $args )
+					? $this->mcp_grant( $args['mode'] ?? 'semantic' )
+					: $this->allowed( 'mcp' ) || $this->local_results( 'mcp' ),
 				'execute_callback'    => function ( $args ) {
-					list( $query, $mode ) = $this->pending ?? array( null, null );
+					list( $query, $mode, $independent ) = $this->pending ?? array( null, null, null );
 					$this->pending = null;
-					if ( null === $query || $query !== ( $args['query'] ?? null ) || $mode !== ( $args['mode'] ?? 'semantic' ) || ! $this->allowed( 'mcp' ) ) {
+					if ( null === $query || $query !== ( $args['query'] ?? null ) || $mode !== ( $args['mode'] ?? 'semantic' )
+						|| ( 'semantic' !== $mode && $independent !== $this->independent( 'mcp' ) ) || ! $this->mcp_grant( $mode ) ) {
 						return new \WP_Error( 'knowledge_denied', '需要已授权的 MCP 调用。' );
 					}
 					try {
