@@ -192,10 +192,10 @@ assert.equal(insertions[2].length, 2, 'Only a Q&A pair is appended to an existin
 
 harness.config = { locale: 'zh_CN' };
 cursor = 0;
-const direct = preview({ onClose: () => {}, siteModel: true });
-assert.match(JSON.stringify(direct), /DeepSeek/);
+const direct = preview({ onClose: () => {}, siteModel: 'deepseek/deepseek-flash' });
+assert.match(JSON.stringify(direct), /deepseek\/deepseek-flash/);
 const generating = find(direct, (node) => node.type === 'Button' && node.children.includes('Generate FAQ')).props.onClick();
-assert.equal(pending[8].payload.site_model, 'deepseek-flash');
+assert.equal(pending[8].payload.site_model, 'deepseek/deepseek-flash');
 pending[8].reject({ code: 'npcink_site_model_generation', message: 'Unavailable' });
 await generating;
 assert.equal(pending.length, 9, 'No Cloud retry on connector failure');

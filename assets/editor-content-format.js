@@ -279,7 +279,7 @@
 				const result = await wp.apiFetch({
 					url: config.restUrl.replace(/\/$/, '') + '/editor/content-support', method: 'POST',
 					headers: { 'X-WP-Nonce': config.nonce }, signal: controller.signal,
-					data: { ...(siteModel ? { site_model: 'deepseek-flash' } : {}), intent: 'format_content', post_id: source.postId, content: source.content },
+					data: { ...(siteModel ? { site_model: siteModel } : {}), intent: 'format_content', post_id: source.postId, content: source.content },
 				});
 				if (active.current !== controller) return;
 				const current = snapshot();

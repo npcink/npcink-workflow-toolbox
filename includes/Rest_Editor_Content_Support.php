@@ -40,19 +40,24 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 	public function editor_content_support( WP_REST_Request $request ) {
 		$intent = sanitize_key( (string) ( $request->get_param( 'intent' ) ?: '' ) );
-		$direct = null !== $request->get_param( 'site_model' ) || 'site_related_content' === $intent;
+		$direct = array_key_exists( 'site_model', $request->get_params() ) || in_array( $intent, array( 'site_models', 'site_related_content' ), true );
 		if ( $direct ) {
-			$params = $request->get_json_params();
-			$id     = $params['post_id'] ?? null;
-			if ( 'deepseek-flash' !== ( $params['site_model'] ?? null ) || ! Editor_Site_Model::available()
-				|| ! in_array( $intent, array( 'body_faq', 'format_content', 'site_related_content' ), true )
+			$params    = $request->get_json_params();
+			$id        = $params['post_id'] ?? null;
+			$selection = $params['site_model'] ?? null;
+			if ( ! is_string( $selection ) || ! in_array( explode( '/', $selection, 2 )[0], Editor_Site_Model::providers(), true )
+				|| ! in_array( $intent, array( 'body_faq', 'format_content', 'site_related_content', 'site_models' ), true )
 				|| $intent !== ( $params['intent'] ?? null ) || ! is_int( $id ) || $id < 1 || $id !== $request->get_param( 'post_id' )
 				|| ! Rest_Controller::user_can_use_editor_support() || ! current_user_can( 'edit_post', $id )
 				|| ! wp_verify_nonce( (string) $request->get_header( 'X-WP-Nonce' ), 'wp_rest' ) ) {
 				return Editor_Site_Model::error( 'permission', 403 );
 			}
+			if ( 'site_models' === $intent ) {
+				$models = Editor_Site_Model::models( $selection );
+				return is_wp_error( $models ) ? $models : rest_ensure_response( array( 'models' => $models ) );
+			}
 			if ( 'site_related_content' === $intent ) {
-				return $this->site_related( $id, $params['title'] ?? null );
+				return $this->site_related( $id, $params['title'] ?? null, $selection );
 			}
 		}
 		if ( 'source_adaptation_review' === $intent && Settings::cloud_feature_paused( 'source_drafting' ) ) {
@@ -1696,35 +1701,80 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		);
 	}
 
-	private function site_related( int $id, $title ) {
-		if ( ! is_string( $title ) || '' === trim( $title ) || strlen( $title ) > 600 ) {
+	private function site_related( int $id, $title, string $selection ) {
+		if ( ! is_string( $title ) || strlen( $title ) > 600 || '' === sanitize_text_field( $title ) || Article_Credential_Check::guard_fields( array( $title ) ) ) {
 			return Editor_Site_Model::error( 'input', 422 );
 		}
+		$title = sanitize_text_field( $title );
+		// Use ICU word boundaries where available, including for titles without spaces.
+		$words = $title;
+		if ( class_exists( '\IntlBreakIterator' ) ) {
+			$breaker = \IntlBreakIterator::createWordInstance();
+			if ( $breaker && $breaker->setText( $title ) ) {
+				$words = implode( ' ', iterator_to_array( $breaker->getPartsIterator(), false ) );
+				// Adjacent single Han characters are too broad as individual LIKE queries.
+				$words = preg_replace( '/(?<!\S)(\p{Han}) (\p{Han})(?!\S)/u', '$1$2', $words ) ?? $title;
+			}
+		}
+		// Without ICU a complete Chinese headline can otherwise be a single literal.
+		$words   = preg_replace( '/(\p{Han}{2})(?=\p{Han}{2})/u', '$1 ', $words ) ?? $words;
+		$terms   = array_filter( Rest_Editor_Progressive_Recommendations::support_tokens( $words ), static fn( $term ) => ! preg_match( '/^\p{Han}$/u', $term ) );
+		$queries = array();
+		foreach ( array_slice( $terms, 0, 3 ) as $term ) {
+			$queries[] = array(
+				's'        => $term,
+				'sentence' => true,
+				'orderby'  => 'relevance',
+			);
+		}
+		$tax = array( 'relation' => 'OR' );
+		foreach ( array( 'post_tag', 'category' ) as $taxonomy ) {
+			$ids = wp_get_post_terms( $id, $taxonomy, array( 'fields' => 'ids' ) );
+			if ( is_wp_error( $ids ) ) {
+				return Editor_Site_Model::error( 'query' );
+			}
+			if ( $ids ) {
+				$tax[] = array(
+					'taxonomy'         => $taxonomy,
+					'terms'            => $ids,
+					'include_children' => false,
+				);
+			}
+		}
+		if ( count( $tax ) > 1 ) {
+			$queries[] = array( 'tax_query' => $tax );
+		}
 		global $wpdb;
-		$query = new \WP_Query(
-			array(
-				'post_type'           => array( 'post', 'page' ),
-				'post_status'         => 'publish',
-				'has_password'        => false,
-				'post__not_in'        => array( $id ),
-				'posts_per_page'      => 8,
-				'ignore_sticky_posts' => true,
-				'no_found_rows'       => true,
-				'cache_results'       => false,
-				'fields'              => 'ids',
-			)
-		);
-		if ( $wpdb->last_error ) {
-			return Editor_Site_Model::error( 'query' );
+		$matches = array();
+		foreach ( $queries as $criteria ) {
+			$query = new \WP_Query(
+				$criteria + array(
+					'post_type'           => array( 'post', 'page' ),
+					'post_status'         => 'publish',
+					'has_password'        => false,
+					'post__not_in'        => array( $id ),
+					'posts_per_page'      => 12,
+					'ignore_sticky_posts' => true,
+					'no_found_rows'       => true,
+					'cache_results'       => false,
+					'fields'              => 'ids',
+				)
+			);
+			if ( $wpdb->last_error || ! is_array( $query->posts ) ) {
+				return Editor_Site_Model::error( 'query' );
+			}
+			foreach ( array_slice( $query->posts, 0, 12 ) as $match ) {
+				$matches[ $match ] = array( 'post_id' => $match );
+			}
 		}
 		$local   = array(
 			'status'  => 'ready',
-			'results' => array_map( static fn( $post_id ) => array( 'post_id' => $post_id ), $query->posts ),
+			'results' => array_values( $matches ),
 		);
 		$section = $this->editor_related_reading_candidates( array( 'post_id' => $id ), '', $local );
 		$items   = $section['results'];
 		if ( $items ) {
-			$ranked = Editor_Site_Model::rank( sanitize_text_field( $title ), $items );
+			$ranked = Editor_Site_Model::rank( $selection, $title, $items );
 			if ( is_wp_error( $ranked ) ) {
 				return $ranked;
 			}
@@ -1761,7 +1811,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		$items   = array();
 		$seen    = array();
 		if ( 'ready' === ( $section['status'] ?? '' ) ) {
-			foreach ( array_slice( self::editor_related_content_items( $section ), 0, 8 ) as $item ) {
+			foreach ( array_slice( self::editor_related_content_items( $section ), 0, null === $local ? 8 : 48 ) as $item ) {
 				$post_id = absint( $item['post_id'] ?? ( $item['id'] ?? 0 ) );
 				if ( $post_id < 1 || $post_id === absint( $context['post_id'] ?? 0 ) || isset( $seen[ $post_id ] ) || 'weak' === ( $item['candidate_relevance'] ?? '' ) || ! current_user_can( 'read_post', $post_id ) ) {
 					continue;

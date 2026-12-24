@@ -152,3 +152,13 @@ $request->set_body( wp_json_encode( array( 'intent' => 'format_content', 'post_i
 wp_set_current_user( 0 );
 $denied = Editor_Content_Format::request( $request );
 format_assert( is_wp_error( $denied ) && 403 === $denied->get_error_data()['status'], 'Unauthenticated formatting is denied before Cloud.' );
+
+// A collection of short paragraphs needs spacing only, irrespective of total length.
+// This smoke runs with user 0, so even a regression cannot start paid generation.
+$trial = new ReflectionMethod( Editor_Content_Format::class, 'site_candidate' );
+if ( PHP_VERSION_ID < 80100 ) { $trial->setAccessible( true ); }
+$short = "<!-- wp:paragraph -->\n<p>TEST119书屋每周开放3天。</p>\n<!-- /wp:paragraph -->";
+$code = "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code>不可改AI</code></pre>\n<!-- /wp:code -->";
+$many = str_repeat( $short . "\n\n", 200 ) . $code;
+$local = $trial->invoke( null, $many, 'unavailable/no-model' );
+format_assert( is_array( $local ) && 600 === $local['inserted_spaces'] && 0 === $local['structural_changes'] && str_ends_with( $local['candidate'], $code ) && Editor_Content_Format::valid_result( $many, $local ), 'Long spacing-only drafts preserve alphanumeric IDs and code without provider execution.' );

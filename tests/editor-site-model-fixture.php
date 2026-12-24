@@ -4,9 +4,11 @@ require_once dirname( __DIR__ ) . '/includes/Editor_Site_Model.php';
 class WP_Query {
 	public array $posts;
 	public function __construct( $args ) {
+		$GLOBALS['trial_queries'][] = $args;
 		$this->posts = $GLOBALS['trial_ids'];
 	}
 }
+function wp_get_post_terms( $id, $taxonomy, $args ) { return $GLOBALS['trial_terms'] ?? array(); }
 function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 function wp_get_environment_type() { return 'development'; }
 function wp_verify_nonce( $nonce, $action ) { return 'test' === $nonce && 'wp_rest' === $action; }
@@ -16,7 +18,13 @@ function wp_ai_client_prompt( $input ) {
 }
 class Trial_Model {
 	public static function defaultRegistry() { return new self(); }
-	public function hasProvider( $id ) { return 'deepseek' === $id; }
+	public function getRegisteredProviderIds() { return array( 'npcink-cloud', 'deepseek', 'other' ); }
+	public function isProviderConfigured( $id ) { return 'deepseek' === $id && empty( $GLOBALS['trial_revoked'] ); }
+	public function getProviderClassName( $id ) { return self::class; }
+	public static function modelMetadataDirectory() { return new self(); }
+	public function listModelMetadata() { return array( $this ); }
+	public function getSupportedCapabilities() { return array( 'text_generation' ); }
+	public function getId() { return 'deepseek-flash'; }
 	public function getProviderModel( $provider, $id ) { return $provider . '/' . $id; }
 	public function using_model( $model ) {
 		if ( 'deepseek/deepseek-flash' !== $model ) { throw new RuntimeException( 'Unexpected model' ); }
@@ -32,19 +40,31 @@ class_alias( Trial_Model::class, 'WordPress\AiClient\Providers\Models\DTO\ModelC
 class_alias( Trial_Model::class, 'WordPress\AiClient\Providers\Http\DTO\RequestOptions' );
 $wpdb = (object) array( 'last_error' => '' );
 $trial_ids = $trial_inputs = array();
-$trial_payload = array( 'intent' => 'site_related_content', 'title' => 'Example', 'post_id' => 31, 'site_model' => 'deepseek-flash' );
+$trial_payload = array( 'intent' => 'site_related_content', 'title' => 'Example', 'post_id' => 31, 'site_model' => 'deepseek/deepseek-flash' );
 $trial_call = static fn( $overrides = array() ) => npcink_toolbox_editor_flow_call( $controller, $overrides + $trial_payload );
 $knowledge_before = count( $npcink_toolbox_progressive_site_knowledge_inputs );
 npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $trial_call()['error'] ), 'A missing site-model nonce is rejected.' );
 $trial_nonce = 'test';
-foreach ( array( array( 'site_model' => 'unknown' ), array( 'post_id' => 96 ), array( 'intent' => 'related_content' ) ) as $bad ) {
+$choices = $trial_call( array( 'intent' => 'site_models', 'site_model' => 'deepseek' ) );
+npcink_toolbox_editor_flow_assert( array( 'deepseek/deepseek-flash' ) === $choices['data']['models'] && ! $trial_inputs, 'Model lookup does not generate text.' );
+foreach ( array( array( 'site_model' => 'unknown' ), array( 'site_model' => 'npcink-cloud/model' ), array( 'site_model' => null ), array( 'post_id' => 96 ), array( 'intent' => 'related_content' ) ) as $bad ) {
 	npcink_toolbox_editor_flow_assert( 403 === npcink_toolbox_editor_flow_error_status( $trial_call( $bad )['error'] ), 'Invalid routing or permission fails closed.' );
 }
 $wpdb->last_error = 'fixture';
 npcink_toolbox_editor_flow_assert( 'npcink_site_model_query' === $trial_call()['error']->get_error_code(), 'Query failure is not an empty match.' );
 $wpdb->last_error = '';
 npcink_toolbox_editor_flow_assert( array() === $trial_call()['data']['sections']['related_content']['results'] && ! $trial_inputs, 'No charge for no candidates.' );
-$trial_ids = array( 31, 88, 88, 89, 90, 91, 94, 95 );
+$trial_queries = array();
+$trial_call( array( 'title' => '冬季书屋借阅规则' ) );
+npcink_toolbox_editor_flow_assert( in_array( '书屋', array_column( $trial_queries, 's' ), true ) && ! in_array( '屋', array_column( $trial_queries, 's' ), true ), 'Avoid searching a single Han character or the entire continuous headline.' );
+$trial_queries = array();
+$trial_terms = array( 2 );
+$trial_call( array( 'title' => 'Winter Library Guide' ) );
+npcink_toolbox_editor_flow_assert( 4 === count( $trial_queries ) && 'winter' === $trial_queries[0]['s'] && isset( $trial_queries[3]['tax_query'] ) && ! isset( $trial_queries[0]['date_query'] ), 'Three native keyword queries and one taxonomy query without date restrictions.' );
+$trial_ids = array( 31, 88, 88, 89, 90, 91, 95, 95, 95, 94 );
+$trial_revoked = true;
+npcink_toolbox_editor_flow_assert( 'npcink_site_model_connection' === $trial_call()['error']->get_error_code() && ! $trial_inputs, 'Revoked connector never generates or falls back.' );
+$trial_revoked = false;
 $trial_finish = 'stop';
 $trial_output = '{"indices":[1]}';
 $trial_section = $trial_call()['data']['sections']['related_content'];
@@ -56,4 +76,14 @@ foreach ( array( '[1,1]', '[2]', '["0"]', 'null' ) as $bad ) {
 }
 $trial_finish = 'length';
 npcink_toolbox_editor_flow_assert( 'npcink_site_model_generation' === $trial_call()['error']->get_error_code() && 6 === count( $trial_inputs ) && $knowledge_before === count( $npcink_toolbox_progressive_site_knowledge_inputs ), 'Truncation fails without retry or Cloud fallback.' );
+require_once dirname( __DIR__ ) . '/includes/Editor_Body_FAQ.php';
+$trial_finish = 'stop';
+$trial_output = '{"items":[]}';
+$long_body = str_repeat( 'Winter reading. ', 1000 );
+$long_request = array( 'intent' => 'body_faq', 'post_id' => 31, 'site_model' => 'deepseek/deepseek-flash', 'content' => '<p>' . $long_body . '</p>' );
+$faq = npcink_toolbox_editor_flow_call( $controller, $long_request );
+npcink_toolbox_editor_flow_assert( 'empty' === $faq['data']['status'] && 7 === count( $trial_inputs ) && trim( $long_body ) === $trial_inputs[6]['body'], 'One complete long FAQ body, without hosted-envelope or 4000-character truncation.' );
+$long_request['content'] = str_repeat( 'A', 50001 );
+$too_long = npcink_toolbox_editor_flow_call( $controller, $long_request );
+npcink_toolbox_editor_flow_assert( 'npcink_toolbox_faq_too_long' === $too_long['error']->get_error_code() && 7 === count( $trial_inputs ), 'Editor safety ceiling fails before generation.' );
 unset( $trial_nonce, $wpdb );
