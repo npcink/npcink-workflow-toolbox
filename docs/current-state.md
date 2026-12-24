@@ -79,3 +79,11 @@ See the [2026-12-03 ability and permission handoff](ability-governance-closeout-
 for the merged Toolbox / Toolkit / Adapter / Core changes and acceptance limits.
 Keep new entries here limited to current defaults, code entry points, gates
 and links; put dated results in their owning record.
+
+## 2026-12-24 · 编辑器自备模型试点（实施前归档）
+
+批准范围仅为已有三项编辑器功能的独立使用验证。基线 `b10ab744`：`Editor_Body_FAQ` 直接使用 Addon 的 content support，`Editor_Content_Format` 接收 Cloud v2 候选，`Rest_Editor_Content_Support::editor_related_reading_candidates` 查询 Cloud 知识库。无 Addon 时 FAQ 返回 503；官方 `ai/*` 托管上下文不能冒用。已有第三方模型的站长需要免装 Addon 使用这三项，不是要自建供应商平台。
+
+计划：仅在开发环境由管理员明确选择本站连接器 DeepSeek Flash，保留原入口和编辑权限。WordPress AI Client 管密钥与模型，Toolbox 管任务和候选验证，不把 Cloud 的 no_store、费用或外发同意移给第三方。一次操作只能提交给一个接收方，不重试、不隐式切换；不建立索引。FAQ 复用原文校验；正文仅普通段落分段及中西文间距，受保护内容不交给模型；相关文章由原生查询提供公开标题，模型只能选择编号。不得把本地候选伪装成向量证据。只有作者手动保存才能持久化。
+
+原有托管服务仍有其他调用方、计费与不同的数据契约，不移除。若试点通过，退出试点限制前再核对统一调用边界、真实受益、在途回执及第三方日志策略；不新建第二组按钮或长期双发。验证共存与无 Addon、拒绝及空结果、失败无回退、写入次数。默认不启用；回退到基线前等在途结束，不重发未知结果。只允许合成数据，验证预算合计 ¥1；未授权上线。
