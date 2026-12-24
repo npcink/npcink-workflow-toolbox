@@ -61,30 +61,6 @@ parameters:
 			path: includes/Provider_Hosted_AI_Service.php
 
 		-
-			message: '#^Method Npcink_Toolbox\\Provider_Media_Alt_Caption_Service\:\:media_alt_caption_alt_candidates\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: includes/Provider_Media_Alt_Caption_Service.php
-
-		-
-			message: '#^Method Npcink_Toolbox\\Provider_Media_Alt_Caption_Service\:\:media_alt_caption_candidate_basis\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: includes/Provider_Media_Alt_Caption_Service.php
-
-		-
-			message: '#^Method Npcink_Toolbox\\Provider_Media_Alt_Caption_Service\:\:media_alt_caption_caption_candidate\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: includes/Provider_Media_Alt_Caption_Service.php
-
-		-
-			message: '#^Offset ''blocked_reason'' on array\{attachment_id\: 0, status\: ''blocked'', blocked_reason\: ''missing_attachment…'', operator_next_action\: ''skip_or_adjust…''\}\|array\{attachment_id\: mixed, status\: ''blocked'', blocked_reason\: ''candidate_quality…'', current_alt_status\: mixed, current_caption_status\: mixed, review_reasons\: mixed, title\: mixed, filename\: mixed, \.\.\.\}\|array\{attachment_id\: mixed, status\: ''blocked'', blocked_reason\: ''metadata_complete…'', current_alt_status\: mixed, current_caption_status\: mixed, operator_next_action\: ''skip_or_adjust…''\}\|array\{attachment_id\: mixed, status\: ''blocked'', blocked_reason\: ''selection_limit…'', current_alt_status\: mixed, current_caption_status\: mixed, operator_next_action\: ''review_current…''\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: includes/Provider_Media_Alt_Caption_Service.php
-
-		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1

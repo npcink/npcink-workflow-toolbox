@@ -2,7 +2,7 @@
 /**
  * Editor taxonomy shaping cluster: taxonomy quality assessment, the
  * only-suggestion section, recommendation candidates with per-candidate
- * quality, and the review-set shape from suggestions, moved verbatim
+ * quality, moved verbatim
  * from Rest_Editor_Content_Support (editor split session 2). The
  * term-candidates assembler stays in the service: it drives the cached
  * site-knowledge and related-content flows whose helpers are shared
@@ -15,8 +15,6 @@
  */
 
 namespace Npcink_Toolbox;
-
-use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -149,91 +147,6 @@ final class Rest_Editor_Taxonomy_Shaping {
 			'status'     => $status,
 			'confidence' => max( 0.0, min( 1.0, $score / 5 ) ),
 			'issues'     => array_values( array_unique( $quality_issues ) ),
-		);
-	}
-
-
-	public static function editor_taxonomy_review_set_from_suggestions( array $taxonomy_terms, WP_Error $fallback_reason ): array {
-		$items            = is_array( $taxonomy_terms['items'] ?? null ) ? array_values( array_filter( $taxonomy_terms['items'], 'is_array' ) ) : array();
-		$review_set_limit = 8;
-		$selected         = array();
-		$blocked          = array();
-
-		foreach ( $items as $item ) {
-			$quality = self::editor_taxonomy_candidate_quality( $item );
-			$row     = array(
-				'candidate_id'               => ( 'category' === (string) ( $item['taxonomy'] ?? '' ) ? 'category_' : 'tag_' ) . absint( $item['term_id'] ?? 0 ),
-				'candidate_contract'         => 'taxonomy_tag_review_candidate.v1',
-				'taxonomy'                   => sanitize_key( (string) ( $item['taxonomy'] ?? '' ) ),
-				'term_id'                    => absint( $item['term_id'] ?? 0 ),
-				'name'                       => sanitize_text_field( (string) ( $item['name'] ?? '' ) ),
-				'slug'                       => sanitize_title( (string) ( $item['slug'] ?? '' ) ),
-				'score'                      => is_numeric( $item['score'] ?? null ) ? (float) $item['score'] : 0.0,
-				'quality'                    => $quality,
-				'reason'                     => sanitize_text_field( (string) ( $item['reason'] ?? '' ) ),
-				'evidence_refs'              => is_array( $item['evidence_refs'] ?? null ) ? array_values( array_map( 'sanitize_text_field', $item['evidence_refs'] ) ) : array(),
-				'proposed_action'            => 'append_existing_term',
-				'needs_operator_review'      => true,
-				'direct_wordpress_write'     => false,
-				'term_creation_allowed'      => false,
-				'term_assignment_authorized' => false,
-			);
-			if ( '' === $row['name'] || 0 >= $row['term_id'] ) {
-				$row['blocked_reason'] = 'invalid_existing_term_candidate';
-				$blocked[]             = $row;
-				continue;
-			}
-			if ( 'weak' === (string) $quality['status'] ) {
-				$row['blocked_reason'] = 'weak_taxonomy_evidence';
-				$blocked[]             = $row;
-				continue;
-			}
-			if ( count( $selected ) >= $review_set_limit ) {
-				$row['blocked_reason'] = 'review_set_limit_reached';
-				$blocked[]             = $row;
-				continue;
-			}
-			$row['review_status'] = 'good' === (string) $quality['status'] ? 'ready_for_review' : 'review_recommended';
-			$selected[]           = $row;
-		}
-
-		return array(
-			'contract_version'            => 'taxonomy_tag_review_set.v1',
-			'artifact_type'               => 'taxonomy_tag_review_set',
-			'mode'                        => 'governed_review_set',
-			'write_posture'               => 'suggestion_only',
-			'final_write_path'            => 'core_proposal_required',
-			'direct_wordpress_write'      => false,
-			'proposal_created'            => false,
-			'execution_created'           => false,
-			'commit_execution'            => false,
-			'source_ability_id'           => 'npcink-abilities-toolkit/suggest-post-taxonomy-terms',
-			'preferred_source_ability_id' => 'npcink-abilities-toolkit/build-taxonomy-tag-review-set',
-			'runtime_owner'               => 'npcink-workflow-toolbox',
-			'fallback_reason'             => sanitize_key( $fallback_reason->get_error_code() ),
-			'fallback_message'            => sanitize_text_field( Cloud_Error_Plain_Messages::visible_message( $fallback_reason ) ),
-			'review_set_limit'            => $review_set_limit,
-			'eligibility_summary'         => array(
-				'scanned'  => count( $items ),
-				'selected' => count( $selected ),
-				'blocked'  => count( $blocked ),
-			),
-			'selected_items'              => $selected,
-			'blocked_items'               => $blocked,
-			'safety'                      => array(
-				'term_creation_allowed'    => false,
-				'term_assignment_allowed'  => false,
-				'proposal_created'         => false,
-				'direct_wordpress_write'   => false,
-				'provider_runtime_used'    => false,
-				'cloud_runtime_dependency' => false,
-			),
-			'handoff'                     => array(
-				'accepted_selection_target' => 'npcink-abilities-toolkit/build-content-metadata-apply-plan',
-				'term_assignment_target'    => 'npcink-abilities-toolkit/set-post-terms',
-				'final_write_path'          => 'core_proposal_required',
-				'operator_review_required'  => true,
-			),
 		);
 	}
 }
