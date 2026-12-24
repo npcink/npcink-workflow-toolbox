@@ -32,7 +32,8 @@ namespace {
 	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return empty( $GLOBALS['offline'] ); } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
-	function get_option( $key ) { return $GLOBALS['grant']; }
+	function get_option( $key ) { return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
+	function wp_cache_delete( ...$args ) {}
 	class WP_Ability {}
 	function wp_has_ability( $name ) { return isset( $GLOBALS['abilities'][ $name ] ); }
 	function wp_get_ability( $name ) { return $GLOBALS['abilities'][ $name ]; }
@@ -161,7 +162,12 @@ namespace {
 		public $slots = 3;
 		public function prepare( $sql, ...$args ) { return $sql; }
 		public function get_var( $sql ) { return json_encode( $GLOBALS['db_grant'] ); }
-		public function query( $sql ) { return $this->slots-- > 0 ? 1 : 0; }
+		public function query( $sql ) {
+			// All workers saw the same stale miss. The row now exists with three slots left.
+			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
+			if ( ! str_starts_with( $sql, 'UPDATE' ) ) { throw new RuntimeException( 'Unexpected counter write' ); }
+			return $this->slots-- > 0 ? 1 : 0;
+		}
 	};
 	$grant = $db_grant = Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1', 'mcp' => '2' ) );
 	verify_search( array( 'workspace' => 1, 'mcp' => 2 ) === $grant );

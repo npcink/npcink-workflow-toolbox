@@ -54,7 +54,15 @@ final class Public_Article_Grants {
 	public static function reserve(): bool {
 		global $wpdb;
 		if ( false === get_option( self::RATE ) ) {
-			add_option( self::RATE, '0', '', false );
+			// Another worker may already have reserved a slot after our cached miss.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- never overwrite a concurrent reservation.
+			$created = $wpdb->query(
+				$wpdb->prepare( "INSERT IGNORE INTO $wpdb->options (option_name, option_value, autoload) VALUES (%s, '0', 'no')", self::RATE )
+			);
+			if ( false === $created ) {
+				return false;
+			}
+			wp_cache_delete( 'notoptions', 'options' );
 		}
 		$base = intdiv( time(), 60 ) * 100;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- conditional atomic increment; cached value only used to check existence.
