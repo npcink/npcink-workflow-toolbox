@@ -1,5 +1,5 @@
 <?php
-/** Opt-in for the paired 119 development site only. */
+/** Local public search and separate, development-only Cloud hooks. */
 namespace Npcink_Toolbox;
 
 use WordPress\AI\Experiments\AI_Workspace\AI_Workspace;
@@ -22,12 +22,43 @@ final class Daily_Article_Access {
 	private array $fragments               = array();
 	private string $status                 = '';
 
+	private bool $site_grants = false;
+
+	public static function pilot(): bool {
+		return 'development' === wp_get_environment_type() && 'http://127.0.0.1:18020' === home_url()
+			&& is_array( get_option( self::OPTION ) );
+	}
+
 	public static function register(): void {
-		if ( 'development' !== wp_get_environment_type() || 'http://127.0.0.1:18020' !== home_url()
-			|| ! is_array( get_option( self::OPTION ) ) ) {
-			return;
-		}
 		$self = new self();
+		if ( self::pilot() ) {
+			$self->register_pilot();
+		} else {
+			add_action( 'admin_init', array( Public_Article_Grants::class, 'register' ) );
+			$grants = get_option( Public_Article_Grants::OPTION );
+			if ( empty( $grants['workspace'] ) && empty( $grants['mcp'] ) ) {
+				return;
+			}
+			$self->site_grants = true;
+		}
+		// The first selector call may precede lazy Abilities initialization.
+		add_filter(
+			'wpai_workspace_tool_candidates',
+			static function ( $candidates ) use ( $self ) {
+				if ( is_array( $candidates ) && $self->local_grant() && function_exists( 'wp_has_ability' )
+					&& wp_has_ability( self::LOCAL_SEARCH ) && null !== $self->workspace_search
+					&& wp_get_ability( self::LOCAL_SEARCH ) === $self->workspace_search ) {
+					$candidates[ self::LOCAL_SEARCH ] = $self->site_grants ? 'edit_others_posts' : 'manage_options';
+				}
+				return $candidates;
+			}
+		);
+		add_action( 'wp_abilities_api_init', array( $self, 'register_workspace_search' ), 90 );
+		add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
+	}
+
+	private function register_pilot(): void {
+		$self = $this;
 		add_filter( 'rest_dispatch_request', array( $self, 'editor_input' ), PHP_INT_MAX, 2 );
 		add_filter( 'rest_request_after_callbacks', array( $self, 'editor_done' ), PHP_INT_MIN, 3 );
 		add_filter( 'wpai_preferred_text_models', array( $self, 'editor_models' ), PHP_INT_MAX );
@@ -56,20 +87,6 @@ final class Daily_Article_Access {
 			3
 		);
 		add_filter( 'npcink_workspace_search_status', fn( $status ) => $self->workspace() ? $self->status : $status );
-		// The first selector call may precede lazy Abilities initialization.
-		add_filter(
-			'wpai_workspace_tool_candidates',
-			static function ( $candidates ) use ( $self ) {
-				if ( is_array( $candidates ) && $self->local_grant() && function_exists( 'wp_has_ability' )
-					&& wp_has_ability( self::LOCAL_SEARCH ) && null !== $self->workspace_search
-					&& wp_get_ability( self::LOCAL_SEARCH ) === $self->workspace_search ) {
-					$candidates[ self::LOCAL_SEARCH ] = 'manage_options';
-				}
-				return $candidates;
-			}
-		);
-		add_action( 'wp_abilities_api_init', array( $self, 'register_workspace_search' ), 90 );
-		add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
 	}
 
 	private function paired( string $entry ): bool {
@@ -81,6 +98,9 @@ final class Daily_Article_Access {
 	}
 
 	private function allowed( string $entry ): bool {
+		if ( $this->site_grants ) {
+			return false;
+		}
 		return $this->paired( $entry )
 			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
 			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
@@ -88,6 +108,9 @@ final class Daily_Article_Access {
 
 	/** Explicit local grants never fall back to another grant after revocation. */
 	private function local_results( string $entry ): bool {
+		if ( $this->site_grants ) {
+			return Public_Article_Grants::allows( $entry );
+		}
 		return $this->paired( $entry . '_public_results' )
 			&& true === ( get_option( self::OPTION )['local_article_read'] ?? false )
 			&& is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
@@ -101,6 +124,9 @@ final class Daily_Article_Access {
 	}
 
 	private function independent( string $entry ): bool {
+		if ( $this->site_grants ) {
+			return true;
+		}
 		$grant = get_option( self::OPTION );
 		return is_array( $grant ) && ( array_key_exists( 'local_article_read', $grant )
 			|| ( 'mcp' === $entry && array_key_exists( 'mcp_public_results', $grant ) ) );
@@ -119,6 +145,9 @@ final class Daily_Article_Access {
 
 	/** One fixed-size counter per site on the single 119 WP container; never stores queries. */
 	private function reserve(): bool {
+		if ( $this->site_grants ) {
+			return Public_Article_Grants::reserve();
+		}
 		$path = sys_get_temp_dir() . '/npcink119-daily-rate';
 		if ( is_link( $path ) || ( file_exists( $path ) && ! is_file( $path ) ) ) {
 			return false;
@@ -379,7 +408,7 @@ final class Daily_Article_Access {
 		foreach ( array_slice( $posts, 0, 5 ) as $post ) {
 			$id = $post->ID;
 			if ( 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
-				|| ! current_user_can( 'read_post', $id ) || ! is_post_publicly_viewable( $post ) || ! get_permalink( $post ) ) {
+				|| ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) || ! is_post_publicly_viewable( $post ) || ! get_permalink( $post ) ) {
 				continue;
 			}
 			$match   = $this->fragment( $id, $query, $grant );
@@ -420,10 +449,13 @@ final class Daily_Article_Access {
 
 	/** Consent covers public fragments in Workspace history and its configured models. */
 	private function local_grant(): bool {
-		return ( $this->independent( 'workspace' ) ? $this->local_results( 'workspace' ) : $this->allowed( 'workspace' ) )
+		$permitted = $this->site_grants ? $this->local_results( 'workspace' ) : (
+			( $this->independent( 'workspace' ) ? $this->local_results( 'workspace' ) : $this->allowed( 'workspace' ) )
 			&& true === ( get_option( self::OPTION )['workspace_public_results'] ?? false )
 			&& defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) && true === NPCINK_WORKSPACE_READONLY_PILOT
 			&& defined( 'NPCINK_WORKSPACE_PUBLIC_READS' ) && true === NPCINK_WORKSPACE_PUBLIC_READS
+		);
+		return $permitted
 			&& is_callable( array( AI_Workspace::class, 'user_can_use' ) ) && AI_Workspace::user_can_use()
 			&& is_callable( array( Turn_Context::class, 'is_active' ) )
 			&& is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
@@ -435,7 +467,9 @@ final class Daily_Article_Access {
 
 	/** The MCP ability is open-world. Never offer its paid modes as a closed read. */
 	public function register_workspace_search(): void {
-		if ( true !== ( get_option( self::OPTION )['workspace_public_results'] ?? false ) || wp_has_ability( self::LOCAL_SEARCH ) ) {
+		$enabled = $this->site_grants ? ! empty( get_option( Public_Article_Grants::OPTION )['workspace'] ) && Public_Article_Grants::ready()
+			: true === ( get_option( self::OPTION )['workspace_public_results'] ?? false );
+		if ( ! $enabled || wp_has_ability( self::LOCAL_SEARCH ) ) {
 			return;
 		}
 		$ability = wp_register_ability(
@@ -483,11 +517,19 @@ final class Daily_Article_Access {
 	}
 
 	public function register_mcp(): void {
-		$grant = get_option( self::OPTION );
-		if ( wp_has_ability( self::ABILITY ) || ( true !== ( $grant['mcp'] ?? false )
-			&& ( true !== ( $grant['local_article_read'] ?? false ) || true !== ( $grant['mcp_public_results'] ?? false )
-				|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) ) ) {
+		if ( wp_has_ability( self::ABILITY ) ) {
 			return;
+		}
+		if ( $this->site_grants ) {
+			if ( empty( get_option( Public_Article_Grants::OPTION )['mcp'] ) || ! Public_Article_Grants::ready() ) {
+				return;
+			}
+		} else {
+			$grant = get_option( self::OPTION );
+			if ( true !== ( $grant['mcp'] ?? false ) && ( true !== ( $grant['local_article_read'] ?? false )
+				|| true !== ( $grant['mcp_public_results'] ?? false ) || ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) ) {
+				return;
+			}
 		}
 		add_action(
 			'wp_before_execute_ability',
@@ -531,10 +573,10 @@ final class Daily_Article_Access {
 			array(
 				'category'            => 'npcink-toolbox',
 				'label'               => '搜索公开文章',
-				'description'         => '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+				'description'         => $this->site_grants ? '必须指定 mode=keyword。仅在本站按连续短语查找最多五篇公开文章，返回标题、链接和匿名正文片段。partial 表示结果不全。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'required'             => array( 'query' ),
+					'required'             => $this->site_grants ? array( 'query', 'mode' ) : array( 'query' ),
 					'additionalProperties' => false,
 					'properties'           => array(
 						'query' => array(
@@ -544,7 +586,7 @@ final class Daily_Article_Access {
 						),
 						'mode'  => array(
 							'type' => 'string',
-							'enum' => array( 'semantic', 'keyword', 'hybrid' ),
+							'enum' => $this->site_grants ? array( 'keyword' ) : array( 'semantic', 'keyword', 'hybrid' ),
 						),
 					),
 				),
