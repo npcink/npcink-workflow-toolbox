@@ -1776,7 +1776,8 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 			&& true === ( $source_knowledge['result_grouping']['recommendation_quality']['abstained'] ?? false );
 		$retrieval_status         = 'cloud_vector_evidence';
 		$source_status            = 'cloud_vector';
-		if ( in_array( $cloud_status, array( 'error', 'failed' ), true ) ) {
+		if ( 'ready' !== $cloud_status ) {
+			$related_content_evidence = array();
 			$retrieval_status = 'cloud_unavailable';
 			$source_status    = 'cloud_unavailable';
 		} elseif ( $abstained ) {
@@ -2849,7 +2850,7 @@ CONTEXT_REVIEW;
 
 	private function empty_toolkit_internal_link_candidates( WP_Error $error, array $source_knowledge ): array {
 		$cloud_status     = sanitize_key( (string) ( $source_knowledge['status'] ?? '' ) );
-		$retrieval_status = in_array( $cloud_status, array( 'error', 'failed' ), true ) ? 'cloud_unavailable' : 'no_cloud_evidence';
+		$retrieval_status = 'ready' !== $cloud_status ? 'cloud_unavailable' : 'no_cloud_evidence';
 		$candidate_source = 'cloud_unavailable' === $retrieval_status ? 'cloud_unavailable' : 'local_fallback';
 		return array(
 			'artifact_type'             => 'internal_link_candidates.v1',

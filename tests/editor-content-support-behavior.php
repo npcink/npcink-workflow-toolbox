@@ -265,6 +265,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 	}
 	if ( 'npcink_toolbox_site_knowledge_cloud_request' === $hook ) {
 		if ( isset( $GLOBALS['npcink_toolbox_abstention_test_result'] ) ) {
+			$GLOBALS['knowledge_fixture_calls'] = ( $GLOBALS['knowledge_fixture_calls'] ?? 0 ) + 1;
 			return array( 'status' => 'ok', 'run_id' => 'abstention-control', 'data' => array( 'result' => $GLOBALS['npcink_toolbox_abstention_test_result'] ) );
 		}
 		global $npcink_toolbox_progressive_site_knowledge_inputs;
@@ -792,20 +793,48 @@ npcink_toolbox_editor_flow_assert( $resolver_order_items === Npcink_Toolbox\Rest
 $duplicate_cloud_order = Npcink_Toolbox\Rest_Editor_Internal_Links::editor_internal_link_merge_cloud_relevance( $resolver_order_items, array_merge( $cloud_order_evidence, array( $cloud_order_evidence[0] ) ) );
 npcink_toolbox_editor_flow_assert( $cloud_order_items === $duplicate_cloud_order, 'Repeated Cloud identities retain their first evidence position.' );
 
+// Same user, same draft and same transient: visibility is not cached authority.
+$before_visibility = $npcink_toolbox_progressive_transients;
+$npcink_toolbox_progressive_transients = array();
+$GLOBALS['knowledge_fixture_calls'] = 0;
+$GLOBALS['npcink_toolbox_reading_posts'][88] = array( 'ID' => 88, 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => '' );
+$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array(
+	array( 'source_type' => 'post', 'post_id' => 88, 'title' => 'Cached title', 'excerpt' => 'Cached excerpt' ),
+) );
+$duplicate_probe = static function () use ( $controller, $npcink_toolbox_editor_flow_draft ) {
+	return npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'publish_preflight' ) + $npcink_toolbox_editor_flow_draft )['data']['sections']['duplicate_check'];
+};
+$first_duplicate = $duplicate_probe();
+npcink_toolbox_editor_flow_assert( 'miss' === $first_duplicate['cache_status'] && array( 88 ) === array_column( $first_duplicate['results'], 'post_id' ), 'Public duplicate candidate is cached.' );
+foreach ( array( 'password', 'private', 'deleted' ) as $change ) {
+	$GLOBALS['npcink_toolbox_reading_posts'][88]['post_password'] = 'password' === $change ? '0' : '';
+	if ( 'private' === $change ) { $GLOBALS['npcink_toolbox_reading_posts'][88]['post_status'] = 'private'; }
+	if ( 'deleted' === $change ) { unset( $GLOBALS['npcink_toolbox_reading_posts'][88] ); }
+	$duplicate = $duplicate_probe();
+	npcink_toolbox_editor_flow_assert( 'hit' === $duplicate['cache_status'] && array() === $duplicate['results'] && 1 === $GLOBALS['knowledge_fixture_calls'], 'Cached evidence must respect ' . $change . ' without another query.' );
+}
+$npcink_toolbox_progressive_transients = $before_visibility;
+unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'] );
+
 // A healthy explicit v2 abstention bypasses an absent Toolkit, never a Cloud failure.
 $before_abstention_transients = $npcink_toolbox_progressive_transients;
-foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty' ) as $mode ) {
+foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty', 'scope_required', 'model_mismatch', 'malformed' ) as $mode ) {
  $npcink_toolbox_progressive_transients = array();
  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'failed_v2' === $mode ? 'failed' : 'ready', 'results' => array(),
   'result_grouping' => array( 'ranking_version' => 'legacy_empty' === $mode ? 'internal_links.v1' : 'internal_links.v2', 'recommendation_quality' => array( 'abstained' => true ) ) );
+ if ( in_array( $mode, array( 'scope_required', 'model_mismatch' ), true ) ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'not_ready', 'results' => array(), 'retrieval_readiness' => array( 'reason' => $mode ) );
+ } elseif ( 'malformed' === $mode ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => 'invalid' );
+ }
  $empty = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'internal_links' ) + $npcink_toolbox_editor_flow_draft );
  $section = $empty['data']['sections']['internal_links'];
  if ( 'healthy_v2' === $mode ) {
   npcink_toolbox_editor_flow_assert( 'internal_links.v2' === $section['ranking_version'] && 'no_evidence' === $section['retrieval_source'] && false === $section['fallback_used'] && array() === $section['recommendation_candidates'], 'Healthy v2 abstention remains versioned empty evidence without local fallback.' );
   npcink_toolbox_editor_flow_assert( 'internal_link_candidates.v1' === $section['artifact_type'] && 'current_article_multi_link_result.v1' === $section['editor_transaction']['schema'] && false === $section['direct_wordpress_write'], 'Healthy abstention preserves the editor artifact and transaction contracts.' );
   npcink_toolbox_editor_flow_assert( '' === $section['source_ability_id'] && array() === $section['toolkit_artifact'] && ! isset( $section['error_code'] ), 'Healthy abstention does not invent a Toolkit execution or an error.' );
- } elseif ( 'failed_v2' === $mode ) {
-  npcink_toolbox_editor_flow_assert( 'cloud_unavailable' === $section['retrieval_status'], 'Cloud failures cannot become healthy abstentions.' );
+ } elseif ( 'legacy_empty' !== $mode ) {
+  npcink_toolbox_editor_flow_assert( false === $section['fallback_used'] && 'cloud_unavailable' === $section['retrieval_status'], 'Cloud failures cannot become healthy abstentions.' );
  } else {
   npcink_toolbox_editor_flow_assert( true === $section['fallback_used'] && true === $section['toolkit_required'], 'Legacy empty responses retain their original Toolkit fallback contract.' );
  }

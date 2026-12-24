@@ -184,8 +184,10 @@ provider_secret_exposure: none
 Each ability also declares a stable Toolbox scope such as
 `cap.toolbox.image_source`, `cap.toolbox.vector_search`,
 `cap.toolbox.knowledge.search`,
-`cap.toolbox.knowledge.read`, `cap.toolbox.knowledge.sync`,
+`cap.toolbox.knowledge.read`,
 `cap.toolbox.workflow_suggest`, or `cap.toolbox.context.read`.
+
+`cap.toolbox.knowledge.sync` is reserved for media evidence delivery, not article or comment sync.
 
 Core or the host that consumes these scopes is responsible for external
 AI/app-key authorization.

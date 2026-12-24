@@ -31,8 +31,8 @@ Toolbox fixed editor workflows may use Site Knowledge search results as
 suggestion-only evidence. They must not trigger public refresh, rebuild,
 delete, collection migration, or final WordPress writes from editor roles.
 
-Cloud Addon manual public refresh also requires `manage_options` and a verified
-Cloud connection. The action sends a bounded refresh request; it does not
+Cloud Addon initial delivery requires `manage_options` and a verified
+Cloud connection. It reuses the automatic single-item writer; it does not
 approve proposals, write WordPress content, or manage Cloud collections.
 
 ## Allowed WordPress-Side Operations
@@ -55,8 +55,8 @@ Allowed from Toolbox:
   the confirmed result with its local published-post manifest to expose article-level
   `indexed` or `not_indexed` status. Cloud remains index truth, while
   WordPress remains source-content and title/URL display truth.
-- `site_knowledge_sync.v1` only with `sync_mode=refresh` for bounded public
-  content refresh transport.
+- `site_knowledge_sync.v1` only with `sync_mode=refresh` for bounded media evidence.
+  Toolbox does not collect or submit articles or comments.
 - The existing Cloud Addon media Artifact upload for local image bytes when a
   matching visual-evidence projection is absent. The Artifact is short-lived
   transport for Cloud vision, not a WordPress media import, local cache, second
@@ -80,9 +80,9 @@ usable vector evidence.
 
 Allowed from Cloud Addon:
 
-- Listen for public `post` and `page` changes, and approved comment changes.
+- Track `post` and `page` changes including loss of public visibility.
 - Buffer affected public content ids for delivery durability.
-- Send `sync_mode=refresh` through `POST /v1/runtime/execute`.
+- Send `native_article_change.v1` for one ID at a time through `POST /v1/runtime/execute`; withdraw it when no longer public.
 - Show connector state, buffered public changes, last delivery, last error,
   next flush, and an explicit link to Cloud Site Knowledge.
 
@@ -120,8 +120,7 @@ runtime ownership, or indexing lifecycle control.
 Public refresh payloads may include only:
 
 - published posts and pages;
-- bounded excerpts or manifests from those public entries;
-- approved comments attached to those public entries;
+- bounded text available to anonymous visitors, never raw editor content;
 - stable source identifiers such as post id, post type, permalink, modified
   time, and content hash;
 - payload limits and truncation metadata.
@@ -132,7 +131,7 @@ Public refresh payloads may include only:
 
 Public refresh payloads must not include:
 
-- drafts, private posts, password-protected posts, or trashed content;
+- comments, drafts, private posts, password-protected posts, or trashed content;
 - user emails, orders, memberships, form submissions, support tickets, or
   private CRM data;
 - provider credentials, signing fields, nonces, API keys, cookies, or tokens;
@@ -158,7 +157,7 @@ If an operator asks to search, compare, find related content, prepare internal
 links, or build a review plan, the entry can stay in Toolbox as a fixed
 suggestion workflow.
 
-If an operator asks to connect Cloud, refresh public content, inspect delivery,
+If an operator asks to connect Cloud, start initial delivery, inspect delivery,
 or confirm whether the bridge is healthy, the entry belongs in Cloud Addon.
 
 Toolbox may display the Cloud/Add-on returned `ownership` and

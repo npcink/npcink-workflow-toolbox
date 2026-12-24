@@ -159,6 +159,9 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	public function normalize_site_knowledge_cloud_response( array $response, string $artifact_type, string $composition_role, array $runtime_payload ): array {
 		$result = $this->extract_cloud_runtime_result( $response );
 
+		if ( 'internal_links' === ( $runtime_payload['input']['intent'] ?? '' ) && ! is_array( $result['results'] ?? null ) && 'ready' === ( $result['status'] ?? '' ) ) {
+			$result['status'] = 'failed';
+		}
 		$results        = is_array( $result['results'] ?? null ) ? $this->sanitize_payload( $result['results'] ) : array();
 		$results        = $this->filter_current_public_site_knowledge_results( $results );
 		$results        = $this->sanitize_item_url_fields( $results, 3 );
@@ -366,7 +369,7 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
-	private function filter_current_public_site_knowledge_results( array $results ): array {
+	public function filter_current_public_site_knowledge_results( array $results ): array {
 		if ( ! function_exists( 'get_post' ) ) {
 			return array();
 		}
