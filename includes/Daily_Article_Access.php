@@ -268,11 +268,11 @@ final class Daily_Article_Access {
 	}
 
 	private function fragment( int $id, string $query ): ?string {
-		if ( ! $this->local_grant() ) {
+		if ( ! $this->allowed( 'mcp' ) && ! $this->local_grant() ) {
 			return null;
 		}
 		$post = get_post( $id );
-		if ( ! $this->local_grant() || ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
+		if ( ( ! $this->allowed( 'mcp' ) && ! $this->local_grant() ) || ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
 			|| ! is_post_publicly_viewable( $post ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
 			|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) {
 			return null;
