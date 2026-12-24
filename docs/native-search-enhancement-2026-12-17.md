@@ -195,3 +195,7 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 `5388a8a4` 的 `Provider_Site_Knowledge_Service::filter_current_public_site_knowledge_results` 仍接受已审核评论，并以父文 publish 代替访客可见性，无法排除已加密码的文章。Cloud 退役评论导入后，删除这条读分支；在现有结果复核处只接受身份一致、仍公开且无密码的文章和页面。图片仍需本地附件、类型和编辑权限，独立评论审核不受影响。验证评论、转私密、密码 `0`、类型和 ID 不匹配、正常文章/页面及图片。回退到上述版本前必须保持不公开结果不可见；仅有新的独立授权及实际需求才考虑评论来源。
 
 验证：Provider 真实响应归一化、编辑器相关阅读、写作资料包与媒体库存夹具都按 Cloud 类型及当前 WordPress 对象核对。本地 composer test:all 通过；未部署、未调用真实模型。
+
+## 2026-12-24 新站文章搜索接入前记录（b10ab744）
+
+原 Plugin 只在 local/development 试点常量开启后注册 Native_Article_Search，客户即使单独获 Cloud 文章搜索许可也无法使用。保留旧试点边界；仅在 production 后台接入 Addon 同站状态，管理员、编辑、同意、nonce、查询与本地对象检查继续有效。仅复用文章列表原入口，不变更关键词流程、媒体或 Workspace/MCP，不由投递许可推断搜索。缓存仅是入口提示，Cloud 仍在每个请求检查授权与报价。离线检查无授权、错类型、撤销、无权限、成功、未命中与失败和调用次数；回退本次入口提交即停止正式入口，不清数据。未部署；与 d0ab0cc7 的工作区代码分开整合。
