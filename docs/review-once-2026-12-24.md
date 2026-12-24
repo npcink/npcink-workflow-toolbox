@@ -66,3 +66,11 @@ F1/F2 本地验证：审阅错误与错误格式均保留 processing 和运行�
 基线 Toolkit e0cba3b、Toolbox b10ab744。后台 ALT 的 Provider_Media_Alt_Caption_Service::build_visual_media_alt_caption_review_set 调 Toolkit build-media-alt-caption-review-set 后又对入选项执行 candidate_quality、上下文分类和评分。不是两次模型调用。原因是默认审核还允许文件名、标题等，后台只能采用本轮视觉证据。计划在原只读能力增加可选 visual_only 布尔输入，默认不变；Toolkit 仅用匹配的视觉证据产生并评估候选，Toolbox 在请求前确认支持、核实来源和回执，移除二次评分及专用方法。保留普通元数据审核、视觉请求去重、宿主展示统计、写入前拒绝规则、权限、人工复核与在途运行号。无数据迁移，不扩展 Cloud 或 Addon 依赖。
 
 先验证默认行为、伪造字段、无证据、失败与未命中、匹配复用、异步、部分结果、旧版不发请求及无写入。先升级 Toolkit，再升级 Toolbox；回退先撤 Toolbox 实现再撤 Toolkit。仅真实消费者出现不兼容或来源判断错误时重审，不恢复本地候选生成。匿名单篇与批量交付仍按原决策隔离，不以共享读取为由增加插件安装依赖。
+
+### 本地验证｜Toolkit 8cb6ff4 + Toolbox 38acaac4
+
+两仓 `composer test:all`、PHPStan、Toolbox 变更服务 PHPCS 通过，未放宽结构门禁。Toolbox 中运行 `NPCINK_TEST_TOOLKIT_ROOT=../visual-once-toolkit php tests/provider-services-behavior.php`（指向配套源码目录）：真实能力定义和 PHP 回调，模拟 WordPress 与识别服务。一张图 1 次识别请求、1 次审核，消费 Toolkit 90 分；独立桩 87 分原样保留。无二次候选评分、提案、执行或写入。元数据混入拒绝，权限不足、缺插件或未声明 visual_only 时 0 次识别；部分结果、已受理后审核失败保留运行号且不重投。查询失败、回执缺失或错配 0 上传/识别；确认未命中可首次识别，相同指纹复用 0 新请求，换图重新识别。普通审核仍接受元数据。Toolbox 已无候选构造评分、上下文分类与视觉证据二次合并方法；仍按最终选中项汇总，Provider_Workflow_Plans_Service 仍复核实际拟采用值。
+
+Addon da893d6 独立归档源码运行 `php tests/behavior-site-knowledge-change-bridge.php`（包含 typed-presence 和 receipt-recovery，不能拆开运行）及 `php tests/behavior-site-knowledge-runtime-bridge.php`，分别 4501、23 条 ok。首建与增量不重复发送、授权变化停止、撤回优先、丢响应按原身份查回执不重发。非 Cloud 实例联调；未修改 Addon 或索引。
+
+仅本地离线证据；未测真实 WordPress、费用、部署、CI 或人工验收。
