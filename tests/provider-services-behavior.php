@@ -427,6 +427,7 @@ function npcink_abilities_toolkit_get_registered(): array {
 		),
 		'npcink-abilities-toolkit/build-media-alt-caption-review-set' => array(
 			'execute_callback' => $GLOBALS['alt_review_callback'] ?? null,
+			'input_schema' => $GLOBALS['alt_review_schema'] ?? array(),
 		),
 		'npcink-abilities-toolkit/get-media-inventory-health' => array(
 			'execute_callback' => 'npcink_toolbox_provider_services_media_inventory',
@@ -541,6 +542,7 @@ function npcink_cloud_addon_execute_toolbox_site_helper_runtime( array $payload,
 }
 
 function current_user_can( $capability, $post_id = 0 ): bool {
+	if ( 'upload_files' === $capability ) { return ! empty( $GLOBALS['can_review_alt'] ); }
 	return 'edit_post' === $capability && in_array( $post_id, array( 31, 88 ), true ) && ( $GLOBALS['can_edit_fixture'] ?? true );
 }
 
@@ -1123,11 +1125,22 @@ $GLOBALS['can_review_alt'] = true;
 $missing_review = $client->run_hosted_ai_site_helper( $alt_input );
 npcink_toolbox_provider_services_assert( is_wp_error( $missing_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Missing Toolkit stops ALT before visual dispatch.' );
 $GLOBALS['alt_review_callback'] = static function ( array $input ) {
+	$rows = array_slice( $input['media_snapshot']['items'], 0, $input['review_set_limit'] );
+	$visuals = array_column( $input['image_context_evidence']['items'] ?? array(), 'visual_summary', 'attachment_id' );
+	foreach ( $rows as &$row ) {
+		$row['alt_candidates'] = array( $visuals[ $row['attachment_id'] ] ?? 'metadata only' );
+		$row['candidate_basis'] = array( 'alt:image_context_visual_summary' );
+		$row['candidate_quality_score'] = 87;
+		$row['direct_wordpress_write'] = false;
+		$row['needs_human_visual_check'] = true;
+	}
+	unset( $row );
 	return array(
+		'source_policy' => ! empty( $input['visual_only'] ) ? 'bounded_media_visual_evidence_required' : 'metadata',
 		'contract_version' => 'media_alt_caption_review_set.v1', 'artifact_type' => 'media_alt_caption_review_set',
 		'runtime_owner' => 'npcink-abilities-toolkit', 'direct_wordpress_write' => false,
 		'proposal_created' => false, 'execution_created' => false,
-		'selected_items' => array_slice( $input['media_snapshot']['items'], 0, $input['review_set_limit'] ), 'blocked_items' => array(),
+		'selected_items' => $rows, 'blocked_items' => array(),
 	);
 };
 foreach ( array( new WP_Error( 'failed' ), array(), array_merge( ( $GLOBALS['alt_review_callback'] )( $alt_input + array( 'review_set_limit' => 1 ) ), array( 'direct_wordpress_write' => true ) ) ) as $bad_review ) {
@@ -1136,14 +1149,46 @@ foreach ( array( new WP_Error( 'failed' ), array(), array_merge( ( $GLOBALS['alt
 	npcink_toolbox_provider_services_assert( ! $client->build_media_alt_caption_review_set( $alt_input['media_snapshot'], 1 ), 'Invalid Toolkit review never falls back to metadata.' );
 	$GLOBALS['alt_review_callback'] = $good_callback;
 }
+$legacy_review = $client->run_hosted_ai_site_helper( $alt_input );
+npcink_toolbox_provider_services_assert( is_wp_error( $legacy_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Old Toolkit stops before visual dispatch.' );
+$GLOBALS['alt_review_schema'] = array( 'properties' => array( 'visual_only' => array( 'type' => 'boolean' ) ) );
+// Optionally exercise the paired checkout instead of the standalone scoring stub.
+$toolkit_root = getenv( 'NPCINK_TEST_TOOLKIT_ROOT' );
+if ( $toolkit_root ) {
+	require_once $toolkit_root . '/includes/Autoloader.php';
+	Npcink_Abilities_Toolkit\Autoloader::register();
+	$categories = new Npcink_Abilities_Toolkit\Registry\Category_Registrar();
+	$normalizer = new Npcink_Abilities_Toolkit\Registry\Contract_Normalizer( new Npcink_Abilities_Toolkit\Registry\Schema_Normalizer() );
+	$package = new Npcink_Abilities_Toolkit\Packages\Core_Read_Package( $categories, new Npcink_Abilities_Toolkit\Registry\Ability_Registrar( $categories, $normalizer ) );
+	$definition = Npcink_Abilities_Toolkit\Packages\Read_Definitions\Media_Governance_Read_Definitions::definitions( $package )['npcink-abilities-toolkit/build-media-alt-caption-review-set'];
+	$GLOBALS['alt_review_schema'] = $definition['input_schema'];
+	$GLOBALS['alt_review_callback'] = $definition['execute_callback'];
+}
+$review_calls = 0;
+$review_consumer = $GLOBALS['alt_review_callback'];
+$GLOBALS['alt_review_callback'] = static function ( $input ) use ( &$review_calls, $review_consumer ) {
+	++$review_calls;
+	return $review_consumer( $input );
+};
 $alt_response = $client->run_hosted_ai_site_helper( $alt_input );
 $alt_review   = $alt_response['media_alt_caption_review_set'];
 $alt_row      = $alt_review['selected_items'][0] ?? array();
+npcink_toolbox_provider_services_assert( 1 === $review_calls && ( $toolkit_root ? 90 : 87 ) === ( $alt_row['candidate_quality_score'] ?? null ), 'Keep Toolkit score without recomputing it.' );
 npcink_toolbox_provider_services_assert( 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ) && 42 === $GLOBALS['npcink_toolbox_alt_visual_requests'][0]['items'][0]['attachment_id'], 'Metadata-rich missing ALT still requests actual image recognition.' );
 npcink_toolbox_provider_services_assert( 'ready' === $alt_response['status'] && ! empty( $alt_row['alt_candidates'] ), 'Successful visual evidence produces reviewable ALT.' );
 npcink_toolbox_provider_services_assert( false === stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'mountain' ) && false !== stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'bicycle' ), 'Conflicting metadata does not become an alternative ALT candidate.' );
 npcink_toolbox_provider_services_assert( false === $alt_response['direct_wordpress_write'] && false === $alt_review['proposal_created'] && false === $alt_review['execution_created'], 'Visual ALT remains a suggestion and creates no proposal, execution, or media write.' );
 
+$visual_callback = $GLOBALS['alt_review_callback'];
+$GLOBALS['alt_review_callback'] = static function ( $input ) use ( $visual_callback ) {
+	$result = $visual_callback( $input );
+	$result = $result['data'] ?? $result;
+	$result['selected_items'][0]['candidate_basis'][] = 'alt:title';
+	return $result;
+};
+$mixed = $client->run_hosted_ai_site_helper( $alt_input );
+npcink_toolbox_provider_services_assert( 'unavailable' === $mixed['status'] && empty( $mixed['media_alt_caption_review_set']['selected_items'] ), 'Mixed metadata and visual basis cannot enter ALT preview.' );
+$GLOBALS['alt_review_callback'] = $visual_callback;
 $caption_first = $alt_input;
 $caption_first['review_set_limit'] = 1;
 $caption_first['media_snapshot']['items'] = array( array_merge( $alt_item, array( 'attachment_id' => 41, 'alt' => 'A complete existing description of the mountain lake.' ) ), $alt_item );
