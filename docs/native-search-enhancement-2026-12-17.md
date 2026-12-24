@@ -205,3 +205,5 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 ## 正式站媒体入口接入前记录（基线 e6e67cd9）
 
 原 Plugin::register_hooks 仅本机/开发常量加载 Native_Media_Search，导致正式站即使获独立查询许可也不能搜索。拟让正式后台注册同一处理器，不增加入口或写入；默认关键词、管理员及上传权限、nonce、Addon 同站搜索许可与本地对象复核均保留。无许可、权限不足不发请求，成功、空结果和失败分别验收。回退入口提交即可，不影响 Cloud 数据；不把开发常量用于生产授权。仅配对具备正式授权的 Addon 使用。
+
+离线结果：正式后台加载同一 Native_Media_Search，仍由 Addon::available 和现有 AJAX 权限决定是否可用。45 个媒体 AJAX 与 9 个列表用例、composer test:all、validate、check:wporg、两处入口 PHPCS 通过；仅测试替身，无真实请求或 119 浏览器验收。

@@ -54,7 +54,8 @@ final class Plugin {
 	}
 
 	public function register_hooks(): void {
-		if ( defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
+		if ( ( is_admin() && 'production' === wp_get_environment_type() )
+			|| ( defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) ) {
 			require_once __DIR__ . '/Native_Media_Search.php';
 			( new Native_Media_Search() )->register_hooks();
 		}
