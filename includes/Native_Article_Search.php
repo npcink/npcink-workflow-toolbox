@@ -1,5 +1,5 @@
 <?php
-/** Read-only pilot for the Posts list. @package Npcink_Toolbox */
+/** Read-only search for the Posts list. @package Npcink_Toolbox */
 
 namespace Npcink_Toolbox;
 
@@ -30,11 +30,16 @@ final class Native_Article_Search {
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'ajax' ) );
 	}
 
+	/** @phpstan-impure Consent or search access may change during dispatch. */
 	private function allowed(): bool {
 		return current_user_can( 'manage_options' ) && current_user_can( 'edit_posts' )
 			&& function_exists( 'npcink_cloud_addon_dispatch_site_knowledge_runtime' )
 			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
-			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
+			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+			&& ( in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
+				|| ( 'production' === wp_get_environment_type()
+					&& function_exists( 'npcink_cloud_addon_site_knowledge_change_bridge_health' )
+					&& true === ( npcink_cloud_addon_site_knowledge_change_bridge_health()['article_search_enabled'] ?? false ) ) );
 	}
 
 	public function enqueue( string $hook ): void {
@@ -117,6 +122,9 @@ final class Native_Article_Search {
 				),
 			)
 		);
+		if ( ! $this->allowed() ) {
+			wp_send_json_error( null, 403 );
+		}
 		$verified = is_array( $response ) ? self::verify( $response, $limit ) : null;
 		$ids      = null === $verified ? array() : array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) );
 		if ( $hybrid ) {
@@ -139,9 +147,6 @@ final class Native_Article_Search {
 
 	/** Keep only a short-lived ID snapshot. Neither query nor article text is cached. */
 	private function hybrid( string $query, array $ids, ?array $verified ): void {
-		if ( ! $this->allowed() ) {
-			wp_send_json_error( null, 403 );
-		}
 		$matches = get_posts(
 			array(
 				's'                => $query,
