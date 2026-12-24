@@ -126,35 +126,41 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 				'media_attachment_ids' => array_keys( $prepared_items ),
 			)
 		);
-		if ( is_array( $status ) ) {
-			foreach ( (array) ( $status['media_evidence_items'] ?? array() ) as $cached_item ) {
-				if ( ! is_array( $cached_item ) ) {
-					continue;
-				}
-				$attachment_id        = absint( $cached_item['attachment_id'] ?? 0 );
-				$visual               = is_array( $cached_item['visual_evidence'] ?? null ) ? $cached_item['visual_evidence'] : array();
-				$current_fingerprint  = (string) ( $fingerprints[ $attachment_id ] ?? '' );
-				$evidence_fingerprint = sanitize_text_field( (string) ( $cached_item['media_fingerprint'] ?? '' ) );
-				$visual_reuse_policy  = $this->media_visual_evidence_reuse_policy( $attachment_id, $current_fingerprint, $evidence_fingerprint, $visual );
-				if (
-					0 >= $attachment_id
-					|| 'ready' !== sanitize_key( (string) ( $visual['status'] ?? '' ) )
-					|| '' === $visual_reuse_policy
-				) {
-					continue;
-				}
-				$cached_by_id[ $attachment_id ] = array_merge(
-					$visual,
-					array(
-						'attachment_id'          => $attachment_id,
-						'media_fingerprint'      => $fingerprints[ $attachment_id ],
-						'evidence_reuse'         => 'site_knowledge_projection',
-						'visual_reuse_policy'    => $visual_reuse_policy,
-						'write_posture'          => 'suggestion_only',
-						'direct_wordpress_write' => false,
-					)
-				);
+		// A failed read is not a cache miss. Stop before upload or paid recognition.
+		if ( ! is_array( $status ) || ! is_array( $status['media_evidence_items'] ?? null )
+			|| ! in_array( $status['status'] ?? '', array( 'ready', 'empty', 'syncing', 'failed' ), true ) ) {
+			if ( 'background_completion' === ( $request['dispatch_mode'] ?? '' ) ) {
+				return is_wp_error( $status ) ? $status : new WP_Error( 'npcink_toolbox_site_knowledge_status_failed', __( 'Npcink Cloud is temporarily unavailable. Try again in a few minutes.', 'npcink-workflow-toolbox' ) );
 			}
+			return array();
+		}
+		foreach ( $status['media_evidence_items'] as $cached_item ) {
+			if ( ! is_array( $cached_item ) ) {
+				continue;
+			}
+			$attachment_id        = absint( $cached_item['attachment_id'] ?? 0 );
+			$visual               = is_array( $cached_item['visual_evidence'] ?? null ) ? $cached_item['visual_evidence'] : array();
+			$current_fingerprint  = (string) ( $fingerprints[ $attachment_id ] ?? '' );
+			$evidence_fingerprint = sanitize_text_field( (string) ( $cached_item['media_fingerprint'] ?? '' ) );
+			$visual_reuse_policy  = $this->media_visual_evidence_reuse_policy( $attachment_id, $current_fingerprint, $evidence_fingerprint, $visual );
+			if (
+				0 >= $attachment_id
+				|| 'ready' !== sanitize_key( (string) ( $visual['status'] ?? '' ) )
+				|| '' === $visual_reuse_policy
+			) {
+				continue;
+			}
+			$cached_by_id[ $attachment_id ] = array_merge(
+				$visual,
+				array(
+					'attachment_id'          => $attachment_id,
+					'media_fingerprint'      => $fingerprints[ $attachment_id ],
+					'evidence_reuse'         => 'site_knowledge_projection',
+					'visual_reuse_policy'    => $visual_reuse_policy,
+					'write_posture'          => 'suggestion_only',
+					'direct_wordpress_write' => false,
+				)
+			);
 		}
 
 		$miss_items = array();
