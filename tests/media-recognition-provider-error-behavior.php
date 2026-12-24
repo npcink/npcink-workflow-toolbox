@@ -260,6 +260,10 @@ namespace {
 		'media_fingerprint' => $projection['media_fingerprint'],
 		'visual_evidence' => array( 'status' => 'ready', 'visual_summary' => $projection['visual_summary'] ),
 	) );
+	$GLOBALS['invalid_receipt'] = array( 'media_evidence_items' => $GLOBALS['npcink_toolbox_media_cache'], 'media_delivery' => array( 'environment' => 'production', 'generation' => 'g1', 'enabled' => true ) );
+	$managed = $client->resolve_media_image_context_evidence( $request, false, '', false );
+	npcink_toolbox_media_recognition_error_assert( true === $managed['managed_media'] && 1 === $managed['reused_count'], 'Cloud delivery scope survives status normalization without exposing the manifest.' );
+	unset( $GLOBALS['invalid_receipt'] );
 	$vision_calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
 	$second = $client->resolve_media_image_context_evidence( $request, true, 'test-upload' );
 	npcink_toolbox_media_recognition_error_assert(

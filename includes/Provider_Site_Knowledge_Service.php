@@ -231,6 +231,15 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			unset( $payload['media_evidence_items'] );
 		}
 
+		if ( 'site_knowledge_status' === $artifact_type && ! empty( $requested ) && isset( $result['media_delivery'] ) ) {
+			$delivery = $result['media_delivery'];
+			if ( ! is_array( $delivery ) || 'production' !== ( $delivery['environment'] ?? null ) || empty( $delivery['generation'] ) || ! is_bool( $delivery['enabled'] ?? null ) ) {
+				unset( $payload['media_evidence_items'] );
+			} else {
+				$payload['managed_media'] = true;
+			}
+		}
+
 		if ( array() !== $cloud_boundary ) {
 			$payload['site_knowledge_cloud_boundary'] = $cloud_boundary;
 		}

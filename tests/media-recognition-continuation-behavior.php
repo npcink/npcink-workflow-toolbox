@@ -96,21 +96,36 @@ namespace Npcink_Toolbox {
 	$GLOBALS['continuation_options'] = array();
 	$GLOBALS['continuation_events'] = array();
 	$client->results = array(
-		array( 'indexed_items' => 2, 'visual_evidence_reused_items' => 1, 'visual_evidence_run_id' => 'run-media-1', 'has_more' => true, 'next_cursor' => array( 'after_id' => 42 ) ),
+		array( 'indexed_items' => 2, 'visual_evidence_reused_items' => 1, 'managed_media' => true, 'submitted_fingerprints' => array( 42 => 'hash' ), 'visual_evidence_run_id' => 'run-media-1', 'has_more' => true, 'next_cursor' => array( 'after_id' => 42 ) ),
 		array( 'indexed_items' => 2, 'visual_evidence_run_id' => '', 'screened_items' => 0, 'has_more' => true, 'next_cursor' => array( 'after_id' => 42 ) ),
 	);
 	$GLOBALS['continuation_run_responses'][] = array( 'status' => 'ok', 'data' => array( 'status' => 'succeeded' ) );
-	$GLOBALS['continuation_result_responses'][] = array( 'data' => array( 'result' => array( 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1', 'items' => array( array( 'attachment_id' => '42' ) ), 'progress' => array( 'failed_items' => 0, 'skipped_items' => 0 ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ) ) );
+	$GLOBALS['continuation_result_responses'][] = array( 'data' => array( 'result' => array( 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1', 'site_knowledge_projection' => array( 'status' => 'completed', 'indexed_documents' => 1, 'unchanged_documents' => 0 ), 'items' => array( array( 'attachment_id' => '42' ) ), 'progress' => array( 'failed_items' => 0, 'skipped_items' => 0 ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ) ) );
 	$owner->start( array( 'per_page' => 2 ) );
 	wp_set_current_user( 0 );
 	$owner->process();
 	$waiting = $owner->status();
 	\continuation_assert( 'processing' === $waiting['state'] && 0 === $waiting['next_cursor']['after_id'] && 42 === $waiting['pending_cursor']['after_id'], 'A Cloud run keeps the page cursor pending.' );
 	unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
+	$valid = $GLOBALS['continuation_result_responses'][0];
+	foreach ( array( 'run', 'item', 'projection', 'count' ) as $fault ) {
+		$bad = $valid;
+		if ( 'run' === $fault ) { $bad['data']['run_id'] = 'another'; }
+		if ( 'item' === $fault ) { $bad['data']['result']['items'][0]['attachment_id'] = 999; }
+		if ( 'projection' === $fault ) { unset( $bad['data']['result']['site_knowledge_projection'] ); }
+		if ( 'count' === $fault ) { $bad['data']['result']['site_knowledge_projection']['indexed_documents'] = 0; }
+		array_unshift( $GLOBALS['continuation_result_responses'], $bad );
+		array_unshift( $GLOBALS['continuation_run_responses'], array( 'status' => 'succeeded' ) );
+		$owner->process();
+		$held = $owner->status();
+		\continuation_assert( 'retrying' === $held['state'] && 'run-media-1' === $held['run_id'] && 0 === $held['next_cursor']['after_id'] && 2 === count( $client->inputs ), 'Invalid ' . $fault . ' holds the same run without replay.' );
+		$GLOBALS['continuation_options']['npcink_toolbox_media_recognition_continuation'] = $waiting;
+		unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
+	}
 	$owner->process();
 	$continued = $owner->status();
-	\continuation_assert( 'queued' === $continued['state'] && 42 === $continued['next_cursor']['after_id'] && 1 === $continued['qualified'], 'A validated Cloud result commits the actual qualified item count once.' );
-	\continuation_assert( 'image_context_evidence.v1' === $client->inputs[2]['image_context_evidence']['contract_version'], 'Validated Cloud evidence enters the same-batch Site Knowledge sync without option persistence.' );
+	\continuation_assert( 'queued' === $continued['state'] && 42 === $continued['next_cursor']['after_id'] && 2 === $continued['qualified'], 'A validated Cloud result commits the actual qualified item count once.' );
+	\continuation_assert( 2 === count( $client->inputs ), 'Managed receipt commits without another sync.' );
 	wp_set_current_user( 1 );
 
 	$GLOBALS['continuation_options'] = array();
@@ -120,7 +135,7 @@ namespace Npcink_Toolbox {
 	$client->inputs = array();
 	$client->results = array(
 		array( 'indexed_items' => 10, 'visual_evidence_reused_items' => 0, 'visual_evidence_run_id' => 'run-targeted-1', 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
-		array( 'indexed_items' => 10, 'visual_evidence_run_id' => '', 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
+		array( 'indexed_items' => 1, 'visual_evidence_run_id' => '', 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
 		array( 'indexed_items' => 2, 'visual_evidence_reused_items' => 2, 'visual_evidence_recognized_items' => 0, 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
 	);
 	foreach ( range( 1, 12 ) as $attachment_id ) {
@@ -139,7 +154,7 @@ namespace Npcink_Toolbox {
 	unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
 	$owner->process();
 	$targeted_finished = $owner->status();
-	\continuation_assert( range( 1, 10 ) === $client->inputs[0]['attachment_ids'] && range( 1, 10 ) === $client->inputs[1]['attachment_ids'] && array( 11, 12 ) === $client->inputs[2]['attachment_ids'], 'Targeted asynchronous continuation advances once and processes only the remaining attachment ids.' );
+	\continuation_assert( range( 1, 10 ) === $client->inputs[0]['attachment_ids'] && array( 10 ) === $client->inputs[1]['attachment_ids'] && array( 11, 12 ) === $client->inputs[2]['attachment_ids'], 'Targeted asynchronous continuation advances once and processes only the remaining attachment ids.' );
 	\continuation_assert( 'complete' === $targeted_finished['state'] && 12 === $targeted_finished['next_cursor']['after_id'], 'A multi-batch targeted plan completes at the final attachment id.' );
 	wp_set_current_user( 1 );
 

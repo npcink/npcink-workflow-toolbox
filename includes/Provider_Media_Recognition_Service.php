@@ -236,6 +236,8 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			'contract_version'                    => 'image_context_evidence.v1',
 			'items'                               => $this->sanitize_payload( $resolved_items ),
 			'requested_count'                     => count( $prepared_items ),
+			'managed_media'                       => ! empty( $status['managed_media'] ),
+			'submitted_fingerprints'              => $allow_recognition ? array_intersect_key( $fingerprints, array_flip( array_column( $miss_items, 'attachment_id' ) ) ) : array(),
 			'submitted_count'                     => $allow_recognition ? count( $miss_items ) : 0,
 			'reused_count'                        => count( $cached_by_id ),
 			'recognized_count'                    => count( $fresh_by_id ),

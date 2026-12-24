@@ -137,6 +137,10 @@ final class Media_Recognition_Continuation {
 			return new WP_Error( 'npcink_toolbox_media_recognition_permission_denied', 'You do not have permission to resume media recognition.' );
 		}
 
+		if ( in_array( $state['pause_reason'], array( 'cloud_run_failed', 'cloud_run_error' ), true ) ) {
+			// Only explicit recovery may submit a new batch after a terminal failure.
+			$state['run_id'] = '';
+		}
 		$state['initiated_by']     = $initiated_by;
 		$state['state']            = 'queued';
 		$state['pause_reason']     = '';
@@ -227,6 +231,8 @@ final class Media_Recognition_Continuation {
 
 		$state['run_id']                       = sanitize_text_field( (string) ( $result['visual_evidence_run_id'] ?? $result['run_id'] ?? '' ) );
 		$state['current_batch_attachment_ids'] = $batch_attachment_ids;
+		$state['submitted_fingerprints']       = $result['submitted_fingerprints'] ?? array();
+		$state['managed_media']                = ! empty( $result['managed_media'] );
 		$state['has_more']                     = 'changed_attachments' === $state['scope']
 			? count( array_filter( $state['attachment_ids'], static fn( int $id ): bool => $id > ( ! empty( $batch_attachment_ids ) ? max( $batch_attachment_ids ) : 0 ) ) ) > 0
 			: ! empty( $result['has_more'] );
@@ -273,8 +279,7 @@ final class Media_Recognition_Continuation {
 			return;
 		}
 		if ( in_array( $remote_state, array( 'failed', 'error' ), true ) ) {
-			$state['run_id']         = '';
-			$state['pending_counts'] = $this->empty_counts();
+			$state['retry_count'] = self::MAX_RETRIES - 1;
 			$this->retry_or_pause( $state, 'cloud_run_' . $remote_state );
 			return;
 		}
@@ -292,45 +297,49 @@ final class Media_Recognition_Continuation {
 			$this->retry_or_pause( $state, $evidence->get_error_code() );
 			return;
 		}
-		$counts = $this->result_counts( $evidence );
-		if ( is_wp_error( $counts ) ) {
-			$this->retry_or_pause( $state, $counts->get_error_code() );
+		$counts     = $this->result_counts( $evidence );
+		$ids        = $this->normalize_attachment_ids( array_column( (array) ( $evidence['items'] ?? array() ), 'attachment_id' ) );
+		$submitted  = array_keys( $state['submitted_fingerprints'] );
+		$expected   = $submitted ?: $state['current_batch_attachment_ids'];
+		$projection = $evidence['site_knowledge_projection'] ?? null;
+		$total      = $evidence['progress']['total_items'] ?? null;
+		if ( $submitted && is_int( $total ) && $total === array_sum( $counts ) && $total < count( $submitted ) ) {
+			// Cloud capacity screening may remove items before the provider runs.
+			$counts['skipped'] += count( $submitted ) - $total;
+		}
+		if ( ( $run_data['run_id'] ?? $state['run_id'] ) !== $state['run_id']
+			|| ( $result['data']['run_id'] ?? $result['run_id'] ?? $state['run_id'] ) !== $state['run_id']
+			|| ! $ids || count( $ids ) !== count( $evidence['items'] )
+			|| ( $expected && array_diff( $ids, $expected ) )
+			|| ( ! $expected && ( min( $ids ) <= $state['next_cursor']['after_id'] || max( $ids ) > $state['pending_cursor']['after_id'] ) )
+			|| ( $submitted && array_sum( $counts ) !== count( $submitted ) )
+			|| ( ( $state['managed_media'] || null !== $projection ) && (
+				'completed' !== ( $projection['status'] ?? '' )
+				|| ! is_int( $projection['indexed_documents'] ?? null ) || $projection['indexed_documents'] < 0
+				|| ! is_int( $projection['unchanged_documents'] ?? null ) || $projection['unchanged_documents'] < 0
+				|| count( $ids ) !== $projection['indexed_documents'] + $projection['unchanged_documents']
+			) ) ) {
+			$this->retry_or_pause( $state, 'media_recognition_projection_invalid' );
 			return;
 		}
-		$sync = $this->client->refresh_site_media_index_batch(
-			array_filter(
+		if ( ! $state['managed_media'] ) {
+			// Legacy sites still need the Addon's independently verified public metadata.
+			$sync = $this->client->refresh_site_media_index_batch(
 				array(
-					'after_id'               => absint( $state['next_cursor']['after_id'] ?? 0 ),
 					'per_page'               => $state['per_page'],
-					'upload_scope'           => $state['plan_id'],
-					'attachment_ids'         => $state['current_batch_attachment_ids'],
+					'attachment_ids'         => $ids,
+					'submitted_fingerprints' => $state['submitted_fingerprints'],
 					'image_context_evidence' => $evidence,
-				),
-				static fn( $value, $key ): bool => 'attachment_ids' !== $key || ! empty( $value ),
-				ARRAY_FILTER_USE_BOTH
-			)
-		);
-		if ( is_wp_error( $sync ) ) {
-			$this->retry_or_pause( $state, $sync->get_error_code() );
-			return;
+				)
+			);
+			if ( is_wp_error( $sync ) || count( $ids ) !== ( $sync['indexed_items'] ?? null ) || ! empty( $sync['visual_evidence_run_id'] ) || ( ! isset( $sync['visual_evidence_run_id'] ) && ! empty( $sync['run_id'] ) ) ) {
+				$this->retry_or_pause( $state, is_wp_error( $sync ) ? $sync->get_error_code() : 'media_recognition_result_replay_invalid' );
+				return;
+			}
 		}
-		if ( '' !== sanitize_text_field( (string) ( $sync['visual_evidence_run_id'] ?? $sync['run_id'] ?? '' ) ) ) {
-			$this->retry_or_pause( $state, 'media_recognition_result_replay_invalid' );
-			return;
+		foreach ( $counts as $key => $count ) {
+			$state['pending_counts'][ $key ] += $count;
 		}
-		$committed_after_id        = 'changed_attachments' === $state['scope']
-			? absint( $state['pending_cursor']['after_id'] ?? $state['next_cursor']['after_id'] ?? 0 )
-			: absint( $sync['next_cursor']['after_id'] ?? $state['next_cursor']['after_id'] );
-		$state['has_more']         = 'changed_attachments' === $state['scope']
-			? count( array_filter( $state['attachment_ids'], static fn( int $id ): bool => $id > $committed_after_id ) ) > 0
-			: ! empty( $sync['has_more'] );
-		$state['pending_cursor']   = array( 'after_id' => $committed_after_id );
-		$state['pending_counts']   = array(
-			'processed' => absint( $sync['indexed_items'] ?? 0 ),
-			'qualified' => $counts['qualified'],
-			'skipped'   => absint( $sync['screened_items'] ?? 0 ) + $counts['skipped'],
-			'failed'    => $counts['failed'],
-		);
 		$state['run_id']           = '';
 		$state                     = $this->commit_pending_batch( $state );
 		$state['retry_count']      = 0;
@@ -350,6 +359,8 @@ final class Media_Recognition_Continuation {
 		$state['next_cursor']                  = $state['pending_cursor'];
 		$state['pending_counts']               = $this->empty_counts();
 		$state['current_batch_attachment_ids'] = array();
+		$state['submitted_fingerprints']       = array();
+		$state['managed_media']                = false;
 		$state['state']                        = ! empty( $state['has_more'] ) ? 'queued' : 'complete';
 		if ( 'complete' === $state['state'] && ! empty( $state['pending_attachment_ids'] ) ) {
 			$state = $this->changed_attachments_state( $state['pending_attachment_ids'] );
@@ -426,7 +437,8 @@ final class Media_Recognition_Continuation {
 	private function result_evidence( array $response ) {
 		$result = is_array( $response['data']['result'] ?? null ) ? $response['data']['result'] : ( is_array( $response['result'] ?? null ) ? $response['result'] : array() );
 		if (
-			'image_context_evidence.v1' !== (string) ( $result['contract_version'] ?? '' )
+			! is_array( $result['items'] ?? null )
+			|| 'image_context_evidence.v1' !== (string) ( $result['contract_version'] ?? '' )
 			|| 'image_context_evidence' !== (string) ( $result['artifact_type'] ?? '' )
 			|| 'suggestion_only' !== (string) ( $result['write_posture'] ?? '' )
 			|| false !== ( $result['direct_wordpress_write'] ?? null )
@@ -465,6 +477,8 @@ final class Media_Recognition_Continuation {
 			'pending_attachment_ids'       => array(),
 			'current_batch_attachment_ids' => array(),
 			'pending_cursor'               => array( 'after_id' => 0 ),
+			'managed_media'                => false,
+			'submitted_fingerprints'       => array(),
 			'pending_counts'               => $this->empty_counts(),
 			'initiated_by'                 => 0,
 			'run_id'                       => '',
@@ -494,6 +508,8 @@ final class Media_Recognition_Continuation {
 				'confirmation_status'          => sanitize_key( (string) ( $state['confirmation_status'] ?? 'not_required' ) ),
 				'attachment_ids'               => $this->normalize_attachment_ids( $state['attachment_ids'] ?? array() ),
 				'pending_attachment_ids'       => $this->normalize_attachment_ids( $state['pending_attachment_ids'] ?? array() ),
+				'managed_media'                => true === ( $state['managed_media'] ?? false ),
+				'submitted_fingerprints'       => is_array( $state['submitted_fingerprints'] ?? null ) ? $state['submitted_fingerprints'] : array(),
 				'current_batch_attachment_ids' => $this->normalize_attachment_ids( $state['current_batch_attachment_ids'] ?? array() ),
 				'initiated_by'                 => absint( $state['initiated_by'] ?? 0 ),
 				'stable_order'                 => 'id_asc',
