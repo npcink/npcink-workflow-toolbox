@@ -559,7 +559,8 @@ final class Daily_Article_Access {
 					),
 				),
 				'permission_callback' => fn( $args = null ) => is_array( $args )
-					? $this->mcp_grant( $args['mode'] ?? 'semantic' )
+					? ( ! array_key_exists( 'mode', $args ) || in_array( $args['mode'], array( 'keyword', 'semantic', 'hybrid' ), true ) )
+						&& $this->mcp_grant( $args['mode'] ?? 'semantic' )
 					: $this->allowed( 'mcp' ) || $this->local_results( 'mcp' ),
 				'execute_callback'    => function ( $args ) {
 					list( $query, $mode, $independent ) = $this->pending ?? array( null, null, null );

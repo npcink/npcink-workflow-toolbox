@@ -72,6 +72,9 @@ namespace {
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! wp_has_ability( Access::LOCAL_SEARCH ) );
+	foreach ( array( null, array(), 'unknown' ) as $bad_mode ) {
+		verify_search( ! $specs[ Access::ABILITY ]['permission_callback']( array( 'mode' => $bad_mode ) ) );
+	}
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];
 	$search = static function ( $query, $mode ) use ( $hooks, $execute ) {
 		$args = compact( 'query', 'mode' );
