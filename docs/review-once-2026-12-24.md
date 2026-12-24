@@ -44,3 +44,9 @@ Toolbox 23f79766，模拟已授权后台 ALT，附件 42，状态端返回 WP_Er
 
 - Toolkit `e5ec250` 的 Smart_Ask_Projection 是交互单篇详情，按调用权限取匿名 REST、支持 UTF-8 字节续读，匿名前台备用读取仅限 local/development。Addon 单知识库候选 `45fbbe0` 的 change bridge 是已授权批量采集，按 ID 分批、控制响应大小、核对撤回和交付许可；其同站 HTTPS 前台备用读取不带相同环境限制。两者只对 401/403/404/405/410 考虑备用读取，不能把索引授权给单篇问答，也不能把批量同步改为逐篇查询。未发现两者共同维护第二份持久正文的证据。保留两入口，修正对 Toolkit 前台回退适用环境的描述；真正独立安装、生产环境差异和 WordPress 多页正文仍未验收。仅在发现同任务重复读取、可见性偏差或共同依赖已验证时重开。
 - 本地分别通过 Toolkit `tests/smart-ask.php` 和 Addon `tests/behavior-site-knowledge-change-bridge.php`，均为模拟 WordPress。Toolbox `81ed33ae` 与单知识库 `519c5c15` 文本合并无冲突却重复定义权限夹具，`75c20d4f` 隔离后临时组合的四个行为脚本和静态契约通过。`8ab6a843` 的 Toolbox `composer validate --no-check-publish`、`composer test:all` 通过。119 只比对文件，未同步或验收；新增采样文件、旧分类器移除和插件加载顺序须一并检查，不能逐文件覆盖共享环境。
+
+## 2026-12-24 补充归档：不完整的媒体查询回执
+
+Toolbox `695159a5`，同一 ALT 夹具：503 已是 0 次视觉调用，`ready` 但缺少 `media_evidence_items` 却调用 1 次并显示 ready。Cloud `site_knowledge/service.py` 正常状态返回列表，空列表表示没有证据。`Provider_Site_Knowledge_Service` 将缺字段和错误类型归一为空列表，使 `Provider_Media_Recognition_Service` 的上传前检查失效。不是实际收费证据。
+
+仅在指定附件的状态查询中，拒绝把不完整或不属于本次请求的证据当作未命中；沿用现有不可用及后台错误处理，不改文章覆盖、批量调度、计费、指纹、权限和真实空列表语义。检查缺字段、非法项、正常空列表、复用、换图和在途任务。若有真实旧端合同另行评审，不用自动回退恢复识别。回滚仅撤本次实现提交，无数据迁移。
