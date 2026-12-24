@@ -126,18 +126,6 @@
       "boundary_note": "Semantic site-context candidates only; no local index mutation."
     },
     {
-      "route": "/site-knowledge/sync",
-      "documented_route": "/site-knowledge/sync",
-      "methods": [
-        "POST"
-      ],
-      "scope": "cap.toolbox.knowledge.sync",
-      "owner": "cloud_site_knowledge_bridge",
-      "write_posture": "refresh_manifest_only",
-      "direct_wordpress_write": false,
-      "boundary_note": "Bounded refresh manifest handoff only; no rebuild/delete, queue, or collection lifecycle."
-    },
-    {
       "route": "/site-media/index-batch",
       "documented_route": "/site-media/index-batch",
       "methods": [

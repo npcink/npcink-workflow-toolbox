@@ -109,8 +109,8 @@ $required_evidence = array(
 	),
 	array(
 		'file'    => 'README.md',
-		'needle'  => 'refresh-only bounded',
-		'message' => 'README must constrain Site Knowledge sync to bounded refresh.',
+		'needle'  => 'Cloud Addon alone delivers anonymous public articles and pages',
+		'message' => 'README must identify the single public content sender.',
 	),
 	array(
 		'file'    => 'docs/boundary.md',

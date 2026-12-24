@@ -47,8 +47,7 @@ remain addressable by ID through WordPress Abilities REST and visible in the
 authenticated Core/Adapter capability inventory. That inventory supports
 authorized integration and plan intake; it is not the general AI tool catalog.
 This change grants no default MCP exposure or new execution permissions.
-The operator actions `/site-knowledge/sync` and `/ai/image-generation` are not
-registered abilities. The paused advanced-media handoff is not offered.
+The operator action `/ai/image-generation` is not a registered ability. The paused advanced-media handoff is not offered.
 
 External Toolkit target abilities may appear in Toolbox handoff artifacts, but
 they are not registered or owned by Toolbox. For example,
@@ -137,9 +136,7 @@ Cloud-managed site knowledge has two addressable read abilities:
   content gap analysis, and publish preflight duplicate checks;
 - `get-site-knowledge-status` for Cloud index coverage and freshness status.
 
-Manual `/site-knowledge/sync` requests a bounded Cloud refresh from published
-posts/pages and approved comments attached to those entries. The operation
-changes the Cloud index; it is not a read. Addon automatic delivery is unchanged.
+Only Cloud Addon delivers public articles and pages. Toolbox does not write a second manifest.
 
 Toolbox and Cloud Addon must reject `rebuild`, `delete`, collection lifecycle,
 embedding-provider, and stale-index policy operations. Those operations belong
@@ -187,8 +184,10 @@ provider_secret_exposure: none
 Each ability also declares a stable Toolbox scope such as
 `cap.toolbox.image_source`, `cap.toolbox.vector_search`,
 `cap.toolbox.knowledge.search`,
-`cap.toolbox.knowledge.read`, `cap.toolbox.knowledge.sync`,
+`cap.toolbox.knowledge.read`,
 `cap.toolbox.workflow_suggest`, or `cap.toolbox.context.read`.
+
+`cap.toolbox.knowledge.sync` is reserved for media evidence delivery, not article or comment sync.
 
 Core or the host that consumes these scopes is responsible for external
 AI/app-key authorization.

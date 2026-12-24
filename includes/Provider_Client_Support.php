@@ -24,8 +24,6 @@ abstract class Provider_Client_Support {
 	protected const DEBUG_PAYLOAD_MAX_ITEMS            = 40;
 	protected const DEBUG_PAYLOAD_MAX_STRING_CHARS     = 2000;
 	protected const HTTP_CONNECT_TIMEOUT               = 5;
-	protected const SITE_KNOWLEDGE_CONTENT_CHARS       = 30000;
-	protected const SITE_KNOWLEDGE_SYNC_MAX_BYTES      = 750000;
 	protected const ARTICLE_PLAN_CONTENT_CHARS         = 60000;
 	protected const ARTICLE_PLAN_NOTES_CHARS           = 12000;
 	protected const SITE_MEDIA_VISUAL_MAX_UPLOAD_BYTES = 262144;
@@ -362,13 +360,6 @@ abstract class Provider_Client_Support {
 		}
 
 		return $response;
-	}
-
-
-	protected function is_cloud_concurrency_error( WP_Error $error ): bool {
-		$code    = (string) $error->get_error_code();
-		$message = (string) $error->get_error_message();
-		return false !== strpos( $code, 'concurrency' ) || false !== strpos( $message, 'max active cloud runs' );
 	}
 
 

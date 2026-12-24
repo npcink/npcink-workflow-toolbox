@@ -153,7 +153,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 				),
 			)
 		);
-		$this->post( '/site-knowledge/sync', 'site_knowledge_sync' );
 		$this->post( '/site-media/index-batch', 'site_media_index_batch' );
 		$this->post( '/agent-feedback', 'agent_feedback' );
 		$this->post( '/agent-feedback/summary', 'agent_feedback_summary' );
@@ -334,7 +333,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/smart-ask/media-batch-preview'           => 'cap.toolbox.admin',
 			'/smart-ask/media-replacement-review'      => 'cap.toolbox.admin',
 			'/site-knowledge/search'                   => 'cap.toolbox.knowledge.search',
-			'/site-knowledge/sync'                     => 'cap.toolbox.knowledge.sync',
 			'/site-media/index-batch'                  => 'cap.toolbox.knowledge.sync',
 			'/agent-feedback'                          => 'cap.toolbox.feedback.write',
 			'/agent-feedback/summary'                  => 'cap.toolbox.feedback.read',
@@ -538,10 +536,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	public function web_search_diagnostics( WP_REST_Request $request ) {
 		return $this->web_search_bridges->web_search_diagnostics( $request );
-	}
-
-	public function site_knowledge_sync( WP_REST_Request $request ) {
-		return $this->site_knowledge_bridges->site_knowledge_sync( $request );
 	}
 
 	public function site_knowledge_search( WP_REST_Request $request ) {

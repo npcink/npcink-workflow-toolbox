@@ -175,3 +175,23 @@ WordPress 临时 `Server-Timing` 与 Cloud 分段日志仅用于内部排障，�
 用户反馈 #510 默认描述模式等待较长、430px 搜索区域加常驻第二行挤占工具栏，列表跳转还会丢失查询。旧路径 `Native_Media_Search::enqueue` → `native-description-search.js` 在输入时另查附件、提交时云端与本地合并、跳转仅带 ID；`native-media-search.css` 重排工具栏。计划取消默认付费提交、输入预览分支、计费与计数常驻行及容器宽度覆盖。用原生搜索配合正向描述开关和显示选项；保留显式提交、费用与权限边界、云端说明、现有混合排序和撤回。结果词只在标签页临时恢复，不写查询参数、服务器日志或共享设置。验证原生模式、切换、查询回显、取消、超时、非图片和布局。必要时按 6b52f06 成组恢复 PHP/JS/CSS；只有明确用户决定才恢复默认云端行为。检索存储归 Cloud；图片与文章使用不同 Milvus 集合，不在插件中实现数据库访问。此条为变更前记录，非切换凭证。
 
 **实施与验证**：媒体默认使用 WP 原生关键词；显示选项的复选框写入 WP 个人偏好，工具栏开关只影响当前页面。描述模式明确提交才并发查询附件和 Cloud，保留 10 条交错去重、5 秒可停止、25 秒超时。文章按 token、媒体列表按 ID 序列在当前标签页各保留最近一次成功的词，按用户隔离，10 分钟后不恢复；关闭存储仍能搜索。网格直接保留输入。119 上 WPJAM 在 jQuery ready 用空关键词覆盖描述，改为其后初始化，未改第三方插件。真实管理页面 + 模拟 Cloud 返回验证默认不外发、网格和列表回显、重复 Enter、显示选项跨页生效及重置，结果 URL 无描述。旧链路“骆驼”单次 AJAX 2180 ms、首图 2500 ms，不能作为 Milvus 加速证据。文章回显有离线用例；图片 Milvus 切换与延迟比较另验。
+
+## 2026-12-23｜唯一站点知识库：移除手动正文写入链（实施前）
+
+基线 `ac146ead`。旧 `POST /site-knowledge/sync` → `Rest_Controller` → `Rest_Site_Knowledge_Bridges` → `Provider_Client` → `Provider_Site_Knowledge_Service::request_site_knowledge_sync` → `Provider_Content_Collector_Service::collect_site_knowledge_documents`，直接读取数据库 `post_content`、按 30,000 字符裁切，另采集评论，提交 `site_knowledge_sync.v1`。发布状态不是访客可读证明。界面和 Ability 已无此操作，仓内仅模拟表单和合同测试还指向该 REST；这不是另一个需要维护的内容来源。按内部开发决策退役该路由、调用链、专用展示和说明，不做转发或兼容按钮。
+
+替代为 Addon 已授权的匿名变更捕获，Cloud 持有唯一生命周期。保留 `Native_Article_Search` 本地权限、`site_knowledge_search.v1` 引用/相关内容及来源复核、状态、媒体识别写回和 `site-media/index-batch` 仍用的权限、独立评论审核。验证路由不存在、无原文采集和旧收据渲染，保留后台搜索、编辑器、图片和 Core 交接收据测试。若发现真实依赖先停，回退按上述基线恢复具体消费者，不开放原文外发；只有出现已授权且自动投递无法满足的任务才重开。非部署记录。
+
+本地回填：删除手动 REST 和专用清单采集、评论拼装、同步回执展示、旧提示与对应表项。`site_knowledge_post_types` 仍用于检索结果复核，`cap.toolbox.knowledge.sync` 仍保护媒体识别，不随文章入口删除。`composer test:all` 通过（含 4,260 项静态合同、85 项文章、45 项媒体 AJAX 和 9 项列表检查）。浏览器夹具改为从实际保留的搜索结果触发 Core 交接，成功和失败回执均通过。未部署；不能据此推断 Addon 已停止双登记或 Cloud 已切换数据源。
+
+### 2026-12-23 资料检索合同复核（实施前）
+
+`7b23752f` 的 `Provider_Client::execute_site_knowledge_cloud_request` 仍给普通文章查询传 allow_fallback=true；直接调用 Addon 的分支还按英文错误消息把并发错误伪装成正在建库，与 filter 分支不同。删除无调用价值的临时 trace、状态拼装、关键词判断和专用翻译，真实回执由服务返回，两条传输均原样传播 WP_Error。文章搜索禁止回退，媒体与状态请求不扩大权限；Cloud 按独立用途授权、预算决定是否使用同一份文章向量。验证普通读、并发、真实媒体请求和原生搜索。若另有真实错误合同则先回退本组，不能用猜测状态代替证据。
+
+**验证**：`cec731bb` 删除根据并发错误编造的“正在建库”状态和专用翻译，普通文本查询禁用回退，媒体请求策略不变；真实 Provider 服务入口的四种 intent 错误传播测试及本地 `composer test:all` 通过。检索与资料引用仍需 Cloud 端用途授权，不能以普通查询成功推定问答可用。未部署。
+
+### 2026-12-24 退役知识库评论引用（待验证）
+
+`5388a8a4` 的 `Provider_Site_Knowledge_Service::filter_current_public_site_knowledge_results` 仍接受已审核评论，并以父文 publish 代替访客可见性，无法排除已加密码的文章。Cloud 退役评论导入后，删除这条读分支；在现有结果复核处只接受身份一致、仍公开且无密码的文章和页面。图片仍需本地附件、类型和编辑权限，独立评论审核不受影响。验证评论、转私密、密码 `0`、类型和 ID 不匹配、正常文章/页面及图片。回退到上述版本前必须保持不公开结果不可见；仅有新的独立授权及实际需求才考虑评论来源。
+
+验证：Provider 真实响应归一化、编辑器相关阅读、写作资料包与媒体库存夹具都按 Cloud 类型及当前 WordPress 对象核对。本地 composer test:all 通过；未部署、未调用真实模型。

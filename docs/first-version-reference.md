@@ -47,7 +47,7 @@ Current runtime providers:
 Toolbox no longer configures vector providers locally. The legacy
 `vector-search` REST route returns a Cloud-managed site knowledge compatibility
 pointer. New Ability callers should use `search-site-knowledge`,
-`get-site-knowledge-status`, and the explicit `/site-knowledge/sync` route.
+and `get-site-knowledge-status`.
 
 Toolbox must not store vector provider keys, embedding models, dimensions,
 provider endpoints, collection names, rerank settings, or vector lifecycle
@@ -229,8 +229,7 @@ Site knowledge status and sync:
 
 - `npcink-toolbox/get-site-knowledge-status` reads Cloud-managed coverage
   and freshness state.
-- `/site-knowledge/sync` is an explicit refresh request, not an ability. Cloud
-  owns the index update; Addon owns automatic delivery and detailed status.
+- Addon owns automatic delivery. Cloud owns indexing.
 
 Site Knowledge Agent handoff acceptance:
 
@@ -458,7 +457,6 @@ The first-version route matrix is exact:
 - `POST /web-search/test`
 - `POST /web-search/diagnostics`
 - `POST /site-knowledge/search`
-- `POST /site-knowledge/sync`
 - `GET /site-knowledge/status`
 - `POST /agent-feedback`
 - `POST /agent-feedback/summary`

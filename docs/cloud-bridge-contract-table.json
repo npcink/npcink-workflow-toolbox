@@ -190,27 +190,6 @@
       "source_markers": ["get_site_knowledge_status", "site_knowledge_status.v1", "execute_site_knowledge_cloud_request"]
     },
     {
-      "bridge_id": "site-knowledge-sync-request",
-      "local_entrypoints": ["/site-knowledge/sync"],
-      "source_owner": "cloud_site_knowledge_bridge",
-      "cloud_owner": "cloud_site_knowledge",
-      "execution_path": "execute_runtime",
-      "cloud_ability": "npcink-toolbox/request-site-knowledge-sync",
-      "contract_version": "site_knowledge_sync.v1",
-      "result_contracts": ["site_knowledge_sync_request"],
-      "execution_pattern": "whole_run_offload",
-      "data_classification": "public_site_content",
-      "storage_mode": "result_only",
-      "retention_ttl_seconds": 86400,
-      "provider_secret_owner": "cloud_managed",
-      "write_posture": "refresh_manifest_only",
-      "final_write_path": "not_applicable",
-      "direct_wordpress_write": false,
-      "toolbox_control_plane_owner": false,
-      "toolbox_must_not_own": ["rebuild_mode", "delete_mode", "local_index_queue", "collection_lifecycle", "indexing_job_ownership"],
-      "source_markers": ["request_site_knowledge_sync", "site_knowledge_sync.v1", "site_knowledge_sync_mode_not_allowed"]
-    },
-    {
       "bridge_id": "site-ops-cloud-analysis",
       "local_entrypoints": ["/ai/site-helpers", "Site Check Cloud detail"],
       "source_owner": "site_ops_cloud_request_builder",

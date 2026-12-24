@@ -187,6 +187,11 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the Site Knowledge service.
 	 */
+	public function revalidate_cached_knowledge( array $results ): array {
+		return $this->site_knowledge->revalidate_cached_knowledge( $results );
+	}
+
+
 	public function search_site_knowledge( array $input ) {
 		return $this->site_knowledge->search_site_knowledge( $input );
 	}
@@ -198,12 +203,6 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->site_knowledge->get_site_knowledge_status( $input );
 	}
 
-	/**
-	 * Delegates to the Site Knowledge service.
-	 */
-	public function request_site_knowledge_sync( array $input ) {
-		return $this->site_knowledge->request_site_knowledge_sync( $input );
-	}
 	/**
 	 * Delegates to the content collector service.
 	 */
@@ -237,13 +236,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
 		return $this->collectors->collect_hosted_ai_selected_media_alt_snapshot( $attachment_ids, $limit, $filter );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_site_knowledge_documents( array $post_ids, int $max_posts ): array {
-		return $this->collectors->collect_site_knowledge_documents( $post_ids, $max_posts );
 	}
 
 	/**
@@ -822,7 +814,7 @@ final class Provider_Client extends Provider_Client_Support {
 			'timeout_seconds'     => 'whole_run_offload' === $execution_pattern ? 60 : 20,
 			'retry_max'           => 'whole_run_offload' === $execution_pattern ? 1 : 0,
 			'policy'              => array(
-				'allow_fallback' => true,
+				'allow_fallback' => 'npcink-cloud/site-knowledge-search' !== $ability_name || 'media_library_search' === ( $input['intent'] ?? '' ),
 			),
 		);
 
@@ -851,13 +843,8 @@ final class Provider_Client extends Provider_Client_Support {
 			);
 		}
 
-		$trace_id        = $this->trace_id( 'site_knowledge' );
-		$idempotency_key = $this->trace_id( str_replace( '.', '_', $contract_version ) );
-		$response        = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
+		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
 		if ( is_wp_error( $response ) ) {
-			if ( $this->is_cloud_concurrency_error( $response ) ) {
-				return $this->site_knowledge->site_knowledge_active_run_response( $artifact_type, $composition_role, $runtime_payload );
-			}
 			return $response;
 		}
 

@@ -1697,9 +1697,6 @@ msgstr "生成文章助手工作台"
 msgid "Build one local article_draft_v1 workbench artifact from topic, evidence, site context, draft notes, and reviewed draft input without writing WordPress content."
 msgstr "根据主题、证据、站点上下文、草稿笔记和已审阅草稿输入，生成一个本地 article_draft_v1 工作台制品，不写入 WordPress 内容。"
 
-msgid "Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
-msgstr "Toolbox 只转发公开 Site Knowledge 刷新请求。重建、删除和 collection 生命周期操作属于 Cloud Site Knowledge。"
-
 msgid "Build Article Write Plan"
 msgstr "生成文章写入计划"
 
@@ -1907,12 +1904,6 @@ msgstr "图片来源运行时载荷无效。"
 
 msgid "Connect Npcink Cloud before searching managed image-source candidates. Reviewed image URLs can still be adopted from the editor image sidebar."
 msgstr "搜索托管图片来源候选前请先连接 Npcink Cloud。已审阅的图片 URL 仍可在编辑器图片侧栏中采用。"
-
-msgid "Cloud indexing is already running for this site."
-msgstr "此站点的 Cloud 索引已在运行。"
-
-msgid "A Cloud run is already active for this site. Refresh status before starting another sync."
-msgstr "此站点已有活跃 Cloud 运行。开始另一次同步前请刷新状态。"
 
 msgid "The provider returned an invalid JSON response."
 msgstr "提供方返回了无效 JSON 响应。"
@@ -11789,3 +11780,6 @@ msgstr "占匹配图片总体积的 %s%%"
 #: includes/Smart_Ask_Read_Preview.php
 msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
 msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已保存的草稿重新进入以取消筛选。"
+
+msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
+msgstr "安装并验证 Cloud Addon 后，即可自动同步公开内容的变更。"

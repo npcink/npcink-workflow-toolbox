@@ -1747,17 +1747,17 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 				)
 			)
 		);
-		$related_content_evidence = Rest_Editor_Internal_Links::editor_internal_link_graph_evidence(
+		$cloud_status             = sanitize_key( (string) ( $source_knowledge['status'] ?? '' ) );
+		$related_content_evidence = 'ready' !== $cloud_status ? array() : Rest_Editor_Internal_Links::editor_internal_link_graph_evidence(
 			Rest_Editor_Internal_Links::editor_internal_link_related_content_evidence( $source_knowledge ),
 			absint( $context['post_id'] ?? 0 )
 		);
-		$cloud_status             = sanitize_key( (string) ( $source_knowledge['status'] ?? '' ) );
 		$abstained                = 'ready' === $cloud_status
 			&& 'internal_links.v2' === ( $source_knowledge['result_grouping']['ranking_version'] ?? '' )
 			&& true === ( $source_knowledge['result_grouping']['recommendation_quality']['abstained'] ?? false );
 		$retrieval_status         = 'cloud_vector_evidence';
 		$source_status            = 'cloud_vector';
-		if ( in_array( $cloud_status, array( 'error', 'failed' ), true ) ) {
+		if ( 'ready' !== $cloud_status ) {
 			$retrieval_status = 'cloud_unavailable';
 			$source_status    = 'cloud_unavailable';
 		} elseif ( $abstained ) {
@@ -1790,9 +1790,9 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 			unset( $input['related_content_evidence'] );
 		}
 
-		// A healthy Cloud abstention is final for this recommendation request.
-		// Do not replace it with unrelated local fallback suggestions.
-		$result = $abstained
+		// Neither a failed query nor an explicit abstention permits local retrieval.
+		$skip_resolver = $abstained || 'ready' !== $cloud_status;
+		$result = $skip_resolver
 			? array(
 				'data' => array(
 					'internal_link_candidates' => array(
@@ -1826,14 +1826,14 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		$items                                 = Rest_Editor_Internal_Links::editor_internal_link_merge_cloud_relevance( $items, $related_content_evidence );
 		$artifact['items']                     = $items;
 		$artifact['input_scope']               = Rest_Editor_Flow_Cache::editor_input_scope( $context );
-		$artifact['source_ability_id']         = $abstained ? '' : 'npcink-abilities-toolkit/resolve-internal-link-targets';
+		$artifact['source_ability_id']         = $skip_resolver ? '' : 'npcink-abilities-toolkit/resolve-internal-link-targets';
 		$artifact['source_knowledge']          = $source_knowledge;
 		$artifact['candidate_source']          = $source_status;
 		$artifact['source_status']             = $retrieval_status;
 		$artifact['retrieval_status']          = $retrieval_status;
 		$artifact['cloud_result_count']        = count( $related_content_evidence );
 		$artifact['fallback_used']             = 'local_fallback' === $source_status;
-		$artifact['toolkit_artifact']          = $abstained ? array() : $data;
+		$artifact['toolkit_artifact']          = $skip_resolver ? array() : $data;
 		$artifact['recommendation_candidates'] = Rest_Editor_Internal_Links::editor_internal_link_recommendation_candidates(
 			$items,
 			'cloud_vector' === $source_status && 'cloud_vector_evidence' === $retrieval_status
@@ -2822,7 +2822,7 @@ CONTEXT_REVIEW;
 
 	private function empty_toolkit_internal_link_candidates( WP_Error $error, array $source_knowledge ): array {
 		$cloud_status     = sanitize_key( (string) ( $source_knowledge['status'] ?? '' ) );
-		$retrieval_status = in_array( $cloud_status, array( 'error', 'failed' ), true ) ? 'cloud_unavailable' : 'no_cloud_evidence';
+		$retrieval_status = 'ready' !== $cloud_status ? 'cloud_unavailable' : 'no_cloud_evidence';
 		$candidate_source = 'cloud_unavailable' === $retrieval_status ? 'cloud_unavailable' : 'local_fallback';
 		return array(
 			'artifact_type'             => 'internal_link_candidates.v1',

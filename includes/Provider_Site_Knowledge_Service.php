@@ -173,51 +173,25 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
-	public function request_site_knowledge_sync( array $input ) {
-		$sync_mode = sanitize_key( (string) ( $input['sync_mode'] ?? 'refresh' ) );
-		if ( 'refresh' !== $sync_mode ) {
-			return new WP_Error(
-				'npcink_toolbox_site_knowledge_sync_mode_not_allowed',
-				__( 'Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		$payload = array(
-			'contract_version'       => 'site_knowledge_sync.v1',
-			'sync_mode'              => 'refresh',
-			'post_ids'               => $this->sanitize_absint_list( $input['post_ids'] ?? array() ),
-			'max_posts'              => max( 1, min( 50, absint( $input['max_posts'] ?? 20 ) ) ),
-			'documents'              => array(),
-			'payload_limits'         => array(
-				'content_excerpt_chars' => self::SITE_KNOWLEDGE_CONTENT_CHARS,
-				'max_payload_bytes'     => self::SITE_KNOWLEDGE_SYNC_MAX_BYTES,
-				'max_comment_documents' => 100,
-			),
-			'write_posture'          => 'suggestion_only',
-			'direct_wordpress_write' => false,
-		);
-
-		$payload['documents'] = $this->client->collect_site_knowledge_documents( $payload['post_ids'], $payload['max_posts'] );
-
-		return $this->client->execute_site_knowledge_cloud_request(
-			'npcink-cloud/site-knowledge-sync',
-			'site_knowledge_sync.v1',
-			'whole_run_offload',
-			$payload,
-			'site_knowledge_sync_request',
-			'site_knowledge_sync_request'
-		);
-	}
-
-
 	public function normalize_site_knowledge_cloud_response( array $response, string $artifact_type, string $composition_role, array $runtime_payload ): array {
 		$result = $this->extract_cloud_runtime_result( $response );
 
+		if ( 'internal_links' === ( $runtime_payload['input']['intent'] ?? '' ) ) {
+			$rows = $result['results'] ?? null;
+			if ( 'ready' === ( $result['status'] ?? '' ) && ( ! is_array( $rows ) || array_values( $rows ) !== $rows
+				|| array_filter( $rows, static fn( $row ) => ! is_array( $row ) || ! is_int( $row['post_id'] ?? null ) || $row['post_id'] < 1
+					|| ! is_string( $row['source_type'] ?? null ) || '' === $row['source_type'] ) ) ) {
+				$result['status'] = 'failed';
+			}
+			if ( 'ready' !== ( $result['status'] ?? '' ) ) {
+				$result['results'] = array();
+			}
+		}
 		$results        = is_array( $result['results'] ?? null ) ? $this->sanitize_payload( $result['results'] ) : array();
 		$results        = $this->filter_current_public_site_knowledge_results( $results );
 		$results        = $this->sanitize_item_url_fields( $results, 3 );
 		$agent_handoff  = is_array( $result['agent_handoff'] ?? null ) ? $this->sanitize_item_url_fields( $this->sanitize_payload( $result['agent_handoff'] ), 3 ) : array();
+		$agent_handoff  = $this->current_handoff( $agent_handoff, $results );
 		$cloud_boundary = $this->normalize_site_knowledge_cloud_boundary( $result, $response, $runtime_payload );
 
 		$payload = $this->with_output_contract(
@@ -258,7 +232,7 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			$payload['site_knowledge_cloud_boundary'] = $cloud_boundary;
 		}
 
-		if ( $this->settings->raw_responses_enabled() ) {
+		if ( 'site_knowledge_search.v1' !== ( $runtime_payload['contract_version'] ?? '' ) && $this->settings->raw_responses_enabled() ) {
 			$payload['cloud_response'] = $this->sanitize_debug_payload( $response );
 		}
 
@@ -428,85 +402,67 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 	}
 
 
+	public function revalidate_cached_knowledge( array $payload ): array {
+		$payload['results'] = $this->filter_current_public_site_knowledge_results( is_array( $payload['results'] ?? null ) ? $payload['results'] : array() );
+		$payload['agent_handoff'] = $this->current_handoff( is_array( $payload['agent_handoff'] ?? null ) ? $payload['agent_handoff'] : array(), $payload['results'] );
+		$payload['handoff'] = $this->site_knowledge_handoff_for_display( $payload['agent_handoff'] );
+		unset( $payload['cloud_response'] );
+		return $payload;
+	}
+
+	private function current_handoff( array $agent, array $results ): array {
+		if ( ! $agent || ! $results ) { return array(); }
+		$agent['evidence_count'] = min( 5, count( $results ) );
+		if ( 'proposal_input' !== ( $agent['handoff_type'] ?? '' ) ) {
+			unset( $agent['proposal_input'] );
+			return $agent;
+		}
+		$refs = $agent['proposal_input']['evidence_refs'] ?? array();
+		if ( ! is_array( $refs ) ) { return array(); }
+		$visible = array();
+		foreach ( $results as $row ) {
+			$visible[ $row['source_type'] ][ $row['post_id'] ] = true;
+		}
+		$refs = array_values( array_filter( $refs, static function ( $ref ) use ( $visible ) {
+			return is_array( $ref ) && is_string( $ref['source_type'] ?? null ) && is_int( $ref['post_id'] ?? null )
+				&& $ref['post_id'] === ( $ref['source_id'] ?? null ) && isset( $visible[ $ref['source_type'] ][ $ref['post_id'] ] );
+		} ) );
+		if ( ! $refs ) { return array(); }
+		$agent['proposal_input']['evidence_refs'] = $refs;
+		$agent['evidence_count'] = count( $refs );
+		return $agent;
+	}
+
 	private function filter_current_public_site_knowledge_results( array $results ): array {
-		if ( ! function_exists( 'get_post_status' ) || ! function_exists( 'get_post_type' ) ) {
-			return $results;
+		if ( ! function_exists( 'get_post' ) ) {
+			return array();
 		}
 
 		return array_values(
 			array_filter(
 				$results,
 				function ( $result ): bool {
-					if ( ! is_array( $result ) ) {
+					if ( ! is_array( $result ) || ! is_int( $result['post_id'] ?? null ) || $result['post_id'] < 1 ) {
 						return false;
 					}
-
-					$source_type = sanitize_key( (string) ( $result['source_type'] ?? '' ) );
-					$post_id     = absint( $result['post_id'] ?? 0 );
-					if ( 0 >= $post_id ) {
+					$post_id = $result['post_id'];
+					$type    = $result['source_type'] ?? '';
+					$post    = get_post( $post_id );
+					if ( ! $post || $post_id !== ( $result['source_id'] ?? $post_id ) ) {
 						return false;
 					}
-
-					if ( 'comment' === $source_type ) {
-						if ( ! function_exists( 'get_comment' ) ) {
-							return false;
-						}
-						$comment = get_comment( absint( $result['source_id'] ?? 0 ) );
-						if ( ! $comment || 'approve' !== (string) $comment->comment_approved ) {
-							return false;
-						}
-					}
-					if ( 'media' === $source_type ) {
-						$mime_type = function_exists( 'get_post_mime_type' ) ? (string) get_post_mime_type( $post_id ) : '';
-						return 'attachment' === get_post_type( $post_id )
-							&& 0 === strpos( $mime_type, 'image/' )
+					if ( 'media' === $type ) {
+						return 'attachment' === $post->post_type
+							&& wp_attachment_is_image( $post_id )
 							&& current_user_can( 'edit_post', $post_id );
 					}
 
-					return 'publish' === get_post_status( $post_id )
-						&& in_array( get_post_type( $post_id ), $this->client->site_knowledge_post_types(), true );
+					return in_array( $type, array( 'post', 'page' ), true )
+						&& $type === $post->post_type && 'publish' === $post->post_status
+						&& '' === $post->post_password
+						&& in_array( $type, $this->client->site_knowledge_post_types(), true );
 				}
 			)
-		);
-	}
-
-
-	public function site_knowledge_active_run_response( string $artifact_type, string $composition_role, array $runtime_payload ): array {
-		return $this->with_output_contract(
-			array(
-				'provider'          => 'npcink_cloud',
-				'contract_version'  => sanitize_text_field( (string) ( $runtime_payload['contract_version'] ?? '' ) ),
-				'cloud_ability'     => sanitize_text_field( (string) ( $runtime_payload['ability_name'] ?? '' ) ),
-				'execution_pattern' => sanitize_key( (string) ( $runtime_payload['execution_pattern'] ?? 'inline' ) ),
-				'status'            => 'syncing',
-				'results'           => array(),
-				'coverage'          => array(),
-				'sync'              => array(
-					'sync_mode'          => sanitize_key( (string) ( $runtime_payload['input']['sync_mode'] ?? 'refresh' ) ),
-					'accepted_documents' => 0,
-					'indexed_documents'  => 0,
-					'indexed_chunks'     => 0,
-					'failed_documents'   => 0,
-				),
-				'progress'          => array(
-					'status'              => 'running',
-					'stage'               => 'queued',
-					'message'             => __( 'Cloud indexing is already running for this site.', 'npcink-workflow-toolbox' ),
-					'processed_documents' => 0,
-					'total_documents'     => 0,
-					'indexed_chunks'      => 0,
-					'failed_documents'    => 0,
-					'percent'             => 0,
-				),
-				'message'           => __( 'A Cloud run is already active for this site. Refresh status before starting another sync.', 'npcink-workflow-toolbox' ),
-				'handoff'           => array(
-					'cloud_runtime'          => 'npcink_cloud_addon',
-					'final_writes'           => 'core_proposal_required',
-					'direct_wordpress_write' => false,
-				),
-			),
-			$artifact_type,
-			$composition_role
 		);
 	}
 

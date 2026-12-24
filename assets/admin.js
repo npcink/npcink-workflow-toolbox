@@ -1828,37 +1828,6 @@
 		result.appendChild(createRawDetails(payload, 'Status payload'));
 	}
 
-	function renderSiteKnowledgeSync(form, payload) {
-		const sync = payload && payload.sync && typeof payload.sync === 'object' ? payload.sync : {};
-		const result = renderShell(
-			form,
-			payload,
-			'Site knowledge sync',
-			payload.status === 'queued'
-				? 'Cloud accepted the index refresh. Toolbox is watching status; search results may remain stale until the index is ready.'
-				: 'Cloud returned a site knowledge sync response.'
-		);
-		if (!result) {
-			return;
-		}
-
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-		appendSupportMeta(meta, t('Run'), payload.run_id);
-		appendMeta(meta, t('Action'), sync.sync_mode ? 'Index refresh' : '');
-		appendMeta(meta, t('Accepted documents'), sync.accepted_documents);
-		appendMeta(meta, t('Indexed documents'), sync.indexed_documents);
-		appendMeta(meta, t('Indexed chunks'), sync.indexed_chunks);
-		appendMeta(meta, t('Truncated documents'), sync.truncated_documents);
-		appendMeta(meta, t('Failed documents'), sync.failed_documents);
-		result.appendChild(meta);
-		if (payload.message) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', payload.message));
-		}
-		renderHandoff(result, payload.handoff);
-		result.appendChild(createRawDetails(payload, 'Sync payload'));
-	}
-
 	function renderSiteKnowledgeResults(form, payload) {
 		const results = Array.isArray(payload.results) ? payload.results : [];
 		const exactResults = results.filter((item) => item && item.exact_query_match === true);
@@ -4668,11 +4637,6 @@
 
 		if (payload.artifact_type === 'site_knowledge_status') {
 			renderSiteKnowledgeStatus(form, payload);
-			return;
-		}
-
-		if (payload.artifact_type === 'site_knowledge_sync_request') {
-			renderSiteKnowledgeSync(form, payload);
 			return;
 		}
 
