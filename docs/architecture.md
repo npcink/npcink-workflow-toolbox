@@ -15,6 +15,15 @@ performs approved WordPress writes.
 3. **运行请求**：`assets/editor-content-support.js` 请求 `site_models` 仅查型号；执行时传 `site_model=<provider>/<model>`。`Rest_Editor_Content_Support` 检查请求权限、文章权限和 nonce，`Editor_Site_Model::generate` 重新检查连接和型号，并使用 `getProviderModel`、`using_model` 绑定。选择失效时不自动换模型、重试或转 Cloud。切换选择只影响新请求，不撤销已提交的调用。
 4. **托管路径**：存在 Addon 托管入口时，编辑器初始来源为 Npcink Cloud，实际型号由 Cloud 决定，不读取本站 DeepSeek 选择。没有 Addon 但有可用选择器时，先选连接器和型号再运行。自备和托管路径不双跑，不互相继承外发、计费或留存授权。
 
+### 官方 AI 选模复用判断（2026-12-24，119：WordPress 7.2 / AI 1.6.0）
+
+**复用 WordPress AI Client，不新增 Toolbox 全站选模页。** 保留上面的编辑器临时选择，不依赖官方 AI 插件安装，不读取其他功能的私有选项，也不修改全站偏好。仅当上游提供可独立复用、能按调用方授权并明确绑定单一型号的接口时，重审替换临时选择器；若反复选择确实阻碍编辑，优先评估在原入口记住个人选择，记忆不等于授权。
+
+- **组件与权限**：官方 `build/routes/ai-home/content.js` 内部 `useProviders` 按能力缓存请求，该模块仅导出 `stage`。`GET /ai/v1/providers?capability=text_generation` 需要 `manage_options`，以官方 AI 插件身份发现型号，不能替 Toolbox 证明访问权限。不要导入内部构建文件或用该接口代理 Toolbox 查询。
+- **默认不是固定型号**：`get_feature_developer_model_config()` 按功能读 `wpai_feature_{feature_id}_field_developer`。实查 `content-classification` 的 provider、model 均为空；`Abstract_Ability::set_provider_model_preference()` 在两者齐全时绑定型号，否则可使用偏好列表。119 的 `wpai_preferred_text_models` 经 Cloud Addon 过滤后首项是 `npcink-cloud/npcink-cloud-scene-text`，没有 DeepSeek。这是当时的候选顺序，不是生成回执，也不是 Toolbox 的默认设置。
+- **有 Key 却缺少提供方**：119 上独立 CLI 能列出 DeepSeek 两个型号，但官方 `Models_Controller` 查询被 `Http_Guard` 以 `wpai_connector_not_approved` 拦截，控制器跳过异常提供方。管理员在「工具 → 连接器审批」（`tools.php?page=ai-connector-approval`）核对调用方与连接器；本例待批为 `ai/ai.php` × `deepseek`。批准后整页刷新再选型号。Toolbox 如被拦截须另核对自己的调用方；不预热绕过审批，不将查询失败解释为无模型或自动转 Cloud。
+- **验证范围**：核对已安装源码、控制器结果、审批状态和偏好读取；未代批，未执行生成，未验证批准后的浏览器界面或 Toolbox 在该审批机制下的完整请求。
+
 ### 轻量检索与生成边界
 
 - **相关文章**：复用 WordPress 文章和分类标签，按标题检索词用 `WP_Query` 查标题、摘要和正文，再合并同类候选。不按发布日期截断，不执行 shell grep，不复制文章或维护第二套索引。最多 48 个核验后的公开标题和当前标题供模型选择编号；模型不提供 URL。查询失败报错，正常无候选不调用，插入前再次核验。词面检索可能漏掉同义表达，不能等同于 Cloud 向量召回。只有真实漏召回证据才重开扩词或索引方案。
