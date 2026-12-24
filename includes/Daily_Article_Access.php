@@ -1,0 +1,268 @@
+<?php
+/** Opt-in for the paired 119 development site only. */
+namespace Npcink_Toolbox;
+
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Daily_Article_Access {
+	public const OPTION = 'npcink119_daily';
+	public const ABILITY = 'npcink-toolbox/search-public-articles';
+	private const EXECUTOR = 'mcp-adapter/execute-ability';
+	private int $round_limit = 3;
+	private array $memo = array();
+	private ?array $pending = null;
+	private array $fragments = array();
+	private string $status = '';
+
+	public static function register(): void {
+		if ( 'development' !== wp_get_environment_type() || 'http://127.0.0.1:18020' !== home_url()
+			|| ! is_array( get_option( self::OPTION ) ) ) {
+			return;
+		}
+		$self = new self();
+		add_filter( 'wpai_workspace_max_output_tokens', fn( $n ) => $self->workspace() ? min( 2048, $n ) : $n, PHP_INT_MAX );
+		add_filter( 'wpai_workspace_max_rounds', static function ( $n ) use ( $self ) {
+			if ( ! $self->workspace() ) {
+				return $n;
+			}
+			$self->round_limit = max( 1, min( 3, (int) $n ) );
+			return $self->round_limit;
+		}, PHP_INT_MAX );
+		add_filter( 'npcink_workspace_round_limit', fn( $limit ) => $self->workspace() ? $self->round_limit : $limit );
+		add_filter( 'http_request_args', array( $self, 'authorize' ), PHP_INT_MAX, 2 );
+		add_filter( 'npcink_workspace_search_candidates', array( $self, 'candidates' ), 10, 2 );
+		add_filter( 'npcink_workspace_public_match', static function ( $match, $id, $query ) use ( $self ) {
+			return $self->workspace() ? $self->fragment( $id, $query ) : $match;
+		}, 10, 3 );
+		add_filter( 'npcink_workspace_search_status', fn( $status ) => $self->workspace() ? $self->status : $status );
+		add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
+	}
+
+	private function allowed( string $entry ): bool {
+		$grant = get_option( self::OPTION );
+		return is_array( $grant ) && true === ( $grant[ $entry ] ?? false )
+			&& ( $grant['user'] ?? null ) === get_current_user_id() && get_current_user_id() > 0
+			&& current_user_can( 'manage_options' ) && current_user_can( 'edit_posts' )
+			&& ! defined( 'Npcink119Trial\\OWNER' )
+			&& is_callable( array( 'Npcink_Cloud_Addon_Settings', 'is_site_knowledge_delivery_enabled' ) )
+			&& \Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled();
+	}
+
+	private function workspace(): bool {
+		return $this->allowed( 'workspace' ) && defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) && true === NPCINK_WORKSPACE_READONLY_PILOT
+			&& defined( 'NPCINK_WORKSPACE_PUBLIC_READS' ) && true === NPCINK_WORKSPACE_PUBLIC_READS
+			&& is_callable( array( 'Npcink_Cloud_WordPress_AI_Connector', 'in_workspace_turn' ) )
+			&& \Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn();
+	}
+
+	/** One fixed-size counter per site on the single 119 WP container; never stores queries. */
+	private function reserve(): bool {
+		$path = sys_get_temp_dir() . '/npcink119-daily-rate';
+		if ( is_link( $path ) || ( file_exists( $path ) && ! is_file( $path ) ) ) {
+			return false;
+		}
+		$file = @fopen( $path, 'c+' );
+		if ( ! $file ) {
+			return false;
+		}
+		try {
+			if ( ! flock( $file, LOCK_EX ) ) {
+				return false;
+			}
+			$minute = intdiv( time(), 60 );
+			$state = json_decode( stream_get_contents( $file, 128 ), true );
+			$count = ( $state[0] ?? null ) === $minute ? $state[1] : 0;
+			if ( $count >= 10 ) {
+				return false;
+			}
+			$next = wp_json_encode( array( $minute, $count + 1 ) );
+			return rewind( $file ) && ftruncate( $file, 0 ) && fwrite( $file, $next ) === strlen( $next ) && fflush( $file );
+		} finally {
+			fclose( $file );
+		}
+	}
+
+	public function authorize( array $args, string $url ): array {
+		if ( ! is_array( $args['headers'] ?? null ) ) {
+			return $args;
+		}
+		$key = $args['headers']['Idempotency-Key'] ?? '';
+		if ( ! str_ends_with( $url, '/v1/runtime/execute' ) || ! is_string( $key ) || ! str_starts_with( $key, 'wp_ai_workspace_' )
+			|| ! $this->workspace() || ! is_string( $args['body'] ?? null ) || strlen( $args['body'] ) > 49152 ) {
+			return $args;
+		}
+		$body = json_decode( $args['body'], true );
+		$grant = get_option( self::OPTION );
+		if ( 'workspace_readonly' === ( $body['input']['operation_contract']['task'] ?? null )
+			&& preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ?? '' ) && $this->reserve() ) {
+			$secret = wp_hash( 'npcink119-daily:' . $grant['generation'], 'auth', 'sha256' );
+			$args['headers']['X-Npcink-Workspace-Proof'] = hash_hmac( 'sha256', hash( 'sha256', $key . "\n" . $args['body'] ), $secret );
+		}
+		return $args;
+	}
+
+	private function lookup( string $query, string $entry, bool $reserved = false ): ?array {
+		if ( ! $this->allowed( $entry ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
+			return null;
+		}
+		$index = $entry . ':' . trim( $query );
+		if ( ! array_key_exists( $index, $this->memo ) ) {
+			$this->memo[ $index ] = ( $reserved || $this->reserve() ) ? ( new Native_Article_Search() )->public_matches( trim( $query ) ) : null;
+		}
+		$found = $this->memo[ $index ];
+		if ( null === $found || ! $this->allowed( $entry ) ) {
+			return null;
+		}
+		$rows = array();
+		foreach ( $found['ids'] as $id ) {
+			$post = get_post( $id );
+			if ( $post && 'post' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password
+				&& is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) && get_permalink( $post ) ) {
+				$rows[] = array( 'id' => $id, 'title' => wp_strip_all_tags( $post->post_title ), 'link' => get_permalink( $post ) );
+			}
+		}
+		return array( 'results' => $rows, 'degraded' => $found['degraded'] );
+	}
+
+	public function candidates( array $rows, array $args ): array {
+		if ( ! $this->workspace() || ! is_string( $args['search'] ?? null ) || '' === trim( $args['search'] )
+			|| 1 !== ( $args['page'] ?? 1 ) || ! is_array( $args['post_type'] ?? null ) || ! in_array( 'post', $args['post_type'] ?? array(), true ) ) {
+			return $rows;
+		}
+		// Do not dispatch another paid search after a failed attempt in this turn.
+		if ( 'unavailable' === $this->status && ! isset( $this->memo[ 'workspace:' . trim( $args['search'] ) ] ) ) {
+			return $rows;
+		}
+		$found = $this->lookup( $args['search'], 'workspace' );
+		if ( null === $found ) {
+			$this->status = 'unavailable';
+			return $rows;
+		}
+		if ( 'unavailable' !== $this->status && ( $found['degraded'] || '' === $this->status ) ) {
+			$this->status = $found['degraded'] ? 'degraded' : 'available';
+		}
+		$merged = array_merge( array_slice( $found['results'], 0, 3 ), $rows, $found['results'] );
+		return array_slice( array_values( array_column( $merged, null, 'id' ) ), 0, min( 5, $args['per_page'] ?? 5 ) );
+	}
+
+	private function fragment( int $id, string $query ): ?string {
+		$post = get_post( $id );
+		if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
+			|| ! is_post_publicly_viewable( $post ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
+			|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) {
+			return null;
+		}
+		$key = implode( ':', array( get_current_blog_id(), get_current_user_id(), $id, $post->post_modified_gmt, $query ) );
+		if ( ! array_key_exists( $key, $this->fragments ) ) {
+			if ( count( $this->fragments ) >= 5 ) { return null; }
+			$this->fragments[ $key ] = Smart_Ask_Projection::public_match( $id, $query );
+		}
+		return $this->fragments[ $key ];
+	}
+
+	private function search( string $query, string $mode ) {
+		if ( 'semantic' === $mode ) {
+			return $this->lookup( $query, 'mcp' ) ?? new \WP_Error( 'knowledge_unavailable', '查询受限或检索不可用，无法判断是否有匹配。' );
+		}
+		if ( ! $this->reserve() ) {
+			return new \WP_Error( 'knowledge_limited', '查询次数已达上限。' );
+		}
+		global $wpdb;
+		$posts = get_posts( array(
+			's' => $query, 'sentence' => true, 'post_type' => 'post', 'post_status' => 'publish',
+			'has_password' => false, 'numberposts' => 6, 'orderby' => 'relevance', 'suppress_filters' => false,
+			'update_post_meta_cache' => false, 'update_post_term_cache' => false,
+		) );
+		if ( $wpdb->last_error || ! is_array( $posts ) ) {
+			return new \WP_Error( 'keyword_unavailable', '本地查询失败。' );
+		}
+		$rows = array();
+		$partial = count( $posts ) > 5;
+		foreach ( array_slice( $posts, 0, 5 ) as $post ) {
+			$id = $post->ID;
+			if ( 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
+				|| ! current_user_can( 'read_post', $id ) || ! is_post_publicly_viewable( $post ) || ! get_permalink( $post ) ) {
+				continue;
+			}
+			$match = $this->fragment( $id, $query );
+			$partial = $partial || null === $match;
+			$title = wp_strip_all_tags( $post->post_title );
+			if ( ( null === $match || '' === $match ) && false === stripos( $title, $query ) ) { continue; }
+			$rows[ $id ] = array( 'id' => $id, 'title' => $title, 'link' => get_permalink( $post ) );
+			if ( null !== $match && '' !== $match ) { $rows[ $id ]['match'] = $match; }
+		}
+		$cloud = 'hybrid' === $mode ? $this->lookup( $query, 'mcp', true ) : null;
+		if ( $cloud ) {
+			// Reserve space for both sources. A duplicate keeps the literal evidence.
+			$ranked = array_slice( $rows, 0, 3, true );
+			foreach ( $cloud['results'] as $row ) {
+				$ranked[ $row['id'] ] = $rows[ $row['id'] ] ?? $row;
+			}
+			$rows = $ranked + $rows;
+			$partial = $partial || count( $rows ) > 5;
+		}
+		if ( ! $this->allowed( 'mcp' ) ) { return new \WP_Error( 'knowledge_denied', '授权已撤销。' ); }
+		return array(
+			'results' => array_slice( array_values( $rows ), 0, 5 ), 'partial' => $partial,
+			'semantic' => 'keyword' === $mode ? 'not_requested' : ( $cloud ? 'available' : 'unavailable' ),
+			'degraded' => $cloud['degraded'] ?? false,
+		);
+	}
+
+	public function register_mcp(): void {
+		if ( wp_has_ability( self::ABILITY ) || true !== ( get_option( self::OPTION )['mcp'] ?? false ) ) {
+			return;
+		}
+		add_action( 'wp_before_execute_ability', function ( $name, $input ) {
+			if ( self::EXECUTOR === $name ) {
+				$this->pending = null;
+				if ( self::ABILITY !== ( $input['ability_name'] ?? null ) ) {
+					return;
+				}
+				// A stdio server keeps the same PHP process across calls. Drop only
+				// its runtime cache and resolve capabilities again, never flush shared storage.
+				if ( defined( 'WP_CLI' ) && WP_CLI ) {
+					$user = get_current_user_id();
+					if ( ! wp_cache_supports( 'flush_runtime' ) || ! wp_cache_flush_runtime() ) {
+						return;
+					}
+					wp_set_current_user( 0 );
+					wp_set_current_user( $user );
+				}
+				$query = $input['parameters']['query'] ?? null;
+				$mode = $input['parameters']['mode'] ?? 'semantic';
+				$this->pending = $this->allowed( 'mcp' ) && is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true ) ? array( $query, $mode ) : null;
+				$this->fragments = array();
+				$this->memo = array();
+			}
+		}, 10, 2 );
+		add_action( 'wp_after_execute_ability', function ( $name ) {
+			if ( self::EXECUTOR === $name ) {
+				$this->pending = null;
+			}
+		} );
+		wp_register_ability( self::ABILITY, array(
+			'category' => 'npcink-toolbox', 'label' => '搜索公开文章',
+			'description' => '只输入公开信息。keyword 本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+			'input_schema' => array( 'type' => 'object', 'required' => array( 'query' ), 'additionalProperties' => false,
+				'properties' => array( 'query' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 180 ), 'mode' => array( 'type' => 'string', 'enum' => array( 'semantic', 'keyword', 'hybrid' ) ) ) ),
+			'output_schema' => array( 'type' => 'object' ),
+			'meta' => array( 'show_in_rest' => false, 'mcp' => array( 'public' => true ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => true, 'idempotent' => false ) ),
+			'permission_callback' => fn() => $this->allowed( 'mcp' ),
+			'execute_callback' => function ( $args ) {
+				list( $query, $mode ) = $this->pending ?? array( null, null );
+				$this->pending = null;
+				if ( null === $query || $query !== ( $args['query'] ?? null ) || $mode !== ( $args['mode'] ?? 'semantic' ) || ! $this->allowed( 'mcp' ) ) {
+					return new \WP_Error( 'knowledge_denied', '需要已授权的 MCP 调用。' );
+				}
+				try {
+					return $this->search( trim( $query ), $mode );
+				} finally {
+					$this->fragments = array();
+				}
+			},
+		) );
+	}
+}
