@@ -111,21 +111,12 @@ or write WordPress data. It may also render a copyable
 send it or create local runtime state. Cloud detail remains paused; the retained response contract is
 `site_ops_cloud_analysis_result.v1` without Toolbox creating a local queue,
 local run table, Core proposal, or WordPress write.
-The admin Image Handling tab defaults to Media Library Optimization. Media
-Library attachment details and row actions expose ALT review; single-image
-import, replacement, and restore use the Adapter/Core/Toolkit path. Admin URLs
+The Image Handling tab defaults to single-image compression. Admin URLs
 use canonical `toolbox_tab`/`toolbox_tool` parameters only; the historical
 `tab`/`tool` alias URLs were removed in the pre-release cleanup. Toolbox no
-longer exposes a standalone one-image picker page. The media library bulk action can send selected
-attachment IDs into Batch Image ALT or Media Library Optimization. Toolbox owns
-the exact-manifest check, one administrator confirmation, foreground progress,
-and history presentation; Toolkit owns each replacement and restore. The
-default batch creates no Core proposal. Toolbox does not expose the former
+longer exposes a standalone one-image picker page. Toolbox does not expose the former
 single-article Image Text Checks tool or the saved-post Media Brief tool.
-Article-level featured-image recommendation and media brief planning belong in the editor sidebar. Batch
-Image ALT is a separate selected media-library review-set surface that can
-prepare a local handoff preview without scanning the whole library, creating
-proposals, approving, executing, or writing media metadata.
+Article-level featured-image recommendation and media brief planning belong in the editor sidebar. Batch ALT and its preview API are retired.
 The separate Content Review tab and standalone content opportunity tool are
 retired. Site content opportunity review belongs in Site Check; the
 bounded `content_snapshot_suggestions` helper remains route-only/internal for
@@ -134,8 +125,7 @@ Reviewed draft write plans remain route/Ability-only for future import
 workflows and machine clients. The article-brief, article-assistant, and
 article-plan compatibility URLs were removed in the pre-release cleanup;
 article-brief and article-assistant no longer have REST routes at all, and old
-article-plan URLs fall back to the default Image Handling tool. Batch media
-entry points use `toolbox_tab=tools&toolbox_tool=media-alt-caption-review` and
+article-plan URLs fall back to the default Image Handling tool. Compression uses
 `toolbox_tab=tools&toolbox_tool=media-batch-optimize`. The
 lower-level `taxonomy_tags` intent remains available to the route but is not a
 separate default button in the editor UI.
@@ -470,7 +460,6 @@ The first-version route matrix is exact:
 - `POST /local-admin-consent/featured-image`
 - `POST /flows/site-knowledge-review-plan`
 - `POST /flows/content-metadata-apply-plan`
-- `POST /flows/media-alt-caption-review-plan`
 - `POST /flows/media-brief`
 - `POST /editor/content-support`
 - `POST /media-derivative-handoff`

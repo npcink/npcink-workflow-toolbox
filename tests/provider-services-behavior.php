@@ -95,6 +95,14 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 			return $this->params;
 		}
 
+		public function get_body(): string {
+			return (string) json_encode( $this->params );
+		}
+
+		public function get_query_params(): array {
+			return array();
+		}
+
 		public function get_json_params() {
 			return $this->params;
 		}
@@ -424,10 +432,6 @@ function npcink_abilities_toolkit_get_registered(): array {
 	return array(
 		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
 			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
-		),
-		'npcink-abilities-toolkit/build-media-alt-caption-review-set' => array(
-			'execute_callback' => $GLOBALS['alt_review_callback'] ?? null,
-			'input_schema' => $GLOBALS['alt_review_schema'] ?? array(),
 		),
 		'npcink-abilities-toolkit/get-media-inventory-health' => array(
 			'execute_callback' => 'npcink_toolbox_provider_services_media_inventory',
@@ -885,14 +889,10 @@ try {
 }
 
 // 6. Site-helper quality contracts expose a fail-closed review contract.
-$quality = $hosted_ai->hosted_ai_site_helper_quality_contract( 'media_alt_suggestions' );
-npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $quality, 'The media ALT site-helper quality contract is present.' );
+$quality = $hosted_ai->hosted_ai_site_helper_quality_contract( 'content_snapshot_suggestions' );
+npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $quality, 'The content snapshot site-helper quality contract is present.' );
 $quality_json = wp_json_encode( $quality );
 npcink_toolbox_provider_services_assert( false === strpos( $quality_json, 'wp_insert_post' ) && false === strpos( $quality_json, 'update_post_meta' ), 'The quality contract never names WordPress write functions.' );
-
-// 7. Attachment id extraction is deterministic for mixed markup.
-$ids = $hosted_ai->hosted_ai_content_image_attachment_ids( '<!-- wp:image {"id":31} --><img class="wp-image-31"> plain <img src="x.png"> <!-- wp:image {"id":45} -->' );
-npcink_toolbox_provider_services_assert( in_array( 31, $ids, true ) && in_array( 45, $ids, true ) && ! in_array( 0, $ids, true ), 'Attachment id extraction finds block ids and skips images without ids.' );
 
 // 8. Site-media search keeps a sanitized string status even when the
 //    evidence status call answers with a full response payload or fails.
@@ -1064,7 +1064,7 @@ $legacy = array( 'nightly_inspection_enabled' => true, 'nightly_inspection_pro_e
 $GLOBALS['npcink_toolbox_pause_options'][Npcink_Toolbox\Plugin::OPTION_NAME] = $legacy;
 npcink_toolbox_progressive_assert( ! array_intersect_key( $legacy, $pause_settings->get_all() + $pause_settings->sanitize( $legacy ) ), 'Saved and submitted legacy switches have no effect.' );
 
-// Backend ALT must recognize metadata-rich images too, without a text-only fallback.
+// Shared recognition must still respect cache lineage and pending receipts.
 function npcink_cloud_addon_request_image_context_evidence( array $request, string $trace_id, string $idempotency_key ) {
 	$GLOBALS['npcink_toolbox_alt_visual_requests'][] = $request;
 	if ( 'error' === ( $GLOBALS['npcink_toolbox_alt_visual_mode'] ?? 'ready' ) ) {
@@ -1114,124 +1114,22 @@ $alt_item     = array(
 	'mime_type'         => 'image/jpeg',
 	'media_fingerprint' => 'sha256:' . str_repeat( 'a', 64 ),
 );
-$alt_input    = array(
-	'intent'         => 'media_alt_suggestions',
-	'media_snapshot' => array( 'items' => array( $alt_item ) ),
-);
-require_once __DIR__ . '/fixtures/provider-alt-permission.php';
-$denied_review = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( is_wp_error( $denied_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'No visual dispatch for denied upload permission.' );
-$GLOBALS['can_review_alt'] = true;
-$missing_review = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( is_wp_error( $missing_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Missing Toolkit stops ALT before visual dispatch.' );
-$GLOBALS['alt_review_callback'] = static function ( array $input ) {
-	$rows = array_slice( $input['media_snapshot']['items'], 0, $input['review_set_limit'] );
-	$visuals = array_column( $input['image_context_evidence']['items'] ?? array(), 'visual_summary', 'attachment_id' );
-	foreach ( $rows as &$row ) {
-		$row['alt_candidates'] = array( $visuals[ $row['attachment_id'] ] ?? 'metadata only' );
-		$row['candidate_basis'] = array( 'alt:image_context_visual_summary' );
-		$row['candidate_quality_score'] = 87;
-		$row['direct_wordpress_write'] = false;
-		$row['needs_human_visual_check'] = true;
-	}
-	unset( $row );
-	return array(
-		'source_policy' => ! empty( $input['visual_only'] ) ? 'bounded_media_visual_evidence_required' : 'metadata',
-		'contract_version' => 'media_alt_caption_review_set.v1', 'artifact_type' => 'media_alt_caption_review_set',
-		'runtime_owner' => 'npcink-abilities-toolkit', 'direct_wordpress_write' => false,
-		'proposal_created' => false, 'execution_created' => false,
-		'selected_items' => $rows, 'blocked_items' => array(),
-	);
-};
-foreach ( array( new WP_Error( 'failed' ), array(), array_merge( ( $GLOBALS['alt_review_callback'] )( $alt_input + array( 'review_set_limit' => 1 ) ), array( 'direct_wordpress_write' => true ) ) ) as $bad_review ) {
-	$good_callback = $GLOBALS['alt_review_callback'];
-	$GLOBALS['alt_review_callback'] = static fn() => $bad_review;
-	npcink_toolbox_provider_services_assert( ! $client->build_media_alt_caption_review_set( $alt_input['media_snapshot'], 1 ), 'Invalid Toolkit review never falls back to metadata.' );
-	$GLOBALS['alt_review_callback'] = $good_callback;
-}
-$legacy_review = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( is_wp_error( $legacy_review ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Old Toolkit stops before visual dispatch.' );
-$GLOBALS['alt_review_schema'] = array( 'properties' => array( 'visual_only' => array( 'type' => 'boolean' ) ) );
-// Optionally exercise the paired checkout instead of the standalone scoring stub.
-$toolkit_root = getenv( 'NPCINK_TEST_TOOLKIT_ROOT' );
-if ( $toolkit_root ) {
-	require_once $toolkit_root . '/includes/Autoloader.php';
-	Npcink_Abilities_Toolkit\Autoloader::register();
-	$categories = new Npcink_Abilities_Toolkit\Registry\Category_Registrar();
-	$normalizer = new Npcink_Abilities_Toolkit\Registry\Contract_Normalizer( new Npcink_Abilities_Toolkit\Registry\Schema_Normalizer() );
-	$package = new Npcink_Abilities_Toolkit\Packages\Core_Read_Package( $categories, new Npcink_Abilities_Toolkit\Registry\Ability_Registrar( $categories, $normalizer ) );
-	$definition = Npcink_Abilities_Toolkit\Packages\Read_Definitions\Media_Governance_Read_Definitions::definitions( $package )['npcink-abilities-toolkit/build-media-alt-caption-review-set'];
-	$GLOBALS['alt_review_schema'] = $definition['input_schema'];
-	$GLOBALS['alt_review_callback'] = $definition['execute_callback'];
-}
-$review_calls = 0;
-$review_consumer = $GLOBALS['alt_review_callback'];
-$GLOBALS['alt_review_callback'] = static function ( $input ) use ( &$review_calls, $review_consumer ) {
-	++$review_calls;
-	return $review_consumer( $input );
-};
-$alt_response = $client->run_hosted_ai_site_helper( $alt_input );
-$alt_review   = $alt_response['media_alt_caption_review_set'];
-$alt_row      = $alt_review['selected_items'][0] ?? array();
-npcink_toolbox_provider_services_assert( 1 === $review_calls && ( $toolkit_root ? 90 : 87 ) === ( $alt_row['candidate_quality_score'] ?? null ), 'Keep Toolkit score without recomputing it.' );
-npcink_toolbox_provider_services_assert( 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ) && 42 === $GLOBALS['npcink_toolbox_alt_visual_requests'][0]['items'][0]['attachment_id'], 'Metadata-rich missing ALT still requests actual image recognition.' );
-npcink_toolbox_provider_services_assert( 'ready' === $alt_response['status'] && ! empty( $alt_row['alt_candidates'] ), 'Successful visual evidence produces reviewable ALT.' );
-npcink_toolbox_provider_services_assert( false === stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'mountain' ) && false !== stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'bicycle' ), 'Conflicting metadata does not become an alternative ALT candidate.' );
-npcink_toolbox_provider_services_assert( false === $alt_response['direct_wordpress_write'] && false === $alt_review['proposal_created'] && false === $alt_review['execution_created'], 'Visual ALT remains a suggestion and creates no proposal, execution, or media write.' );
 
-$visual_callback = $GLOBALS['alt_review_callback'];
-$GLOBALS['alt_review_callback'] = static function ( $input ) use ( $visual_callback ) {
-	$result = $visual_callback( $input );
-	$result = $result['data'] ?? $result;
-	$result['selected_items'][0]['candidate_basis'][] = 'alt:title';
-	return $result;
-};
-$mixed = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'unavailable' === $mixed['status'] && empty( $mixed['media_alt_caption_review_set']['selected_items'] ), 'Mixed metadata and visual basis cannot enter ALT preview.' );
-$GLOBALS['alt_review_callback'] = $visual_callback;
-$caption_first = $alt_input;
-$caption_first['review_set_limit'] = 1;
-$caption_first['media_snapshot']['items'] = array( array_merge( $alt_item, array( 'attachment_id' => 41, 'alt' => 'A complete existing description of the mountain lake.' ) ), $alt_item );
-$alt_after_caption = $client->run_hosted_ai_site_helper( $caption_first );
-npcink_toolbox_provider_services_assert( 42 === ( $alt_after_caption['media_alt_caption_review_set']['selected_items'][0]['attachment_id'] ?? 0 ), 'An earlier caption-only image cannot consume the requested ALT review slot.' );
-
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'error';
-$alt_input['image_context_evidence']       = array(
-	'contract_version'       => 'image_context_evidence.v1',
+$request = array(
+	'contract_version'       => 'image_context_evidence_request.v1',
 	'write_posture'          => 'suggestion_only',
 	'direct_wordpress_write' => false,
-	'items'                  => array(
-		array(
-			'attachment_id'  => 42,
-			'visual_summary' => 'Client-supplied claim about the image.',
-		),
-	),
+	'items'                  => array( $alt_item ),
 );
-$alt_failed                                = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'unavailable' === $alt_failed['status'] && array() === $alt_failed['media_alt_caption_review_set']['selected_items'] && 1 === $alt_failed['media_alt_caption_review_set']['visual_review']['unavailable_count'], 'Vision errors fail closed instead of using metadata or caller-supplied visual claims.' );
-
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
-$alt_processing = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'processing' === $alt_processing['status'] && 1 === $alt_processing['media_alt_caption_review_set']['visual_review']['pending_count'] && 0 === $alt_processing['media_alt_caption_review_set']['visual_review']['unavailable_count'] && 'vision-processing-run' === $alt_processing['run_id'] && array() === $alt_processing['media_alt_caption_review_set']['selected_items'], 'Processing recognition preserves its run id without claiming failure or generating a metadata draft.' );
-
-$good_callback = $GLOBALS['alt_review_callback'];
-foreach ( array( new WP_Error( 'failed' ), array( 'wrong' => true ) ) as $invalid ) {
-	$GLOBALS['alt_review_callback'] = static fn() => $invalid;
-	$before = count( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
-	$receipt = $client->run_hosted_ai_site_helper( $alt_input );
-	npcink_toolbox_provider_services_assert(
-		'processing' === $receipt['status'] && 'vision-processing-run' === $receipt['run_id'] && 'review_unavailable' === $receipt['cloud_enrichment_status']
-		&& empty( $receipt['media_alt_caption_review_set'] ) && 'not_available_from_preview' === $receipt['handoff']['core_submission']
-		&& $before + 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ),
-		'A failed Toolkit callback preserves the accepted job without a second submission, local review or handoff.'
-	);
-}
-$GLOBALS['alt_review_callback'] = $good_callback;
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'partial';
-$alt_input['media_snapshot']['items'][]    = array_merge( $alt_item, array( 'attachment_id' => 43 ) );
-$alt_partial                               = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'partial' === $alt_partial['status'] && 1 === count( $alt_partial['media_alt_caption_review_set']['selected_items'] ) && 1 === $alt_partial['media_alt_caption_review_set']['visual_review']['unavailable_count'], 'Partial recognition retains successful ALT and reports the failed image without a metadata draft.' );
-
+$reads = count( $npcink_toolbox_progressive_site_knowledge_inputs );
+$legacy = $controller->hosted_ai_site_helper( new WP_REST_Request( array( 'intent' => 'media_alt_suggestions', 'attachment_ids' => array( 42 ) ) ) );
+npcink_toolbox_provider_services_assert( is_wp_error( $legacy ) && 'npcink_toolbox_unsupported_provider_field' === $legacy->get_error_code() && 400 === $legacy->get_error_data()['status'], 'Legacy attachment payload is rejected by the REST field list.' );
+$retired = $controller->hosted_ai_site_helper( new WP_REST_Request( array( 'intent' => 'media_alt_suggestions' ) ) );
+npcink_toolbox_provider_services_assert( is_wp_error( $retired ) && 'npcink_toolbox_invalid_hosted_ai_site_helper_intent' === $retired->get_error_code() && 400 === $retired->get_error_data()['status'] && $reads === count( $npcink_toolbox_progressive_site_knowledge_inputs ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Retired ALT intent cannot start recognition.' );
+$GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'error';
+$failed = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( array() === $failed && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Status failure is not a recognition miss.' );
+$GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'ready';
 $GLOBALS['npcink_toolbox_alt_cached_evidence'] = array(
 	array(
 		'attachment_id'     => 42,
@@ -1242,23 +1140,13 @@ $GLOBALS['npcink_toolbox_alt_cached_evidence'] = array(
 		),
 	),
 );
-$alt_input['media_snapshot']['items']          = array( $alt_item );
-$calls_before_cache                            = count( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
-$alt_cached                                    = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'ready' === $alt_cached['status'] && 1 === $alt_cached['media_alt_caption_review_set']['visual_review']['reused_count'] && $calls_before_cache === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Current fingerprint-matched pixel evidence is reused without a fresh model request.' );
-$alt_input['media_snapshot']['items'][0]['media_fingerprint'] = 'sha256:' . str_repeat( 'b', 64 );
-$client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( $calls_before_cache + 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Changed image fingerprint requests fresh recognition instead of reusing stale evidence.' );
-unset( $GLOBALS['npcink_toolbox_alt_cached_evidence'] );
-$alt_input['media_snapshot']['items'] = array_fill( 0, 15, $alt_item );
-foreach ( $alt_input['media_snapshot']['items'] as $index => &$item ) {
-	$item['attachment_id'] = 100 + $index;
-}
-unset( $item );
-$alt_input['review_set_limit'] = 5;
-$client->run_hosted_ai_site_helper( $alt_input );
-$last_request = end( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
-npcink_toolbox_provider_services_assert( 5 === count( $last_request['items'] ), 'Visual recognition respects the requested review limit instead of recognizing the whole scan.' );
+$cached = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( ! empty( $cached['items'] ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Matching evidence avoids fresh recognition.' );
+$request['items'][0]['media_fingerprint'] = 'sha256:' . str_repeat( 'b', 64 );
+$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
+$pending = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( 'vision-processing-run' === ( $pending['run_id'] ?? '' ) && 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Changed image requests recognition once and retains run ID.' );
+unset( $GLOBALS['npcink_toolbox_alt_cached_evidence'], $GLOBALS['npcink_toolbox_alt_visual_mode'] );
 
 $helper = new ReflectionMethod( Npcink_Toolbox\Provider_Client_Support::class, 'bounded_text' );
 $helper->setAccessible( true );

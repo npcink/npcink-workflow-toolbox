@@ -1,5 +1,7 @@
 # 编辑器分类与 ALT 审阅去重｜实施前归档 2026-12-24
 
+> 后续决定：[Toolbox 后台 ALT 兼容链路退役](media-alt-caption-review-set.md)。下文后台生成与预览的验证仅是历史，不恢复；文章编辑器和独立 Toolkit 契约不因此撤销。
+
 基线 Toolbox 7470d173、Toolkit 801bae7。范围为两仓只读 PHP 回调、编辑器消费者、ALT 服务与对应测试。非发布，不改 REST 注册、授权、模型、媒体写入、知识库、站点设置或持久数据。跨仓顺序 Toolkit 在先，Toolbox 在后；不因本地试验调整发版矩阵。
 
 - Toolbox `Rest_Editor_Content_Support::editor_taxonomy_term_candidates` 先经 `Rest_Editor_Summary_Terms` 调 suggest-post-taxonomy-terms，再调 build-taxonomy-tag-review-set；后者在 Toolkit `Taxonomy_Read_Methods` 内重新排名。`77222810` 接入第二个入口，旧版兼容由 `Rest_Editor_Taxonomy_Shaping` 另组清单。替代：审阅回调仅由本地 PHP 调用显式请求带回同次 taxonomy_terms；普通单参数能力输出不变，Toolbox 拆出候选，不嵌套重复返回，不接受客户端提交的排行。

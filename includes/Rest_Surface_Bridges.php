@@ -206,12 +206,6 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 					'source_layers'  => array( 'cloud_site_knowledge' ),
 					'feedback_scope' => 'site_knowledge',
 				),
-				'media_site_helpers'     => array(
-					'route'          => '/ai/site-helpers',
-					'contracts'      => array( 'media_alt_caption_review_set.v1', 'current_article_image_alt_suggestions.v1' ),
-					'source_layers'  => array( 'media_library_metadata_only_no_pixel_vision', 'hosted_ai' ),
-					'feedback_scope' => 'media_alt_caption',
-				),
 			),
 			'gap_contracts'          => array(
 				'seo_metadata_suggestion.v1'      => array(
@@ -225,9 +219,9 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 				),
 				'media_alt_caption_suggestion.v1' => array(
 					'state'                  => 'covered_by_existing_projection',
-					'current_artifacts'      => array( 'media_alt_caption_review_set.v1', 'current_article_image_alt_suggestions.v1' ),
-					'route'                  => '/ai/site-helpers',
-					'evidence_policy'        => 'media_library_metadata_only_no_pixel_vision',
+					'current_artifacts'      => array( 'current_article_image_alt_suggestions.v1' ),
+					'route'                  => '/editor/content-support',
+					'evidence_policy'        => 'article_context_first_optional_visual_evidence',
 					'direct_wordpress_write' => false,
 					'feedback_scope'         => 'media_alt_caption',
 				),
