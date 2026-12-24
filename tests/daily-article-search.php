@@ -29,7 +29,7 @@ namespace {
 	use Npcink_Toolbox\Daily_Article_Access as Access;
 	class WP_Error { public function __construct( public string $code, $message ) {} }
 	class Npcink_Cloud_Addon_Settings { public static function is_site_knowledge_delivery_enabled() { return true; } }
-	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } }
+	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return true; } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
 	function get_option( $key ) { return $GLOBALS['grant']; }

@@ -73,6 +73,10 @@ final class Daily_Article_Access {
 		return $this->allowed( 'workspace' ) && defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) && true === NPCINK_WORKSPACE_READONLY_PILOT
 			&& defined( 'NPCINK_WORKSPACE_PUBLIC_READS' ) && true === NPCINK_WORKSPACE_PUBLIC_READS
 			&& is_callable( array( 'Npcink_Cloud_WordPress_AI_Connector', 'in_workspace_turn' ) )
+			&& is_callable( array( AI_Workspace::class, 'user_can_use' ) )
+			&& AI_Workspace::user_can_use()
+			&& is_callable( array( '\Npcink_Cloud_WordPress_AI_Connector', 'is_model_available' ) )
+			&& \Npcink_Cloud_WordPress_AI_Connector::is_model_available( 'npcink-cloud-workspace-readonly' )
 			&& \Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn();
 	}
 
@@ -313,6 +317,9 @@ final class Daily_Article_Access {
 		);
 		if ( $wpdb->last_error || ! is_array( $posts ) ) {
 			return new \WP_Error( 'keyword_unavailable', '本地查询失败。' );
+		}
+			if ( 'workspace' === $entry && ! $this->local_turn() ) {
+			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
 		}
 		$rows    = array();
 		$partial = count( $posts ) > 5;
