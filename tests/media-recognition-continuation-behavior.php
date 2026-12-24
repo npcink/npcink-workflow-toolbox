@@ -100,7 +100,7 @@ namespace Npcink_Toolbox {
 		array( 'indexed_items' => 2, 'visual_evidence_run_id' => '', 'screened_items' => 0, 'has_more' => true, 'next_cursor' => array( 'after_id' => 42 ) ),
 	);
 	$GLOBALS['continuation_run_responses'][] = array( 'status' => 'ok', 'data' => array( 'status' => 'succeeded' ) );
-	$GLOBALS['continuation_result_responses'][] = array( 'data' => array( 'result' => array( 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1', 'site_knowledge_projection' => array( 'status' => 'completed', 'indexed_documents' => 1, 'unchanged_documents' => 0 ), 'items' => array( array( 'attachment_id' => '42' ) ), 'progress' => array( 'failed_items' => 0, 'skipped_items' => 0 ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ) ) );
+	$GLOBALS['continuation_result_responses'][] = array( 'data' => array( 'result' => array( 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1', 'run_id' => 'run-media-1', 'site_knowledge_projection' => array( 'status' => 'completed', 'indexed_documents' => 1, 'unchanged_documents' => 0 ), 'items' => array( array( 'attachment_id' => '42' ) ), 'progress' => array( 'failed_items' => 0, 'skipped_items' => 0 ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ) ) );
 	$owner->start( array( 'per_page' => 2 ) );
 	wp_set_current_user( 0 );
 	$owner->process();
@@ -108,9 +108,13 @@ namespace Npcink_Toolbox {
 	\continuation_assert( 'processing' === $waiting['state'] && 0 === $waiting['next_cursor']['after_id'] && 42 === $waiting['pending_cursor']['after_id'], 'A Cloud run keeps the page cursor pending.' );
 	unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
 	$valid = $GLOBALS['continuation_result_responses'][0];
-	foreach ( array( 'run', 'item', 'projection', 'count' ) as $fault ) {
+	foreach ( array( 'run', 'inner_run', 'missing_run', 'item', 'malformed_id', 'projection', 'count', 'negative_count' ) as $fault ) {
 		$bad = $valid;
 		if ( 'run' === $fault ) { $bad['data']['run_id'] = 'another'; }
+		if ( 'inner_run' === $fault ) { $bad['data']['result']['run_id'] = 'another'; }
+		if ( 'missing_run' === $fault ) { unset( $bad['data']['result']['run_id'] ); }
+		if ( 'malformed_id' === $fault ) { $bad['data']['result']['items'][0]['attachment_id'] = '42other'; }
+		if ( 'negative_count' === $fault ) { $bad['data']['result']['progress']['total_items'] = -1; }
 		if ( 'item' === $fault ) { $bad['data']['result']['items'][0]['attachment_id'] = 999; }
 		if ( 'projection' === $fault ) { unset( $bad['data']['result']['site_knowledge_projection'] ); }
 		if ( 'count' === $fault ) { $bad['data']['result']['site_knowledge_projection']['indexed_documents'] = 0; }

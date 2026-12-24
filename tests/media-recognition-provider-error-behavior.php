@@ -365,4 +365,72 @@ namespace {
 		&& 'new_visual_recognition' === $fresh['items'][0]['visual_evidence_status'] && 'unavailable' === $fresh['items'][1]['visual_evidence_status']
 		&& $fresh['visual_receipt']['projection_queued'] && ! $fresh['direct_wordpress_write'], 'Partial evidence preserves the successful item without inventing a miss for the other.'
 	);
+
+	// Exercise the real continuation, inventory client, receipt parser and editor together.
+	function get_locale() { return 'zh_CN'; }
+	function update_option( $key, $value ) { $GLOBALS['media_options'][ $key ] = $value; return true; }
+	function wp_next_scheduled() { return false; }
+	function wp_schedule_single_event() { return true; }
+	function get_current_user_id() { return 1; }
+	function wp_set_current_user( $id ) {}
+	function current_user_can( $cap ) { return 'upload_files' === $cap; }
+	function npcink_abilities_toolkit_get_registered() {
+		return array( 'npcink-abilities-toolkit/get-media-inventory-health' => array( 'execute_callback' => static function ( $input ) {
+			$GLOBALS['inventory_reads'][] = $input['attachment_ids'];
+			$rows = array_map( static fn( $id ) => array( 'attachment_id' => $id, 'mime_type' => 'image/png', 'url' => "https://example.org/$id.png" ), $input['attachment_ids'] );
+			return array( 'success' => true, 'data' => array( 'items' => $rows, 'total' => count( $rows ) ) );
+		} ) );
+	}
+	function npcink_cloud_addon_get_toolbox_runtime_run( $id ) {
+		return array( 'data' => array( 'run_id' => $id, 'status' => 'succeeded' ) );
+	}
+	function npcink_cloud_addon_get_toolbox_runtime_run_result( $id ) {
+		return array( 'data' => array( 'run_id' => $id, 'result' => array(
+			'run_id' => $id, 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1',
+			'items' => array( array( 'attachment_id' => '43', 'visual_summary' => 'Sunset.' ) ),
+			'progress' => array( 'total_items' => 1, 'failed_items' => 0 ),
+			'site_knowledge_projection' => array( 'status' => 'completed', 'indexed_documents' => 1, 'unchanged_documents' => 0 ),
+			'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+		) ) );
+	}
+	$owner = new Npcink_Toolbox\Media_Recognition_Continuation( $client );
+	$GLOBALS['npcink_toolbox_media_vision_result']['items'] = array();
+	$GLOBALS['npcink_toolbox_media_vision_result']['status'] = 'queued';
+	foreach ( array( 'managed', 'legacy', 'cached' ) as $mode ) {
+		$GLOBALS['media_options'] = $GLOBALS['inventory_reads'] = $GLOBALS['npcink_toolbox_media_projection'] = array();
+		$GLOBALS['invalid_receipt'] = array( 'media_evidence_items' => array( array(
+			'attachment_id' => 42, 'media_fingerprint' => 'sha256:' . hash_file( 'sha256', $first_file ),
+			'visual_evidence' => array( 'status' => 'ready', 'visual_summary' => 'First.' ),
+		) ) );
+		if ( 'legacy' !== $mode ) {
+			$GLOBALS['invalid_receipt']['media_delivery'] = array( 'environment' => 'production', 'generation' => 'g1', 'enabled' => true );
+		}
+		$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+		$uploads = $GLOBALS['npcink_toolbox_media_upload_calls'];
+		$ids = 'cached' === $mode ? array( 42 ) : array( 42, 43 );
+		foreach ( $ids as $id ) { $owner->queue_changed_attachment( $id ); }
+		$owner->confirm_changed_attachments();
+		$owner->process();
+		if ( 'cached' !== $mode ) {
+			$active = $owner->status();
+			$preview = $editor->editor_article_image_alt_suggestions( $consent );
+			npcink_toolbox_media_recognition_error_assert(
+				'processing' === $active['state'] && array( 43 ) === array_keys( $active['submitted_fingerprints'] )
+				&& 'processing' === $preview['items'][1]['visual_evidence_status'] && 1 === $preview['visual_receipt']['reused_count'],
+				"$mode: editor sees one hit and one actual pending attachment."
+			);
+			$owner->process();
+		}
+		$done = $owner->status();
+		$extra = 'cached' === $mode ? 0 : 1;
+		$writes = $GLOBALS['npcink_toolbox_media_projection'];
+		npcink_toolbox_media_recognition_error_assert(
+			'complete' === $done['state'] && count( $ids ) === $done['qualified'] && count( $ids ) === $done['processed']
+			&& max( $ids ) === $done['next_cursor']['after_id'] && $calls + $extra === $GLOBALS['npcink_toolbox_media_provider_calls']
+			&& $uploads + $extra === $GLOBALS['npcink_toolbox_media_upload_calls']
+			&& ( 'legacy' === $mode ? array( $ids, array( 43 ) ) : array( $ids ) ) === $GLOBALS['inventory_reads']
+			&& ( 'legacy' === $mode ? 1 === count( $writes ) && array( 43 ) === $writes[0]['post_ids'] : ! $writes ),
+			"$mode: exact uploads, recognition calls, inventory reads, sync targets and final cursor."
+		);
+	}
 }

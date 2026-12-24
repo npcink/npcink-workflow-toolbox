@@ -296,7 +296,11 @@ final class Media_Recognition_Continuation {
 			return;
 		}
 
-		$run_data     = is_array( $run['data'] ?? null ) ? $run['data'] : $run;
+		$run_data = is_array( $run['data'] ?? null ) ? $run['data'] : $run;
+		if ( ( $run_data['run_id'] ?? $state['run_id'] ) !== $state['run_id'] || ( $run['run_id'] ?? $state['run_id'] ) !== $state['run_id'] ) {
+			$this->retry_or_pause( $state, 'media_recognition_run_mismatch' );
+			return;
+		}
 		$remote_state = sanitize_key( (string) ( $run_data['status'] ?? '' ) );
 		if ( ! in_array( $remote_state, array( 'completed', 'succeeded', 'failed', 'error', 'skipped' ), true ) ) {
 			$state['state'] = 'processing';
@@ -333,8 +337,9 @@ final class Media_Recognition_Continuation {
 			// Cloud capacity screening may remove items before the provider runs.
 			$counts['skipped'] += count( $submitted ) - $total;
 		}
-		if ( ( $run_data['run_id'] ?? $state['run_id'] ) !== $state['run_id']
-			|| ( $result['data']['run_id'] ?? $result['run_id'] ?? $state['run_id'] ) !== $state['run_id']
+		if ( ( $result['data']['run_id'] ?? $state['run_id'] ) !== $state['run_id']
+			|| ( $result['run_id'] ?? $state['run_id'] ) !== $state['run_id']
+			|| ( $evidence['run_id'] ?? ( $submitted ? '' : $state['run_id'] ) ) !== $state['run_id']
 			|| ! $ids || count( $ids ) !== count( $evidence['items'] )
 			|| ( $expected && array_diff( $ids, $expected ) )
 			|| ( ! $expected && ( min( $ids ) <= $state['next_cursor']['after_id'] || max( $ids ) > $state['pending_cursor']['after_id'] ) )
@@ -472,22 +477,40 @@ final class Media_Recognition_Continuation {
 			return new WP_Error( 'media_recognition_result_contract_invalid', 'Cloud returned an incompatible media recognition result.' );
 		}
 
+		foreach ( $result['items'] as $item ) {
+			$id = $item['attachment_id'] ?? null;
+			if ( ( ! is_int( $id ) && ! is_string( $id ) ) || (int) $id <= 0 || (string) (int) $id !== (string) $id ) {
+				return new WP_Error( 'media_recognition_attachment_invalid', 'Invalid media receipt attachment.' );
+			}
+		}
+		$progress = $result['progress'] ?? array();
+		if ( ! is_array( $progress ) ) {
+			return new WP_Error( 'media_recognition_progress_invalid', 'Invalid media progress.' );
+		}
+		foreach ( array( 'skipped_items', 'failed_items' ) as $key ) {
+			if ( array_key_exists( $key, $progress ) && ( ! is_int( $progress[ $key ] ) || $progress[ $key ] < 0 ) ) {
+				return new WP_Error( 'media_recognition_progress_invalid', 'Invalid media progress.' );
+			}
+		}
+		$total = array_sum( $this->result_counts( $result ) );
+		foreach ( array(
+			'total_items'      => $total,
+			'processed_items'  => $total,
+			'successful_items' => count( $result['items'] ),
+		) as $key => $expected ) {
+			if ( array_key_exists( $key, $progress ) && $progress[ $key ] !== $expected ) {
+				return new WP_Error( 'media_recognition_progress_invalid', 'Mismatched media progress.' );
+			}
+		}
 		return $result;
 	}
 
 	/** @param array<string,mixed> $result @return array{qualified:int,skipped:int,failed:int} */
 	private function result_counts( array $result ): array {
-		$qualified = count(
-			array_filter(
-				(array) ( $result['items'] ?? array() ),
-				static fn( $item ): bool => is_array( $item ) && absint( $item['attachment_id'] ?? 0 ) > 0
-			)
-		);
-		$progress  = is_array( $result['progress'] ?? null ) ? $result['progress'] : array();
 		return array(
-			'qualified' => $qualified,
-			'skipped'   => absint( $progress['skipped_items'] ?? 0 ),
-			'failed'    => absint( $progress['failed_items'] ?? 0 ),
+			'qualified' => count( $result['items'] ),
+			'skipped'   => $result['progress']['skipped_items'] ?? 0,
+			'failed'    => $result['progress']['failed_items'] ?? 0,
 		);
 	}
 

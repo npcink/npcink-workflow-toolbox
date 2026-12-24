@@ -104,3 +104,5 @@ Cloud b2173105 的 `_project_background_media_evidence` 已写视觉证据。旧
 ### 回执串联复核（eeaf23ff，修复前）
 
 实际 Cloud `image_context_evidence/service.py` 把运行号放在 result.run_id。原 advance_cloud_run 仅检查外层，`inner_run` 负例复现：内层属于另一运行仍推进游标。原 absint 还会把非规范附件身份和负数转换为有效数字。计划对新批次严格核对内层运行号、附件、进度及投影；旧在途兼容缺失的可选字段但不接受冲突。异常只重读原回执，不重投。若协议有变先核对真实响应；Git 恢复不触碰历史数据。
+
+串联复核结果（归档 246a347a）：真实 Toolbox continuation + Provider_Client + ALT 编辑器，模拟 WordPress、Toolkit 与 Addon 外部接口。托管混合批 42 命中、43 未命中，后台受理后编辑器再确认，合计上传 1 / 识别请求 1 / 通用同步 0；同样旧站点仅追加 43 一次元数据交付；托管全命中三者均 0。8 类错配（含内层错号、缺号、非规范附件号和负进度）均不推进游标、不重投。`composer test:all`、PHPStan、变更实现 PHPCS 通过。次数为模拟接口边界观测，不代表真实计费或索引完成。
