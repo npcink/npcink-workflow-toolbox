@@ -29,6 +29,7 @@ namespace {
 
 	function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload ) {
 		++$GLOBALS['calls'];
+		if ( str_starts_with( $GLOBALS['case'], 'during-' ) ) { $GLOBALS['search_access'] = false; }
 		$input = $payload['input'];
 		if ( 'npcink-cloud/site-knowledge-search' !== $payload['ability_name'] || 'site_knowledge_search.v1' !== $payload['contract_version']
 			|| 'inline' !== $payload['execution_pattern']
@@ -73,13 +74,15 @@ namespace Npcink_Toolbox {
 		$GLOBALS['calls'] = 0;
 		$GLOBALS['expected_query'] = $query;
 		$_POST = array( 'query' => $query, 'max_results' => 100, 'search_surface' => 'media' );
+		$during = str_starts_with( $case, 'during-' );
+		if ( 'during-hybrid' === $case ) { $_POST['hybrid'] = '1'; }
 		try {
 			( new Native_Article_Search() )->ajax();
 			throw new \LogicException( 'Expected termination' );
 		} catch ( \RuntimeException $e ) {
 			$expected = 200 === $status ? array( 'items' => $visible, 'degraded' => $degraded ) : null;
 			if ( $status !== $e->getCode() || $expected !== json_decode( $e->getMessage(), true ) || $GLOBALS['reads'] !== $read_ids
-				|| $GLOBALS['calls'] !== ( in_array( $status, array( 403, 422 ), true ) ? 0 : 1 ) ) {
+				|| $GLOBALS['calls'] !== ( ! $during && in_array( $status, array( 403, 422 ), true ) ? 0 : 1 ) ) {
 				throw new \LogicException( 'Failed: ' . $case );
 			}
 		}
@@ -127,6 +130,11 @@ namespace Npcink_Toolbox {
 	check_ajax( 'authorized', $base, 200, $ids, $ids );
 	foreach ( array( 'manage_options', 'edit_posts', 'consent', 'nonce' ) as $case ) {
 		check_ajax( $case, null, 403 );
+	}
+	foreach ( array( 'during-direct', 'during-hybrid' ) as $case ) {
+		$GLOBALS['search_access'] = true;
+		check_ajax( $case, $base, 403 );
+		check_contract( empty( $GLOBALS['snap'] ), 'No snapshot after revocation.' );
 	}
 	$GLOBALS['search_access'] = false;
 	check_ajax( 'revoked', null, 403 );
