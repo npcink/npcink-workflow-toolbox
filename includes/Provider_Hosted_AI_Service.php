@@ -471,10 +471,10 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			);
 		}
 
-		$focus              = sanitize_textarea_field( (string) ( $input['focus'] ?? '' ) );
-		$quality_contract   = $this->hosted_ai_site_helper_quality_contract( $intent );
-		$context            = $this->settings->get_content_context_for_ability();
-		$comment_sample_limit         = absint( $input['comment_sample_size'] ?? ( $input['sample_size'] ?? 50 ) );
+		$focus                = sanitize_textarea_field( (string) ( $input['focus'] ?? '' ) );
+		$quality_contract     = $this->hosted_ai_site_helper_quality_contract( $intent );
+		$context              = $this->settings->get_content_context_for_ability();
+		$comment_sample_limit = absint( $input['comment_sample_size'] ?? ( $input['sample_size'] ?? 50 ) );
 		if ( 0 >= $comment_sample_limit ) {
 			$comment_sample_limit = 50;
 		}
