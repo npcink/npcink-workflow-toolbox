@@ -23,11 +23,10 @@ approval, and commit preflight.
 ## Data Boundary
 
 - The request sends only bounded media metadata already visible in WordPress
-  (attachment id, title, filename, MIME type, bounded ALT/caption text), the
-  same class of fields used by the media ALT review set. No image bytes are
+  (attachment id, title, filename, MIME type, bounded ALT/caption text). No image bytes are
   uploaded for this intent; no new local vision model exists.
 - The request rides the existing `pii` no-store payload classification used by
-  `media_alt_suggestions` and `comment_moderation_suggestions`.
+  `comment_moderation_suggestions`.
 - The expected Cloud answer is a per-attachment content-safety status read from
   the existing Cloud media projection. Cloud may answer `unknown` when the
   projection has no visual evidence for an attachment; `unknown` is a valid

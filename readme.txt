@@ -38,7 +38,7 @@ The plugin provides a WordPress admin surface and post-editor panel for:
 * existing-category and existing-tag recommendations for review;
 * internal-link candidates and source-coverage notes;
 * image-source candidates, reviewed hosted image candidates, current-article
-  media ALT/caption review sets;
+  contextual ALT suggestions in the editor (no batch ALT helper or preview route);
 * Cloud-managed site knowledge search, status, and sync requests when a
   compatible host runtime is connected;
 * scoped editor access so authors and editors can run the post editor's

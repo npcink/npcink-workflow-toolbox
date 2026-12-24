@@ -62,7 +62,6 @@ final class Settings {
 	}
 
 	public const REVIEW_TALLY_SETS = array(
-		'media_alt'          => 'media_alt_caption_review_set.v1',
 		'taxonomy_tag'       => 'taxonomy_tag_review_set.v1',
 		'internal_link'      => 'internal_link_review_set.v1',
 		'comment_moderation' => 'comment_moderation_review_set.v1',

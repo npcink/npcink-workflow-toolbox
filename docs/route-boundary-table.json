@@ -273,18 +273,6 @@
       "boundary_note": "Builds metadata apply-plan handoff; no excerpt, taxonomy, SEO, or local learning-store writes."
     },
     {
-      "route": "/flows/media-alt-caption-review-plan",
-      "documented_route": "/flows/media-alt-caption-review-plan",
-      "methods": [
-        "POST"
-      ],
-      "scope": "cap.toolbox.workflow_suggest",
-      "owner": "toolbox_fixed_workflow_surface",
-      "write_posture": "core_handoff_only",
-      "direct_wordpress_write": false,
-      "boundary_note": "Builds ALT/caption review-set handoff; no media metadata mutation."
-    },
-    {
       "route": "/flows/media-brief",
       "documented_route": "/flows/media-brief",
       "methods": [
@@ -306,7 +294,7 @@
       "owner": "toolbox_editor_surface",
       "write_posture": "suggestion_only",
       "direct_wordpress_write": false,
-      "boundary_note": "Editor content-support suggestions only with the ADR-018 scoped edit_posts default; adoption and /flows/* handoffs stay manage_options. format_content sends exact unsaved text through the no-store Cloud formatting facade and returns a validated candidate for native editor state only. Missing contextual ALT may use the existing silent visual-evidence fallback and is applied only to Gutenberg editor state for native WordPress save, without Core audit or attachment metadata mutation.",
+      "boundary_note": "Editor content-support suggestions only with the ADR-018 scoped edit_posts default; adoption and /flows/* handoffs stay manage_options. format_content sends exact unsaved text through the no-store Cloud formatting facade and returns a validated candidate for native editor state only. New visual recognition needs explicit consent. Reviewed missing ALT applies only to Gutenberg editor state for native WordPress save, without Core audit or attachment metadata mutation.",
       "default_capability": "edit_posts"
     },
     {

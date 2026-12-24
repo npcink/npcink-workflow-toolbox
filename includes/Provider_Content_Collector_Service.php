@@ -3,7 +3,7 @@
  * Bounded content collector service for the provider client.
  *
  * Owns the read-only local snapshot collectors: hosted AI post and site
- * snapshots, current-article and media-library ALT metadata snapshots, and
+ * snapshots, flagged media metadata samples, and
  * the bounded public Site Knowledge sync manifest documents and comments.
  * Collection is read-only with byte budgets; no indexing lifecycle, queue,
  * or WordPress write lives here.
@@ -238,68 +238,7 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 	}
 
 
-	public function collect_hosted_ai_current_article_media_alt_snapshot( int $post_id, int $limit ): array {
-		$items = array();
-		$seen  = array();
-		$post  = $post_id > 0 && function_exists( 'get_post' ) ? get_post( $post_id ) : null;
-
-		if ( $post && function_exists( 'get_post_thumbnail_id' ) ) {
-			$thumbnail_id = absint( get_post_thumbnail_id( $post_id ) );
-			if ( $thumbnail_id > 0 ) {
-				$item = $this->client->hosted_ai_media_alt_snapshot_item( $thumbnail_id, 'featured_media' );
-				if ( ! empty( $item ) ) {
-					$items[] = $item;
-					$seen[]  = $thumbnail_id;
-				}
-			}
-		}
-
-		$content = $post ? (string) ( self::object_property( $post, 'post_content', '' ) ) : '';
-		foreach ( $this->client->hosted_ai_content_image_attachment_ids( $content ) as $attachment_id ) {
-			if ( in_array( $attachment_id, $seen, true ) ) {
-				continue;
-			}
-			$item = $this->client->hosted_ai_media_alt_snapshot_item( $attachment_id, 'content_image' );
-			if ( empty( $item ) ) {
-				continue;
-			}
-			$items[] = $item;
-			$seen[]  = $attachment_id;
-			if ( count( $items ) >= max( 1, $limit ) ) {
-				break;
-			}
-		}
-
-		$items       = array_slice( $items, 0, max( 1, $limit ) );
-		$missing_alt = count(
-			array_filter(
-				$items,
-				static function ( array $item ): bool {
-					return ! empty( $item['missing_alt'] );
-				}
-			)
-		);
-
-		return array(
-			'sample_size'       => count( $items ),
-			'missing_alt_count' => $missing_alt,
-			'items'             => $items,
-			'snapshot_policy'   => 'current_article_media_metadata_only',
-			'media_scope'       => 'current_article_used_images',
-			'media_filter'      => 'missing_or_weak_alt',
-			'post_context'      => array(
-				'post_id' => $post_id,
-				'title'   => $post ? sanitize_text_field( (string) ( self::object_property( $post, 'post_title', '' ) ) ) : '',
-				'status'  => $post ? sanitize_key( (string) ( self::object_property( $post, 'post_status', '' ) ) ) : '',
-			),
-		);
-	}
-
-
-	public function collect_hosted_ai_media_alt_snapshot( int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		if ( ! in_array( $filter, array( 'missing_or_weak_alt', 'missing_alt', 'all_recent' ), true ) ) {
-			$filter = 'missing_or_weak_alt';
-		}
+	public function collect_hosted_ai_media_alt_snapshot( int $limit ): array {
 		$attachments = function_exists( 'get_posts' ) ? get_posts(
 			array(
 				'post_type'      => 'attachment',
@@ -330,16 +269,10 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 				++$missing_alt;
 			}
 			$is_weak_alt = ! empty( $item['missing_alt'] )
-				|| $this->client->media_alt_caption_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
-				|| $this->client->media_alt_caption_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
+				|| $this->media_alt_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
+				|| $this->media_alt_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
 			if ( $is_weak_alt ) {
 				++$weak_alt;
-			}
-			if ( 'missing_alt' === $filter && empty( $item['missing_alt'] ) ) {
-				continue;
-			}
-			if ( 'missing_or_weak_alt' === $filter && ! $is_weak_alt ) {
-				continue;
 			}
 			$items[] = $item;
 			if ( count( $items ) >= $limit ) {
@@ -354,55 +287,65 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 			'items'             => array_slice( $items, 0, $limit ),
 			'snapshot_policy'   => 'media_library_metadata_sample_only',
 			'media_scope'       => 'media_library_sample',
-			'media_filter'      => $filter,
+			'media_filter'      => 'all_recent',
 		);
 	}
 
 
-	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		if ( ! in_array( $filter, array( 'missing_or_weak_alt', 'missing_alt', 'all_recent' ), true ) ) {
-			$filter = 'missing_or_weak_alt';
+	private function media_alt_clean_candidate( string $value ): string {
+		$value = trim( sanitize_textarea_field( wp_strip_all_tags( $value ) ) );
+		$value = preg_replace( '/\s+/u', ' ', $value ) ?? $value;
+
+		return trim( $value );
+	}
+
+
+	private function media_alt_normalized_candidate( string $value ): string {
+		$value = strtolower( $this->media_alt_clean_candidate( $value ) );
+		$value = preg_replace( '/https?:\/\/\S+/i', '', $value ) ?? $value;
+		$value = preg_replace( '/\.[a-z0-9]{2,5}\b/i', '', $value ) ?? $value;
+		$value = preg_replace( '/[^a-z0-9\x{4e00}-\x{9fff}]+/u', ' ', $value ) ?? $value;
+		$value = preg_replace( '/\s+/u', ' ', $value ) ?? $value;
+
+		return trim( $value );
+	}
+
+
+	private function media_alt_candidate_is_too_short( string $value ): bool {
+		$normalized = $this->media_alt_normalized_candidate( $value );
+		if ( '' === $normalized ) {
+			return true;
+		}
+		if ( preg_match( '/\p{Han}/u', $normalized ) ) {
+			return $this->hosted_ai_text_length( $normalized ) < 4;
 		}
 
-		$items       = array();
-		$missing_alt = 0;
-		$weak_alt    = 0;
-		foreach ( array_slice( $attachment_ids, 0, max( 1, min( 50, $limit * 4 ) ) ) as $attachment_id ) {
-			$item = $this->client->hosted_ai_media_alt_snapshot_item( absint( $attachment_id ), 'selected_media_library_image' );
-			if ( empty( $item ) ) {
-				continue;
-			}
-			if ( ! empty( $item['missing_alt'] ) ) {
-				++$missing_alt;
-			}
-			$is_weak_alt = ! empty( $item['missing_alt'] )
-				|| $this->client->media_alt_caption_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
-				|| $this->client->media_alt_caption_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
-			if ( $is_weak_alt ) {
-				++$weak_alt;
-			}
-			if ( 'missing_alt' === $filter && empty( $item['missing_alt'] ) ) {
-				continue;
-			}
-			if ( 'missing_or_weak_alt' === $filter && ! $is_weak_alt ) {
-				continue;
-			}
-			$items[] = $item;
-			if ( count( $items ) >= $limit ) {
-				break;
-			}
+		return $this->hosted_ai_text_length( $normalized ) < 18;
+	}
+
+
+	private function media_alt_filename_descriptor( string $filename ): string {
+		$value = preg_replace( '/\.[a-z0-9]{2,5}$/i', '', $filename );
+		$value = preg_replace( '/[-_]+/', ' ', is_string( $value ) ? $value : '' );
+		$value = preg_replace( '/\b\d{2,5}x\d{2,5}\b/i', '', is_string( $value ) ? $value : '' );
+		$value = preg_replace( '/\s+/', ' ', is_string( $value ) ? $value : '' );
+
+		return sanitize_text_field( trim( (string) $value ) );
+	}
+
+
+	private function media_alt_is_filename_like( string $value, array $item ): bool {
+		$value = strtolower( trim( $value ) );
+		if ( '' === $value ) {
+			return false;
 		}
 
-		return array(
-			'sample_size'       => count( $items ),
-			'missing_alt_count' => $missing_alt,
-			'weak_alt_count'    => $weak_alt,
-			'items'             => array_slice( $items, 0, $limit ),
-			'snapshot_policy'   => 'selected_media_library_metadata_only',
-			'media_scope'       => 'selected_media_library_images',
-			'media_filter'      => $filter,
-			'attachment_ids'    => array_values( array_slice( $attachment_ids, 0, 50 ) ),
-		);
+		$filename = strtolower( $this->media_alt_filename_descriptor( (string) ( $item['filename'] ?? '' ) ) );
+		if ( '' !== $filename && $value === $filename ) {
+			return true;
+		}
+
+		return (bool) preg_match( '/^(img|dsc|image|photo|screenshot|screen-shot)[-_ ]?\d+$/i', $value );
 	}
 
 

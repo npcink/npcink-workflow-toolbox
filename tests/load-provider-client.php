@@ -16,7 +16,6 @@ require_once dirname( __DIR__ ) . '/includes/Recommendation_Metadata.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Client_Support.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Ai_Image_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Web_Search_Service.php';
-require_once dirname( __DIR__ ) . '/includes/Provider_Media_Alt_Caption_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Comment_Moderation_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Flagged_Media_Service.php';
 require_once dirname( __DIR__ ) . '/includes/Provider_Taxonomy_Tag_Service.php';

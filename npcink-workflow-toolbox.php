@@ -31,7 +31,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Media_Optimization_Batches.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Client_Support.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Ai_Image_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Web_Search_Service.php';
-require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Media_Alt_Caption_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Comment_Moderation_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Flagged_Media_Service.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Provider_Hosted_AI_Service.php';

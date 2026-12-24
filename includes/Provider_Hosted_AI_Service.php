@@ -4,7 +4,7 @@
  *
  * Owns the hosted content-support and site-helper runtime requests, their
  * bounded summary/source preparation, prompts and quality contracts,
- * structured output decoding, media ALT snapshot input assembly, and hosted
+ * structured output decoding, flagged media sample preparation, and hosted
  * response normalization. Every result is suggestion-only; prompts and model
  * routing stay Cloud/host owned and nothing here writes WordPress data.
  *
@@ -463,7 +463,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$internal_link_sample     = array();
 		$internal_link_review_set = array();
 		$intent                   = sanitize_key( (string) ( $input['intent'] ?? '' ) );
-		if ( ! in_array( $intent, array( 'media_alt_suggestions', 'content_snapshot_suggestions', 'comment_moderation_suggestions', 'flagged_media_suggestions', 'taxonomy_tag_suggestions', 'internal_link_suggestions' ), true ) ) {
+		if ( ! in_array( $intent, array( 'content_snapshot_suggestions', 'comment_moderation_suggestions', 'flagged_media_suggestions', 'taxonomy_tag_suggestions', 'internal_link_suggestions' ), true ) ) {
 			return new WP_Error(
 				'npcink_toolbox_invalid_hosted_ai_site_helper_intent',
 				__( 'A supported AI site-helper intent is required.', 'npcink-workflow-toolbox' ),
@@ -471,30 +471,10 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			);
 		}
 
-		$focus              = sanitize_textarea_field( (string) ( $input['focus'] ?? '' ) );
-		$quality_contract   = $this->hosted_ai_site_helper_quality_contract( $intent );
-		$context            = $this->settings->get_content_context_for_ability();
-		$media_sample_limit = absint( $input['sample_size'] ?? ( $input['scan_limit'] ?? 10 ) );
-		if ( 0 >= $media_sample_limit ) {
-			$media_sample_limit = 10;
-		}
-		$media_sample_limit = max( 1, min( 30, $media_sample_limit ) );
-		$media_snapshot     = 'media_alt_suggestions' === $intent
-			? $this->hosted_ai_media_alt_snapshot_from_input( $input, $media_sample_limit )
-			: array();
-		$review_set_limit   = max( 1, min( 10, absint( $input['review_set_limit'] ?? ( $input['max_items'] ?? 5 ) ) ?: 5 ) );
-		if ( 'media_alt_suggestions' === $intent ) {
-			if ( ! current_user_can( 'upload_files' ) ) {
-				return new WP_Error( 'npcink_toolbox_media_recognition_permission_denied', __( 'You do not have permission to start media recognition.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
-			}
-			$review = $this->client->build_visual_media_alt_caption_review_set( $media_snapshot, $review_set_limit );
-			if ( ! $review ) {
-				return new WP_Error( 'npcink_toolbox_alt_review_unavailable', __( 'The required Toolkit ability is unavailable. Update or enable it, then try again.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
-			}
-			return $this->client->local_media_alt_caption_review_response( array(), $review, 'visual_evidence_required' );
-		}
-		$media_alt_caption_review_set = array();
-		$comment_sample_limit         = absint( $input['comment_sample_size'] ?? ( $input['sample_size'] ?? 50 ) );
+		$focus                = sanitize_textarea_field( (string) ( $input['focus'] ?? '' ) );
+		$quality_contract     = $this->hosted_ai_site_helper_quality_contract( $intent );
+		$context              = $this->settings->get_content_context_for_ability();
+		$comment_sample_limit = absint( $input['comment_sample_size'] ?? ( $input['sample_size'] ?? 50 ) );
 		if ( 0 >= $comment_sample_limit ) {
 			$comment_sample_limit = 50;
 		}
@@ -511,7 +491,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		}
 		$flagged_media_sample_limit = max( 1, min( 50, $flagged_media_sample_limit ) );
 		$flagged_media_sample       = 'flagged_media_suggestions' === $intent
-			? $this->client->collect_hosted_ai_media_alt_snapshot( $flagged_media_sample_limit, 'all_recent' )
+			? $this->client->collect_hosted_ai_media_alt_snapshot( $flagged_media_sample_limit )
 			: array();
 		$flagged_media_review_set   = 'flagged_media_suggestions' === $intent
 			? $this->client->build_flagged_media_review_set( $flagged_media_sample )
@@ -609,7 +589,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			return $handled;
 		}
 		if ( is_array( $handled ) ) {
-			return $this->normalize_hosted_ai_site_helper_response( $handled, $runtime_payload, $intent, $media_alt_caption_review_set, $comment_sample, $flagged_media_sample, $taxonomy_tag_review_set, $internal_link_review_set );
+			return $this->normalize_hosted_ai_site_helper_response( $handled, $runtime_payload, $intent, $comment_sample, $flagged_media_sample, $taxonomy_tag_review_set, $internal_link_review_set );
 		}
 		if ( 'comment_moderation_suggestions' === $intent ) {
 			return $this->client->local_comment_moderation_review_response( $runtime_payload, $comment_moderation_review_set, 'cloud_required' );
@@ -633,7 +613,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			return $response;
 		}
 
-		return $this->normalize_hosted_ai_site_helper_response( is_array( $response ) ? $response : array(), $runtime_payload, $intent, $media_alt_caption_review_set, $comment_sample, $flagged_media_sample, $taxonomy_tag_review_set, $internal_link_review_set );
+		return $this->normalize_hosted_ai_site_helper_response( is_array( $response ) ? $response : array(), $runtime_payload, $intent, $comment_sample, $flagged_media_sample, $taxonomy_tag_review_set, $internal_link_review_set );
 	}
 
 	private function hosted_ai_dependency_message(): string {
@@ -755,7 +735,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 	}
 
 
-	private function normalize_hosted_ai_site_helper_response( array $response, array $runtime_payload, string $intent, array $local_review_set = array(), array $comment_sample = array(), array $flagged_media_sample = array(), array $taxonomy_tag_review_set = array(), array $internal_link_review_set = array() ): array {
+	private function normalize_hosted_ai_site_helper_response( array $response, array $runtime_payload, string $intent, array $comment_sample = array(), array $flagged_media_sample = array(), array $taxonomy_tag_review_set = array(), array $internal_link_review_set = array() ): array {
 		$result                        = $this->extract_cloud_runtime_result( $response );
 		$output_text                   = sanitize_textarea_field(
 			(string) (
@@ -800,7 +780,6 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 				'output_shape'                  => $this->sanitize_payload( $quality_contract['output_shape'] ?? array() ),
 				'review_checklist'              => $this->sanitize_string_list( $quality_contract['review_checklist'] ?? array() ),
 				'reject_if'                     => $this->sanitize_string_list( $quality_contract['reject_if'] ?? array() ),
-				'media_alt_caption_review_set'  => 'media_alt_suggestions' === $intent ? $this->sanitize_payload( $local_review_set ) : array(),
 				'comment_moderation_review_set' => 'comment_moderation_suggestions' === $intent ? $this->sanitize_payload( $comment_moderation_review_set ) : array(),
 				'internal_link_review_set'      => 'internal_link_suggestions' === $intent ? $this->sanitize_payload( $internal_link_review_set ) : array(),
 				'taxonomy_tag_review_set'       => 'taxonomy_tag_suggestions' === $intent ? $this->sanitize_payload( $taxonomy_tag_review_set ) : array(),
@@ -1050,23 +1029,6 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 
 	public function hosted_ai_site_helper_quality_contract( string $intent ): array {
 		$contracts = array(
-			'media_alt_suggestions'          => array(
-				'output_shape'     => array(
-					'sample_summary'        => 'brief note about sampled media metadata only',
-					'suggestions'           => 'list of attachment_id, current_alt_status, alt_candidates, caption_candidate, and needs_human_visual_check',
-					'assumptions_to_verify' => 'short list of visual or context assumptions the operator must check',
-				),
-				'review_checklist' => array(
-					'Visually inspect each image before using any ALT or caption suggestion.',
-					'Reject any suggestion that describes details not visible in the image or metadata.',
-					'Apply media changes only through a reviewed WordPress/Core write path.',
-				),
-				'reject_if'        => array(
-					'The result claims it viewed image pixels when only metadata was supplied.',
-					'The result asks Toolbox to batch update the media library.',
-					'The result returns ranking guarantees or accessibility certification claims.',
-				),
-			),
 			'content_snapshot_suggestions'   => array(
 				'output_shape'     => array(
 					'snapshot_summary'      => 'brief summary of the bounded public content opportunity sample',
@@ -1144,116 +1106,6 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		);
 
 		return $contract;
-	}
-
-
-	private function hosted_ai_media_alt_snapshot_from_input( array $input, int $limit ): array {
-		if ( is_array( $input['media_snapshot'] ?? null ) ) {
-			$snapshot                    = $this->sanitize_payload( $input['media_snapshot'] );
-			$snapshot['snapshot_policy'] = sanitize_key( (string) ( $snapshot['snapshot_policy'] ?? 'operator_supplied_media_metadata_only' ) );
-			return $snapshot;
-		}
-
-		$attachment_ids = $this->hosted_ai_media_alt_attachment_ids_from_input( $input );
-		if ( ! empty( $attachment_ids ) ) {
-			return $this->client->collect_hosted_ai_selected_media_alt_snapshot(
-				$attachment_ids,
-				$limit,
-				sanitize_key( (string) ( $input['media_filter'] ?? 'missing_or_weak_alt' ) )
-			);
-		}
-
-		$scope = sanitize_key( (string) ( $input['media_scope'] ?? 'current_article_used_images' ) );
-		if ( ! in_array( $scope, array( 'current_article_used_images', 'media_library_sample' ), true ) ) {
-			$scope = 'current_article_used_images';
-		}
-
-		if ( 'media_library_sample' === $scope ) {
-			return $this->client->collect_hosted_ai_media_alt_snapshot( $limit, sanitize_key( (string) ( $input['media_filter'] ?? 'missing_or_weak_alt' ) ) );
-		}
-
-		return $this->client->collect_hosted_ai_current_article_media_alt_snapshot( absint( $input['post_id'] ?? 0 ), $limit );
-	}
-
-
-	private function hosted_ai_media_alt_attachment_ids_from_input( array $input ): array {
-		$raw = $input['attachment_ids'] ?? array();
-		if ( is_string( $raw ) ) {
-			$raw = preg_split( '/[\s,]+/', $raw );
-		}
-		if ( ! is_array( $raw ) ) {
-			return array();
-		}
-
-		return array_values(
-			array_unique(
-				array_filter(
-					array_map( 'absint', $raw ),
-					static function ( int $attachment_id ): bool {
-						return $attachment_id > 0;
-					}
-				)
-			)
-		);
-	}
-
-
-	public function hosted_ai_content_image_attachment_ids( string $content ): array {
-		$ids = array();
-		if ( '' === trim( $content ) ) {
-			return $ids;
-		}
-
-		if ( function_exists( 'parse_blocks' ) ) {
-			$ids = array_merge( $ids, $this->hosted_ai_block_image_attachment_ids( parse_blocks( $content ) ) );
-		}
-
-		if ( preg_match_all( '/wp-image-([0-9]+)/', $content, $matches ) ) {
-			foreach ( $matches[1] as $id ) {
-				$ids[] = absint( $id );
-			}
-		}
-
-		return array_values(
-			array_unique(
-				array_filter(
-					array_map( 'absint', $ids ),
-					static function ( int $id ): bool {
-						return $id > 0;
-					}
-				)
-			)
-		);
-	}
-
-
-	private function hosted_ai_block_image_attachment_ids( array $blocks ): array {
-		$ids = array();
-		foreach ( $blocks as $block ) {
-			if ( ! is_array( $block ) ) {
-				continue;
-			}
-			$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-			foreach ( array( 'id', 'mediaId' ) as $attr_key ) {
-				$id = absint( $attrs[ $attr_key ] ?? 0 );
-				if ( $id > 0 ) {
-					$ids[] = $id;
-				}
-			}
-			if ( is_array( $attrs['ids'] ?? null ) ) {
-				foreach ( $attrs['ids'] as $id ) {
-					$id = absint( $id );
-					if ( $id > 0 ) {
-						$ids[] = $id;
-					}
-				}
-			}
-			if ( is_array( $block['innerBlocks'] ?? null ) ) {
-				$ids = array_merge( $ids, $this->hosted_ai_block_image_attachment_ids( $block['innerBlocks'] ) );
-			}
-		}
-
-		return $ids;
 	}
 
 
@@ -1451,7 +1303,6 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 
 	private function hosted_ai_site_helper_prompt( string $intent, array $source, array $context ): string {
 		$task             = array(
-			'media_alt_suggestions'          => 'Generate reviewable ALT and caption suggestions from the supplied current-article image metadata, or from an explicitly requested media-library sample. Do not claim to see the image pixels; require human visual confirmation for each item.',
 			'content_snapshot_suggestions'   => 'Generate 3 to 5 practical content opportunity suggestions from the supplied bounded public site-content opportunity sample only. Prefer maintenance actions such as refresh stale content, expand thin coverage, add internal links, clarify summaries, or add a featured image. Return opportunities as JSON-compatible objects when possible. Do not return a full site audit, crawler report, health score, or write plan.',
 			'comment_moderation_suggestions' => 'Classify each supplied pending comment as spam, legitimate, or uncertain for operator review, with a confidence value, short reasons, and a triage-only suggested action. Use only the supplied comment content, author display name, author URL, and parent post title; never request or assume comment author email, IP address, or user agent. Uncertain is a valid terminal answer. Return classifications as JSON-compatible objects when possible. Do not approve, mark, trash, delete, or change any comment.',
 			'flagged_media_suggestions'      => 'Return the stored content-safety status for each supplied attachment id from the existing Cloud media projection, with a confidence value, short reasons, and a triage-only suggested action. Use only the supplied media metadata and the existing projection; do not request image bytes and do not claim new pixel inspection. Unknown is a valid terminal answer when the projection has no evidence. Return statuses as JSON-compatible objects when possible. Do not delete, trash, detach, replace, or edit any media.',
@@ -1470,7 +1321,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 				'Keep the answer short enough for an operator to review quickly.',
 				'Follow preferred_output_shape when possible; otherwise use clear headings with the same fields.',
 				'Make sample limitations explicit.',
-				'Write visible suggestions in the site or WordPress admin language when possible; for Chinese sites, write ALT and caption candidates in Chinese while preserving product names, filenames, and proper nouns.',
+				'Write visible suggestions in the site or WordPress admin language when possible; preserve product names, filenames, and proper nouns.',
 				'Return suggestions only.',
 				'Do not write, update, publish, approve, crawl, enqueue, import, or mutate WordPress data.',
 				'Flag assumptions and claims that require operator confirmation.',

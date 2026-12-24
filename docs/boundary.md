@@ -168,10 +168,6 @@ handoff routes that OpenClaw recipes use. They may collect operator inputs,
 display candidates, build preview artifacts, and submit reviewed proposals, but
 they must not own OpenClaw projection truth, approval truth, prompt/model
 routing truth, media registry truth, or final WordPress write execution.
-Media ALT/caption review-plan is an explicit P0 carve-out: its current button
-may prepare only a local preview and is excluded from generic reviewed-proposal
-submission language until a separate governed media metadata write path is
-accepted.
 
 For batch operations, OpenClaw/Adapter must prove the governed execution
 contract before Toolbox productizes it. The required proof includes bounded
@@ -284,7 +280,6 @@ first scoped version; those actions stay administrator-facing.
 - `/local-admin-consent/featured-image`
 - `/flows/site-knowledge-review-plan`
 - `/flows/content-metadata-apply-plan`
-- `/flows/media-alt-caption-review-plan`
 - `/flows/media-brief`
 - `/editor/content-support`
 - `/media-derivative-handoff`
@@ -446,20 +441,6 @@ editor context, related-term evidence, and the review UI. When available,
 `taxonomy_tag_review_set.v1` review artifact; Toolbox may keep a compatibility
 fallback from Toolkit suggestion rows, but it must not create terms, assign
 terms, call Cloud runtime, create proposals, or write taxonomy metadata.
-Image ALT/caption review follows the same planning boundary. Backend Image
-Handling may use bounded recent media-library metadata, but it is not a batch
-runner or write path. For image attachments whose live ALT is empty, an operator
-may edit the draft, explicitly confirm the image visually, and submit one
-`npcink-abilities-toolkit/build-media-alt-apply-plan` per selected row through
-Adapter `/proposals/from-plan`. Toolbox stops after Core proposal creation. It
-does not approve, execute, poll, retry, or write media metadata. The legacy
-`/flows/media-alt-caption-review-plan` remains a local diagnostic preview only
-and is not the proposal contract.
-`candidate_quality.*`, `automation_recommendation`, and
-`local_preview_candidate_count` remain local UI/eval triage hints; they confer
-no ability execution, proposal, or write rights. Deprecated ready-for-handoff
-aliases are not emitted by P0 responses and must be ignored if old runtimes
-return them.
 Internal-link support returns `internal_link_candidates.v1` with reviewable
 targets, anchor suggestions, and placement hints from
 `npcink-abilities-toolkit/resolve-internal-link-targets`. Toolbox supplies
@@ -560,7 +541,7 @@ instructions, or WordPress write actions. The historical Cloud result was
 tables, retries, scheduler truth, Core proposals, or WordPress writes.
 
 `/ai/site-helpers` sends one bounded site-helper request to the Cloud hosted AI
-runtime. Its first intents are `media_alt_suggestions` and
+runtime. The backend ALT chain is [retired](media-alt-caption-review-set.md). Retained intents include
 `content_snapshot_suggestions`. The accepted `comment_moderation_suggestions`
 intent, its `pii` no-store lane, and the Site Check comment moderation review
 section are implemented per
@@ -582,27 +563,19 @@ and the result is suggestion-only. This route must not claim full-site
 crawling, site-health scoring, analytics/indexing coverage, image-pixel
 inspection, media-library batch updates, local queues, proposal creation,
 approval, or WordPress writes.
-The backend admin surface exposes selected media ALT/caption review sets. The
+The
 `content_snapshot_suggestions` intent remains route-only/internal for bounded
 public samples, while operator-facing site opportunity review belongs in
 Site Check. Those samples may support reviewable update, linking,
 expansion, or image suggestions only; they are not full-site audits, content
 generators, local crawlers, or write plans.
-Current article media ALT support belongs in the editor sidebar; backend batch
-media ALT support must stay on the explicit selected review-set surface and
-must not become a whole-library update path.
 When the editor sidebar needs image ALT support, it may pass only the current
 article's featured image and image-block metadata through `/editor/content-support`;
 that narrow snapshot must not become a media-library scan, batch update path,
 or direct media metadata write. For current `core/image` occurrences, the
-browser may automatically fill only missing ALT in the in-memory Gutenberg
-draft as Native Commit state, without a Core proposal or audit. Article context
-remains the local truth for image purpose. When
-that context is absent, Toolbox may silently consume the existing Cloud Addon
-`image_context_evidence.v1` suggestion-only runtime as bounded visual facts; it
-must not retry, block the editor, expose provider controls, overwrite existing
-ALT, or treat Cloud output as write truth. The browser writes no attachment
-data and requires native Save draft or Update for persistence.
+browser may apply reviewed missing ALT to the draft only on explicit action.
+Use article context and current cached evidence first; new visual recognition
+requires explicit consent. No attachment writes, automatic save or Core proposal.
 
 `/ai/image-generation` is a legacy-compatible route name for one reviewed-prompt
 hosted image candidate request through Cloud Addon runtime. Toolbox should
@@ -787,8 +760,7 @@ Toolbox product surfaces stay task-owned:
   watermarks stay runtime-paused; only saved template settings/preview are active.
   Backend ALT UI
   and Media Library shortcuts are retired (2026-11-12); article ALT belongs in
-  the current article editor. Existing media review and governed handoff APIs
-  remain compatibility contracts, with their permissions and write boundaries.
+  the current article editor. The Toolbox batch ALT intent and preview API are retired.
 
 Cloud web search, image-source, and site-knowledge runtime routes may remain as
 bounded call sites for those product workflows, but their standalone diagnostic

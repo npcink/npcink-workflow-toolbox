@@ -63,21 +63,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 		'intent',
 		'post_id',
 		'focus',
-		'image_context_evidence',
-		'max_items',
-		'review_set_limit',
 		'sample_size',
-		'scan_limit',
 		'comment_sample_size',
 		'internal_link_sample_size',
 		'taxonomy_sample_size',
 		'media_sample_size',
 		'quality_contract',
 		'source_policy',
-		'attachment_ids',
-		'media_snapshot',
-		'media_filter',
-		'media_scope',
 	);
 
 	public function __construct( Settings $settings, Provider_Client $client, Publish_Preflight_Service $publish_preflight ) {
@@ -171,7 +163,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/restore', 'media_optimization_batch_restore_item' );
 		$this->post( '/flows/site-knowledge-review-plan', 'site_knowledge_review_plan' );
 		$this->post( '/flows/content-metadata-apply-plan', 'content_metadata_apply_plan' );
-		$this->post( '/flows/media-alt-caption-review-plan', 'media_alt_caption_review_plan' );
 		$this->post( '/flows/media-brief', 'media_brief' );
 		$this->post( '/editor/content-support', 'editor_content_support' );
 		$this->post( '/media-derivative-handoff', 'media_derivative_handoff' );
@@ -348,7 +339,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/media-optimization-health'               => 'cap.toolbox.image_adoption',
 			'/flows/site-knowledge-review-plan'        => 'cap.toolbox.workflow_suggest',
 			'/flows/content-metadata-apply-plan'       => 'cap.toolbox.workflow_suggest',
-			'/flows/media-alt-caption-review-plan'     => 'cap.toolbox.workflow_suggest',
 			'/flows/media-brief'                       => 'cap.toolbox.workflow_suggest',
 			'/editor/content-support'                  => 'cap.toolbox.editor_suggest',
 			'/media-derivative-handoff'                => 'cap.toolbox.workflow_suggest',
@@ -645,10 +635,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 	}
 	public function content_metadata_apply_plan( WP_REST_Request $request ) {
 		return $this->flow_plan_bridges->content_metadata_apply_plan( $request );
-	}
-
-	public function media_alt_caption_review_plan( WP_REST_Request $request ) {
-		return $this->flow_plan_bridges->media_alt_caption_review_plan( $request );
 	}
 
 	public function media_brief( WP_REST_Request $request ) {
