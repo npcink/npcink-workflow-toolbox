@@ -116,6 +116,9 @@ final class Native_Article_Search {
 			return null;
 		}
 		$result = $this->lookup( $query, self::LIMIT );
+		if ( ! $this->allowed() ) {
+			return null;
+		}
 		if ( null !== $result ) {
 			$result['ids'] = array_values(
 				array_filter(
