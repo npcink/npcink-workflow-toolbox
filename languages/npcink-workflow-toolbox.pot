@@ -7752,6 +7752,14 @@ msgid "Existing ALT preserved"
 msgstr ""
 
 #: assets/editor-content-support.js:5439
+msgid "Image recognition in progress"
+msgstr ""
+
+#: assets/editor-content-support.js
+msgid "Visual evidence unavailable"
+msgstr ""
+
+#: assets/editor-content-support.js
 msgid "Visual recognition needed"
 msgstr ""
 

@@ -87,7 +87,7 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 	 * @param array<string,mixed> $request Image context evidence request.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true ) {
+	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true, bool $busy = false, array $pending = array() ) {
 		$requested_items = is_array( $request['items'] ?? null ) ? $request['items'] : array();
 		$prepared_items  = array();
 		$fingerprints    = array();
@@ -163,10 +163,58 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			);
 		}
 
+		$background = 'background_completion' === ( $request['dispatch_mode'] ?? '' );
+		$editor     = 'local_attachment_current_fingerprint_only' === ( $request['source_policy'] ?? '' );
+		$polled     = array();
+		$results    = array();
+		$waiting    = array();
 		$miss_items = array();
 		foreach ( $prepared_items as $attachment_id => $item ) {
 			if ( isset( $cached_by_id[ $attachment_id ] ) ) {
 				continue;
+			}
+			if ( $busy || ( isset( $pending[ $attachment_id ] ) && ( '' === $fingerprints[ $attachment_id ] || $pending[ $attachment_id ] === $fingerprints[ $attachment_id ] ) ) ) {
+				$waiting[] = $attachment_id;
+				continue;
+			}
+			if ( $editor || $background ) {
+				$key     = $this->editor_receipt_key( $attachment_id, $fingerprints[ $attachment_id ] );
+				$receipt = get_transient( $key );
+				if ( is_array( $receipt ) && ! empty( $receipt['run_id'] ) ) {
+					$run = $receipt['run_id'];
+					if ( ! isset( $polled[ $run ] ) && function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run' ) ) {
+						$reply          = npcink_cloud_addon_get_toolbox_runtime_run( $run, 'media_recognition_poll' );
+						$data           = is_array( $reply ) ? ( $reply['data'] ?? $reply ) : array();
+						$polled[ $run ] = is_array( $reply ) && is_array( $data ) && $run === ( $reply['run_id'] ?? $run ) && $run === ( $data['run_id'] ?? null ) ? ( $data['status'] ?? '' ) : '';
+					}
+					$phase = $polled[ $run ] ?? '';
+					if ( ! in_array( $phase, array( 'failed', 'error' ), true ) ) {
+						if ( $background ) {
+							if ( '' === $phase ) {
+								return new WP_Error( 'media_editor_query_failed', 'Unable to verify editor recognition.' );
+							}
+							if ( time() - ( $receipt['started'] ?? 0 ) >= 3600 ) {
+								return new WP_Error( 'media_editor_unresolved', 'Check the editor receipt before continuing.' );
+							}
+							return in_array( $phase, array( 'completed', 'succeeded' ), true )
+								? new WP_Error( 'media_projection_pending', 'Waiting for editor projection.' )
+								: new WP_Error( 'media_editor_pending', 'Editor recognition is pending.' );
+						}
+						if ( in_array( $phase, array( 'succeeded', 'completed' ), true ) && get_current_user_id() === $receipt['user'] && function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run_result' ) ) {
+							$results[ $run ] ??= npcink_cloud_addon_get_toolbox_runtime_run_result( $run, 'media_recognition_result' );
+							$visual            = $this->completed_editor_item( $results[ $run ], $run, $attachment_id );
+							if ( $visual ) {
+								$cached_by_id[ $attachment_id ] = $visual;
+								continue;
+							}
+						}
+						$waiting[] = $attachment_id;
+						continue;
+					}
+					if ( $allow_recognition ) {
+						delete_transient( $key );
+					}
+				}
 			}
 			if ( ! $allow_recognition ) {
 				$miss_items[] = $item;
@@ -183,6 +231,9 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 				$prepared_items[ $attachment_id ]['source_artifact_id'] = $item['source_artifact_id'];
 				unset( $item['url'], $item['thumbnail_url'] );
 			} elseif ( isset( $local_sources[ $attachment_id ] ) ) {
+				if ( $background ) {
+					return new WP_Error( 'media_upload_incomplete', 'Media upload incomplete; no recognition submitted.' );
+				}
 				continue;
 			}
 			$miss_items[] = $item;
@@ -200,14 +251,15 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			if ( is_wp_error( $fresh ) ) {
 				return $fresh;
 			}
-			$fresh_run_id = sanitize_text_field( (string) ( $fresh['run_id'] ?? '' ) );
-			$fresh_status = sanitize_key( (string) ( $fresh['status'] ?? '' ) );
+			$fresh_run_id  = sanitize_text_field( (string) ( $fresh['run_id'] ?? '' ) );
+			$fresh_status  = sanitize_key( (string) ( $fresh['status'] ?? '' ) );
+			$submitted_ids = array_column( $miss_items, 'attachment_id' );
 			foreach ( (array) ( $fresh['items'] ?? array() ) as $fresh_item ) {
 				if ( ! is_array( $fresh_item ) ) {
 					continue;
 				}
 				$attachment_id = absint( $fresh_item['attachment_id'] ?? 0 );
-				if ( 0 >= $attachment_id || ! isset( $prepared_items[ $attachment_id ] ) ) {
+				if ( 0 >= $attachment_id || ! in_array( $fresh_item['attachment_id'] ?? null, array( $attachment_id, (string) $attachment_id ), true ) || ! in_array( $attachment_id, $submitted_ids, true ) ) {
 					continue;
 				}
 				$fresh_item['run_id']                 = sanitize_text_field( (string) ( ( $fresh_item['run_id'] ?? '' ) ?: $fresh_run_id ) );
@@ -217,6 +269,27 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 				$fresh_item['write_posture']          = 'suggestion_only';
 				$fresh_item['direct_wordpress_write'] = false;
 				$fresh_by_id[ $attachment_id ]        = $fresh_item;
+			}
+			if ( '' !== $fresh_run_id && '' === $fresh_status ) {
+				$fresh_status = $fresh_by_id ? ( count( $fresh_by_id ) === count( $miss_items ) ? 'completed' : 'partial' ) : 'processing';
+			}
+			if ( $editor && '' !== $fresh_run_id ) {
+				foreach ( $miss_items as $submitted ) {
+					$id = absint( $submitted['attachment_id'] );
+					if ( ! in_array( $fresh_status, array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true )
+						&& ! isset( $fresh_by_id[ $id ] ) ) {
+						continue;
+					}
+					set_transient(
+						$this->editor_receipt_key( $id, $fingerprints[ $id ] ),
+						array(
+							'run_id'  => $fresh_run_id,
+							'user'    => get_current_user_id(),
+							'started' => time(),
+						),
+						86400
+					);
+				}
 			}
 		}
 		$projection_queued = $sync_fresh_projection && ! empty( $fresh_by_id )
@@ -236,6 +309,9 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			'contract_version'                    => 'image_context_evidence.v1',
 			'items'                               => $this->sanitize_payload( $resolved_items ),
 			'requested_count'                     => count( $prepared_items ),
+			'waiting_attachment_ids'              => $waiting,
+			'managed_media'                       => ! empty( $status['managed_media'] ),
+			'submitted_fingerprints'              => $allow_recognition ? array_intersect_key( $fingerprints, array_flip( array_column( $miss_items, 'attachment_id' ) ) ) : array(),
 			'submitted_count'                     => $allow_recognition ? count( $miss_items ) : 0,
 			'reused_count'                        => count( $cached_by_id ),
 			'recognized_count'                    => count( $fresh_by_id ),
@@ -244,12 +320,44 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			'write_posture'                       => 'suggestion_only',
 			'direct_wordpress_write'              => false,
 		);
+		if ( $waiting ) {
+			$result['status'] = 'processing';
+		}
 		if ( '' !== $fresh_run_id ) {
 			$result['run_id'] = $fresh_run_id;
-			$result['status'] = '' !== $fresh_status ? $fresh_status : 'processing';
+			$result['status'] = $fresh_status;
 		}
 
 		return $result;
+	}
+
+	private function editor_receipt_key( int $id, string $fingerprint ): string {
+		return 'npcink_toolbox_editor_vision_pending_' . hash( 'sha256', $id . ':' . $fingerprint );
+	}
+
+	/** Read only the initiating editor's requested item, never a sibling or a new execution. */
+	private function completed_editor_item( $response, string $run, int $id ): array {
+		$data   = is_array( $response ) ? ( $response['data'] ?? $response ) : array();
+		$result = $data['result'] ?? array();
+		if ( ! is_array( $response ) || ! is_array( $data ) || ! is_array( $result ) || ( $response['run_id'] ?? $run ) !== $run || ( $data['run_id'] ?? $run ) !== $run || ( $result['run_id'] ?? null ) !== $run
+			|| 'image_context_evidence.v1' !== ( $result['contract_version'] ?? null ) || 'image_context_evidence' !== ( $result['artifact_type'] ?? null )
+			|| 'suggestion_only' !== ( $result['write_posture'] ?? null ) || false !== ( $result['direct_wordpress_write'] ?? null ) ) {
+			return array();
+		}
+		foreach ( (array) ( $result['items'] ?? array() ) as $item ) {
+			if ( is_array( $item ) && in_array( $item['attachment_id'] ?? null, array( $id, (string) $id ), true ) ) {
+				$summary = sanitize_text_field( (string) ( $item['visual_summary'] ?? $item['alt_text_basis'] ?? '' ) );
+				if ( '' === $summary || ( $item['run_id'] ?? $run ) !== $run ) {
+					return array();
+				}
+				return array(
+					'attachment_id'  => $id,
+					'visual_summary' => $summary,
+					'evidence_reuse' => 'editor_receipt',
+				);
+			}
+		}
+		return array();
 	}
 
 	public function media_visual_evidence_reuse_policy( int $attachment_id, string $current_fingerprint, string $evidence_fingerprint, array $visual ): string {

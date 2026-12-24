@@ -43,12 +43,6 @@ parameters:
 			path: includes/Cloud_Image_Artifact_Transport.php
 
 		-
-			message: '#^Call to function is_wp_error\(\) with array will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: includes/Media_Recognition_Continuation.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between '''' and non\-falsy\-string will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1

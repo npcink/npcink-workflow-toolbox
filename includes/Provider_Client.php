@@ -96,7 +96,20 @@ final class Provider_Client extends Provider_Client_Support {
 	 * Delegates to the media_recognition_service service.
 	 */
 	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true ) {
-		return $this->media_recognition_service->resolve_media_image_context_evidence( ...func_get_args() );
+		if ( 'local_attachment_current_fingerprint_only' === ( $request['source_policy'] ?? '' ) ) {
+			return ( new Media_Recognition_Continuation( $this ) )->guard_editor_request(
+				$allow_recognition,
+				fn( bool $busy, array $pending ) => $this->media_recognition_service->resolve_media_image_context_evidence(
+					$request,
+					$sync_fresh_projection,
+					$upload_scope,
+					$allow_recognition,
+					$busy,
+					$pending
+				)
+			);
+		}
+		return $this->media_recognition_service->resolve_media_image_context_evidence( $request, $sync_fresh_projection, $upload_scope, $allow_recognition );
 	}
 
 	/**
@@ -518,22 +531,27 @@ final class Provider_Client extends Provider_Client_Support {
 			return $evidence;
 		}
 		$evidence_run_id = is_array( $evidence ) ? sanitize_text_field( (string) ( $evidence['run_id'] ?? '' ) ) : '';
-		if ( '' !== $evidence_run_id ) {
+		if ( '' === $evidence_run_id && ! empty( $evidence['managed_media'] ) && count( $evidence_request['items'] ) !== ( $evidence['reused_count'] ?? 0 ) ) {
+			return new WP_Error( 'media_recognition_receipt_missing', 'Managed media recognition has no confirmed receipt.' );
+		}
+		if ( '' !== $evidence_run_id || ! empty( $evidence['managed_media'] ) ) {
 			$total = absint( $inventory['total'] ?? count( $items ) );
 			return array(
 				'artifact_type'                    => 'site_media_index_batch.v1',
 				'contract_version'                 => 'site_media_index_batch.v1',
-				'status'                           => 'processing',
+				'status'                           => '' !== $evidence_run_id ? 'processing' : 'completed',
+				'managed_media'                    => ! empty( $evidence['managed_media'] ),
+				'submitted_fingerprints'           => $evidence['submitted_fingerprints'] ?? array(),
 				'page'                             => $page,
 				'per_page'                         => $per_page,
 				'total'                            => $total,
 				'indexed_items'                    => count( $items ),
-				'visual_evidence_items'            => 0,
+				'visual_evidence_items'            => absint( $evidence['reused_count'] ?? 0 ),
 				'visual_evidence_reused_items'     => absint( $evidence['reused_count'] ?? 0 ),
 				'visual_evidence_submitted_items'  => absint( $evidence['submitted_count'] ?? 0 ),
 				'screened_items'                   => max( 0, count( $items ) - count( $evidence_request['items'] ) ),
 				'visual_evidence_recognized_items' => 0,
-				'visual_evidence_status'           => 'processing',
+				'visual_evidence_status'           => '' !== $evidence_run_id ? 'processing' : 'ready',
 				'visual_evidence_error_code'       => '',
 				'visual_evidence_run_id'           => $evidence_run_id,
 				'has_more'                         => $has_more,
@@ -555,8 +573,15 @@ final class Provider_Client extends Provider_Client_Support {
 			if ( $attachment_id <= 0 ) {
 				continue;
 			}
-			$visual            = is_array( $evidence_by_id[ $attachment_id ] ?? null ) ? $evidence_by_id[ $attachment_id ] : array();
-			$visual_source     = $this->local_media_visual_source( $attachment_id );
+			if ( ! empty( $provided_evidence ) && ! isset( $evidence_by_id[ $attachment_id ] ) ) {
+				continue;
+			}
+			$visual        = is_array( $evidence_by_id[ $attachment_id ] ?? null ) ? $evidence_by_id[ $attachment_id ] : array();
+			$visual_source = $this->local_media_visual_source( $attachment_id );
+			$expected      = $input['submitted_fingerprints'][ $attachment_id ] ?? '';
+			if ( ! empty( $provided_evidence ) && '' !== $expected && $expected !== ( $visual_source['media_fingerprint'] ?? $this->runtime_safe_media_fingerprint( (string) ( $item['media_fingerprint'] ?? '' ) ) ) ) {
+				return new WP_Error( 'media_recognition_source_changed', 'Media changed during recognition.' );
+			}
 			$media_fingerprint = sanitize_text_field(
 				(string) (
 					$visual['media_fingerprint']
@@ -606,6 +631,10 @@ final class Provider_Client extends Provider_Client_Support {
 			return $sync;
 		}
 
+		if ( empty( $sync['run_id'] ) ) {
+			return new WP_Error( 'media_sync_receipt_missing', 'Media sync has no traceable receipt.' );
+		}
+		$sync['sync_run_id']                      = $sync['run_id'];
 		$sync['page']                             = $page;
 		$sync['per_page']                         = $per_page;
 		$sync['total']                            = absint( $inventory['total'] ?? count( $items ) );
