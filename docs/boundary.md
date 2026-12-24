@@ -270,7 +270,6 @@ first scoped version; those actions stay administrator-facing.
 - `/environment-performance/insight-pack`
 - `/environment-performance/insight-pack-qa`
 - `/site-knowledge/search`
-- `/site-knowledge/sync`
 - `/site-media/index-batch`
 - `/agent-feedback`
 - `/agent-feedback/summary`
@@ -752,10 +751,7 @@ featured-image setting, or approval truth.
 Npcink Cloud owns vector storage, embedding provider configuration,
 embedding dimensions, indexing, rerank, quotas, and detailed run health.
 
-Toolbox may collect bounded public WordPress manifests, request Cloud sync,
-show Cloud-returned status, and search Cloud-managed site knowledge. Manual
-sync stays on the explicit, permission-gated `/site-knowledge/sync` route,
-not in the read-only ability catalog. Addon automatic delivery is unchanged.
+Toolbox may show Cloud-returned status and search Cloud-managed site knowledge. Cloud Addon alone delivers public articles and pages. No Toolbox manual content refresh or fallback queue.
 Toolbox must not store vector provider keys, provider endpoints, collection names,
 embedding model settings, or vector database lifecycle controls.
 

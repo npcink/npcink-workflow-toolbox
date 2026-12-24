@@ -63,7 +63,7 @@ try {
 		<html>
 			<body>
 				<div data-toolbox-site-knowledge>
-					<form data-toolbox-endpoint="site-knowledge/sync">
+					<form data-toolbox-endpoint="site-knowledge/search">
 						<input name="query" value="fixture" />
 						<button type="submit">Run Site Knowledge</button>
 						<div class="npcink-toolbox__result is-empty" hidden></div>
@@ -94,11 +94,11 @@ try {
 				status,
 				json: () => Promise.resolve(body),
 			});
-			if (requestUrl.endsWith('/site-knowledge/sync')) {
+			if (requestUrl.endsWith('/site-knowledge/search')) {
 				return jsonResponse(200, {
-					artifact_type: 'site_knowledge_sync_request',
-					status: 'queued',
-					message: 'Fixture sync response.',
+					artifact_type: 'site_knowledge_results',
+					status: 'succeeded',
+					results: [{ title: 'Fixture evidence', post_id: 1 }],
 					handoff: {
 						handoff_type: 'proposal_input',
 						write_posture: 'suggestion_only',
@@ -144,7 +144,7 @@ try {
 	});
 
 	await page.addScriptTag({ path: resolve('assets/admin.js') });
-	await page.locator('form[data-toolbox-endpoint="site-knowledge/sync"]').evaluate((form) => {
+	await page.locator('form[data-toolbox-endpoint="site-knowledge/search"]').evaluate((form) => {
 		form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 	});
 	await page.waitForSelector('[data-toolbox-site-knowledge-review-submit]', { timeout: 5000 });
@@ -160,7 +160,7 @@ try {
 	await page.evaluate(() => {
 		window.__toolboxReceiptSmokeMode = 'failure';
 	});
-	await page.locator('form[data-toolbox-endpoint="site-knowledge/sync"]').evaluate((form) => {
+	await page.locator('form[data-toolbox-endpoint="site-knowledge/search"]').evaluate((form) => {
 		form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 	});
 	await page.waitForSelector('[data-toolbox-site-knowledge-review-submit]', { timeout: 5000 });

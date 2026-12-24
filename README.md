@@ -324,9 +324,6 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/environment-performance/insight-pack-qa` (Smart Ask pack 4: local inventory + hosted_ai_content_support.v1; `manage_options`; suggestion-only; not a speed test)
 - `POST /wp-json/npcink-toolbox/v1/site-knowledge/search`
 - `POST /wp-json/npcink-toolbox/v1/site-knowledge/answers`
-- `POST /wp-json/npcink-toolbox/v1/site-knowledge/sync` (refresh-only bounded
-  Cloud request; no rebuild/delete, indexing lifecycle, local queue, or
-  collection controls)
 - `POST /wp-json/npcink-toolbox/v1/site-media/index-batch` (starts or returns
   the single Toolbox-owned continuation; each step contains at most 10
   Toolkit-enumerated images, while Cloud owns visual recognition, embedding,
@@ -369,11 +366,7 @@ High-risk entries are intentionally constrained:
   generation runtime, model routing, prompt/runtime management, billing, quota,
   provider execution, and durable provider credentials. It does not import
   media, set featured images, or write WordPress data.
-- `/site-knowledge/sync` is an explicit Cloud Site Knowledge manifest handoff.
-  The only allowed first-version mode is a bounded refresh/manifest transport
-  to Cloud. It must not add rebuild/delete modes, local indexing queues,
-  stale-index policy, embedding configuration, vector database endpoints, or
-  vector collection lifecycle ownership.
+- Cloud Addon alone delivers anonymous public articles and pages to Site Knowledge.
 - `/site-media/index-batch` is an explicit operator-triggered projection
   refresh. Toolbox owns only its bounded local `id_asc` continuation cursor,
   retry pause, atomic lock, and single-event WP-Cron wakeup. Toolkit owns local
@@ -445,7 +438,6 @@ authorization:
 - `npcink-toolbox/search-site-knowledge`
 - `npcink-toolbox/cloud-web-search`
 - `npcink-toolbox/get-site-knowledge-status`
-- `npcink-toolbox/request-site-knowledge-sync`
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-toolbox/build-article-batch-write-plan`
 - `npcink-toolbox/build-article-media-batch-write-plan`
@@ -812,18 +804,11 @@ Cloud-managed site knowledge is the preferred high-level ability surface for
 semantic site search, related content, writing context, internal-link
 candidates, refresh suggestions, image-context lookup, FAQ candidates, content
 gap analysis, and publish preflight duplicate checks. Toolbox registers
-`search-site-knowledge`, `get-site-knowledge-status`, and
-`request-site-knowledge-sync` as WordPress Abilities. These abilities call
+`search-site-knowledge` and `get-site-knowledge-status` as WordPress Abilities. These abilities call
 Npcink Cloud through the Cloud Addon runtime seam or the
 `npcink_toolbox_site_knowledge_cloud_request` host filter; Toolbox does not
 store Cloud credentials, own vector collection lifecycle, or write WordPress
 content.
-
-Sync requests send bounded public WordPress manifests: published posts and
-pages, plus recent approved comments attached to those indexed public entries.
-Comment payloads include only public comment text and source IDs needed for
-Cloud indexing; moderation, edits, deletion, and final writes remain local
-WordPress responsibilities.
 
 When Cloud Addon exposes `npcink_cloud_addon_site_knowledge_change_bridge_health()`,
 it owns the public content-change bridge for Site Knowledge. Toolbox then shows
@@ -831,9 +816,7 @@ that bridge health under `change_bridge` in the Site Knowledge status response
 and does not register its legacy local auto-sync hooks. `auto_sync` remains only
 as a compatibility alias for older callers. Standalone installs without the
 Cloud Addon bridge show an install-and-verify requirement instead of running a
-Toolbox-owned fallback queue. Manual Site Knowledge sync remains as a
-compatibility REST and Ability contract for existing callers, but the
-operator-facing connection, refresh, indexing, and detailed delivery status
+Toolbox-owned fallback queue. Connection and delivery status
 live in Cloud Addon. Toolbox does not store provider credentials, run embeddings
 locally, own the index lifecycle, or write WordPress content.
 
