@@ -141,6 +141,11 @@ final class Media_Recognition_Continuation {
 			// Only explicit recovery may submit a new batch after a terminal failure.
 			$state['run_id'] = '';
 		}
+		if ( in_array( $state['pause_reason'], array( 'media_sync_failed', 'media_sync_error' ), true ) ) {
+			$state['sync_run_id']    = '';
+			$state['sync_documents'] = 0;
+			$state['sync_counts']    = array();
+		}
 		$state['initiated_by']     = $initiated_by;
 		$state['state']            = 'queued';
 		$state['pause_reason']     = '';
@@ -223,7 +228,7 @@ final class Media_Recognition_Continuation {
 
 	/** @param array<string,mixed> $state */
 	private function advance( array $state ): void {
-		if ( '' !== $state['run_id'] ) {
+		if ( '' !== $state['sync_run_id'] || '' !== $state['run_id'] ) {
 			$this->advance_cloud_run( $state );
 			return;
 		}
@@ -251,6 +256,9 @@ final class Media_Recognition_Continuation {
 			)
 		);
 		if ( is_wp_error( $result ) ) {
+			if ( 'media_sync_receipt_missing' === $result->get_error_code() ) {
+				$state['retry_count'] = self::MAX_RETRIES - 1;
+			}
 			$this->retry_or_pause( $state, $result->get_error_code() );
 			return;
 		}
@@ -272,7 +280,11 @@ final class Media_Recognition_Continuation {
 			'after_id' => ! empty( $batch_attachment_ids ) ? max( $batch_attachment_ids ) : absint( $result['next_cursor']['after_id'] ?? $state['next_cursor']['after_id'] ),
 		);
 
-		if ( '' !== $state['run_id'] ) {
+		if ( ! empty( $result['sync_run_id'] ) ) {
+			$state['sync_run_id']    = $result['sync_run_id'];
+			$state['sync_documents'] = $state['pending_counts']['processed'];
+		}
+		if ( '' !== $state['run_id'] || '' !== $state['sync_run_id'] ) {
 			$state['state'] = 'processing';
 		} else {
 			$state = $this->commit_pending_batch( $state );
@@ -288,16 +300,18 @@ final class Media_Recognition_Continuation {
 
 	/** @param array<string,mixed> $state */
 	private function advance_cloud_run( array $state ): void {
-		$run = function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run' )
-			? npcink_cloud_addon_get_toolbox_runtime_run( $state['run_id'], 'media_recognition_poll' )
+		$syncing = '' !== $state['sync_run_id'];
+		$run_id  = $syncing ? $state['sync_run_id'] : $state['run_id'];
+		$run     = function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run' )
+			? npcink_cloud_addon_get_toolbox_runtime_run( $run_id, 'media_recognition_poll' )
 			: new WP_Error( 'cloud_runtime_unavailable', 'Cloud runtime facade unavailable.' );
 		if ( is_wp_error( $run ) ) {
-			$this->retry_or_pause( $state, $run->get_error_code() );
+			$this->retry_or_pause( $state, 'poll_' . $run->get_error_code() );
 			return;
 		}
 
 		$run_data = is_array( $run['data'] ?? null ) ? $run['data'] : $run;
-		if ( ( $run_data['run_id'] ?? $state['run_id'] ) !== $state['run_id'] || ( $run['run_id'] ?? $state['run_id'] ) !== $state['run_id'] ) {
+		if ( ( $run_data['run_id'] ?? $run_id ) !== $run_id || ( $run['run_id'] ?? $run_id ) !== $run_id ) {
 			$this->retry_or_pause( $state, 'media_recognition_run_mismatch' );
 			return;
 		}
@@ -310,15 +324,32 @@ final class Media_Recognition_Continuation {
 		}
 		if ( in_array( $remote_state, array( 'failed', 'error' ), true ) ) {
 			$state['retry_count'] = self::MAX_RETRIES - 1;
-			$this->retry_or_pause( $state, 'cloud_run_' . $remote_state );
+			$this->retry_or_pause( $state, ( $syncing ? 'media_sync_' : 'cloud_run_' ) . $remote_state );
 			return;
 		}
 
 		$result = function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run_result' )
-			? npcink_cloud_addon_get_toolbox_runtime_run_result( $state['run_id'], 'media_recognition_result' )
+			? npcink_cloud_addon_get_toolbox_runtime_run_result( $run_id, 'media_recognition_result' )
 			: new WP_Error( 'cloud_runtime_result_unavailable', 'Cloud runtime result facade unavailable.' );
 		if ( is_wp_error( $result ) ) {
-			$this->retry_or_pause( $state, $result->get_error_code() );
+			$this->retry_or_pause( $state, 'result_' . $result->get_error_code() );
+			return;
+		}
+
+		if ( $syncing ) {
+			$data    = $result['data'] ?? $result;
+			$receipt = $data['result'] ?? array();
+			$sync    = $receipt['sync'] ?? array();
+			if ( ( $result['run_id'] ?? $run_id ) !== $run_id || ( $data['run_id'] ?? $run_id ) !== $run_id || ( $receipt['run_id'] ?? null ) !== $run_id
+				|| 'site_knowledge_sync.v1' !== ( $receipt['contract_version'] ?? null ) || 'completed' !== ( $receipt['status'] ?? null )
+				|| 'refresh' !== ( $sync['sync_mode'] ?? null ) || 0 !== ( $sync['failed_documents'] ?? null ) || 0 !== ( $sync['skipped_documents'] ?? null )
+				|| ! is_int( $sync['indexed_documents'] ?? null ) || $sync['indexed_documents'] < 0
+				|| ! is_int( $sync['unchanged_documents'] ?? null ) || $sync['unchanged_documents'] < 0
+				|| $state['sync_documents'] !== $sync['indexed_documents'] + $sync['unchanged_documents'] ) {
+				$this->retry_or_pause( $state, 'media_sync_receipt_invalid' );
+				return;
+			}
+			$this->finish_cloud_batch( $state );
 			return;
 		}
 
@@ -332,11 +363,6 @@ final class Media_Recognition_Continuation {
 		$submitted  = array_keys( $state['submitted_fingerprints'] );
 		$expected   = $submitted ?: $state['current_batch_attachment_ids'];
 		$projection = $evidence['site_knowledge_projection'] ?? null;
-		$total      = $evidence['progress']['total_items'] ?? null;
-		if ( $submitted && is_int( $total ) && $total === array_sum( $counts ) && $total < count( $submitted ) ) {
-			// Cloud capacity screening may remove items before the provider runs.
-			$counts['skipped'] += count( $submitted ) - $total;
-		}
 		if ( ( $result['data']['run_id'] ?? $state['run_id'] ) !== $state['run_id']
 			|| ( $result['run_id'] ?? $state['run_id'] ) !== $state['run_id']
 			|| ( $evidence['run_id'] ?? ( $submitted ? '' : $state['run_id'] ) ) !== $state['run_id']
@@ -363,14 +389,32 @@ final class Media_Recognition_Continuation {
 					'image_context_evidence' => $evidence,
 				)
 			);
-			if ( is_wp_error( $sync ) || count( $ids ) !== ( $sync['indexed_items'] ?? null ) || ! empty( $sync['visual_evidence_run_id'] ) || ( ! isset( $sync['visual_evidence_run_id'] ) && ! empty( $sync['run_id'] ) ) ) {
-				$this->retry_or_pause( $state, is_wp_error( $sync ) ? $sync->get_error_code() : 'media_recognition_result_replay_invalid' );
+			if ( is_wp_error( $sync ) || count( $ids ) !== ( $sync['indexed_items'] ?? null ) || ! empty( $sync['visual_evidence_run_id'] ) || empty( $sync['sync_run_id'] ) ) {
+				$state['retry_count'] = self::MAX_RETRIES - 1;
+				$this->retry_or_pause( $state, is_wp_error( $sync ) ? 'dispatch_' . $sync->get_error_code() : 'media_recognition_result_replay_invalid' );
 				return;
 			}
+			$state['sync_run_id']    = $sync['sync_run_id'];
+			$state['sync_documents'] = count( $ids );
 		}
-		foreach ( $counts as $key => $count ) {
-			$state['pending_counts'][ $key ] += $count;
+		$state['sync_counts'] = $counts;
+		if ( '' !== $state['sync_run_id'] ) {
+			$state['state']       = 'processing';
+			$state['retry_count'] = 0;
+			update_option( self::OPTION_NAME, $state, false );
+			$this->schedule( 30 );
+			return;
 		}
+		$this->finish_cloud_batch( $state );
+	}
+
+	private function finish_cloud_batch( array $state ): void {
+		foreach ( array( 'qualified', 'skipped', 'failed' ) as $key ) {
+			$state['pending_counts'][ $key ] += absint( $state['sync_counts'][ $key ] ?? 0 );
+		}
+		$state['sync_counts']      = array();
+		$state['sync_run_id']      = '';
+		$state['sync_documents']   = 0;
 		$state['run_id']           = '';
 		$state                     = $this->commit_pending_batch( $state );
 		$state['retry_count']      = 0;
@@ -531,6 +575,9 @@ final class Media_Recognition_Continuation {
 			'pending_counts'               => $this->empty_counts(),
 			'initiated_by'                 => 0,
 			'run_id'                       => '',
+			'sync_run_id'                  => '',
+			'sync_documents'               => 0,
+			'sync_counts'                  => array(),
 			'state'                        => 'idle',
 			'processed'                    => 0,
 			'failed'                       => 0,
@@ -570,6 +617,9 @@ final class Media_Recognition_Continuation {
 					'skipped'   => absint( $pending_counts['skipped'] ?? 0 ),
 					'failed'    => absint( $pending_counts['failed'] ?? 0 ),
 				),
+				'sync_run_id'                  => sanitize_text_field( (string) ( $state['sync_run_id'] ?? '' ) ),
+				'sync_counts'                  => is_array( $state['sync_counts'] ?? null ) ? $state['sync_counts'] : array(),
+				'sync_documents'               => absint( $state['sync_documents'] ?? 0 ),
 				'run_id'                       => sanitize_text_field( (string) ( $state['run_id'] ?? '' ) ),
 				'state'                        => sanitize_key( (string) ( $state['state'] ?? 'idle' ) ),
 				'processed'                    => absint( $state['processed'] ?? 0 ),

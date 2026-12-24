@@ -126,9 +126,21 @@ namespace Npcink_Toolbox {
 		$GLOBALS['continuation_options']['npcink_toolbox_media_recognition_continuation'] = $waiting;
 		unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
 	}
+	$option = 'npcink_toolbox_media_recognition_continuation';
+	$GLOBALS['continuation_options'][ $option ]['submitted_fingerprints'][41] = 'other';
+	$short = $valid;
+	$short['data']['result']['progress']['total_items'] = 1;
+	array_unshift( $GLOBALS['continuation_result_responses'], $short );
+	array_unshift( $GLOBALS['continuation_run_responses'], array( 'status' => 'succeeded' ) );
+	$owner->process();
+	\continuation_assert( 'retrying' === $owner->status()['state'] && 0 === $owner->status()['next_cursor']['after_id'], 'A short result is not proof of capacity screening.' );
+	$GLOBALS['continuation_options'][ $option ]['next_eligible_at'] = '';
+	$GLOBALS['continuation_result_responses'][0]['data']['result']['progress']['skipped_items'] = 1;
+	$GLOBALS['continuation_result_responses'][0]['data']['result']['progress']['total_items'] = 2;
+	$GLOBALS['continuation_options'][ $option ]['pending_counts']['processed'] = 3;
 	$owner->process();
 	$continued = $owner->status();
-	\continuation_assert( 'queued' === $continued['state'] && 42 === $continued['next_cursor']['after_id'] && 2 === $continued['qualified'], 'A validated Cloud result commits the actual qualified item count once.' );
+	\continuation_assert( 'queued' === $continued['state'] && 42 === $continued['next_cursor']['after_id'] && 2 === $continued['qualified'] && 1 === $continued['skipped'], 'A validated Cloud result commits the actual qualified item count once.' );
 	\continuation_assert( 2 === count( $client->inputs ), 'Managed receipt commits without another sync.' );
 	wp_set_current_user( 1 );
 
@@ -139,7 +151,7 @@ namespace Npcink_Toolbox {
 	$client->inputs = array();
 	$client->results = array(
 		array( 'indexed_items' => 10, 'visual_evidence_reused_items' => 0, 'visual_evidence_run_id' => 'run-targeted-1', 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
-		array( 'indexed_items' => 1, 'visual_evidence_run_id' => '', 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
+		array( 'indexed_items' => 1, 'visual_evidence_run_id' => '', 'sync_run_id' => 'sync-targeted', 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
 		array( 'indexed_items' => 2, 'visual_evidence_reused_items' => 2, 'visual_evidence_recognized_items' => 0, 'screened_items' => 0, 'has_more' => false, 'next_cursor' => array( 'after_id' => 0 ) ),
 	);
 	foreach ( range( 1, 12 ) as $attachment_id ) {
@@ -152,6 +164,10 @@ namespace Npcink_Toolbox {
 	$targeted_waiting = $owner->status();
 	\continuation_assert( 'processing' === $targeted_waiting['state'] && 10 === $targeted_waiting['pending_cursor']['after_id'], 'An asynchronous targeted batch holds the highest selected attachment id as its pending cursor.' );
 	unset( $GLOBALS['continuation_events']['npcink_toolbox_continue_media_recognition'] );
+	$owner->process();
+	$GLOBALS['continuation_run_responses'][] = array( 'status' => 'succeeded' );
+	$sync_wait = $owner->status();
+	$GLOBALS['continuation_result_responses'][] = array( 'result' => array( 'run_id' => 'sync-targeted', 'contract_version' => 'site_knowledge_sync.v1', 'status' => 'completed', 'sync' => array( 'sync_mode' => 'refresh', 'indexed_documents' => 0, 'unchanged_documents' => 1, 'failed_documents' => 0, 'skipped_documents' => 0 ) ) );
 	$owner->process();
 	$targeted_continued = $owner->status();
 	\continuation_assert( 'queued' === $targeted_continued['state'] && 10 === $targeted_continued['next_cursor']['after_id'], 'Targeted Cloud replay cannot reset the local attachment cursor returned as zero by the Provider client.' );
@@ -199,4 +215,32 @@ namespace Npcink_Toolbox {
 	wp_set_current_user( 0 );
 	$permission_error = $owner->resume();
 	\continuation_assert( is_wp_error( $permission_error ) && 'npcink_toolbox_media_recognition_permission_denied' === $permission_error->get_error_code(), 'An unauthorized caller cannot resume media recognition.' );
+	foreach ( array( 'failed', 'error', 'poll_error' ) as $failure ) {
+		$GLOBALS['continuation_options'][ $option ] = $waiting;
+		$before = count( $client->inputs );
+		$tries = 'poll_error' === $failure ? 3 : 1;
+		for ( $n = 0; $n < $tries; ++$n ) {
+			$GLOBALS['continuation_options'][ $option ]['next_eligible_at'] = '';
+			$GLOBALS['continuation_run_responses'][] = 'poll_error' === $failure ? new \WP_Error( 'cloud_run_failed' ) : array( 'status' => $failure );
+			$owner->process();
+		}
+		$paused = $owner->status();
+		\continuation_assert( 'paused' === $paused['state'] && 'run-media-1' === $paused['run_id'] && 0 === $paused['next_cursor']['after_id'] && $before === count( $client->inputs ) && ! $GLOBALS['continuation_run_responses'], $failure . ' holds the cursor without resubmission.' );
+		wp_set_current_user( 0 );
+		\continuation_assert( is_wp_error( $owner->resume() ), 'Recovery requires upload permission.' );
+		wp_set_current_user( 1 );
+		$resumed = $owner->resume();
+		\continuation_assert( ( 'poll_error' === $failure ? 'run-media-1' : '' ) === $resumed['run_id'], 'Only a confirmed terminal failure releases the run on explicit resume.' );
+		if ( 'poll_error' === $failure ) {
+			$GLOBALS['continuation_run_responses'][] = array( 'status' => 'running' );
+			$owner->process();
+			\continuation_assert( ! $GLOBALS['continuation_run_responses'] && $before === count( $client->inputs ), 'Resuming a failed query polls only.' );
+		}
+	}
+	$GLOBALS['continuation_options'][ $option ] = $sync_wait;
+	$GLOBALS['continuation_run_responses'][] = array( 'status' => 'failed', 'run_id' => 'sync-targeted' );
+	$owner->process();
+	$sync_paused = $owner->status();
+	$sync_resume = $owner->resume();
+	\continuation_assert( 'paused' === $sync_paused['state'] && 'sync-targeted' === $sync_paused['sync_run_id'] && '' === $sync_resume['sync_run_id'] && '' !== $sync_resume['run_id'] && $sync_wait['run_id'] === $sync_resume['run_id'], 'Failed sync releases only the delivery on explicit recovery.' );
 }

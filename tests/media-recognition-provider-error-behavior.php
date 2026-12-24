@@ -90,7 +90,7 @@ namespace {
 					return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready', 'media_evidence_items' => $GLOBALS['npcink_toolbox_media_cache'] ?? array() ) ) );
 				}
 				$GLOBALS['npcink_toolbox_media_projection'][] = $args[0]['input'];
-				return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready' ) ) );
+				return array( 'status' => 'ok', 'data' => array( 'run_id' => 'sync-1', 'status' => 'queued' ) );
 			}
 			return $value;
 		}
@@ -104,6 +104,7 @@ namespace {
 	function esc_url_raw( string $url, array $protocols = array() ): string { return $url; }
 	function npcink_cloud_addon_upload_toolbox_site_media_visual_source( array $source, string $trace, string $key ): array {
 		++$GLOBALS['npcink_toolbox_media_upload_calls'];
+		if ( $GLOBALS['npcink_toolbox_media_upload_calls'] === ( $GLOBALS['fail_upload_at'] ?? 0 ) ) { return array(); }
 		return array( 'artifact_id' => 'art_0123456789abcdef0123456789abcdef' );
 	}
 
@@ -355,6 +356,23 @@ namespace {
 		&& 'run_pending' === $pending['visual_receipt']['run_id'] && 'queued' === $pending['visual_receipt']['status']
 		&& 1 === $pending['visual_receipt']['submitted_count'] && ! $pending['visual_receipt']['projection_queued'], 'Accepted work retains the Cloud receipt and offers no duplicate submission.'
 	);
+	$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+	$uploads = $GLOBALS['npcink_toolbox_media_upload_calls'];
+	$GLOBALS['run_phase'] = 'queued';
+	foreach ( array( $context, $consent ) as $again ) {
+		$guarded = $editor->editor_article_image_alt_suggestions( $again );
+		npcink_toolbox_media_recognition_error_assert( 'processing' === $guarded['items'][0]['visual_evidence_status'] && ! $guarded['visual_recognition_required_count'] && $calls === $GLOBALS['npcink_toolbox_media_provider_calls'] && $uploads === $GLOBALS['npcink_toolbox_media_upload_calls'], 'Editor refresh and renewed consent never resubmit its own queued bytes.' );
+	}
+	$mix = $consent;
+	$mix['media_items'][1]['attachment_id'] = 43;
+	$GLOBALS['npcink_toolbox_media_files'][43] = $changed_file;
+	$editor->editor_article_image_alt_suggestions( $mix );
+	npcink_toolbox_media_recognition_error_assert( array( 43 ) === array_column( $GLOBALS['npcink_toolbox_media_last_request']['items'], 'attachment_id' ) && $uploads + 1 === $GLOBALS['npcink_toolbox_media_upload_calls'], 'Mixed editor batch submits only the unrelated miss.' );
+	$GLOBALS['result_id'] = '42';
+	$GLOBALS['run_phase'] = 'succeeded';
+	$recovered = $editor->editor_article_image_alt_suggestions( $context );
+	npcink_toolbox_media_recognition_error_assert( 'editor_receipt' === $recovered['items'][0]['visual_evidence_status'] && 'none' === $recovered['provider_execution'], 'Completed editor receipt is read, not recognized again.' );
+	unset( $GLOBALS['result_id'], $GLOBALS['run_phase'], $GLOBALS['media_transients'] );
 	$GLOBALS['npcink_toolbox_media_vision_result']['items'][] = array( 'attachment_id' => 42, 'visual_summary' => 'Sunset.' );
 	unset( $GLOBALS['npcink_toolbox_media_vision_result']['status'] );
 	$consent['media_items'][1]['attachment_id'] = 43;
@@ -366,7 +384,14 @@ namespace {
 		&& $fresh['visual_receipt']['projection_queued'] && ! $fresh['direct_wordpress_write'], 'Partial evidence preserves the successful item without inventing a miss for the other.'
 	);
 
+	$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+	$editor->editor_article_image_alt_suggestions( $context + array( 'visual_recognition_consent' => true ) );
+	npcink_toolbox_media_recognition_error_assert( $calls === $GLOBALS['npcink_toolbox_media_provider_calls'], 'Completed editor bytes stay protected before projection.' );
+	unset( $GLOBALS['media_transients'] );
 	// Exercise the real continuation, inventory client, receipt parser and editor together.
+	function get_transient( $key ) { return $GLOBALS['media_transients'][ $key ] ?? false; }
+	function set_transient( $key, $value, $ttl ) { $GLOBALS['media_transients'][ $key ] = $value; return true; }
+	function delete_transient( $key ) { unset( $GLOBALS['media_transients'][ $key ] ); }
 	function get_locale() { return 'zh_CN'; }
 	function update_option( $key, $value ) { $GLOBALS['media_options'][ $key ] = $value; return true; }
 	function wp_next_scheduled() { return false; }
@@ -382,12 +407,18 @@ namespace {
 		} ) );
 	}
 	function npcink_cloud_addon_get_toolbox_runtime_run( $id ) {
-		return array( 'data' => array( 'run_id' => $id, 'status' => 'succeeded' ) );
+		return array( 'data' => array( 'run_id' => $id, 'status' => $GLOBALS['run_phase'] ?? 'succeeded' ) );
 	}
 	function npcink_cloud_addon_get_toolbox_runtime_run_result( $id ) {
+		if ( 'sync-1' === $id ) {
+			return array( 'data' => array( 'run_id' => $id, 'result' => array(
+				'run_id' => $id, 'contract_version' => 'site_knowledge_sync.v1', 'status' => 'completed',
+				'sync' => array( 'sync_mode' => 'refresh', 'indexed_documents' => $GLOBALS['sync_indexed'] ?? 1, 'unchanged_documents' => 0, 'failed_documents' => 0, 'skipped_documents' => 0 ),
+			) ) );
+		}
 		return array( 'data' => array( 'run_id' => $id, 'result' => array(
 			'run_id' => $id, 'artifact_type' => 'image_context_evidence', 'contract_version' => 'image_context_evidence.v1',
-			'items' => array( array( 'attachment_id' => '43', 'visual_summary' => 'Sunset.' ) ),
+			'items' => array( array( 'attachment_id' => $GLOBALS['result_id'] ?? '43', 'visual_summary' => 'Sunset.' ) ),
 			'progress' => array( 'total_items' => 1, 'failed_items' => 0 ),
 			'site_knowledge_projection' => array( 'status' => 'completed', 'indexed_documents' => 1, 'unchanged_documents' => 0 ),
 			'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
@@ -421,6 +452,16 @@ namespace {
 			);
 			$owner->process();
 		}
+		if ( 'legacy' === $mode ) {
+			$sent = $owner->status();
+			npcink_toolbox_media_recognition_error_assert( 'sync-1' === $sent['sync_run_id'] && 0 === $sent['next_cursor']['after_id'], 'Sync acceptance is not completion.' );
+			$GLOBALS['sync_indexed'] = 0;
+			$owner->process();
+			npcink_toolbox_media_recognition_error_assert( 'retrying' === $owner->status()['state'] && 0 === $owner->status()['next_cursor']['after_id'], 'Wrong document count cannot release the pending cursor.' );
+			unset( $GLOBALS['sync_indexed'] );
+			$GLOBALS['media_options'][ $plan ]['next_eligible_at'] = '';
+			$owner->process();
+		}
 		$done = $owner->status();
 		$extra = 'cached' === $mode ? 0 : 1;
 		$writes = $GLOBALS['npcink_toolbox_media_projection'];
@@ -432,5 +473,18 @@ namespace {
 			&& ( 'legacy' === $mode ? 1 === count( $writes ) && array( 43 ) === $writes[0]['post_ids'] : ! $writes ),
 			"$mode: exact uploads, recognition calls, inventory reads, sync targets and final cursor."
 		);
+	}
+	foreach ( array( 'legacy', 'managed' ) as $mode ) {
+		$GLOBALS['invalid_receipt'] = array( 'media_evidence_items' => array() );
+		if ( 'managed' === $mode ) { $GLOBALS['invalid_receipt']['media_delivery'] = array( 'environment' => 'production', 'generation' => 'g1', 'enabled' => true ); }
+		$GLOBALS['fail_upload_at'] = $GLOBALS['npcink_toolbox_media_upload_calls'] + 2;
+		$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+		$owner->queue_changed_attachment( 42 );
+		$owner->queue_changed_attachment( 43 );
+		$owner->confirm_changed_attachments();
+		$owner->process();
+		$held = $owner->status();
+		npcink_toolbox_media_recognition_error_assert( 'media_upload_incomplete' === $held['pause_reason'] && 0 === $held['next_cursor']['after_id'] && $calls === $GLOBALS['npcink_toolbox_media_provider_calls'], "$mode partial upload stops the batch before recognition." );
+		$GLOBALS['media_options'] = array();
 	}
 }

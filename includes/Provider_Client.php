@@ -631,6 +631,10 @@ final class Provider_Client extends Provider_Client_Support {
 			return $sync;
 		}
 
+		if ( empty( $sync['run_id'] ) ) {
+			return new WP_Error( 'media_sync_receipt_missing', 'Media sync has no traceable receipt.' );
+		}
+		$sync['sync_run_id']                      = $sync['run_id'];
 		$sync['page']                             = $page;
 		$sync['per_page']                         = $per_page;
 		$sync['total']                            = absint( $inventory['total'] ?? count( $items ) );
