@@ -256,7 +256,13 @@ final class Media_Recognition_Continuation {
 			)
 		);
 		if ( is_wp_error( $result ) ) {
-			if ( 'media_sync_receipt_missing' === $result->get_error_code() ) {
+			if ( in_array( $result->get_error_code(), array( 'media_editor_pending', 'media_projection_pending' ), true ) ) {
+				$state['next_eligible_at'] = gmdate( 'c', time() + 120 );
+				update_option( self::OPTION_NAME, $state, false );
+				$this->schedule( 120 );
+				return;
+			}
+			if ( in_array( $result->get_error_code(), array( 'media_sync_receipt_missing', 'media_editor_unresolved' ), true ) ) {
 				$state['retry_count'] = self::MAX_RETRIES - 1;
 			}
 			$this->retry_or_pause( $state, $result->get_error_code() );

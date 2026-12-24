@@ -185,12 +185,20 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 					if ( ! isset( $polled[ $run ] ) && function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run' ) ) {
 						$reply          = npcink_cloud_addon_get_toolbox_runtime_run( $run, 'media_recognition_poll' );
 						$data           = is_array( $reply ) ? ( $reply['data'] ?? $reply ) : array();
-						$polled[ $run ] = $run === ( $reply['run_id'] ?? $run ) && $run === ( $data['run_id'] ?? null ) ? ( $data['status'] ?? '' ) : '';
+						$polled[ $run ] = is_array( $reply ) && is_array( $data ) && $run === ( $reply['run_id'] ?? $run ) && $run === ( $data['run_id'] ?? null ) ? ( $data['status'] ?? '' ) : '';
 					}
 					$phase = $polled[ $run ] ?? '';
 					if ( ! in_array( $phase, array( 'failed', 'error' ), true ) ) {
 						if ( $background ) {
-							return new WP_Error( 'media_editor_pending', 'Editor recognition is pending.' );
+							if ( '' === $phase ) {
+								return new WP_Error( 'media_editor_query_failed', 'Unable to verify editor recognition.' );
+							}
+							if ( time() - ( $receipt['started'] ?? 0 ) >= 3600 ) {
+								return new WP_Error( 'media_editor_unresolved', 'Check the editor receipt before continuing.' );
+							}
+							return in_array( $phase, array( 'completed', 'succeeded' ), true )
+								? new WP_Error( 'media_projection_pending', 'Waiting for editor projection.' )
+								: new WP_Error( 'media_editor_pending', 'Editor recognition is pending.' );
 						}
 						if ( in_array( $phase, array( 'succeeded', 'completed' ), true ) && get_current_user_id() === $receipt['user'] && function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run_result' ) ) {
 							$results[ $run ] ??= npcink_cloud_addon_get_toolbox_runtime_run_result( $run, 'media_recognition_result' );
@@ -243,31 +251,15 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 			if ( is_wp_error( $fresh ) ) {
 				return $fresh;
 			}
-			$fresh_run_id = sanitize_text_field( (string) ( $fresh['run_id'] ?? '' ) );
-			$fresh_status = sanitize_key( (string) ( $fresh['status'] ?? '' ) );
-			if ( $editor && '' !== $fresh_run_id ) {
-				foreach ( $miss_items as $submitted ) {
-					$id = absint( $submitted['attachment_id'] );
-					if ( ! in_array( $fresh_status, array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true )
-						&& ! in_array( $id, array_column( $fresh['items'] ?? array(), 'attachment_id' ), true ) ) {
-						continue;
-					}
-					set_transient(
-						$this->editor_receipt_key( $id, $fingerprints[ $id ] ),
-						array(
-							'run_id' => $fresh_run_id,
-							'user'   => get_current_user_id(),
-						),
-						86400
-					);
-				}
-			}
+			$fresh_run_id  = sanitize_text_field( (string) ( $fresh['run_id'] ?? '' ) );
+			$fresh_status  = sanitize_key( (string) ( $fresh['status'] ?? '' ) );
+			$submitted_ids = array_column( $miss_items, 'attachment_id' );
 			foreach ( (array) ( $fresh['items'] ?? array() ) as $fresh_item ) {
 				if ( ! is_array( $fresh_item ) ) {
 					continue;
 				}
 				$attachment_id = absint( $fresh_item['attachment_id'] ?? 0 );
-				if ( 0 >= $attachment_id || ! isset( $prepared_items[ $attachment_id ] ) ) {
+				if ( 0 >= $attachment_id || ! in_array( $fresh_item['attachment_id'] ?? null, array( $attachment_id, (string) $attachment_id ), true ) || ! in_array( $attachment_id, $submitted_ids, true ) ) {
 					continue;
 				}
 				$fresh_item['run_id']                 = sanitize_text_field( (string) ( ( $fresh_item['run_id'] ?? '' ) ?: $fresh_run_id ) );
@@ -277,6 +269,27 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 				$fresh_item['write_posture']          = 'suggestion_only';
 				$fresh_item['direct_wordpress_write'] = false;
 				$fresh_by_id[ $attachment_id ]        = $fresh_item;
+			}
+			if ( '' !== $fresh_run_id && '' === $fresh_status ) {
+				$fresh_status = $fresh_by_id ? ( count( $fresh_by_id ) === count( $miss_items ) ? 'completed' : 'partial' ) : 'processing';
+			}
+			if ( $editor && '' !== $fresh_run_id ) {
+				foreach ( $miss_items as $submitted ) {
+					$id = absint( $submitted['attachment_id'] );
+					if ( ! in_array( $fresh_status, array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true )
+						&& ! isset( $fresh_by_id[ $id ] ) ) {
+						continue;
+					}
+					set_transient(
+						$this->editor_receipt_key( $id, $fingerprints[ $id ] ),
+						array(
+							'run_id'  => $fresh_run_id,
+							'user'    => get_current_user_id(),
+							'started' => time(),
+						),
+						86400
+					);
+				}
 			}
 		}
 		$projection_queued = $sync_fresh_projection && ! empty( $fresh_by_id )
@@ -312,10 +325,7 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 		}
 		if ( '' !== $fresh_run_id ) {
 			$result['run_id'] = $fresh_run_id;
-			if ( '' === $fresh_status && ! empty( $fresh_by_id ) ) {
-				$fresh_status = count( $fresh_by_id ) === count( $miss_items ) ? 'completed' : 'partial';
-			}
-			$result['status'] = '' !== $fresh_status ? $fresh_status : 'processing';
+			$result['status'] = $fresh_status;
 		}
 
 		return $result;
@@ -329,7 +339,7 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 	private function completed_editor_item( $response, string $run, int $id ): array {
 		$data   = is_array( $response ) ? ( $response['data'] ?? $response ) : array();
 		$result = $data['result'] ?? array();
-		if ( ( $response['run_id'] ?? $run ) !== $run || ( $data['run_id'] ?? $run ) !== $run || ( $result['run_id'] ?? null ) !== $run
+		if ( ! is_array( $response ) || ! is_array( $data ) || ! is_array( $result ) || ( $response['run_id'] ?? $run ) !== $run || ( $data['run_id'] ?? $run ) !== $run || ( $result['run_id'] ?? null ) !== $run
 			|| 'image_context_evidence.v1' !== ( $result['contract_version'] ?? null ) || 'image_context_evidence' !== ( $result['artifact_type'] ?? null )
 			|| 'suggestion_only' !== ( $result['write_posture'] ?? null ) || false !== ( $result['direct_wordpress_write'] ?? null ) ) {
 			return array();
