@@ -1365,6 +1365,8 @@
       "Toolbox keeps this as an ephemeral local receipt. Core remains the canonical approval, preflight, execution, and audit record.": ["Toolbox 仅保留此临时回执。Core 仍是唯一的审批、预检、执行与审计记录。"],
       "Toolbox prepared a dry-run handoff only. It did not import media or write article audio metadata.": ["Toolbox 仅准备了演练交接，未导入媒体或写入文章音频元数据。"],
       "Uses the current article title, excerpt, and body context to recommend source images or request a host-generated featured image candidate. Paragraph selection is ignored for this entry.": ["使用当前文章标题、摘要和正文上下文推荐图片来源，或请求托管生成的特色图候选。此入口忽略段落选中内容。"],
+      "Image recognition in progress": ["图片识别中"],
+      "Visual evidence unavailable": ["暂时无法获取图片识别结果"],
       "Visual recognition needed": ["需要视觉识别"],
       "Weak relevance": ["弱相关"],
       "Zhihu": ["知乎"],

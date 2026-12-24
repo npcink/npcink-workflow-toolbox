@@ -4958,6 +4958,7 @@
 			return null;
 		}
 		const items = section.items;
+		const canRefresh = items.some((item) => ['processing', 'unavailable'].includes(item.visual_evidence_status));
 		const supportedCount = Number(applyControls && applyControls.supportedCount || 0);
 		const appliedCount = items.filter((item) => item && item.write_status === 'applied_to_editor_state').length;
 		const values = applyControls && applyControls.values && typeof applyControls.values === 'object' ? applyControls.values : {};
@@ -4986,6 +4987,11 @@
 					const suggestedAlt = String(item && item.suggested_alt ? item.suggested_alt : '');
 					const currentAlt = String(item && item.current_alt ? item.current_alt : '');
 					const occurrenceId = String(item && item.occurrence_id ? item.occurrence_id : index + 1);
+					const evidenceLabel = {
+						recognition_required: __('Visual recognition needed', 'npcink-workflow-toolbox'),
+						processing: __('Image recognition in progress', 'npcink-workflow-toolbox'),
+						unavailable: __('Visual evidence unavailable', 'npcink-workflow-toolbox'),
+					}[item.visual_evidence_status];
 					const reviewValue = values[occurrenceId] || { alt: suggestedAlt, decorative: Boolean(item && item.decorative) };
 					const editable = Boolean(item && item.apply_supported && item.block_name === 'core/image' && !currentAlt);
 					const weakExistingAlt = Boolean(currentAlt && mediaAltLooksWeak({ alt: currentAlt, url: item && item.thumbnail_url }));
@@ -5006,7 +5012,7 @@
 							'div',
 							{ className: 'npcink-toolbox-editor-support__contextual-alt-body' },
 							createElement('strong', null, sprintf(__('Image occurrence %d', 'npcink-workflow-toolbox'), Number(item.occurrence_index || index + 1))),
-							createElement('span', { className: 'npcink-toolbox-editor-support__contextual-alt-badge' }, item.write_status === 'applied_to_editor_state' ? __('Applied to draft', 'npcink-workflow-toolbox') : (currentAlt ? __('Existing ALT preserved', 'npcink-workflow-toolbox') : (item.visual_evidence_status === 'recognition_required' ? __('Visual recognition needed', 'npcink-workflow-toolbox') : __('Ready for review', 'npcink-workflow-toolbox')))),
+							createElement('span', { className: 'npcink-toolbox-editor-support__contextual-alt-badge' }, item.write_status === 'applied_to_editor_state' ? __('Applied to draft', 'npcink-workflow-toolbox') : (currentAlt ? __('Existing ALT preserved', 'npcink-workflow-toolbox') : (evidenceLabel || __('Ready for review', 'npcink-workflow-toolbox')))),
 							contextText ? createElement(
 								'div',
 								{ className: 'npcink-toolbox-editor-support__contextual-alt-context' },
@@ -5066,6 +5072,12 @@
 					disabled: Boolean(applyControls.running) || !section.has_next_page,
 					onClick: () => applyControls.changePage(currentOffset + 10),
 				}, __('Next page', 'npcink-workflow-toolbox')),
+				canRefresh ? createElement(Button, {
+					type: 'button',
+					variant: 'secondary',
+					disabled: Boolean(applyControls.running),
+					onClick: () => applyControls.changePage(currentOffset),
+				}, __('Refresh', 'npcink-workflow-toolbox')) : null,
 				Number(section.visual_recognition_required_count || 0) > 0 ? createElement(Button, {
 					type: 'button',
 					variant: 'secondary',
@@ -7642,10 +7654,10 @@
 									contextualAltItemsRef.current[occurrenceId] = item;
 									if (!Object.prototype.hasOwnProperty.call(nextValues, occurrenceId)) {
 										nextValues[occurrenceId] = { alt: String(item.suggested_alt || ''), decorative: Boolean(item.decorative) };
-									} else if (runOptions.visualRecognitionConsent && !nextValues[occurrenceId].decorative) {
+									} else if (item.visual_evidence_used && !nextValues[occurrenceId].decorative) {
 										const currentValue = String(nextValues[occurrenceId].alt || '');
 										const previousSuggestion = String(previousItem && previousItem.suggested_alt || '');
-										if (!currentValue || currentValue === previousSuggestion) {
+										if (currentValue === previousSuggestion) {
 											nextValues[occurrenceId] = Object.assign({}, nextValues[occurrenceId], { alt: String(item.suggested_alt || currentValue) });
 										}
 									}

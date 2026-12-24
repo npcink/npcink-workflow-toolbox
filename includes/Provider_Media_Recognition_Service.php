@@ -246,6 +246,9 @@ final class Provider_Media_Recognition_Service extends Provider_Client_Support {
 		);
 		if ( '' !== $fresh_run_id ) {
 			$result['run_id'] = $fresh_run_id;
+			if ( '' === $fresh_status && ! empty( $fresh_by_id ) ) {
+				$fresh_status = count( $fresh_by_id ) === count( $miss_items ) ? 'completed' : 'partial';
+			}
 			$result['status'] = '' !== $fresh_status ? $fresh_status : 'processing';
 		}
 

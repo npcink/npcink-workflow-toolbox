@@ -28,6 +28,11 @@ namespace {
 		return $value instanceof WP_Error;
 	}
 
+	function wp_basename( $value ) { return basename( $value ); }
+	function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
+	function wp_json_encode( $value ) { return json_encode( $value ); }
+	function sanitize_file_name( $value ) { return $value; }
+
 	function absint( $value ): int {
 		return max( 0, (int) $value );
 	}
@@ -67,6 +72,7 @@ namespace {
 		function apply_filters( string $tag, $value, ...$args ) {
 			if ( 'npcink_toolbox_site_knowledge_cloud_request' === $tag ) {
 				if ( 'npcink-cloud/site-knowledge-status' === ( $args[1] ?? '' ) ) {
+					$GLOBALS['lookup_ids'][] = $args[0]['input']['media_attachment_ids'];
 					if ( isset( $GLOBALS['invalid_receipt'] ) ) {
 						return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready' ) + $GLOBALS['invalid_receipt'] ) );
 					}
@@ -281,4 +287,52 @@ namespace {
 		'Failed recognition does not create a visual projection or a reusable success.'
 	);
 
+	foreach ( array( 'Rest_Controller_Support', 'Rest_Editor_Flow_Cache', 'Rest_Editor_Audio_Text', 'Rest_Editor_Media_Alt' ) as $class ) {
+		require_once dirname( __DIR__ ) . '/includes/' . $class . '.php';
+	}
+	$editor = new Npcink_Toolbox\Rest_Editor_Media_Alt( $client );
+	$image = array( 'attachment_id' => 42, 'url' => $request['items'][0]['url'], 'block_name' => 'core/image' );
+	$context = array( 'media_items' => array( $image + array( 'occurrence_id' => 'a' ), $image + array( 'occurrence_id' => 'b' ) ) );
+	$consent = $context + array( 'visual_recognition_consent' => true );
+	$GLOBALS['lookup_ids'] = array();
+	$GLOBALS['fail_evidence_lookup'] = true;
+	$calls = $GLOBALS['npcink_toolbox_media_provider_calls'];
+	$uploads = $GLOBALS['npcink_toolbox_media_upload_calls'];
+	$error = $editor->editor_article_image_alt_suggestions( $consent );
+	npcink_toolbox_media_recognition_error_assert(
+		array( array( 42 ) ) === $GLOBALS['lookup_ids'] && 0 === $error['visual_recognition_required_count']
+		&& 'unavailable' === $error['items'][0]['visual_evidence_status'] && ! $error['direct_wordpress_write'],
+		'Two occurrences share one lookup; failure does not offer paid recognition.'
+	);
+	unset( $GLOBALS['fail_evidence_lookup'] );
+	$miss = $editor->editor_article_image_alt_suggestions( $context );
+	npcink_toolbox_media_recognition_error_assert( 2 === $miss['visual_recognition_required_count'] && 'recognition_required' === $miss['items'][1]['visual_evidence_status'], 'A confirmed miss offers explicit recognition.' );
+	$GLOBALS['npcink_toolbox_media_files'][42] = $first_file;
+	$hit = $editor->editor_article_image_alt_suggestions( $consent );
+	npcink_toolbox_media_recognition_error_assert(
+		'none' === $hit['provider_execution'] && 1 === $hit['visual_receipt']['reused_count'] && 2 === $hit['visual_evidence_used_count']
+		&& 'site_knowledge_projection' === $hit['items'][0]['visual_evidence_status'] && $calls === $GLOBALS['npcink_toolbox_media_provider_calls']
+		&& $uploads === $GLOBALS['npcink_toolbox_media_upload_calls'], 'Consent is not execution: cache-only review never uploads or recognizes.'
+	);
+	$GLOBALS['npcink_toolbox_media_cache'] = array();
+	$GLOBALS['npcink_toolbox_media_vision_result'] = array(
+		'contract_version' => 'image_context_evidence.v1', 'run_id' => 'run_pending', 'status' => 'queued',
+		'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false, 'items' => array(),
+	);
+	$pending = $editor->editor_article_image_alt_suggestions( $consent );
+	npcink_toolbox_media_recognition_error_assert(
+		'processing' === $pending['items'][0]['visual_evidence_status'] && 0 === $pending['visual_recognition_required_count']
+		&& 'run_pending' === $pending['visual_receipt']['run_id'] && 'queued' === $pending['visual_receipt']['status']
+		&& 1 === $pending['visual_receipt']['submitted_count'] && ! $pending['visual_receipt']['projection_queued'], 'Accepted work retains the Cloud receipt and offers no duplicate submission.'
+	);
+	$GLOBALS['npcink_toolbox_media_vision_result']['items'][] = array( 'attachment_id' => 42, 'visual_summary' => 'Sunset.' );
+	unset( $GLOBALS['npcink_toolbox_media_vision_result']['status'] );
+	$consent['media_items'][1]['attachment_id'] = 43;
+	$GLOBALS['npcink_toolbox_media_files'][43] = $changed_file;
+	$fresh = $editor->editor_article_image_alt_suggestions( $consent );
+	npcink_toolbox_media_recognition_error_assert(
+		'explicit_visual_recognition' === $fresh['provider_execution'] && 1 === $fresh['visual_receipt']['recognized_count']
+		&& 'new_visual_recognition' === $fresh['items'][0]['visual_evidence_status'] && 'unavailable' === $fresh['items'][1]['visual_evidence_status']
+		&& $fresh['visual_receipt']['projection_queued'] && ! $fresh['direct_wordpress_write'], 'Partial evidence preserves the successful item without inventing a miss for the other.'
+	);
 }

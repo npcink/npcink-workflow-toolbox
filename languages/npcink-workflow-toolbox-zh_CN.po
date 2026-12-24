@@ -8222,6 +8222,12 @@ msgstr "请逐页审阅空的图片 ALT。只有您明确请求后才会运行�
 msgid "Page %1$d of %2$d"
 msgstr "第 %1$d 页，共 %2$d 页"
 
+msgid "Image recognition in progress"
+msgstr "图片识别中"
+
+msgid "Visual evidence unavailable"
+msgstr "暂时无法获取图片识别结果"
+
 msgid "Visual recognition needed"
 msgstr "需要视觉识别"
 

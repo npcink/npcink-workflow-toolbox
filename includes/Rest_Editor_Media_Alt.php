@@ -150,7 +150,14 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 			}
 			$visual_evidence_status = 'not_required';
 			if ( $needs_visual_evidence ) {
-				$visual_evidence_status = $visual_evidence_used ? sanitize_key( (string) ( $item_visual_evidence['evidence_reuse'] ?? 'available' ) ) : 'recognition_required';
+				$visual_evidence_status = $visual_evidence_used ? $item_visual_evidence['evidence_reuse'] : 'unavailable';
+				if ( ! $visual_evidence_used && in_array( $attachment_id, $visual_evidence['recognition_required_attachment_ids'], true ) ) {
+					if ( empty( $context['visual_recognition_consent'] ) ) {
+						$visual_evidence_status = 'recognition_required';
+					} elseif ( in_array( $visual_evidence['status'], array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true ) ) {
+						$visual_evidence_status = 'processing';
+					}
+				}
 				if ( 'recognition_required' === $visual_evidence_status ) {
 					++$visual_recognition_required_count;
 				}
@@ -193,7 +200,8 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 			'composition_role'                  => 'current_article_contextual_alt_review',
 			'status'                            => 'ready',
 			'runtime_owner'                     => 'npcink-workflow-toolbox',
-			'provider_execution'                => ! empty( $context['visual_recognition_consent'] ) && $visual_evidence_used_count > 0 ? 'explicit_visual_recognition' : 'none',
+			'provider_execution'                => ! empty( $visual_evidence['recognized_count'] ) ? 'explicit_visual_recognition' : 'none',
+			'visual_receipt'                    => array_intersect_key( $visual_evidence, array_flip( array( 'status', 'run_id', 'submitted_count', 'recognized_count', 'reused_count', 'projection_queued' ) ) ),
 			'source_policy'                     => 'article_context_then_current_fingerprint_cache_then_explicit_recognition',
 			'target_scope'                      => 'post_block_alt',
 			'post_id'                           => absint( $context['post_id'] ?? 0 ),
@@ -277,7 +285,7 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 
 	/**
 	 * @param array<int,array<string,mixed>> $items Article image occurrences.
-	 * @return array{items: array<int,array{source: string, visual_summary: string}>, recognition_required_attachment_ids: array<int,int>} Evidence indexed by attachment id.
+	 * @return array<string,mixed> Bounded execution receipt and evidence indexed by attachment ID.
 	 */
 
 	public function editor_article_image_visual_evidence( array $items, bool $allow_recognition ): array {
@@ -338,8 +346,9 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 			$allow_recognition ? 'article_alt_review' : '',
 			$allow_recognition
 		);
-		if ( empty( $evidence ) ) {
+		if ( ! is_array( $evidence ) || empty( $evidence ) ) {
 			return array(
+				'status'                              => 'unavailable',
 				'items'                               => array(),
 				'recognition_required_attachment_ids' => array(),
 			);
@@ -360,12 +369,19 @@ final class Rest_Editor_Media_Alt extends Rest_Editor_Flow_Cache {
 			}
 			$indexed[ $attachment_id ] = array(
 				'source'         => sanitize_key( (string) ( $item['source'] ?? 'cloud_or_host_runtime' ) ),
+				'evidence_reuse' => sanitize_key( (string) ( $item['evidence_reuse'] ?? 'available' ) ),
 				'visual_summary' => $summary,
 			);
 		}
 
 		return array(
 			'items'                               => $indexed,
+			'run_id'                              => sanitize_text_field( (string) ( $evidence['run_id'] ?? '' ) ),
+			'status'                              => sanitize_key( (string) ( $evidence['status'] ?? '' ) ),
+			'reused_count'                        => absint( $evidence['reused_count'] ?? 0 ),
+			'recognized_count'                    => absint( $evidence['recognized_count'] ?? 0 ),
+			'submitted_count'                     => absint( $evidence['submitted_count'] ?? 0 ),
+			'projection_queued'                   => ! empty( $evidence['projection_queued'] ),
 			'recognition_required_attachment_ids' => array_values( array_map( 'absint', (array) ( $evidence['recognition_required_attachment_ids'] ?? array() ) ) ),
 		);
 	}
