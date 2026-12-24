@@ -1,5 +1,18 @@
 # Media ALT/Caption Review Set
 
+## 2026-12-24 后台 ALT 兼容链路退役决策（实施前归档）
+
+基线 `e6e67cd9`（#534）。本节取代下文的后台兼容保留要求；下文仅为历史，不是启用指令。操作者确认开发期无真实用户，批准无实际消费者时移除。
+
+- 旧链：媒体库快捷入口/工作台（11 月已撤）→ `POST /ai/site-helpers` 的 `media_alt_suggestions` → 当前文章、指定附件或样本 → 状态查询、必要时识别 → Toolkit 视觉审核集 → admin.js 复核、提交 Toolkit apply plan 至 Core。独立 `/flows/media-alt-caption-review-plan` 仅诊断预览，不是批准或执行入口。
+- 证据：119 临时管理员在 1366×768 访问带/不带附件的旧链接均为压缩页，媒体列表及附件页没有旧按钮。真实缺 ALT 附件经 WP 内部分发旧请求仍返回 200；拦截唯一状态查询后 unavailable、候选 0，未采信传入的视觉证据。编辑 403、匿名 401。无外发、未写 ALT；共享识别仍 awaiting_confirmation，无运行号或待追加附件，未触碰。不是生产流量或全库在途清查。
+- 对照 Cloud、Addon、Toolkit、Core、Adapter、Eval Lab 和 Toolbox 源码，未找到其他产品直接请求该意图或诊断路由。仅旧试用和批量评测依赖，随之移除；开放样本及验证入口退役的浏览器检查不依赖它。继续维护不可见的第二条识别和审核链路没有实际收益，旧内部调用将不再可用。
+- 计划删除 Toolbox 上述意图、计划、专用采样、审核服务、渲染、交接、声明及脚本。保留文章 `image_alt_suggestions`，由用户确认后在编辑器保存；附件直接用 WordPress 原生 ALT。两者不等于批量自动填充。保留 flagged media 所需样本、共享识别/回执/队列、Toolkit 独立能力和 Core/Adapter 仍校验的 `media_alt_caption_review_set.v1` 证据。旧数据、授权、计费与已有提案不迁移、不清除、不放宽。
+- 验证计划：旧意图须在取证前返回不支持，旧计划不注册，检查关联残留、编辑器和其他助手、权限及共享识别失败/在途行为，执行仓库测试和静态分析。仅实际批量需求无法由原生或文章入口解决，或有可复现的独立消费者受阻才重开。回退用 Git 反向撤销实施提交并重测契约，不回放任务或恢复隐藏 UI。
+
+## 历史记录
+
+
 Status: reviewed candidate set plus governed missing-ALT proposal handoff.
 
 ## Backend ALT UI retirement — 2026-11-12 (latest)
