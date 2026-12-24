@@ -23,7 +23,7 @@ namespace {
 		public function set_param( $key, $v ) { $this->input = $v; }
 	}
 	function wp_get_ability( $n ) { if ( ! empty( $GLOBALS['missing'] ) ) { return null; } return new class() {
-		public function get_input_schema() { return array( 'properties' => array( 'length' => array( 'enum' => array( 'medium' ) ) ) ); }
+		public function get_input_schema() { return array( 'properties' => array( 'length' => array( 'enum' => $GLOBALS['enum'] ) ) ); }
 	}; }
 	function current_user_can( ...$args ) { return true; }
 	function get_current_user_id() { return $GLOBALS['user']; }
@@ -45,11 +45,17 @@ namespace {
 	$missing = true;
 	check_editor( $a->editor_input( null, $r ) instanceof WP_Error && $r->input === $input );
 	$missing = false;
-	foreach ( array( array( 'context' => '43' ), array( 'context' => 'draft' ), array( 'length' => 'secret' ), array( 'other' => 'private' ) ) as $bad ) {
+	foreach ( array( null, 'medium', array(), array( null ) ) as $enum ) {
+		check_editor( $a->editor_input( null, new WP_REST_Request( $input + array( 'length' => 'medium' ) ) ) instanceof WP_Error );
+	}
+	$enum = array( 'short', 'medium', 'long' );
+	check_editor( $a->editor_input( null, new WP_REST_Request( $input + array( 'length' => 'medium' ), 'title-generation' ) ) instanceof WP_Error );
+	foreach ( array( array( 'context' => '43' ), array( 'context' => 'draft' ), array( 'length' => null ), array( 'length' => false ), array( 'length' => array() ), array( 'length' => 'secret' ), array( 'other' => 'private' ) ) as $bad ) {
 		check_editor( $a->editor_input( null, new WP_REST_Request( $bad + $input ) ) instanceof WP_Error );
 	}
-	foreach ( array( array(), array( 'length' => 'medium' ) ) as $opt ) {
-		$r = new WP_REST_Request( $input + $opt );
+	foreach ( array( 'title-generation', 'summarization', 'short', 'medium', 'long' ) as $case ) {
+		$opt = in_array( $case, $enum, true ) ? array( 'length' => $case ) : array();
+		$r = new WP_REST_Request( $input + $opt, $opt ? 'summarization' : $case );
 		check_editor( null === $a->editor_input( null, $r ) && $r->input === $opt + array( 'content' => 'public' ) );
 		check_editor( array( $models[1] ) === $a->editor_models( $models ) && array() === $a->editor_models( array( $models[0] ) ) );
 		$url = 'http://127.0.0.1:18010/v1/runtime/execute';
