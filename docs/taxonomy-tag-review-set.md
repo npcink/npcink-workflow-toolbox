@@ -53,8 +53,7 @@ Bounds:
 - no pagination loops, no cron, no background scan.
 
 Data classification: the request rides the existing `pii` no-store
-payload classification used by `media_alt_suggestions` and
-`comment_moderation_suggestions`. Cloud must not retain these payloads
+payload classification used by `comment_moderation_suggestions`. Cloud must not retain these payloads
 or results beyond the response, and Toolbox stores nothing locally.
 
 ## Contract

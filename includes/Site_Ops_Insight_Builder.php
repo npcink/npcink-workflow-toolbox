@@ -352,8 +352,8 @@ final class Site_Ops_Insight_Builder {
 				$post_missing_alt
 			),
 			__( 'Image metadata affects accessibility, editorial reuse, and media search quality.', 'npcink-workflow-toolbox' ),
-			__( 'Start with a media ALT/caption review set; do not update media metadata until a governed path is selected.', 'npcink-workflow-toolbox' ),
-			'core_handoff_candidate',
+			__( 'Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor.', 'npcink-workflow-toolbox' ),
+			'manual_review_only',
 			array_slice( $this->object_refs( $missing_alt ), 0, 5 )
 		);
 	}

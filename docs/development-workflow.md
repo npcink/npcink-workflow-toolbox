@@ -1167,64 +1167,8 @@ plus URL/settings repair, open-ended media batches, and article/media creation,
 remain Core/Adapter governed. Do not route those paths through the ADR-015
 exact-manifest exception.
 
-For the media ALT/caption Toolkit extraction gate, use the explicit test site
-settings above and run:
 
-```bash
-composer smoke:media-alt-caption-trial
-composer smoke:media-alt-caption-browser
-MEDIA_ALT_CAPTION_TRIAL_ATTACHMENT_IDS="764,761,759,758,757" \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_MAX_ITEMS=5 \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_OUTPUT_JSON="build/eval/media-alt-caption-second-sample-cases.json" \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_OUTPUT_MD="build/eval/media-alt-caption-second-sample-cases.md" \
-composer smoke:media-alt-caption-trial
-MEDIA_ALT_CAPTION_BROWSER_ATTACHMENT_IDS="764,761,759,758,757" \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_CAPTION_ONLY_MIN=0 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_CONTEXT_ROWS_MIN=4 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_READY_ROWS_MIN=1 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_REVIEW_ROWS_MIN=5 \
-MEDIA_ALT_CAPTION_BROWSER_SCREENSHOT="build/smoke/media-alt-caption-browser-second-sample.png" \
-composer smoke:media-alt-caption-browser
-composer eval:media-alt-caption:export
-composer eval:media-alt-caption:judge-cross
-composer eval:media-alt-caption:export-batch
-composer eval:media-alt-caption:judge-cross-batch
-composer eval:media-alt-caption:open-samples
-```
-
-This uses real local image attachments and the existing `/ai/site-helpers`
-route to validate `media_alt_caption_review_set.v1` as a metadata-only
-review-set artifact. It uses a local host filter for the site-helper runtime
-response, stays outside `composer test:all`, creates no fixture media, creates
-no Core proposal, does not call a Cloud runtime, and verifies attachment
-metadata snapshots remain unchanged. The export command writes the selected
-`media_alt_caption_operator_trial.v1` cases under local `build/eval/` so they
-can be checked by a human or passed to the development-only eval-lab checkout.
-The judge-cross command calls eval-lab task `media_alt_caption_judge_cross`
-with the exported file; it is AI-assisted review evidence only and never
-authorizes media metadata writes.
-
-The optional browser smoke opens the real Toolbox Image Handling admin surface
-with explicit real attachment ids and uses a temporary local host filter for
-the site-helper runtime response, so it does not depend on Cloud availability.
-It builds the review set and verifies operator acceptance behavior:
-`caption_review_only` rows are labeled as caption-only, location/proper-name
-rows expose explicit context confirmation, the ALT handoff count starts at
-the number of already ready rows only, selecting rows without confirmation
-does not add gated rows, and confirming one context row enables one additional
-ALT handoff candidate. The expectation env vars let a deliberate second sample
-prove a different distribution, such as no caption-only rows, four
-context-confirmation rows, and one ready-for-review row. It does not click the
-handoff preview button and verifies the browser does not call Core proposal,
-Adapter execution, local consent, or media write routes.
-
-Media ALT/Caption Quality Preview Gate:
-
-- run `composer test:all`;
-- run `composer smoke:media-alt-caption-trial` when local real attachments are
-  available;
-- run `composer smoke:media-alt-caption-browser` after UI label or button
-changes.
+后台 ALT 生成和计划已退役，见[归档](media-alt-caption-review-set.md)。`composer smoke:media-alt-caption-browser` 只检查旧入口退役和保留的图片工具。
 
 ## Real URL Article Writing-Pack Smoke
 
@@ -1271,53 +1215,6 @@ Publish, Core, Adapter, or a write REST route.
 composer test:article-draft-native-editor-js
 ```
 
-Candidate generation remains preview-only. Static and browser checks must keep
-`candidate_quality.*`, `automation_recommendation`, and
-`local_preview_candidate_count` as UI/eval triage hints only. They must not be
-used as local write authorization or auto-approval signals,
-queue/runtime inputs, or provider-key ownership signals. Deprecated
-ready-for-handoff aliases must not be emitted by current responses and must be
-ignored if an old runtime returns them. Product submission must call Adapter
-`run-read-ability` for `build-media-alt-apply-plan`, then `/proposals/from-plan`,
-and stop. Browser tests must require explicit visual confirmation and keep
-`approve-and-execute`, proposal polling, local consent, and `/wp/v2/media`
-calls forbidden. The legacy preview route remains diagnostic-only. The gate
-must also check that admin UI and
-translation strings use review/preview wording and that each preview payload
-declares `submission_status=preview_only_not_submitted`,
-`target_contract_status=future_or_unavailable`, `not_submittable=true`,
-`proposal_created=false`, `execution_created=false`, and
-`direct_wordpress_write=false`, and that candidate quality fields are excluded
-from `future_contract_preview`. When this boundary is changed intentionally,
-rerun an eval-lab adversarial review against
-`docs/media-alt-caption-review-set.md`, `docs/boundary.md`,
-`docs/architecture.md`, and this workflow document before merging.
-
-When using `MEDIA_ALT_CAPTION_TRIAL_ATTACHMENT_IDS`, the PHP trial sends a
-bounded supplied media metadata snapshot for those attachment ids through the
-same site-helper route. That makes second-sample validation reproducible
-without changing the product route cap or relying on Cloud runtime availability.
-
-Use the `*-batch` commands when you need more sample volume for extraction
-confidence. The batch exporter pages real media-library metadata through the
-same `/ai/site-helpers` route with `MEDIA_ALT_CAPTION_PAGE_SIZE` capped at 10,
-then aggregates a local `media_alt_caption_operator_trial.v1` file for
-eval-lab. This is an eval-only accelerator; it does not raise the product UI
-cap, create a queue/runtime, call Cloud, create Core proposals, or write media
-metadata. Tune the sample size with `MEDIA_ALT_CAPTION_SAMPLE_LIMIT`, default
-50. `composer eval:media-alt-caption:judge-cross-batch` reuses the existing
-batch file by default so the eval-lab input fingerprint stays stable for
-resume; set `MEDIA_ALT_CAPTION_FORCE_EXPORT=1` only when you intentionally want
-to refresh the sampled cases. Provider-backed eval-lab review can be resumed
-with `MEDIA_ALT_CAPTION_JUDGE_RESUME=1`; use
-`MEDIA_ALT_CAPTION_JUDGE_OFFSET` to split long runs and
-`MEDIA_ALT_CAPTION_CHECKPOINT_EVERY` to control how often the eval report is
-rewritten. The default checkpoint interval is 1 completed case so interrupted
-36+ case runs do not have to restart from the beginning. Use
-`MEDIA_ALT_CAPTION_JUDGE_OUTPUT_JSON`, `MEDIA_ALT_CAPTION_JUDGE_OUTPUT_MD`, and
-`MEDIA_ALT_CAPTION_JUDGE_OUTPUT_CSV` when a long eval needs dedicated report
-paths instead of replacing the default generated report.
-
 Use `composer eval:media-alt-caption:open-samples` when the local media library
 is too small to calibrate reviewer prompts or candidate filters. The command is
 an eval-lab proxy that fetches bounded public Wikimedia Commons metadata and
@@ -1327,28 +1224,12 @@ WordPress, create Core proposals, or change the Toolbox product route cap. Tune
 the public query with `MEDIA_ALT_CAPTION_OPEN_QUERY` and the public page request
 count with `MEDIA_ALT_CAPTION_OPEN_LIMIT` capped in eval-lab. Feed the generated
 `media_alt_caption_operator_trial.v1` JSON into
-`media_alt_caption_judge_cross` for three-model calibration only; real
-WordPress media acceptance still requires local export and human visual
-confirmation.
+`media_alt_caption_judge_cross` for three-model calibration only; this does not validate WordPress adoption.
 
-For weak metadata libraries, `media_alt_caption_review_set.v1` may also return
-an `image_context_evidence_request.v1` packet. Treat it as a bounded request for
-Cloud-owned or host-owned visual evidence only. It is not a local vision model,
-not a queue/runtime, not a Core proposal, and not write authorization. A returned
-`image_context_evidence.v1` packet can improve candidate basis, but selected
-items still require human visual confirmation and unchanged media metadata
-snapshots. When the Cloud Addon exposes `request_image_context_evidence()`,
-Toolbox may call that named helper once and rebuild the local review set with
-the returned evidence; helper absence or Cloud failure must fall back to the
-visible request packet without blocking the metadata-only review flow.
-
-The current-article editor ALT flow may reuse the same helper only for missing
-ALT occurrences that have no useful heading, adjacent text, or caption. In that
-surface the author is already present with the image in Gutenberg, and native
-Save draft or Update remains the persistence action, so no additional visual
-confirmation control is added. The call stays single-shot and silent; existing
-ALT is never overwritten, Cloud failure falls back locally, Core records the
-automatic editor-state action, and media metadata remains unchanged.
+For article ALT, verify `/editor/content-support` with `image_alt_suggestions`:
+context and matching evidence first, explicit consent before fresh recognition,
+explicit apply to missing image-block ALT only, then native WordPress save.
+No attachment update or Core proposal. Do not use the retired backend trial.
 
 ## Coding Rules
 

@@ -2184,18 +2184,6 @@ msgstr "AI 站点助手"
 msgid "Site Helpers"
 msgstr "站点助手"
 
-msgid "Small hosted checks for media ALT and public content opportunities."
-msgstr "用于媒体 ALT 和公开内容机会的小型托管检查。"
-
-msgid "Media ALT Suggestions"
-msgstr "媒体 ALT 建议"
-
-msgid "Sample recent image metadata with missing or weak ALT and return reviewable ALT/caption ideas."
-msgstr "采样近期缺失或较弱 ALT 的图片元数据，并返回可审阅的 ALT/说明文字建议。"
-
-msgid "Suggest media ALT"
-msgstr "建议媒体 ALT"
-
 msgid "Content Snapshot Suggestions"
 msgstr "内容快照建议"
 
@@ -4440,8 +4428,8 @@ msgstr "对比旧内容与近期评论活跃度"
 msgid "Group repeated comment questions without raw text"
 msgstr "在不返回原始评论文本的前提下归组重复问题"
 
-msgid "Sample a media ALT and caption review set"
-msgstr "抽样媒体 ALT 与说明文字复核集"
+msgid "Review attachment details in the Media Library"
+msgstr "在媒体库检查附件详情"
 
 msgid "Review empty and low-use terms"
 msgstr "复核空词条和低使用词条"
@@ -4638,8 +4626,8 @@ msgstr "先在单篇文章中使用编辑器元数据建议，再把确认后的
 msgid "Review high-signal public comments manually; convert repeated needs into FAQ or article-refresh notes."
 msgstr "人工审阅高信号公开评论；把重复需求转成 FAQ 或文章刷新备注。"
 
-msgid "Start with a media ALT/caption review set; do not update media metadata until a governed path is selected."
-msgstr "先从媒体 ALT/说明文字复核集开始；在选择治理路径前不要更新媒体元数据。"
+msgid "Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor."
+msgstr "在媒体库中检查附件的 ALT 和说明文字。文章中的图片区块请在编辑器内单独检查。"
 
 msgid "Review taxonomy consolidation separately; do not create, merge, or assign terms from this panel."
 msgstr "单独复核分类法合并；不要从此面板创建、合并或分配词条。"
@@ -5979,29 +5967,11 @@ msgstr "图片任务"
 msgid "Optimize existing images, plan bounded media support, or review image text suggestions. Nothing is changed automatically."
 msgstr "优化已有图片、规划有限媒体支持，或审阅图片文字建议。不会自动更改任何内容。"
 
-msgid "Optimize existing images or prepare reviewed ALT suggestions. Nothing is written automatically."
-msgstr "优化已有图片，或准备已审阅的 ALT 建议。不会自动写入任何内容。"
-
 msgid "Advanced tools"
 msgstr "高级工具"
 
-msgid "Batch ALT Completion"
-msgstr "批量补全 ALT"
-
-msgid "Batch Image ALT"
-msgstr "批量图片 ALT"
-
-msgid "Batch Check Image ALT"
-msgstr "批量检查图片 ALT"
-
-msgid "Find images that need ALT text, review suggestions, and submit selected rows for Core review."
-msgstr "查找需要 ALT 文本的图片，审阅建议，并将选中的行提交给 Core 审核。"
-
 msgid "Scan and generate suggestions"
 msgstr "扫描并生成建议"
-
-msgid "Review selected image ALT suggestions before submitting them for Core review."
-msgstr "提交给 Core 审核前，先审阅选中的图片 ALT 建议。"
 
 msgid "Image Text Review"
 msgstr "图片文字审阅"
@@ -6009,20 +5979,11 @@ msgstr "图片文字审阅"
 msgid "Batch Image Text Review"
 msgstr "批量图片文字审阅"
 
-msgid "Batch ALT Review Handoff"
-msgstr "批量 ALT 审阅交接"
-
 msgid "Build a selected media review set for missing ALT text, then hand accepted rows to Core review."
 msgstr "为缺失 ALT 文本的媒体构建选定审阅集，然后将接受的行交给 Core 审核。"
 
-msgid "Build a small review set from recent media-library images with weak ALT or caption metadata, then choose items for Core handoff."
-msgstr "从近期媒体库中 ALT 或说明文字较弱的图片构建小型审阅集，然后选择要交给 Core 的项目。"
-
 msgid "Build review set"
 msgstr "构建审阅集"
-
-msgid "Review selected media ALT and caption suggestions without writing metadata."
-msgstr "审阅已选择媒体的 ALT 和说明文字建议，不写入元数据。"
 
 msgid "Connect Cloud Addon before building image text review sets."
 msgstr "构建图片文字审阅集前，请先连接 Cloud Addon。"
@@ -6075,12 +6036,6 @@ msgstr "审核行数"
 msgid "Problem type"
 msgstr "问题类型"
 
-msgid "Missing or weak ALT"
-msgstr "缺失或较弱 ALT"
-
-msgid "Missing ALT only"
-msgstr "仅缺失 ALT"
-
 msgid "All recent images"
 msgstr "全部近期图片"
 
@@ -6092,9 +6047,6 @@ msgstr "可选：产品截图、图表，或缺少说明文字的图片"
 
 msgid "This does not scan the whole media library, create proposals, or write media metadata."
 msgstr "这不会扫描整个媒体库、创建提案，也不会写入媒体元数据。"
-
-msgid "No media ALT is changed here. Review the rows, then submit selected items for Core review."
-msgstr "这里不会更改媒体 ALT。请先审核各行，再将选中项提交给 Core 审核。"
 
 msgid "Check this article images"
 msgstr "检查这篇文章的图片"
@@ -6213,17 +6165,11 @@ msgstr "Npcink AI"
 msgid "Review this image from the media library."
 msgstr "从媒体库审阅这张图片。"
 
-msgid "Complete ALT for this image"
-msgstr "补全这张图片的 ALT"
-
 msgid "Use the Media Library bulk action for governed image optimization."
 msgstr "请使用媒体库批量操作执行受治理的图片优化。"
 
 msgid "Npcink ALT"
 msgstr "Npcink ALT"
-
-msgid "Npcink: complete ALT for selected images"
-msgstr "Npcink：补全所选图片 ALT"
 
 msgid "Media Library Optimization"
 msgstr "媒体库优化"
@@ -6351,17 +6297,8 @@ msgstr "只读数据"
 msgid "Batch Fill Missing ALT"
 msgstr "批量补全缺失 ALT"
 
-msgid "Find images that need ALT text, review suggestions, then submit selected rows for review."
-msgstr "查找需要 ALT 文本的图片，审阅建议，然后将选中行提交审核。"
-
-msgid "Review selected image ALT suggestions before submitting them for review."
-msgstr "提交审核前，先审阅选中的图片 ALT 建议。"
-
 msgid "Toolbox only prepares ALT suggestions. Media ALT text changes only after selected rows pass review."
 msgstr "Toolbox 只准备 ALT 建议。选中行通过审核后，媒体 ALT 文本才会变更。"
-
-msgid "No media ALT is changed here. Review the rows, then submit selected items for review."
-msgstr "这里不会更改媒体 ALT。请先审核各行，再提交选中项审核。"
 
 msgid "Optional one-run crop for common publishing ratios. Cloud returns only a preview; final adoption still requires review."
 msgstr "可选的一次性裁剪，用于常见发布比例。Cloud 只返回预览，最终采用仍需审核。"
@@ -6746,26 +6683,11 @@ msgstr "V1 默认入口是从来源材料起草、发布预检、分类建议、
 msgid "No image blocks were found in the current article. Add an image block before previewing contextual ALT."
 msgstr "当前文章中没有找到图片区块。请先添加图片区块，再预览上下文 ALT。"
 
-msgid "Batch ALT Review"
-msgstr "批量 ALT 审核"
-
 msgid "Review ALT Suggestions"
 msgstr "审核 ALT 建议"
 
-msgid "Generate missing or weak ALT drafts by looking at the images. Review each draft before submitting it."
-msgstr "识别图片内容，为缺失或薄弱的 ALT 生成草稿。逐张检查后再提交审核。"
-
 msgid "Build ALT review preview"
 msgstr "生成 ALT 审核预览"
-
-msgid "Batch Image ALT Review"
-msgstr "批量图片 ALT 审核"
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media."
-msgstr "在本地检查并编辑 ALT 草稿。此阶段不会提交或更新媒体。"
-
-msgid "Connect Cloud Addon to recognize these images. Metadata alone cannot generate ALT drafts."
-msgstr "请连接 Cloud Addon 以识别图片。仅凭元数据不会生成 ALT 草稿。"
 
 msgid "Look at images to draft ALT"
 msgstr "看图生成 ALT"
@@ -6790,9 +6712,6 @@ msgstr "扫描为只读。查看图片后，仅缺失 ALT 的行可提交至 Cor
 
 msgid "Submit selected previews to Core review"
 msgstr "将所选预览提交到 Core 审核"
-
-msgid "Submit selected to Core review"
-msgstr "将所选项提交到 Core 审核"
 
 msgid "This page prepares previews and submits selected rows to Core review only. Approval and execution happen from the governed Core/Adapter review path."
 msgstr "此页面只负责生成预览并将所选行提交到 Core 审核。批准和执行在受治理的 Core/Adapter 审核路径中完成。"
@@ -6839,9 +6758,6 @@ msgstr "Core 无法记录编辑器确认。"
 msgid "No ALT changes were kept in the editor."
 msgstr "编辑器中未保留任何 ALT 更改。"
 
-msgid "Applying reviewed ALT drafts requires an administrator editor session."
-msgstr "应用已审核的 ALT 草稿需要管理员编辑会话。"
-
 msgid "You do not have permission to edit this post."
 msgstr "你没有编辑此文章的权限。"
 
@@ -6854,9 +6770,6 @@ msgstr "此上下文 ALT 操作不符合编辑器确认条件。"
 msgid "Apply %d reviewed article image ALT draft to the current editor state."
 msgid_plural "Apply %d reviewed article image ALT drafts to the current editor state."
 msgstr[0] "将 %d 条已审核的文章图片 ALT 草稿应用到当前编辑器状态。"
-
-msgid "Choose between one and twelve reviewed article image ALT drafts."
-msgstr "请选择 1 至 12 条已审核的文章图片 ALT 草稿。"
 
 msgid "Each contextual ALT audit item must be an object."
 msgstr "每个上下文 ALT 审计项都必须是对象。"
@@ -8596,9 +8509,6 @@ msgstr " 张已优化图片恢复为原图吗？"
 msgid " selected image(s) will be replaced with Cloud-qualified versions. Originals stay available for restore."
 msgstr " 张选中图片将被替换为 Cloud 认证的安全版本。原图保留，可随时恢复。"
 
-msgid "ALT draft rows"
-msgstr "ALT 草稿行数"
-
 msgid "Accepted and recorded"
 msgstr "已接受并记录"
 
@@ -8616,9 +8526,6 @@ msgstr "整批恢复已完成，但 "
 
 msgid "Batch restore finished. Every image in this batch is back to its original."
 msgstr "整批恢复已完成，本批所有图片均已恢复原图。"
-
-msgid "Caption-only rows"
-msgstr "仅 caption 行数"
 
 msgid "Check optimizable images before starting."
 msgstr "请先检查可优化图片，再开始优化。"
@@ -8700,12 +8607,6 @@ msgstr "交接类型"
 
 msgid "Merged priorities"
 msgstr "合并优先级"
-
-msgid "Need context confirmation"
-msgstr "需确认上下文"
-
-msgid "Need visual evidence"
-msgstr "需视觉识别"
 
 msgid "Next action"
 msgstr "下一步"
@@ -9872,9 +9773,6 @@ msgstr "三条常见运营路径。未经你确认不会写入任何内容。"
 msgid "Open Site & Ask to fill the site profile and run Smart Ask packs."
 msgstr "打开「站点与提问」填写站点档案并运行智能提问 packs。"
 
-msgid "Open Image Handling for ALT review, optimization, and watermark settings."
-msgstr "打开「图片处理」进行 ALT 审核、优化与水印设置。"
-
 msgid "Open Site & Ask"
 msgstr "打开站点与提问"
 
@@ -9886,9 +9784,6 @@ msgstr "选择下一步要做的事。未经你确认不会写入任何内容。
 
 msgid "Fill the site profile and ask questions about this site."
 msgstr "填写站点档案，并向本站提问。"
-
-msgid "Review ALT text, optimize images, or manage watermarks."
-msgstr "审核 ALT、优化图片或管理水印。"
 
 msgid "Choose a task"
 msgstr "选择任务"
@@ -10128,21 +10023,6 @@ msgstr "文章配图"
 msgid "Find images in this site's Media Library, search external sources, or generate a candidate for this article."
 msgstr "从本站媒体库或外部来源找图，也可为当前文章生成候选图片。"
 
-msgid "Generate ALT drafts from nearby article context. Review and confirm to apply to this draft's image blocks, then save or update in WordPress. Media Library ALT is unchanged."
-msgstr "根据图片附近的文章内容生成 ALT 草稿。审阅确认后可应用到当前草稿的图片区块，再通过 WordPress 保存或更新。媒体库 ALT 不变。"
-
-msgid "Ask about your site, run local checks, and review image ALT drafts. AI suggestions require human review."
-msgstr "提问了解本站、运行本地检查、审阅图片 ALT 草稿。AI 建议需由人工审阅。"
-
-msgid "Preview image ALT drafts and review image settings. Media optimization is paused."
-msgstr "预览图片 ALT 草稿、查看图片设置。媒体优化当前暂停。"
-
-msgid "Select a small Media Library sample and preview ALT drafts. This step does not update media."
-msgstr "选择少量媒体库图片，预览 ALT 草稿。此步骤不会更新媒体。"
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media. To apply ALT to the current article, use Image ALT Review in the editor Publish preflight results."
-msgstr "在本地查看和编辑 ALT 草稿，本阶段不会提交或更新媒体。若要应用到当前文章，请使用编辑器发布预检结果中的「图片 ALT 审阅」。"
-
 msgid "Review these suggestions in the WordPress Categories or Tags panel and select existing terms there. Creating a Core review proposal requires administrator permission."
 msgstr "请对照建议，在 WordPress 的分类或标签面板中手动选择现有条目。创建 Core 审核提案需要管理员权限。"
 
@@ -10299,9 +10179,6 @@ msgstr "备份保留 30 天（固定策略）。"
 msgid "Save cleanup mode"
 msgstr "保存清理方式"
 
-msgid "Review ALT drafts here; media optimization is paused."
-msgstr "在此审阅 ALT 草稿；媒体优化当前暂停。"
-
 #: includes/Admin_Page.php
 msgid "Manage backup cleanup. Expand watermark settings when needed."
 msgstr "管理备份清理，需要时展开水印设置。"
@@ -10413,29 +10290,14 @@ msgstr "部分图片识别失败，未使用元数据代替生成 ALT。请检�
 msgid "Image recognition is still processing. Try again later."
 msgstr "图片仍在识别中，请稍后重试。"
 
-msgid "Image recognition is still processing. No ALT draft is available for those images yet. Try again later."
-msgstr "图片仍在识别中，暂未生成这些图片的 ALT 草稿，请稍后重试。"
-
-msgid "Ask about your site and review image ALT drafts. AI suggestions require human review."
-msgstr "向本站提问，或审阅图片 ALT 草稿。AI 建议仍需人工确认。"
-
 msgid "Describe what you need help with. Suggestions do not change your site."
 msgstr "描述你需要帮助的问题。建议不会改动站点。"
 
 msgid "Ask a question about your site. Relevant background is prepared automatically."
 msgstr "直接描述本站的问题，系统会自动准备相关背景。"
 
-msgid "Select images in the Media Library to complete ALT, or manage watermarks and backups."
-msgstr "从媒体库选择图片补全 ALT，或管理水印与备份。"
-
 msgid "Media Library"
 msgstr "媒体库"
-
-msgid "Complete ALT for selected images"
-msgstr "补全所选图片的 ALT"
-
-msgid "Draft missing ALT for the images you selected. Review each draft before submitting it for approval."
-msgstr "为所选图片生成缺失的 ALT 草稿，逐张检查后再提交审批。"
 
 msgid "Generate ALT drafts"
 msgstr "生成 ALT 草稿"
@@ -10443,20 +10305,11 @@ msgstr "生成 ALT 草稿"
 msgid "Choose images where you manage them."
 msgstr "从媒体库选择要处理的图片。"
 
-msgid "Review missing ALT drafts for your selection."
-msgstr "检查所选图片缺失的 ALT 草稿。"
-
 msgid "Work with images in the Media Library"
 msgstr "从媒体库处理图片"
 
-msgid "Select the images that need ALT, then choose the Npcink bulk action to draft missing descriptions."
-msgstr "在媒体库勾选需要补全 ALT 的图片，再选择 Npcink 批量操作生成草稿。"
-
 msgid "For images in an article, use the article editor so the description fits its context. Decorative images may need empty ALT."
 msgstr "文章中的图片请在文章编辑器内处理，让描述符合上下文。装饰性图片可以保留空 ALT。"
-
-msgid "Open ALT support page"
-msgstr "打开 ALT 补全支持页"
 
 #. translators: %d: number of selected media-library images.
 #, php-format
@@ -10466,14 +10319,8 @@ msgstr "已选择 %d 张图片"
 msgid "Select images in the Media Library first. Sampling and attachment IDs are available in Support details."
 msgstr "请先从媒体库选择图片。抽样检查与附件 ID 在支持详情中。"
 
-msgid "Draft generation does not change images. Only missing ALT can be submitted for approval."
-msgstr "生成草稿不会更改图片，仅缺失的 ALT 可提交审批。"
-
 msgid "Attachment IDs"
 msgstr "附件 ID"
-
-msgid "Enable JavaScript to generate ALT drafts and use the sample options."
-msgstr "请启用 JavaScript，以生成 ALT 草稿或使用抽样选项。"
 
 #: includes/Admin_Page.php
 msgid "Manage watermark templates and original-image backups."
