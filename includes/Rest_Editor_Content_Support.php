@@ -1792,7 +1792,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 		// Neither a failed query nor an explicit abstention permits local retrieval.
 		$skip_resolver = $abstained || 'ready' !== $cloud_status;
-		$result = $skip_resolver
+		$result        = $skip_resolver
 			? array(
 				'data' => array(
 					'internal_link_candidates' => array(
