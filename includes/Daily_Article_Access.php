@@ -171,7 +171,8 @@ final class Daily_Article_Access {
 		$clean = array();
 		if ( is_array( $input ) && array_key_exists( 'length', $input ) && str_ends_with( $request->get_route(), '/ai/summarization/run' ) ) {
 			$schema = $ability->get_input_schema();
-			if ( ! in_array( $input['length'], $schema['properties']['length']['enum'] ?? array(), true ) ) {
+			$enum   = $schema['properties']['length']['enum'] ?? null;
+			if ( ! is_string( $input['length'] ) || ! is_array( $enum ) || ! in_array( $input['length'], $enum, true ) ) {
 				return $deny;
 			}
 			$clean['length'] = $input['length'];
