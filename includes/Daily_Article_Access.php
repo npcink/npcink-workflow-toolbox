@@ -105,6 +105,16 @@ final class Daily_Article_Access {
 		}
 		$input = $request->get_json_params()['input'] ?? null;
 		$deny = new \WP_Error( 'npcink_editor_public_only', '119 仅支持使用已发布文章的公开正文，请检查文章权限与连接。', array( 'status' => 403 ) );
+		// The core abilities client adds the schema default; the REST fallback omits it.
+		$clean = array();
+		if ( is_array( $input ) && array_key_exists( 'length', $input ) && str_ends_with( $request->get_route(), '/ai/summarization/run' ) ) {
+			$schema = wp_get_ability( 'ai/summarization' )->get_input_schema();
+			if ( ! in_array( $input['length'], $schema['properties']['length']['enum'] ?? array(), true ) ) {
+				return $deny;
+			}
+			$clean['length'] = $input['length'];
+			unset( $input['length'] );
+		}
 		if ( $this->editor || ! is_array( $input ) || array_diff( array_keys( $input ), array( 'context', 'content' ) )
 			|| ! is_string( $input['context'] ?? null ) || ! preg_match( '/^[1-9][0-9]{0,9}$/D', $input['context'] )
 			|| ! is_string( $input['content'] ?? null ) || ! is_callable( array( Smart_Ask_Projection::class, 'public_article_text' ) ) ) {
@@ -118,8 +128,9 @@ final class Daily_Article_Access {
 		if ( ! is_string( $text ) || '' === trim( $text ) || strlen( $text ) > 40960 || ! $this->editor_allowed() ) {
 			return $deny;
 		}
-		$request->set_param( 'input', array( 'content' => $text ) );
-		if ( ( $request->get_json_params()['input'] ?? null ) !== array( 'content' => $text ) ) {
+		$clean['content'] = $text;
+		$request->set_param( 'input', $clean );
+		if ( ( $request->get_json_params()['input'] ?? null ) !== $clean ) {
 			return $deny;
 		}
 		$this->editor = $request;
