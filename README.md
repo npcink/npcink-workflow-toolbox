@@ -113,9 +113,7 @@ The first version provides:
 - a route-only content opportunity helper intent that samples recent, older,
   missing-image, and taxonomy-backed public content for bounded update,
   linking, expansion, or image opportunities; operator-facing site opportunity
-  review lives in **Site Check**; media
-  ALT/caption helper contracts stay available for editor-sidebar use and future
-  batch review sets, but the standalone admin tool is not exposed;
+  review lives in **Site Check**;
 - a **support-only Site Check report** that retains the fixed-button toolbox's
   read-only decision router. It builds a local
   `site_ops_insight_pack.v1` from bounded public content, approved comment
@@ -661,12 +659,9 @@ Site Check owns site-level content opportunity triage. The bounded
 `content_snapshot_suggestions` helper remains route-only for hosted AI
 composition, and reviewed draft write-plan contracts remain available only
 through REST and Abilities for future bulk import or machine-client composition.
-Media ALT/caption helper contracts remain available to editor-sidebar flows and
-future batch review sets, where the operator has either current article context
-or an explicit selected review set. In all cases, Toolbox samples only the
-supplied public-site or media metadata, Cloud produces reviewable suggestions,
-and no media library, post, SEO, proposal, crawler, or queue state is changed
-locally.
+For article images, use `image_alt_suggestions` in the editor. For attachment
+ALT and captions, use the WordPress Media Library. Independent Toolkit abilities
+are not a Toolbox batch ALT entry point.
 Publish preflight, internal-link candidates, and image candidates are the
 default editor sidebar buttons. Article narration and audio summary remain
 implemented for future restoration, with new generation paused compatibility flows but are temporarily hidden. Summary suggestions,
