@@ -4,6 +4,23 @@ ADR-017 removes Toolbox's single-image local import, replacement, backup-
 listing, and restore paths. Adapter submits governed plans to Core and Toolkit
 performs approved WordPress writes.
 
+## 编辑器自备模型与轻量检索
+
+适用范围：Toolbox 候选 `a042d3e8` 的相关文章、正文整理、文末 FAQ。仅开发环境管理员试点，不代表已发布。实施归档、119 实测及未验收项见 [Current State](current-state.md) 的「第二轮候选实测」。
+
+### 谁决定用哪个模型
+
+1. **连接凭据**：站长在 WordPress「设置 → 连接器」配置供应商。WordPress AI Client 管理连接，Toolbox 不复制密钥。能列出型号不代表已选择、已调用或已验证效果。
+2. **本次编辑**：区块编辑器 →「Npcink 内容支持」（Npcink Content Support）侧栏主菜单 →「编辑器 AI 来源」选择 `deepseek` →「本站模型」明确选择 `deepseek/deepseek-flash` 或 `deepseek/deepseek-v4-pro`。仅列举当前连接器返回的文本模型，不按列表顺序、费用或任务自动选择。三个任务共用当前选择，切换供应商清空型号，刷新页面不会保留；不是文章选项或全站默认值。
+3. **运行请求**：`assets/editor-content-support.js` 请求 `site_models` 仅查型号；执行时传 `site_model=<provider>/<model>`。`Rest_Editor_Content_Support` 检查请求权限、文章权限和 nonce，`Editor_Site_Model::generate` 重新检查连接和型号，并使用 `getProviderModel`、`using_model` 绑定。选择失效时不自动换模型、重试或转 Cloud。切换选择只影响新请求，不撤销已提交的调用。
+4. **托管路径**：存在 Addon 托管入口时，编辑器初始来源为 Npcink Cloud，实际型号由 Cloud 决定，不读取本站 DeepSeek 选择。没有 Addon 但有可用选择器时，先选连接器和型号再运行。自备和托管路径不双跑，不互相继承外发、计费或留存授权。
+
+### 轻量检索与生成边界
+
+- **相关文章**：复用 WordPress 文章和分类标签，按标题检索词用 `WP_Query` 查标题、摘要和正文，再合并同类候选。不按发布日期截断，不执行 shell grep，不复制文章或维护第二套索引。最多 48 个核验后的公开标题和当前标题供模型选择编号；模型不提供 URL。查询失败报错，正常无候选不调用，插入前再次核验。词面检索可能漏掉同义表达，不能等同于 Cloud 向量召回。只有真实漏召回证据才重开扩词或索引方案。
+- **正文整理**：本站完成间距调整；只有符合条件的长段落需要模型选句界，程序用原文重建，不让模型重写正文。**文末 FAQ**：仅发送当前正文，核验原文证据后由作者勾选追加。三项每次操作最多一次生成，不自动保存或发布。
+- **验收口径**：第一轮 7 次真实生成请求均指定 `deepseek-flash`。第二轮真实读取模型目录，生成响应模拟；没有 Pro 的真实生成证据。核对具体运行时，区分目录、请求指定型号和供应商回执，不能用前两者推断供应商实际执行结果。
+
 ## Authoritative Write-Lane Split
 
 ADR-006 supersedes older editor handoff assumptions in this document. ADR-014
