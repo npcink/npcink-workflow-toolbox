@@ -25,7 +25,6 @@ require_once NPCINK_TOOLBOX_DIR . 'includes/Article_Credential_Rules.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Article_Credential_Check.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Toolbox_Request_Context.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Settings.php';
-require_once NPCINK_TOOLBOX_DIR . 'includes/Operation_Classifier.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Cloud_Error_Plain_Messages.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Cloud_Image_Artifact_Transport.php';
 require_once NPCINK_TOOLBOX_DIR . 'includes/Media_Optimization_Batches.php';

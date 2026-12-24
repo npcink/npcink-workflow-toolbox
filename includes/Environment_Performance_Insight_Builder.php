@@ -18,21 +18,47 @@ final class Environment_Performance_Insight_Builder {
 	public const CONTRACT_VERSION = 'environment_performance_insight_pack.v1';
 	public const ARTIFACT_TYPE    = 'environment_performance_insight_pack';
 
-	public const PLUGIN_LIST_LIMIT_DEFAULT = 40;
-	public const PLUGIN_LIST_LIMIT_MIN     = 10;
-	public const PLUGIN_LIST_LIMIT_MAX     = 80;
-	public const PLUGIN_LIST_LIMIT_FILTER  = 'npcink_toolbox_environment_performance_plugin_list_limit';
+	/** Keep the existing pack allowlist independent of future snapshot additions. */
+	private const SECTIONS = array(
+		'runtime'         => 'wordpress_version php_version memory_limit max_execution_time is_multisite home_is_https site_is_https uploads_dir_writable wp_upload_max_bytes',
+		'theme'           => 'stylesheet version',
+		'plugins'         => 'active_plugin_count listed_plugin_count list_truncated list_limit active_plugins common_cache_plugins',
+		'volume'          => 'published_posts published_pages attachment_count cron_event_hook_count autoload_options',
+		'cache_and_debug' => 'using_ext_object_cache object_cache_dropin wp_debug wp_debug_display wp_debug_log script_debug savequeries',
+	);
 
-	/**
-	 * @return array<string,mixed>
-	 */
-	public function build(): array {
+	/** @return array<string,mixed>|\WP_Error */
+	public function build() {
+		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'npcink-abilities-toolkit/get-environment-snapshot' ) : null;
+		if ( ! $ability ) {
+			return new \WP_Error( 'npcink_toolbox_ask_toolkit', __( 'Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+		}
+		$args = array( 'sections' => array_keys( self::SECTIONS ) );
+		if ( true !== $ability->check_permissions( $args ) ) {
+			return new \WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+		}
 		$generated_at = gmdate( 'c' );
-		$runtime      = $this->collect_runtime();
-		$theme        = $this->collect_theme();
-		$plugins      = $this->collect_plugins();
-		$volume       = $this->collect_volume();
-		$cache_debug  = $this->collect_cache_and_debug();
+		$snapshot     = $ability->execute( $args );
+		if ( is_wp_error( $snapshot ) ) {
+			return $snapshot;
+		}
+		foreach ( self::SECTIONS as $section => $fields ) {
+			$keys = array_flip( explode( ' ', $fields ) );
+			if ( ! is_array( $snapshot[ $section ] ?? null ) || array_diff_key( $keys, $snapshot[ $section ] ) ) {
+				throw new \UnexpectedValueException( 'Incomplete environment snapshot.' );
+			}
+			$snapshot[ $section ] = array_intersect_key( $snapshot[ $section ], $keys );
+		}
+		$runtime     = $snapshot['runtime'];
+		$theme       = $snapshot['theme'];
+		$plugins     = $snapshot['plugins'];
+		$volume      = $snapshot['volume'];
+		$cache_debug = $snapshot['cache_and_debug'];
+		$plugins['active_plugins'] = array_map( static fn( array $row ): array => array_intersect_key( $row, array( 'slug' => true, 'version' => true ) ), $plugins['active_plugins'] );
+		$plugins['common_cache_plugins'] = array_intersect_key( $plugins['common_cache_plugins'], array_flip( array( 'redis_object_cache', 'memcached', 'wp_super_cache', 'w3_total_cache', 'litespeed_cache' ) ) );
+		$volume['autoload_options'] = array_intersect_key( $volume['autoload_options'], array_flip( array( 'available', 'option_count', 'approx_bytes', 'reason' ) ) );
+		// Report the effective flag, not WP_DEBUG_DISPLAY in isolation.
+		$cache_debug['wp_debug_display'] = $cache_debug['wp_debug'] && $cache_debug['wp_debug_display'];
 		$signals      = $this->inventory_signals( $runtime, $theme, $plugins, $volume, $cache_debug );
 		$findings     = $this->build_findings( $signals, $plugins );
 
@@ -86,231 +112,6 @@ final class Environment_Performance_Insight_Builder {
 				'custom_tables_created'    => false,
 				'config_written'           => false,
 			),
-		);
-	}
-
-	public static function plugin_list_limit(): int {
-		$limit = self::PLUGIN_LIST_LIMIT_DEFAULT;
-		if ( function_exists( 'apply_filters' ) ) {
-			$limit = (int) apply_filters( 'npcink_toolbox_environment_performance_plugin_list_limit', $limit );
-		}
-
-		return max( self::PLUGIN_LIST_LIMIT_MIN, min( self::PLUGIN_LIST_LIMIT_MAX, $limit ) );
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function collect_runtime(): array {
-		$wp_version = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '';
-		$php_full   = PHP_VERSION;
-		$parts      = explode( '.', $php_full );
-		$php_mm     = isset( $parts[0], $parts[1] ) ? ( $parts[0] . '.' . $parts[1] ) : $php_full;
-		if ( isset( $parts[2] ) && '' !== $parts[2] ) {
-			$patch  = preg_replace( '/[^0-9].*$/', '', (string) $parts[2] );
-			$php_mm = $php_mm . ( '' !== (string) $patch ? ( '.' . $patch ) : '' );
-		}
-
-		$home = function_exists( 'home_url' ) ? (string) home_url( '/' ) : '';
-		$site = function_exists( 'site_url' ) ? (string) site_url( '/' ) : '';
-
-		$uploads_writable = null;
-		if ( function_exists( 'wp_upload_dir' ) ) {
-			$uploads = wp_upload_dir( null, false, true );
-			if ( is_array( $uploads ) && empty( $uploads['error'] ) && isset( $uploads['basedir'] ) && is_string( $uploads['basedir'] ) ) {
-				$uploads_writable = is_writable( $uploads['basedir'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- boolean only; path never returned.
-			}
-		}
-
-		return array(
-			'wordpress_version'    => sanitize_text_field( $wp_version ),
-			'php_version'          => sanitize_text_field( $php_mm ),
-			'memory_limit'         => (string) ini_get( 'memory_limit' ),
-			'max_execution_time'   => (int) ini_get( 'max_execution_time' ),
-			'is_multisite'         => function_exists( 'is_multisite' ) ? (bool) is_multisite() : false,
-			'home_is_https'        => 0 === strpos( $home, 'https://' ),
-			'site_is_https'        => 0 === strpos( $site, 'https://' ),
-			'uploads_dir_writable' => $uploads_writable,
-			'wp_upload_max_bytes'  => function_exists( 'wp_max_upload_size' ) ? max( 0, (int) wp_max_upload_size() ) : null,
-		);
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function collect_theme(): array {
-		$slug    = function_exists( 'get_stylesheet' ) ? (string) get_stylesheet() : '';
-		$version = '';
-		if ( function_exists( 'wp_get_theme' ) ) {
-			$theme = wp_get_theme();
-			if ( is_object( $theme ) && method_exists( $theme, 'get' ) ) {
-				$version = (string) $theme->get( 'Version' );
-				if ( '' === $slug && method_exists( $theme, 'get_stylesheet' ) ) {
-					$slug = (string) $theme->get_stylesheet();
-				}
-			}
-		}
-
-		return array(
-			'stylesheet' => sanitize_key( $slug ),
-			'version'    => sanitize_text_field( $version ),
-		);
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function collect_plugins(): array {
-		$limit  = self::plugin_list_limit();
-		$active = array();
-		$raw    = array();
-		if ( function_exists( 'get_option' ) ) {
-			$opt = get_option( 'active_plugins', array() );
-			$raw = is_array( $opt ) ? $opt : array();
-		}
-		$rows = array();
-		foreach ( $raw as $file ) {
-			if ( ! is_string( $file ) || '' === $file ) {
-				continue;
-			}
-			$slug = dirname( $file );
-			if ( '.' === $slug || '' === $slug ) {
-				$slug = preg_replace( '/\.php$/', '', basename( $file ) );
-			}
-			$rows[] = array(
-				'slug'    => sanitize_key( (string) $slug ),
-				'version' => $this->plugin_file_version( $file ),
-			);
-		}
-		usort(
-			$rows,
-			static function ( array $a, array $b ): int {
-				return strcmp( (string) ( $a['slug'] ?? '' ), (string) ( $b['slug'] ?? '' ) );
-			}
-		);
-		$total     = count( $rows );
-		$truncated = $total > $limit;
-		$list      = array_slice( $rows, 0, $limit );
-
-		$slugs      = array_map(
-			static function ( array $row ): string {
-				return (string) ( $row['slug'] ?? '' );
-			},
-			$rows
-		);
-		$cache_like = array(
-			'redis_object_cache' => in_array( 'redis-cache', $slugs, true ) || in_array( 'redis-object-cache', $slugs, true ),
-			'memcached'          => in_array( 'memcached', $slugs, true ) || in_array( 'memcached-redux', $slugs, true ),
-			'wp_super_cache'     => in_array( 'wp-super-cache', $slugs, true ),
-			'w3_total_cache'     => in_array( 'w3-total-cache', $slugs, true ),
-			'litespeed_cache'    => in_array( 'litespeed-cache', $slugs, true ),
-		);
-
-		return array(
-			'active_plugin_count'  => $total,
-			'listed_plugin_count'  => count( $list ),
-			'list_truncated'       => $truncated,
-			'list_limit'           => $limit,
-			'active_plugins'       => $list,
-			'common_cache_plugins' => $cache_like,
-		);
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function collect_volume(): array {
-		$posts = 0;
-		$pages = 0;
-		$media = 0;
-		if ( function_exists( 'wp_count_posts' ) ) {
-			$pc    = wp_count_posts( 'post' );
-			$pg    = wp_count_posts( 'page' );
-			$posts = is_object( $pc ) ? max( 0, (int) ( $pc->publish ?? 0 ) ) : 0;
-			$pages = is_object( $pg ) ? max( 0, (int) ( $pg->publish ?? 0 ) ) : 0;
-		}
-		if ( function_exists( 'wp_count_attachments' ) ) {
-			$att = wp_count_attachments();
-			if ( is_object( $att ) ) {
-				foreach ( get_object_vars( $att ) as $n ) {
-					$media += max( 0, (int) $n );
-				}
-			}
-		}
-
-		$cron_count = null;
-		if ( function_exists( '_get_cron_array' ) ) {
-			$cron = _get_cron_array();
-			if ( is_array( $cron ) ) {
-				$n = 0;
-				foreach ( $cron as $hooks ) {
-					if ( is_array( $hooks ) ) {
-						$n += count( $hooks );
-					}
-				}
-				$cron_count = $n;
-			}
-		}
-
-		$autoload = $this->autoload_size_estimate();
-
-		return array(
-			'published_posts'       => $posts,
-			'published_pages'       => $pages,
-			'attachment_count'      => $media,
-			'cron_event_hook_count' => $cron_count,
-			'autoload_options'      => $autoload,
-		);
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function autoload_size_estimate(): array {
-		global $wpdb;
-		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_row' ) ) {
-			return array(
-				'available' => false,
-				'reason'    => 'unavailable',
-			);
-		}
-		// Cheap aggregate only; no option names or values leave the site.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = $wpdb->get_row( "SELECT COUNT(*) AS c, COALESCE(SUM(LENGTH(option_value)),0) AS bytes FROM {$wpdb->options} WHERE autoload IN ('yes','on','auto','auto-on')" );
-		if ( ! is_object( $row ) ) {
-			return array(
-				'available' => false,
-				'reason'    => 'query_failed',
-			);
-		}
-
-		return array(
-			'available'    => true,
-			'option_count' => (int) ( $row->c ?? 0 ),
-			'approx_bytes' => (int) ( $row->bytes ?? 0 ),
-		);
-	}
-
-	/**
-	 * @return array<string,mixed>
-	 */
-	private function collect_cache_and_debug(): array {
-		$using_ext = function_exists( 'wp_using_ext_object_cache' ) ? (bool) wp_using_ext_object_cache() : false;
-		$drop_in   = false;
-		if ( defined( 'WP_CONTENT_DIR' ) ) {
-			$drop_in = is_readable( WP_CONTENT_DIR . '/object-cache.php' );
-		}
-		$wp_debug = defined( 'WP_DEBUG' ) && WP_DEBUG;
-
-		return array(
-			'using_ext_object_cache' => $using_ext,
-			'object_cache_dropin'    => $drop_in,
-			'wp_debug'               => $wp_debug,
-			// WordPress only applies WP_DEBUG_DISPLAY when WP_DEBUG is enabled.
-			'wp_debug_display'       => $wp_debug && defined( 'WP_DEBUG_DISPLAY' ) && WP_DEBUG_DISPLAY,
-			'wp_debug_log'           => defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG,
-			'script_debug'           => defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG,
-			'savequeries'            => defined( 'SAVEQUERIES' ) && SAVEQUERIES,
 		);
 	}
 
@@ -522,37 +323,6 @@ final class Environment_Performance_Insight_Builder {
 		);
 	}
 
-
-	/**
-	 * Read only the Version header from an active plugin main file.
-	 * Reads Version from the plugin main file without loading core plugin admin helpers.
-	 */
-	private function plugin_file_version( string $relative_file ): string {
-		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
-			return '';
-		}
-		$path = WP_PLUGIN_DIR . '/' . ltrim( str_replace( '\\', '/', $relative_file ), '/' );
-		// Refuse path escape outside the plugins directory.
-		$root = realpath( WP_PLUGIN_DIR );
-		$real = realpath( $path );
-		if ( false === $root || false === $real || 0 !== strpos( $real, $root ) || ! is_readable( $real ) ) {
-			return '';
-		}
-		$fh = fopen( $real, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-		if ( false === $fh ) {
-			return '';
-		}
-		$head = fread( $fh, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
-		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( ! is_string( $head ) || '' === $head ) {
-			return '';
-		}
-		if ( 1 !== preg_match( '/^[ \t\/*#@]*Version:\s*(.+)$/mi', $head, $m ) ) {
-			return '';
-		}
-
-		return sanitize_text_field( trim( (string) $m[1] ) );
-	}
 
 	private function memory_to_bytes( string $value ): ?int {
 		$value = trim( $value );

@@ -12,6 +12,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink\GovernanceCore\Governance\Operation_Classifier;
 use WP_Error;
 use WP_REST_Request;
 
@@ -64,18 +65,24 @@ final class Rest_Local_Admin_Consent {
 			);
 		}
 
-		$classification = ( new Operation_Classifier() )->classify(
-			array(
-				'request_source'         => Operation_Classifier::SOURCE_WP_ADMIN_UI,
-				'actor_presence'         => Operation_Classifier::ACTOR_PRESENT_CLICK,
-				'preview_completeness'   => Operation_Classifier::PREVIEW_EXACT_FINAL,
-				'scope'                  => Operation_Classifier::SCOPE_ONE_OBJECT,
-				'reversibility'          => Operation_Classifier::REVERSIBILITY_EASY_UNDO,
-				'operation_kind'         => Operation_Classifier::KIND_SET_FEATURED_IMAGE,
-				'writes_wordpress_state' => true,
-			)
+		if ( ! class_exists( Operation_Classifier::class ) ) {
+			return new WP_Error(
+				'npcink_toolbox_local_consent_core_audit_unavailable',
+				__( 'Governance Core local consent audit is unavailable.', 'npcink-workflow-toolbox' ),
+				array( 'status' => 503 )
+			);
+		}
+		$operation = array(
+			'request_source'         => Operation_Classifier::SOURCE_WP_ADMIN_UI,
+			'actor_presence'         => Operation_Classifier::ACTOR_PRESENT_CLICK,
+			'preview_completeness'   => Operation_Classifier::PREVIEW_EXACT_FINAL,
+			'scope'                  => Operation_Classifier::SCOPE_ONE_OBJECT,
+			'reversibility'          => Operation_Classifier::REVERSIBILITY_EASY_UNDO,
+			'operation_kind'         => Operation_Classifier::KIND_SET_FEATURED_IMAGE,
+			'writes_wordpress_state' => true,
 		);
-		if ( Operation_Classifier::LOCAL_ADMIN_CONSENT !== (string) ( $classification['classification'] ?? '' ) ) {
+		$classification = ( new Operation_Classifier() )->classify( $operation );
+		if ( Operation_Classifier::CLASSIFICATION_LOCAL_ADMIN_CONSENT !== (string) ( $classification['classification'] ?? '' ) ) {
 			return new WP_Error(
 				'npcink_toolbox_local_featured_image_classification_rejected',
 				__( 'This featured image action is not eligible for local admin consent.', 'npcink-workflow-toolbox' ),
@@ -87,7 +94,7 @@ final class Rest_Local_Admin_Consent {
 		}
 
 		$before_attachment_id = absint( get_post_thumbnail_id( $post_id ) );
-		$audit_base           = $this->local_featured_image_audit_metadata( $request, $post_id, $attachment_id, $before_attachment_id, $classification );
+		$audit_base           = $this->local_featured_image_audit_metadata( $request, $post_id, $attachment_id, $before_attachment_id, $classification, $operation );
 		$requested_audit      = $this->record_core_local_admin_consent_audit( 'local_admin_consent.requested', $audit_base );
 		if ( is_wp_error( $requested_audit ) ) {
 			return $requested_audit;
@@ -166,10 +173,11 @@ final class Rest_Local_Admin_Consent {
 	 * @param int                 $attachment_id Attachment id.
 	 * @param int                 $before_attachment_id Previous thumbnail id.
 	 * @param array<string,mixed> $classification Classification result.
+	 * @param array<string,mixed> $operation Fixed server-side operation.
 	 * @return array<string,mixed>
 	 */
 
-	private function local_featured_image_audit_metadata( WP_REST_Request $request, int $post_id, int $attachment_id, int $before_attachment_id, array $classification ): array {
+	private function local_featured_image_audit_metadata( WP_REST_Request $request, int $post_id, int $attachment_id, int $before_attachment_id, array $classification, array $operation ): array {
 		$candidate = $request->get_param( 'candidate' );
 		$candidate = is_array( $candidate ) ? $candidate : array();
 		$title     = sanitize_text_field( (string) ( $candidate['title'] ?? ( $candidate['name'] ?? get_the_title( $attachment_id ) ) ) );
@@ -179,9 +187,9 @@ final class Rest_Local_Admin_Consent {
 		return array(
 			'source_module'             => 'npcink-toolbox',
 			'surface'                   => 'editor_image_source_modal',
-			'operation_kind'            => Operation_Classifier::KIND_SET_FEATURED_IMAGE,
+			'operation_kind'            => $operation['operation_kind'],
 			'classification'            => sanitize_key( (string) ( $classification['classification'] ?? '' ) ),
-			'policy_version'            => sanitize_text_field( (string) ( $classification['policy_version'] ?? Operation_Classifier::POLICY_VERSION ) ),
+			'policy_version'            => sanitize_text_field( (string) ( $classification['policy_version'] ?? '' ) ),
 			'reasons'                   => array_values( array_map( 'sanitize_key', (array) ( $classification['reasons'] ?? array() ) ) ),
 			'required_evidence'         => array_values( array_map( 'sanitize_key', (array) ( $classification['required_evidence'] ?? array() ) ) ),
 			'operation_classification'  => $classification,
@@ -194,9 +202,9 @@ final class Rest_Local_Admin_Consent {
 			'ai_suggestion_summary'     => '' !== $title ? $title : __( 'Set one reviewed existing media image as the featured image.', 'npcink-workflow-toolbox' ),
 			'image_source'              => $source,
 			'image_url'                 => $image_url,
-			'preview_completeness'      => Operation_Classifier::PREVIEW_EXACT_FINAL,
-			'actor_presence'            => Operation_Classifier::ACTOR_PRESENT_CLICK,
-			'reversibility'             => Operation_Classifier::REVERSIBILITY_EASY_UNDO,
+			'preview_completeness'      => $operation['preview_completeness'],
+			'actor_presence'            => $operation['actor_presence'],
+			'reversibility'             => $operation['reversibility'],
 			'core_proposal_created'     => false,
 			'request_or_correlation_id' => sanitize_text_field( (string) ( $request->get_header( 'x-request-id' ) ?: wp_generate_uuid4() ) ),
 		);

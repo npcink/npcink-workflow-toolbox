@@ -17,3 +17,5 @@
 - ADR-003：Toolbox Operation_Classifier 镜像 Core，二者同 v1 但 import_media/adopt_reviewed_image 在 Core 归为批量，两者均要求提案。仓内实际写调用仅 Rest_Local_Admin_Consent 现有单图特色图，PHP 对照两份完整决策严格相等。替代为 Core 已有分类器，缺失时拒绝；保留对象权限、管理员、图片类型、两次审计和失败恢复。Rest_Editor_Content_Support 仅描述无写入建议，Provider_Workflow_Plans_Service 只接受必须提案的计划，不需要策略镜像。无独立在途记录。验证缺 Core、拒绝、完成、回滚以及无 Core 的只读路径。原镜像用 Git 保存，不移除历史审计或降低权限。
 - 环境 REST GET、QA 及 CLI 经 Rest_Environment_Performance_Insight_Bridges → Environment_Performance_Insight_Builder 在本地另查五组事实。Toolkit 已有 get-environment-snapshot（dac6203），含相同列表过滤器、autoload 汇总。改为与 Smart Ask 一样经 WP 能力验证并只取已有五组，限定旧输出字段，禁止新字段随快照外发。原始 WP_DEBUG_DISPLAY 与两开关共同生效不同：保留页面现有生效语义。保留原脱敏、显示及独立 Cloud 授权。缺能力或拒绝不能改走本地、不能发模型请求。验证默认及开启调试、上传大小、字段边界和拒绝。
 - 回退按批撤销 Toolbox 实现提交；仅实际安装依赖、权限或契约回归重开。无持久化更改，不改 Core、共享配置、119 或发布。另核对 ADR-023：ee967145 已退役每周媒体扫描，不再清理或恢复。
+
+第二批本地回执：Toolbox `composer test:all` 和 PHPStan 通过。独立进程加载真实 Core 分类器，模拟 WP 及审计，覆盖缺 Core、对象无权、请求审计失败、完成审计回滚及成功；另用拒绝夹具覆盖不准本地写。实际 Toolkit 快照方法配模拟 WP，扣除 run_id 与生成时间后新旧包逐字节相等；两种 WP_DEBUG、上传限制、插件列表 10/40/80 及模拟缺能力、拒绝、额外字段通过。未在 119 实际写入或发模型请求。原始环境开关与生效含义分开，筛选与外发仍由 Toolbox 承担。

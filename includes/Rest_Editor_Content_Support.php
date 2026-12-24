@@ -1549,18 +1549,6 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 		$evidence_refs = $this->editor_content_metadata_evidence_refs( $context, $related_content, $discoverability );
 		$summary_items = is_array( $summary_layers['items'] ?? null ) ? $summary_layers['items'] : array();
 		$excerpt_item  = $summary_items[0] ?? array();
-		$authorization = ( new Operation_Classifier() )->classify(
-			array(
-				'request_source'         => Operation_Classifier::SOURCE_WP_ADMIN_UI,
-				'actor_presence'         => Operation_Classifier::ACTOR_PRESENT_CLICK,
-				'preview_completeness'   => Operation_Classifier::PREVIEW_SUFFICIENT,
-				'scope'                  => Operation_Classifier::SCOPE_ONE_OBJECT,
-				'reversibility'          => Operation_Classifier::REVERSIBILITY_EASY_UNDO,
-				'operation_kind'         => Operation_Classifier::KIND_SUGGEST,
-				'writes_wordpress_state' => false,
-			)
-		);
-
 		return array(
 			'artifact_type'          => 'content_metadata_delta',
 			'version'                => 1,
@@ -1607,22 +1595,15 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 				'new_term_candidates' => $this->editor_content_metadata_new_term_delta_items( $proposed_new_terms ),
 			),
 			'authorization'          => array(
-				'classification'           => sanitize_key( (string) ( $authorization['classification'] ?? Operation_Classifier::SUGGESTION_ONLY ) ),
+				'classification'           => 'suggestion_only',
 				'reason'                   => __( 'This Content Metadata Delta only recommends excerpt and existing-term changes. Accepted writes must use the Core handoff preview and reusable WordPress abilities.', 'npcink-workflow-toolbox' ),
-				'reasons'                  => array_values( array_map( 'sanitize_key', (array) ( $authorization['reasons'] ?? array() ) ) ),
-				'required_evidence'        => array_values(
-					array_unique(
-						array_merge(
-							array_map( 'sanitize_key', (array) ( $authorization['required_evidence'] ?? array() ) ),
-							array(
-								'operator_selected_final_excerpt_or_existing_terms',
-								'exact_or_sufficient_preview_before_any_apply_action',
-								'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance',
-							)
-						)
-					)
+				'reasons'                  => array( 'no_wordpress_write' ),
+				'required_evidence'        => array(
+					'operator_selected_final_excerpt_or_existing_terms',
+					'exact_or_sufficient_preview_before_any_apply_action',
+					'core_proposal_required_for_incomplete_preview_or_future_taxonomy_governance',
 				),
-				'policy_version'           => sanitize_text_field( (string) ( $authorization['policy_version'] ?? 'operation-classification-v1' ) ),
+				'policy_version'           => 'operation-classification-v1',
 				'local_admin_consent_note' => __( 'A later local-admin-consent path requires a present administrator, one post, exact preview, and activity evidence before any direct local apply can be considered.', 'npcink-workflow-toolbox' ),
 				'handoff_preview_ref'      => sanitize_text_field( (string) ( $handoff_preview['artifact_type'] ?? 'summary_terms_handoff_preview.v1' ) ),
 			),
