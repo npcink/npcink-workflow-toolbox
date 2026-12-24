@@ -49,7 +49,7 @@ final class Daily_Article_Access {
 		add_filter(
 			'npcink_workspace_public_match',
 			static function ( $match, $id, $query ) use ( $self ) {
-				return $self->workspace() ? $self->fragment( $id, $query ) : $match;
+				return $self->workspace() ? $self->fragment( $id, $query, fn() => $self->workspace() ) : $match;
 			},
 			10,
 			3
@@ -220,20 +220,29 @@ final class Daily_Article_Access {
 		return $args;
 	}
 
+	/** @phpstan-impure Permissions can change during any WordPress hook or HTTP request. */
+	private static function still_authorized( callable $grant ): bool {
+		return $grant();
+	}
+
 	private function lookup( string $query, string $entry, bool $reserved = false ): ?array {
-		if ( ! class_exists( Native_Article_Search::class ) || ! $this->allowed( $entry ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
+		$grant = fn() => 'workspace' === $entry ? $this->workspace() : $this->allowed( 'mcp' );
+		if ( ! class_exists( Native_Article_Search::class ) || ! self::still_authorized( $grant ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
 			return null;
 		}
 		$index = $entry . ':' . trim( $query );
 		if ( ! array_key_exists( $index, $this->memo ) ) {
-			$this->memo[ $index ] = ( $reserved || $this->reserve() ) ? ( new Native_Article_Search() )->public_matches( trim( $query ) ) : null;
+			$this->memo[ $index ] = ( $reserved || $this->reserve() ) ? ( new Native_Article_Search() )->public_matches( trim( $query ), $grant ) : null;
 		}
 		$found = $this->memo[ $index ];
-		if ( null === $found || ! $this->allowed( $entry ) ) {
+		if ( null === $found || ! self::still_authorized( $grant ) ) {
 			return null;
 		}
 		$rows = array();
 		foreach ( $found['ids'] as $id ) {
+			if ( ! self::still_authorized( $grant ) ) {
+				return null;
+			}
 			$post = get_post( $id );
 			if ( $post && 'post' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password
 				&& is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) && get_permalink( $post ) ) {
@@ -243,6 +252,9 @@ final class Daily_Article_Access {
 					'link'  => get_permalink( $post ),
 				);
 			}
+		}
+		if ( ! self::still_authorized( $grant ) ) {
+			return null;
 		}
 		return array(
 			'results'  => $rows,
@@ -271,12 +283,12 @@ final class Daily_Article_Access {
 		return array_slice( array_values( array_column( $merged, null, 'id' ) ), 0, min( 5, $args['per_page'] ?? 5 ) );
 	}
 
-	private function fragment( int $id, string $query ): ?string {
-		if ( ! $this->allowed( 'mcp' ) && ! $this->local_grant() ) {
+	private function fragment( int $id, string $query, callable $grant ): ?string {
+		if ( ! self::still_authorized( $grant ) ) {
 			return null;
 		}
 		$post = get_post( $id );
-		if ( ( ! $this->allowed( 'mcp' ) && ! $this->local_grant() ) || ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
+		if ( ( ! self::still_authorized( $grant ) ) || ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
 			|| ! is_post_publicly_viewable( $post ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
 			|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) {
 			return null;
@@ -287,7 +299,7 @@ final class Daily_Article_Access {
 				return null; }
 			$this->fragments[ $key ] = Smart_Ask_Projection::public_match( $id, $query );
 		}
-		return $this->fragments[ $key ];
+		return self::still_authorized( $grant ) ? $this->fragments[ $key ] : null;
 	}
 
 	private function search( string $query, string $mode, string $entry = 'mcp' ) {
@@ -318,7 +330,8 @@ final class Daily_Article_Access {
 		if ( $wpdb->last_error || ! is_array( $posts ) ) {
 			return new \WP_Error( 'keyword_unavailable', '本地查询失败。' );
 		}
-			if ( 'workspace' === $entry && ! $this->local_turn() ) {
+			$grant = fn() => 'workspace' === $entry ? $this->local_turn() : $this->allowed( 'mcp' );
+		if ( ! self::still_authorized( $grant ) ) {
 			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
 		}
 		$rows    = array();
@@ -329,7 +342,7 @@ final class Daily_Article_Access {
 				|| ! current_user_can( 'read_post', $id ) || ! is_post_publicly_viewable( $post ) || ! get_permalink( $post ) ) {
 				continue;
 			}
-			$match   = $this->fragment( $id, $query );
+			$match   = $this->fragment( $id, $query, $grant );
 			$partial = $partial || null === $match;
 			$title   = wp_strip_all_tags( $post->post_title );
 			if ( ( null === $match || '' === $match ) && false === stripos( $title, $query ) ) {
@@ -342,6 +355,9 @@ final class Daily_Article_Access {
 			if ( null !== $match && '' !== $match ) {
 				$rows[ $id ]['match'] = $match; }
 		}
+		if ( ! self::still_authorized( $grant ) ) {
+			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
+		}
 		$cloud = 'hybrid' === $mode ? $this->lookup( $query, 'mcp', true ) : null;
 		if ( $cloud ) {
 			// Reserve space for both sources. A duplicate keeps the literal evidence.
@@ -352,7 +368,7 @@ final class Daily_Article_Access {
 			$rows    = $ranked + $rows;
 			$partial = $partial || count( $rows ) > 5;
 		}
-		if ( ! ( 'workspace' === $entry ? $this->local_turn() : $this->allowed( 'mcp' ) ) ) {
+		if ( ! self::still_authorized( $grant ) ) {
 			return new \WP_Error( 'knowledge_denied', '授权已撤销。' ); }
 		return array(
 			'results'  => array_slice( array_values( $rows ), 0, 5 ),

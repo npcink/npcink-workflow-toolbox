@@ -107,30 +107,12 @@ final class Native_Article_Search {
 	}
 
 	/** Explicit callers must also authorize the outbound search and its cost. */
-	public function public_matches( string $raw ): ?array {
-		if ( ! $this->allowed() ) {
+	public function public_matches( string $raw, callable $grant ): ?array {
+		if ( ! $this->allowed() || ! $grant() ) {
 			return null;
 		}
 		$query = self::checked_query( $raw );
-		if ( null === $query ) {
-			return null;
-		}
-		$result = $this->lookup( $query, self::LIMIT );
-		if ( ! $this->allowed() ) {
-			return null;
-		}
-		if ( null !== $result ) {
-			$result['ids'] = array_values(
-				array_filter(
-					$result['ids'],
-					static function ( int $id ): bool {
-						$post = get_post( $id );
-						return $post && is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id );
-					}
-				)
-			);
-		}
-		return $result;
+		return null === $query ? null : $this->lookup( $query, self::LIMIT, $grant );
 	}
 
 	private static function checked_query( string $raw ): ?string {
@@ -148,7 +130,7 @@ final class Native_Article_Search {
 		return $query;
 	}
 
-	private function lookup( string $query, int $limit ): ?array {
+	private function lookup( string $query, int $limit, ?callable $grant = null ): ?array {
 		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime(
 			array(
 				'ability_name'        => 'npcink-cloud/site-knowledge-search',
@@ -177,15 +159,24 @@ final class Native_Article_Search {
 				),
 			)
 		);
-		if ( ! $this->allowed() ) {
+		if ( ! $this->allowed() || ( $grant && ! $grant() ) ) {
 			return null;
 		}
 		$verified = is_array( $response ) ? self::verify( $response, $limit ) : null;
-		$ids      = null === $verified ? array() : array_values( array_filter( $verified['ids'], array( $this, 'visible' ) ) );
-		if ( null !== $verified ) {
-			$verified['ids'] = $ids;
+		if ( null === $verified ) {
+			return null;
 		}
-		return $verified;
+		$ids = array();
+		foreach ( $verified['ids'] as $id ) {
+			if ( $grant && ( ! $this->allowed() || ! $grant() ) ) {
+				return null;
+			}
+			if ( $this->visible( $id, null !== $grant ) ) {
+				$ids[] = $id;
+			}
+		}
+		$verified['ids'] = $ids;
+		return $grant && ( ! $this->allowed() || ! $grant() ) ? null : $verified;
 	}
 
 	private function result_key( string $token ): string {
@@ -254,10 +245,11 @@ final class Native_Article_Search {
 		$query->set( 'has_password', false );
 	}
 
-	private function visible( int $id ): bool {
+	private function visible( int $id, bool $public_only = false ): bool {
 		$post = get_post( $id );
 		return $post && 'post' === $post->post_type && 'publish' === $post->post_status
-			&& '' === $post->post_password && current_user_can( 'edit_post', $id );
+			&& '' === $post->post_password && current_user_can( 'edit_post', $id )
+			&& ( ! $public_only || ( is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) ) );
 	}
 
 	/** Validate the entire raw document list before reading even one local object. */

@@ -124,13 +124,19 @@ namespace Npcink_Toolbox {
 	check_ajax( 'valid', $base, 200, $ids, $ids );
 	function is_post_publicly_viewable( $post ) { return 'hidden' !== $GLOBALS['case']; }
 	$search = new Native_Article_Search();
-	check_contract( $search->public_matches( 'Find a post' ) === array( 'ids' => $ids, 'degraded' => false ), 'public IDs only' );
+	check_contract( $search->public_matches( 'Find a post', fn() => true ) === array( 'ids' => $ids, 'degraded' => false ), 'public IDs only' );
 	$GLOBALS['case'] = 'hidden';
-	check_contract( array() === $search->public_matches( 'Find a post' )['ids'], 'hidden article excluded' );
+	check_contract( array() === $search->public_matches( 'Find a post', fn() => true )['ids'], 'hidden article excluded' );
 	$before_calls = $GLOBALS['calls'];
-	check_contract( null === $search->public_matches( 'sk-' . $token ), 'sensitive query denied' );
+	check_contract( null === $search->public_matches( 'sk-' . $token, fn() => true ), 'sensitive query denied' );
 	$GLOBALS['case'] = 'consent';
-	check_contract( null === $search->public_matches( 'Find a post' ) && $before_calls === $GLOBALS['calls'], 'consent required before dispatch' );
+	check_contract( null === $search->public_matches( 'Find a post', fn() => true ) && $before_calls === $GLOBALS['calls'], 'consent required before dispatch' );
+	foreach ( array( 'mcp', 'workspace' ) as $entry ) {
+		$GLOBALS['case'] = 'valid';
+		$GLOBALS['reads'] = array();
+		$GLOBALS['calls'] = 0;
+		check_contract( null === $search->public_matches( 'Find a post', fn() => 0 === $GLOBALS['calls'] ) && ! $GLOBALS['reads'] && 1 === $GLOBALS['calls'], $entry . ' revoked during dispatch' );
+	}
 	$GLOBALS['env'] = 'production';
 	check_ajax( 'delivery-only', null, 403 );
 	$GLOBALS['search_access'] = 'true';
@@ -139,7 +145,7 @@ namespace Npcink_Toolbox {
 	check_ajax( 'authorized', $base, 200, $ids, $ids );
 	$GLOBALS['case'] = 'during-public';
 	$GLOBALS['reads'] = array();
-	check_contract( null === $search->public_matches( 'Find a post' ) && ! $GLOBALS['reads'] && 2 === $GLOBALS['calls'], 'Revoked before any local object read' );
+	check_contract( null === $search->public_matches( 'Find a post', fn() => true ) && ! $GLOBALS['reads'] && 2 === $GLOBALS['calls'], 'Revoked before any local object read' );
 	$GLOBALS['search_access'] = true;
 	foreach ( array( 'manage_options', 'edit_posts', 'consent', 'nonce' ) as $case ) {
 		check_ajax( $case, null, 403 );

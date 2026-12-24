@@ -9,7 +9,7 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	}
 }
 namespace WordPress\AI\Experiments\AI_Workspace {
-	class AI_Workspace { public static function user_can_use() { return true; } }
+	class AI_Workspace { public static function user_can_use() { return empty( $GLOBALS['denied'] ); } }
 	class Turn_Context { public static function is_active() { return $GLOBALS['turn']; } }
 }
 namespace Npcink_Toolbox {
@@ -29,7 +29,7 @@ namespace {
 	use Npcink_Toolbox\Daily_Article_Access as Access;
 	class WP_Error { public function __construct( public string $code, $message ) {} }
 	class Npcink_Cloud_Addon_Settings { public static function is_site_knowledge_delivery_enabled() { return true; } }
-	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return true; } }
+	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return empty( $GLOBALS['offline'] ); } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
 	function get_option( $key ) { return $GLOBALS['grant']; }
@@ -85,6 +85,12 @@ namespace {
 	verify_search( 'unavailable' === $result['semantic'] && 'Public down' === $result['results'][0]['match'] && 2 === $calls );
 	verify_search( $search( 'down', 'semantic' ) instanceof WP_Error && 3 === $calls );
 	$wp = $hooks['npcink_workspace_search_candidates'];
+	foreach ( array( 'denied', 'offline' ) as $flag ) {
+		$GLOBALS[ $flag ] = true;
+		$counter = file_get_contents( $dir . '/npcink119-daily-rate' );
+		verify_search( array() === $wp( array(), array( 'search' => 'blocked', 'post_type' => array( 'post' ) ) ) && 3 === $calls && $counter === file_get_contents( $dir . '/npcink119-daily-rate' ) );
+		$GLOBALS[ $flag ] = false;
+	}
 	foreach ( array( 'down', 'other' ) as $q ) {
 		verify_search( array( 1 ) === $wp( array( 1 ), array( 'search' => $q, 'post_type' => array( 'post' ) ) ) );
 	}
@@ -115,7 +121,10 @@ namespace {
 	verify_search( $local['permission_callback']() && 'Public test' === $tool( array( 'query' => 'test' ) )['results'][0]['match'] );
 	verify_search( 'keyword_unavailable' === $tool( array( 'query' => 'error' ) )->code );
 	$wpdb->last_error = '';
+	$before = $reads;
+	$grant['mcp'] = true;
 	verify_search( 'knowledge_denied' === $tool( array( 'query' => 'revoke' ) )->code );
+	verify_search( $before === $reads );
 	verify_search( ! $local['permission_callback']() && ! $discover( array() ) && 5 === $calls );
 	echo "Public search modes and authorization passed\n";
 }
