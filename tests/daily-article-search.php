@@ -32,7 +32,8 @@ namespace {
 	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return empty( $GLOBALS['offline'] ); } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
-	function get_option( $key ) { return $GLOBALS['grant']; }
+	function get_option( $key ) { return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
+	function wp_cache_delete( ...$args ) {}
 	class WP_Ability {}
 	function wp_has_ability( $name ) { return isset( $GLOBALS['abilities'][ $name ] ); }
 	function wp_get_ability( $name ) { return $GLOBALS['abilities'][ $name ]; }
@@ -46,12 +47,16 @@ namespace {
 		add_filter( $hook, $fn );
 	}
 	function home_url() { return 'http://127.0.0.1:18020'; }
-	function wp_get_environment_type() { return 'development'; }
-	function current_user_can( ...$args ) { return true; }
+	function wp_get_environment_type() { return $GLOBALS['env'] ?? 'development'; }
+	function current_user_can( ...$args ) { return ( $GLOBALS['deny_cap'] ?? '' ) !== $args[0]; }
+	function is_user_member_of_blog( $id ) { return $id < 3; }
+	function user_can( $id, $cap ) { return $id < 3; }
+	function maybe_unserialize( $raw ) { return json_decode( $raw, true ); }
 	function wp_json_encode( $data ) { return json_encode( $data ); }
 	function wp_strip_all_tags( $s ) { return strip_tags( $s ); }
 	function get_post( $id ) { return $GLOBALS['posts'][ $id ]; }
 	function get_posts( $args ) {
+		if ( 'site-revoke' === $args['s'] ) { $GLOBALS['db_grant']['mcp'] = 0; }
 		if ( 'error' === $args['s'] ) { $GLOBALS['wpdb']->last_error = 'failed'; return array(); }
 		if ( 'local-revoke' === $args['s'] ) { unset( $GLOBALS['grant']['local_article_read'], $GLOBALS['grant']['mcp_public_results'] ); }
 		if ( 'revoke' === $args['s'] ) { $GLOBALS['grant']['workspace_public_results'] = false; }
@@ -147,5 +152,54 @@ namespace {
 	$grant['local_article_read'] = false;
 	verify_search( ! $local['permission_callback']() && $search( 'test', 'keyword' ) instanceof WP_Error );
 	verify_search( $search( 'test', 'hybrid' ) instanceof WP_Error && 5 === $calls );
+	// A normal site never consumes a development grant, even with an available Cloud connector.
+	require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
+	$env = 'production';
+	$abilities = $hooks = $specs = $init = array();
+	$wpdb = new class {
+		public $options = 'wp_options';
+		public $last_error = '';
+		public $slots = 3;
+		public function prepare( $sql, ...$args ) { return $sql; }
+		public function get_var( $sql ) { return json_encode( $GLOBALS['db_grant'] ); }
+		public function query( $sql ) {
+			// All workers saw the same stale miss. The row now exists with three slots left.
+			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
+			if ( ! str_starts_with( $sql, 'UPDATE' ) ) { throw new RuntimeException( 'Unexpected counter write' ); }
+			return $this->slots-- > 0 ? 1 : 0;
+		}
+	};
+	$grant = $db_grant = Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1', 'mcp' => '2' ) );
+	verify_search( array( 'workspace' => 1, 'mcp' => 2 ) === $grant );
+	verify_search( array( 'workspace' => 0, 'mcp' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
+	Access::register();
+	foreach ( $init as $register ) { $register(); }
+	verify_search( ! isset( $hooks['http_request_args'], $hooks['rest_dispatch_request'] ) );
+	$local = $specs[ Access::LOCAL_SEARCH ];
+	$execute = $specs[ Access::ABILITY ]['execute_callback'];
+	$check = $specs[ Access::ABILITY ]['permission_callback'];
+	verify_search( $local['permission_callback']() && ! $check( array( 'mode' => 'keyword' ) ) );
+	$user = 2;
+	verify_search( ! $local['permission_callback']() && $check( array( 'mode' => 'keyword' ) ) );
+	foreach ( array( array(), array( 'mode' => 'semantic' ), array( 'mode' => 'hybrid' ) ) as $paid ) {
+		verify_search( ! $check( $paid ) );
+	}
+	$deny_cap = 'edit_others_posts';
+	verify_search( ! $check( array( 'mode' => 'keyword' ) ) );
+	$deny_cap = '';
+	$site_search = static function ( $query ) use ( $hooks, $execute ) {
+		$args = array( 'query' => $query, 'mode' => 'keyword' );
+		$hooks['wp_before_execute_ability']( 'mcp-adapter/execute-ability', array( 'ability_name' => Access::ABILITY, 'parameters' => $args ) );
+		return $execute( $args );
+	};
+	verify_search( 'Public test' === $site_search( 'test' )['results'][0]['match'] );
+	$deny_cap = 'edit_post';
+	verify_search( array() === $site_search( 'Resources' )['results'] );
+	$deny_cap = '';
+	$before = $reads;
+	verify_search( 'knowledge_denied' === $site_search( 'site-revoke' )->code && $before === $reads );
+	verify_search( ! $check( array( 'mode' => 'keyword' ) ) );
+	$db_grant = $grant;
+	verify_search( 'knowledge_limited' === $site_search( 'test' )->code && 5 === $calls );
 	echo "Public search modes and authorization passed\n";
 }

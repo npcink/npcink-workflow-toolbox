@@ -11161,3 +11161,27 @@ msgstr ""
 #: includes/Smart_Ask_Read_Preview.php
 msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
 msgstr ""
+
+#: includes/Public_Article_Grants.php:76
+msgid "Public article search"
+msgstr ""
+
+#: includes/Public_Article_Grants.php:77
+msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:78
+msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:80
+msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:104
+msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:105
+msgid "Save search access"
+msgstr ""

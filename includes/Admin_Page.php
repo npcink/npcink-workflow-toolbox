@@ -495,7 +495,12 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<?php $this->render_operations_insights_panel( $site_ops_preview, $content_context, $cloud_ready ); ?>
 				</section>
 				<?php elseif ( $preferences_requested ) : ?>
-					<?php $this->render_content_context_form( $content_context ); ?>
+					<?php
+					if ( ! Daily_Article_Access::pilot() ) {
+						Public_Article_Grants::render();
+					}
+					$this->render_content_context_form( $content_context );
+					?>
 				<?php else : ?>
 					<?php $this->render_smart_ask_panel(); ?>
 				<?php endif; ?>
