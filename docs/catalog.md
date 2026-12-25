@@ -112,6 +112,8 @@ not current instructions. The previous long-form orientation is retained in
 - [AI Development Quality Workflow](ai-development-quality-workflow.md)
 - [AI Change Envelope Template](ai-change-envelope-template.md)
 - [WordPress 正文：原生能力与移除记录](platform/native-content-decisions.md)
+- [AI 产品战略与能力边界](platform/ai-product-strategy-and-boundary-v1.md)
+- [AI 可组合能力层与图片试验收尾](platform/ai-composable-capability-layer-v1.md)
 - [AI 工作区与 Smart Ask 对照结论](platform/ai-entry-evaluation-2026-12-19.md)
 - [AI Code Review Standard v1](platform/ai-code-review-standard-v1.md)
 - [AI Code Review Effectiveness Metrics](platform/ai-code-review-metrics.md)
