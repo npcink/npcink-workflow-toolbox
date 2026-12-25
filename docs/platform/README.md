@@ -23,6 +23,8 @@ runtime, governance, ability, or transport contracts.
 
 详见[开发与验收原则](../development-workflow.md#ai-behavior-and-conversation-quality)及[工作区与 Smart Ask 对照结论](ai-entry-evaluation-2026-12-19.md)。
 
+P1 历史经验摘要见[工作区、MCP 与公开文章检索复核](workspace-knowledge-p1.md)，仅用于边界和证据分层，不代表当前开通。
+
 ## Decision
 
 Use `npcink-workflow-toolbox` as the platform coordination index because
@@ -215,4 +217,4 @@ change would make any project look like one of these owners:
 - Cloud, Cloud Addon, Adapter, or Toolbox as a replacement for Core governance
   truth.
 
-[公开文章检索：站长指南与独立授权验证](public-article-search-guide.md)（119 候选，非生产开通说明）。
+[公开文章检索：站长指南与独立授权验证](public-article-search-guide.md)（区分普通站点与配对开发站）。

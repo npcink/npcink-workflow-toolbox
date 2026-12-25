@@ -67,6 +67,7 @@ not current instructions. The previous long-form orientation is retained in
 - [Editor Intent Convergence Decision](editor-intent-convergence-decision.md)
 - [Platform Governance Index](platform/README.md)
 - [用 AI 查找本站公开文章](platform/public-article-search-guide.md)
+- [工作区、MCP 与公开文章检索：P1 历史复核](platform/workspace-knowledge-p1.md) — 仅作历史证据，不是开通说明。
 - [共享开发与试用验收规范](platform/shared-development-acceptance.md)
 - [Cross-Repo Platform Governance History](platform/cross-repo-platform-governance-history-2026-07-08.md)
 - [Product Positioning](product-positioning.md)
