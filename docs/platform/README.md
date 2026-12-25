@@ -9,6 +9,8 @@ runtime, governance, ability, or transport contracts.
 
 开工前先读[AI 产品核心开发原则（12 条）](../development-workflow.md#ai-产品核心开发原则)，再按任务查下方专项规范。
 
+涉及 AI 能力组合时，先查[产品入口与复用决策](ai-product-strategy-and-boundary-v1.md)及[图片试验收尾](ai-composable-capability-layer-v1.md)。
+
 跨仓联调、试用、部署与回退按[共享开发与试用验收规范](shared-development-acceptance.md)执行。
 
 ## AI 入口优先原则（2026-12-18）
