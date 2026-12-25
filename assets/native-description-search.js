@@ -254,8 +254,9 @@
 			description.disabled = !imagesAllowed();
 			box.hidden = description.disabled;
 			field.placeholder = nativeOnly() ? placeholder : labels.describe;
-			status.textContent = message;
-			note.hidden = !message;
+			const text = message || (nativeOnly() ? '' : labels.notice || '');
+			status.textContent = text;
+			note.hidden = !text;
 			note.className = active ? 'screen-reader-text' : '';
 			if (list) {
 				// A MIME filter is not consent to turn a description into a GET keyword.

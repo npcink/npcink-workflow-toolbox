@@ -67,6 +67,7 @@ final class Native_Media_Search {
 				'cancel'             => __( 'Stop waiting', 'npcink-workflow-toolbox' ),
 				'failed'             => __( 'Request failed.', 'npcink-workflow-toolbox' ),
 				'working'            => __( 'Searching', 'npcink-workflow-toolbox' ),
+				'notice'             => __( 'Smart search · Cloud may charge', 'npcink-workflow-toolbox' ),
 				'hint'               => __( 'Cloud searches indexed images. Do not enter private information.', 'npcink-workflow-toolbox' ),
 				'busy'               => __( 'Finding similar images…', 'npcink-workflow-toolbox' ),
 				'error'              => __( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ),
