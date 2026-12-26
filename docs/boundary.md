@@ -785,3 +785,15 @@ quotes, and returns suggestion-only content. This is separate from deidentified
 insight packs; their no-body rule remains unchanged. No local corpus collection,
 index lifecycle, model routing, queue, writes or approvals are introduced.
 See [the API and evidence contract](site-content-answer-v1.md).
+
+### Existing plan review projection — maintenance boundary
+
+Baseline Toolbox `8b990633`, Governance Core `8d35368`. Abilities and
+Provider_Workflow_Plans_Service already produce article, article batch,
+article/media batch and site knowledge review plans. Core previously selected
+these fields in four separate builders. Move field selection beside production
+without rebuilding plans, reading data or enabling any paused feature. Keep
+Core admission, evidence checks, limits, authorization, audit and execution
+boundaries unchanged. Compare old review snapshots, provider tests and paired
+matrix before rollout. Install Toolbox first; revert Core before reverting this
+helper. Revisit only on an actual producer/consumer contract change.
