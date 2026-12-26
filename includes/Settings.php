@@ -67,7 +67,23 @@ final class Settings {
 		'comment_moderation' => 'comment_moderation_review_set.v1',
 		'flagged_media'      => 'flagged_media_review_set.v1',
 	);
+
+	public static function has_hosted_editor(): bool {
+		return function_exists( 'npcink_cloud_addon_execute_toolbox_content_support_runtime' );
+	}
+
 	public function register(): void {
+		if ( Editor_Site_Model::can_configure() ) {
+			register_setting(
+				Editor_Site_Model::OPTION,
+				Editor_Site_Model::OPTION,
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( Editor_Site_Model::class, 'sanitize' ),
+				)
+			);
+		}
+
 		register_setting(
 			'npcink_toolbox',
 			Plugin::OPTION_NAME,

@@ -4,6 +4,31 @@ ADR-017 removes Toolbox's single-image local import, replacement, backup-
 listing, and restore paths. Adapter submits governed plans to Core and Toolkit
 performs approved WordPress writes.
 
+## 编辑器自备模型与轻量检索
+
+适用范围：相关文章推荐、正文整理、文末 FAQ。方案二取代 `19e23e8e` 的侧栏临时选模，限 local/development 自备模型试点。归档和验证见 [Current State](current-state.md)。未发布。
+
+### 谁决定用哪个模型
+
+1. **WordPress 管连接和授权**：站长在「设置 → 连接器」配置供应商，有审批机制时核对 Toolbox 对该连接器的授权。Toolbox 不保存密钥。
+2. **站长统一配置**：Npcink AI → Toolbox → 开始 → 编辑器 AI 服务（现有内容偏好页）。`manage_options` 管理员选择提供方后，带 nonce 的 `wp_ajax_npcink_toolbox_editor_models` 仅查该连接器文本目录，不带文章，不生成。明确选择型号后通过独立 Settings API 表单保存；不会提交其他内容偏好。只保存一个 `npcink_toolbox_editor_model`：`供应商/型号`、`npcink-cloud` 或 `disabled`。模型失效时拒绝保存新选择。首选项缺省保留原托管路径，无 Addon 时需配置。选择托管时具体型号归 Cloud。
+3. **编辑人员使用**：三个功能共用站点选择，不再由编辑器查目录或选模。对自备请求，`site_model` 仅用于校验页面与站点选择一致。`Rest_Editor_Content_Support` 拒绝跨来源、缺失、过期和伪造选择，复核编辑建议权限、目标文章编辑权限和 REST nonce。`Editor_Site_Model::generate` 复查选择、连接与型号，用 `getProviderModel` 和 `using_model` 绑定。不会静默转 Cloud、换型号或重试；更改后刷新旧编辑页，不撤销或重放在途请求。
+
+### 官方 AI 选模复用判断（2026-12-24，119：WordPress 7.2 / AI 1.6.0）
+
+**复用 WordPress AI Client，不新增独立设置页面。** 管理员在现有内容偏好页配置，不依赖官方 AI 插件安装，不读取其他功能私有选项，不修改全站模型优先级。若上游提供能按调用方授权并绑定单一型号的通用设置组件，再评估替换这两个下拉框。
+
+- **组件与权限**：官方 `build/routes/ai-home/content.js` 内部 `useProviders` 按能力缓存请求，该模块仅导出 `stage`。`GET /ai/v1/providers?capability=text_generation` 需要 `manage_options`，以官方 AI 插件身份发现型号，不能替 Toolbox 证明访问权限。不要导入内部构建文件或用该接口代理 Toolbox 查询。
+- **默认不是固定型号**：`get_feature_developer_model_config()` 按功能读 `wpai_feature_{feature_id}_field_developer`。实查 `content-classification` 的 provider、model 均为空；`Abstract_Ability::set_provider_model_preference()` 在两者齐全时绑定型号，否则可使用偏好列表。119 的 `wpai_preferred_text_models` 经 Cloud Addon 过滤后首项是 `npcink-cloud/npcink-cloud-scene-text`，没有 DeepSeek。这是当时的候选顺序，不是生成回执，也不是 Toolbox 的默认设置。
+- **有 Key 却缺少提供方**：119 上独立 CLI 能列出 DeepSeek 两个型号，但官方 `Models_Controller` 查询被 `Http_Guard` 以 `wpai_connector_not_approved` 拦截，控制器跳过异常提供方。管理员在「工具 → 连接器审批」（`tools.php?page=ai-connector-approval`）核对调用方与连接器；本例待批为 `ai/ai.php` × `deepseek`。批准后整页刷新再选型号。Toolbox 如被拦截须另核对自己的调用方；不预热绕过审批，不将查询失败解释为无模型或自动转 Cloud。
+- **验证范围**：核对已安装源码、控制器结果、审批状态和偏好读取；未代批，未执行生成，未验证批准后的浏览器界面或 Toolbox 在该审批机制下的完整请求。
+
+### 轻量检索与生成边界
+
+- **相关文章**：复用 WordPress 文章和分类标签，按标题检索词用 `WP_Query` 查标题、摘要和正文，再合并同类候选。不按发布日期截断，不执行 shell grep，不复制文章或维护第二套索引。最多 48 个核验后的公开标题和当前标题供模型选择编号；模型不提供 URL。查询失败报错，正常无候选不调用，插入前再次核验。词面检索可能漏掉同义表达，不能等同于 Cloud 向量召回。只有真实漏召回证据才重开扩词或索引方案。
+- **正文整理**：本站完成间距调整；只有符合条件的长段落需要模型选句界，程序用原文重建，不让模型重写正文。**文末 FAQ**：仅发送当前正文，核验原文证据后由作者勾选追加。三项每次操作最多一次生成，不自动保存或发布。
+- **验收口径**：第一轮 7 次真实生成请求均指定 `deepseek-flash`。第二轮真实读取模型目录，生成响应模拟；没有 Pro 的真实生成证据。核对具体运行时，区分目录、请求指定型号和供应商回执，不能用前两者推断供应商实际执行结果。
+
 ## Authoritative Write-Lane Split
 
 ADR-006 supersedes older editor handoff assumptions in this document. ADR-014

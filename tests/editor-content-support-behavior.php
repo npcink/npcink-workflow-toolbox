@@ -78,6 +78,8 @@ if ( ! class_exists( 'WP_Error' ) ) {
 if ( ! class_exists( 'WP_REST_Response' ) ) {
 	class WP_REST_Response {
 		private $data;
+		public function header( $name, $value ) { $this->headers[ $name ] = $value; }
+		public array $headers = array();
 
 		public function __construct( $data = null ) {
 			$this->data = $data;
@@ -122,7 +124,7 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 		}
 
 		public function get_header( string $name ): string {
-			return '';
+			return 'X-WP-Nonce' === $name ? ( $GLOBALS['trial_nonce'] ?? '' ) : '';
 		}
 	}
 }
@@ -195,6 +197,7 @@ function rest_sanitize_boolean( $value ): bool {
 }
 
 function get_option( string $key, $default = false ) {
+	if ( 'npcink_toolbox_editor_model' === $key ) { return $GLOBALS['trial_saved'] ?? $default; }
 	return $default;
 }
 
@@ -531,6 +534,7 @@ require_once dirname( __DIR__ ) . '/includes/Recommendation_Metadata.php';
 require_once dirname( __DIR__ ) . '/includes/Settings.php';
 require_once dirname( __DIR__ ) . '/tests/load-provider-client.php';
 require_once dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
+require_once dirname( __DIR__ ) . '/includes/Editor_Site_Model.php';
 require_once dirname( __DIR__ ) . '/includes/Editor_Content_Format.php';
 require_once dirname( __DIR__ ) . '/includes/Toolbox_Asset_Paths.php';
 require_once dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
@@ -908,6 +912,7 @@ $npcink_toolbox_progressive_transients = array();
 $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( array( 'source_type' => 'post', 'post_id' => 31 ), array( 'source_type' => 'post', 'post_id' => 88 ), array( 'source_type' => 'post', 'post_id' => 88 ) ) );
 $reading = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'related_content', 'post_id' => 31 ) + $npcink_toolbox_editor_flow_draft );
 npcink_toolbox_editor_flow_assert( array( 88 ) === array_column( $reading['data']['sections']['related_content']['results'], 'post_id' ), 'Related reading excludes self and repeated target ids.' );
+require __DIR__ . '/editor-site-model-fixture.php';
 unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'], $GLOBALS['npcink_toolbox_simulated_editable_post_ids'] );
 $npcink_toolbox_progressive_transients = $reading_transients;
 
