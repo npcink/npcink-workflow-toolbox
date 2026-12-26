@@ -499,6 +499,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					if ( ! Daily_Article_Access::pilot() ) {
 						Public_Article_Grants::render();
 					}
+					$this->render_editor_service();
 					$this->render_content_context_form( $content_context );
 					?>
 				<?php else : ?>
@@ -777,6 +778,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			<?php $this->render_start_next_step_cards(); ?>
 			<?php if ( ! $cloud_ready ) : ?>
 				<?php $this->render_getting_started_steps( $content_context ); ?>
+			<?php endif; ?>
+			<?php if ( Editor_Site_Model::can_configure() ) : ?>
+				<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=content-preferences#editor-service' ) ); ?>"><?php esc_html_e( 'Editor AI service', 'npcink-workflow-toolbox' ); ?></a></p>
 			<?php endif; ?>
 			<?php $this->render_start_owner_readiness( $content_context, $cloud_ready ); ?>
 		</div>
@@ -1167,6 +1171,44 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		}
 
 		return __( 'Check the Npcink Cloud connection, then try again.', 'npcink-workflow-toolbox' );
+	}
+
+	private function render_editor_service(): void {
+		if ( ! Editor_Site_Model::can_configure() ) {
+			return;
+		}
+		$saved   = Editor_Site_Model::selection();
+		$hosted  = Settings::has_hosted_editor();
+		$current = match ( $saved ) {
+			'disabled' => __( 'Disabled', 'npcink-workflow-toolbox' ),
+			'' => $hosted ? 'Npcink Cloud' : __( 'Not configured', 'npcink-workflow-toolbox' ),
+			default => $saved,
+		};
+		?>
+		<form method="post" action="options.php" id="editor-service" class="npcink-toolbox__settings-form" data-editor-service="<?php echo esc_attr( wp_create_nonce( Editor_Site_Model::OPTION ) ); ?>">
+			<?php settings_fields( Editor_Site_Model::OPTION ); ?>
+			<h2><?php esc_html_e( 'Editor AI service', 'npcink-workflow-toolbox' ); ?></h2>
+			<p><?php esc_html_e( 'Current service:', 'npcink-workflow-toolbox' ); ?> <strong><?php echo esc_html( $current ); ?></strong></p>
+			<p><?php esc_html_e( 'Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged.', 'npcink-workflow-toolbox' ); ?></p>
+			<label><?php esc_html_e( 'Provider', 'npcink-workflow-toolbox' ); ?>
+				<select data-service-provider required>
+					<option value=""><?php esc_html_e( 'Choose a provider', 'npcink-workflow-toolbox' ); ?></option>
+					<?php if ( $hosted ) : ?>
+						<option value="npcink-cloud">Npcink Cloud</option>
+					<?php endif; ?>
+					<?php foreach ( Editor_Site_Model::providers() as $id ) : ?>
+						<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $id ); ?></option>
+					<?php endforeach; ?>
+					<option value="disabled"><?php esc_html_e( 'Disable these three actions', 'npcink-workflow-toolbox' ); ?></option>
+				</select>
+			</label>
+			<label hidden data-service-model><?php esc_html_e( 'Default model', 'npcink-workflow-toolbox' ); ?>
+				<select name="<?php echo esc_attr( Editor_Site_Model::OPTION ); ?>" required disabled></select>
+			</label>
+			<p role="status" data-loading="<?php esc_attr_e( 'Loading text models…', 'npcink-workflow-toolbox' ); ?>" data-empty="<?php esc_attr_e( 'No text models found.', 'npcink-workflow-toolbox' ); ?>" data-failed="<?php esc_attr_e( 'Could not load models. Check Settings → Connectors and Tools → Connector Approvals for Toolbox.', 'npcink-workflow-toolbox' ); ?>" data-choose="<?php esc_attr_e( 'Choose a text model', 'npcink-workflow-toolbox' ); ?>"></p>
+			<button class="button button-primary" type="submit" disabled><?php esc_html_e( 'Save AI service', 'npcink-workflow-toolbox' ); ?></button>
+		</form>
+		<?php
 	}
 
 	private function render_content_context_form( array $context ): void {

@@ -15,6 +15,7 @@ function npcink_toolbox_uninstall_current_site(): void {
 			'npcink_toolbox_content_context',
 			'npcink_toolbox_public_articles',
 			'npcink_toolbox_public_article_rate',
+			'npcink_toolbox_editor_model',
 			'npcink_toolbox_media_optimization_settings',
 			'npcink_toolbox_watermark_templates',
 			'npcink_toolbox_review_tally',
