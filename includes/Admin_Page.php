@@ -494,6 +494,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					</div>
 					<?php $this->render_operations_insights_panel( $site_ops_preview, $content_context, $cloud_ready ); ?>
 				</section>
+				<?php elseif ( $preferences_requested && 'editor-service' === $this->query_text_param( 'focus' ) && Editor_Site_Model::can_configure() ) : ?>
+					<?php $this->render_editor_service(); ?>
 				<?php elseif ( $preferences_requested ) : ?>
 					<?php
 					if ( ! Daily_Article_Access::pilot() ) {
@@ -776,11 +778,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		<div class="npcink-toolbox__start" data-toolbox-start>
 			<p class="npcink-toolbox__start-intro"><?php esc_html_e( 'Choose what to do next. Nothing is written without your review.', 'npcink-workflow-toolbox' ); ?></p>
 			<?php $this->render_start_next_step_cards(); ?>
-			<?php if ( ! $cloud_ready ) : ?>
-				<?php $this->render_getting_started_steps( $content_context ); ?>
-			<?php endif; ?>
-			<?php if ( Editor_Site_Model::can_configure() ) : ?>
-				<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=content-preferences#editor-service' ) ); ?>"><?php esc_html_e( 'Editor AI service', 'npcink-workflow-toolbox' ); ?></a></p>
+			<?php if ( ! $cloud_ready || Editor_Site_Model::can_configure() ) : ?>
+				<?php $this->render_getting_started_steps(); ?>
 			<?php endif; ?>
 			<?php $this->render_start_owner_readiness( $content_context, $cloud_ready ); ?>
 		</div>
@@ -870,62 +869,36 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		<?php
 	}
 
-	private function render_getting_started_steps( array $content_context ): void {
+	private function render_getting_started_steps(): void {
 		$addon_installed = $this->is_suite_submenu_registered( 'npcink-cloud-addon' );
-		unset( $content_context );
-		$steps = array(
-			array(
-				/* translators: %d: getting-started step number. */
-				'title'  => sprintf( __( 'Step %d', 'npcink-workflow-toolbox' ), 1 ),
-				'label'  => __( 'Connect Npcink Cloud', 'npcink-workflow-toolbox' ),
-				'help'   => __( 'Install and verify the Cloud Addon so hosted search, images, and checks can run.', 'npcink-workflow-toolbox' ),
-				'url'    => $addon_installed ? $this->cloud_addon_details_url() : admin_url( 'plugins.php' ),
-				'action' => $addon_installed ? __( 'Open Npcink Cloud settings', 'npcink-workflow-toolbox' ) : __( 'Install the Cloud Addon plugin', 'npcink-workflow-toolbox' ),
-			),
-			array(
-				/* translators: %d: getting-started step number. */
-				'title'  => sprintf( __( 'Step %d', 'npcink-workflow-toolbox' ), 2 ),
-				'label'  => __( 'Try your first question', 'npcink-workflow-toolbox' ),
-				'help'   => __( 'Ask a question about your site. Relevant background is prepared automatically.', 'npcink-workflow-toolbox' ),
-				'url'    => add_query_arg(
-					array(
-						'page'        => self::MENU_SLUG,
-						'toolbox_tab' => 'site-and-ask',
-					),
-					admin_url( 'admin.php' )
-				),
-				'action' => __( 'Open Site & Ask', 'npcink-workflow-toolbox' ),
-			),
-		);
+		$can_configure   = Editor_Site_Model::can_configure();
 		?>
-			<section class="npcink-toolbox__card" id="npcink-toolbox-tour-getting-started" aria-label="<?php esc_attr_e( 'Getting started', 'npcink-workflow-toolbox' ); ?>">
-				<div class="npcink-toolbox__section-heading">
-					<div>
-						<h3><?php esc_html_e( 'Getting started', 'npcink-workflow-toolbox' ); ?></h3>
-						<p><?php esc_html_e( 'Connect AI when needed, then try a small task. You do not need to fill a site profile.', 'npcink-workflow-toolbox' ); ?></p>
+		<section class="npcink-toolbox__card" id="npcink-toolbox-tour-getting-started" aria-label="<?php esc_attr_e( 'Getting started', 'npcink-workflow-toolbox' ); ?>">
+			<div class="npcink-toolbox__section-heading">
+				<h3><?php esc_html_e( 'Getting started', 'npcink-workflow-toolbox' ); ?></h3>
+				<a id="npcink-toolbox-tour-restart" class="button-link" href="#" hidden><?php esc_html_e( 'Restart tour', 'npcink-workflow-toolbox' ); ?></a>
+			</div>
+			<?php if ( $can_configure ) : ?>
+				<p><?php esc_html_e( 'Choose one service for related reading, formatting and end-of-post FAQ.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
+			<div class="npcink-toolbox__start-next-grid">
+				<?php if ( $can_configure ) : ?>
+					<div class="npcink-toolbox__start-route-card">
+						<h4><?php esc_html_e( 'Use your own model', 'npcink-workflow-toolbox' ); ?></h4>
+						<p><?php esc_html_e( 'Set up a WordPress connector such as DeepSeek, then select a default model for your editors. No Cloud connection is required.', 'npcink-workflow-toolbox' ); ?></p>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&toolbox_support=content-preferences&focus=editor-service#editor-service' ) ); ?>"><?php esc_html_e( 'Choose editor AI service and model', 'npcink-workflow-toolbox' ); ?></a>
 					</div>
-					<div class="npcink-toolbox__inline-actions">
-						<a id="npcink-toolbox-tour-restart" class="button-link" href="#" hidden><?php esc_html_e( 'Restart tour', 'npcink-workflow-toolbox' ); ?></a>
-					</div>
+				<?php endif; ?>
+				<div class="npcink-toolbox__start-route-card">
+					<h4><?php esc_html_e( 'Use Npcink Cloud', 'npcink-workflow-toolbox' ); ?></h4>
+					<p><?php esc_html_e( 'Cloud manages the model for you. Connect the Cloud Addon to use hosted features such as Smart Ask.', 'npcink-workflow-toolbox' ); ?></p>
+					<a class="button" href="<?php echo esc_url( $addon_installed ? $this->cloud_addon_details_url() : admin_url( 'plugins.php' ) ); ?>"><?php echo esc_html( $addon_installed ? __( 'Open Npcink Cloud settings', 'npcink-workflow-toolbox' ) : __( 'Install the Cloud Addon plugin', 'npcink-workflow-toolbox' ) ); ?></a>
 				</div>
-				<ol style="margin:0;padding-left:20px;display:grid;gap:10px;">
-					<?php foreach ( $steps as $step ) : ?>
-						<li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;">
-							<span>
-								<strong><?php echo esc_html( $step['title'] . ': ' . $step['label'] ); ?></strong>
-								<br /><span class="description"><?php echo esc_html( $step['help'] ); ?></span>
-							</span>
-							<a class="button" href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['action'] ); ?></a>
-						</li>
-					<?php endforeach; ?>
-				</ol>
-				<p style="margin:12px 0 0;">
-					<a id="npcink-toolbox-tour-start" class="button-link" href="#"><?php esc_html_e( 'Take the 2-minute tour', 'npcink-workflow-toolbox' ); ?></a>
-				</p>
-			</section>
+			</div>
+			<p><a id="npcink-toolbox-tour-start" class="button-link" href="#"><?php esc_html_e( 'Take the 2-minute tour', 'npcink-workflow-toolbox' ); ?></a></p>
+		</section>
 		<?php
 	}
-
 
 	private function cloud_addon_details_url(): string {
 		return add_query_arg(
@@ -1143,9 +1116,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 	private function render_cloud_runtime_notice(): void {
 		?>
 		<div class="npcink-toolbox__result-notice is-warning">
-			<strong><?php esc_html_e( 'AI service is not connected.', 'npcink-workflow-toolbox' ); ?></strong>
+			<strong><?php esc_html_e( 'Npcink Cloud is not connected.', 'npcink-workflow-toolbox' ); ?></strong>
 			<span>
-				<?php esc_html_e( 'AI answers and suggestions need a connection. Local site checks and metadata review remain available.', 'npcink-workflow-toolbox' ); ?>
+				<?php esc_html_e( 'Only hosted features require Cloud.', 'npcink-workflow-toolbox' ); ?>
 				<?php echo esc_html( $this->cloud_runtime_unavailable_reason_label() ); ?>
 			</span>
 			<p style="margin:8px 0 0;">
@@ -1177,9 +1150,11 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 		if ( ! Editor_Site_Model::can_configure() ) {
 			return;
 		}
-		$saved   = Editor_Site_Model::selection();
-		$hosted  = Settings::has_hosted_editor();
-		$current = match ( $saved ) {
+		global $submenu;
+		$providers = Editor_Site_Model::providers();
+		$saved     = Editor_Site_Model::selection();
+		$hosted    = Settings::has_hosted_editor();
+		$current   = match ( $saved ) {
 			'disabled' => __( 'Disabled', 'npcink-workflow-toolbox' ),
 			'' => $hosted ? 'Npcink Cloud' : __( 'Not configured', 'npcink-workflow-toolbox' ),
 			default => $saved,
@@ -1190,13 +1165,21 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 			<h2><?php esc_html_e( 'Editor AI service', 'npcink-workflow-toolbox' ); ?></h2>
 			<p><?php esc_html_e( 'Current service:', 'npcink-workflow-toolbox' ); ?> <strong><?php echo esc_html( $current ); ?></strong></p>
 			<p><?php esc_html_e( 'Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php if ( ! $providers ) : ?>
+				<p><?php esc_html_e( 'No WordPress AI provider found. Activate a provider plugin such as DeepSeek, set it up under Settings → Connectors, then return here to choose a model.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
+			<?php if ( in_array( 'options-connectors.php', array_column( $submenu['options-general.php'] ?? array(), 2 ), true ) ) : ?>
+				<p><a href="<?php echo esc_url( admin_url( 'options-connectors.php' ) ); ?>"><?php esc_html_e( 'Manage WordPress connectors', 'npcink-workflow-toolbox' ); ?></a></p>
+			<?php elseif ( ! $providers && current_user_can( 'activate_plugins' ) ) : ?>
+				<p><a href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Manage plugins', 'npcink-workflow-toolbox' ); ?></a></p>
+			<?php endif; ?>
 			<label><?php esc_html_e( 'Provider', 'npcink-workflow-toolbox' ); ?>
 				<select data-service-provider required>
 					<option value=""><?php esc_html_e( 'Choose a provider', 'npcink-workflow-toolbox' ); ?></option>
 					<?php if ( $hosted ) : ?>
 						<option value="npcink-cloud">Npcink Cloud</option>
 					<?php endif; ?>
-					<?php foreach ( Editor_Site_Model::providers() as $id ) : ?>
+					<?php foreach ( $providers as $id ) : ?>
 						<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $id ); ?></option>
 					<?php endforeach; ?>
 					<option value="disabled"><?php esc_html_e( 'Disable these three actions', 'npcink-workflow-toolbox' ); ?></option>

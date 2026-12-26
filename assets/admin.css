@@ -5155,3 +5155,16 @@ pre.npcink-toolbox__result {
 @media (max-width: 782px) { .npcink-toolbox__processed-comparison { grid-template-columns: 1fr; } }
 
 .npcink-toolbox__processed-image [hidden] { display: none !important; }
+
+#editor-service [data-service-model][hidden] {
+	display: none;
+}
+
+#npcink-toolbox-tour-getting-started .npcink-toolbox__start-route-card {
+	padding-left: 14px;
+	grid-template-rows: auto 1fr auto;
+}
+
+#npcink-toolbox-tour-getting-started h4 {
+	margin: 0;
+}
