@@ -11711,3 +11711,36 @@ msgstr "请联系站长在 Toolbox 内容偏好中配置编辑器 AI 服务。"
 
 msgid "This editor request is not authorized. Reload the editor."
 msgstr "该请求未获授权，请刷新编辑器后重试。"
+
+msgid "Choose editor AI service and model"
+msgstr "选择编辑器 AI 服务和模型"
+
+msgid "No WordPress AI provider found. Activate a provider plugin such as DeepSeek, set it up under Settings → Connectors, then return here to choose a model."
+msgstr "未找到 WordPress AI 提供方。请先启用 DeepSeek 等提供方插件，在「设置 → 连接器」中完成配置，再回到这里选择模型。"
+
+msgid "Choose one service for related reading, formatting and end-of-post FAQ."
+msgstr "为相关文章推荐、正文整理和文末 FAQ 选择一种 AI 服务。"
+
+msgid "Use your own model"
+msgstr "使用自己的模型"
+
+msgid "Set up a WordPress connector such as DeepSeek, then select a default model for your editors. No Cloud connection is required."
+msgstr "在 WordPress 中配置 DeepSeek 等连接器，再为编辑选择默认模型。无需连接 Cloud。"
+
+msgid "Use Npcink Cloud"
+msgstr "使用 Npcink Cloud"
+
+msgid "Cloud manages the model for you. Connect the Cloud Addon to use hosted features such as Smart Ask."
+msgstr "由 Cloud 管理模型，无需自备密钥。连接 Cloud Addon 后，还可以使用智能提问等托管功能。"
+
+msgid "Manage WordPress connectors"
+msgstr "管理 WordPress 连接器"
+
+msgid "Manage plugins"
+msgstr "管理插件"
+
+msgid "Npcink Cloud is not connected."
+msgstr "尚未连接 Npcink Cloud。"
+
+msgid "Only hosted features require Cloud."
+msgstr "仅托管功能需要连接 Cloud。"

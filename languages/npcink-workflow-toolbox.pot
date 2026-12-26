@@ -11236,3 +11236,36 @@ msgstr ""
 
 msgid "This editor request is not authorized. Reload the editor."
 msgstr ""
+
+msgid "Choose editor AI service and model"
+msgstr ""
+
+msgid "No WordPress AI provider found. Activate a provider plugin such as DeepSeek, set it up under Settings → Connectors, then return here to choose a model."
+msgstr ""
+
+msgid "Choose one service for related reading, formatting and end-of-post FAQ."
+msgstr ""
+
+msgid "Use your own model"
+msgstr ""
+
+msgid "Set up a WordPress connector such as DeepSeek, then select a default model for your editors. No Cloud connection is required."
+msgstr ""
+
+msgid "Use Npcink Cloud"
+msgstr ""
+
+msgid "Cloud manages the model for you. Connect the Cloud Addon to use hosted features such as Smart Ask."
+msgstr ""
+
+msgid "Manage WordPress connectors"
+msgstr ""
+
+msgid "Manage plugins"
+msgstr ""
+
+msgid "Npcink Cloud is not connected."
+msgstr ""
+
+msgid "Only hosted features require Cloud."
+msgstr ""
