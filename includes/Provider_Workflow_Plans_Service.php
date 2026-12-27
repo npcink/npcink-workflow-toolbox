@@ -29,6 +29,49 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 		$this->client = $client;
 	}
 
+	/**
+	 * Select review fields without rebuilding a plan or reading site data.
+	 * The host supplies display limits and posture, never the submitted plan.
+	 *
+	 * @param array<string,mixed> $plan Validated artifact.
+	 * @param array<string,int>   $limits Host batch bounds.
+	 * @param array<string,mixed> $posture Host review-only markers.
+	 * @return array<string,mixed>|null
+	 */
+	public static function review_facts( string $section, array $plan, array $limits, array $posture ): ?array {
+		$facts = array(
+			'artifact_type' => sanitize_key( (string) ( $plan['artifact_type'] ?? ( $plan['plan_type'] ?? '' ) ) ),
+			'version'       => absint( $plan['version'] ?? 0 ),
+		) + $limits;
+		switch ( $section ) {
+			case 'article_workflow':
+				$facts += $posture;
+				foreach ( array( 'article_goal_brief', 'research_evidence_pack', 'article_outline', 'article_draft_candidate', 'discoverability_pack', 'article_risk_report' ) as $key ) {
+					$facts[ $key ] = $plan[ $key ] ?? array();
+				}
+				return $facts;
+			case 'article_batch_workflow':
+			case 'article_media_batch_workflow':
+				$articles = is_array( $plan['articles'] ?? null ) ? array_values( $plan['articles'] ) : array();
+				$facts['article_count'] = count( $articles );
+				if ( 'article_media_batch_workflow' === $section ) {
+					$facts['media_workflow'] = is_array( $plan['media_workflow'] ?? null ) ? array_values( $plan['media_workflow'] ) : array();
+				}
+				return $facts + $posture + array( 'articles' => $articles );
+			case 'site_knowledge_review':
+				$facts['agent_id']      = sanitize_key( (string) ( $plan['agent_id'] ?? '' ) );
+				$facts['agent_version'] = sanitize_text_field( (string) ( $plan['agent_version'] ?? '' ) );
+				foreach ( array( 'workflow', 'intent', 'local_next_action', 'evidence_gate_status' ) as $key ) {
+					$facts[ $key ] = sanitize_key( (string) ( $plan[ $key ] ?? '' ) );
+				}
+				$facts['evidence_refs']   = $plan['evidence_refs'] ?? array();
+				$facts['blocked_outputs'] = $plan['blocked_outputs'] ?? array();
+				return $facts + $posture;
+			default:
+				return null;
+		}
+	}
+
 	public function build_article_write_plan( array $input ) {
 		$title   = trim( sanitize_text_field( (string) ( $input['title'] ?? '' ) ) );
 		$content = trim( $this->bounded_text( (string) ( $input['content_markdown'] ?? ( $input['content'] ?? '' ) ), self::ARTICLE_PLAN_CONTENT_CHARS ) );

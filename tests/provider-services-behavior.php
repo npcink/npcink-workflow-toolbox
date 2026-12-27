@@ -745,6 +745,13 @@ npcink_toolbox_provider_services_assert( is_array( $batch ), 'A two-article batc
 npcink_toolbox_provider_services_assert( 2 === count( $batch['write_actions'] ?? array() ), 'Batch write plan carries one write action per reviewed article.' );
 npcink_toolbox_provider_services_assert( false === ( $batch['commit_execution'] ?? true ) && false === ( $batch['direct_wordpress_write'] ?? true ), 'Batch write plan stays uncommitted with no direct write.' );
 
+$review = $workflow_plans::review_facts( 'article_workflow', $plan, array(), array( 'direct_wordpress_write' => false ) );
+npcink_toolbox_provider_services_assert( $review['article_goal_brief'] === $plan['article_goal_brief'] && ! isset( $review['write_actions'] ), 'Review selects evidence without forwarding execution inputs.' );
+$batch['max_actions'] = 999;
+$review = $workflow_plans::review_facts( 'article_batch_workflow', $batch, array( 'max_actions' => 5 ), array( 'direct_wordpress_write' => false ) );
+npcink_toolbox_provider_services_assert( 5 === $review['max_actions'] && 2 === $review['article_count'] && $batch['articles'] === $review['articles'], 'Use actual article count and host bounds, not submitted hints.' );
+npcink_toolbox_provider_services_assert( null === $workflow_plans::review_facts( 'unknown', $plan, array(), array() ), 'Unknown review sections have no fallback.' );
+
 // 4. Content metadata apply plans only target existing terms.
 $metadata = $workflow_plans->build_content_metadata_apply_plan( array(
 	'post_id'  => 31,
