@@ -52,7 +52,7 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 				return $facts;
 			case 'article_batch_workflow':
 			case 'article_media_batch_workflow':
-				$articles = is_array( $plan['articles'] ?? null ) ? array_values( $plan['articles'] ) : array();
+				$articles               = is_array( $plan['articles'] ?? null ) ? array_values( $plan['articles'] ) : array();
 				$facts['article_count'] = count( $articles );
 				if ( 'article_media_batch_workflow' === $section ) {
 					$facts['media_workflow'] = is_array( $plan['media_workflow'] ?? null ) ? array_values( $plan['media_workflow'] ) : array();
