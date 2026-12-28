@@ -14,6 +14,16 @@ it gives site owners and editors fixed buttons for Cloud-managed web search,
 Cloud-managed image-source candidates, Cloud-managed site knowledge abilities,
 and repeatable AI-assisted content-support workflows.
 
+Toolbox is the WordPress surface of Npcink AI's broader AI work-integration
+layer. It complements, rather than replaces, the official WordPress AI editor:
+title, summary, translation and selected-text rewrite are host-owned editor
+capabilities. Npcink does not duplicate those buttons or claim their task
+semantics as its own product value. The Npcink value to validate is the lower
+cost of connecting an execution path, supplying bounded context, reviewing the
+result and preserving permission, usage, error and write boundaries. Cloud is
+one optional hosted path; the existing official WordPress AI Provider path is the comparison path; no
+second local Connector is current scope.
+
 ## Current Focus And Availability
 
 The current priority is the everyday usability of the existing article editor

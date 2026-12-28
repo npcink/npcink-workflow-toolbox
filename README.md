@@ -5,6 +5,14 @@ fixed, review-first tools for authors and site operators. It provides editor
 assistance, Cloud-managed web search, Cloud-managed image-source candidates,
 and governed handoffs, not a publishing or workflow execution engine.
 
+Toolbox is part of Npcink AI's AI work-integration layer. It reuses the official
+WordPress AI editor rather than replacing it: title, summary, translation and
+selected-text rewrite remain WordPress-owned tasks and are not Npcink-specific
+editor features. Toolbox focuses on fixed workflows, context, review and
+governed handoffs around the editor. Cloud is an optional hosted execution path;
+the official WordPress AI Provider path is the comparison path; no second
+local Connector is planned in this phase.
+
 **In the current source:** the editor loop centers on formatting, Article Check
 with contextual ALT, site citations and images. The admin tabs are **Start**,
 **Site & Ask**, and **Image Processing** (`toolbox_tab=tools`). Current defaults,
