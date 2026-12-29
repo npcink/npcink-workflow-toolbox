@@ -1700,7 +1700,7 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 		return array(
 			'policy' => 'related_context_for_summary_and_term_review_only_no_new_facts_no_writes',
-			'items'  => array_values( array_filter( $context_items, static fn( array $item ): bool => '' !== (string) ( $item['title'] ?? '' ) || 0 < absint( $item['post_id'] ?? 0 ) ) ),
+			'items'  => array_values( array_filter( $context_items, static fn( array $item ): bool => '' !== (string) ( $item['title'] ?? '' ) || 0 < $item['post_id'] ) ),
 		);
 	}
 

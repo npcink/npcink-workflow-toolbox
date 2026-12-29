@@ -334,7 +334,7 @@ final class Settings {
 
 		$allowed_defaults = array( 'none', 'toolbox_default', 'subtle_text', 'prominent_text', 'logo_corner' );
 		foreach ( $templates as $template ) {
-			if ( 'image' !== (string) ( $template['type'] ?? '' ) || absint( $template['attachment_id'] ?? 0 ) > 0 ) {
+			if ( 'image' !== $template['type'] || $template['attachment_id'] > 0 ) {
 				$allowed_defaults[] = (string) $template['id'];
 			}
 		}

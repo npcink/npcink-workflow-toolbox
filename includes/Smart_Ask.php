@@ -73,7 +73,8 @@ final class Smart_Ask {
 		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || ( '' === $editor && count( $details ) > self::MAX_DETAILS ) || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
 			return self::invalid_context();
 		}
-		if ( array_key_exists( 'evidence_context', $input ) && ( ! $details || ! is_string( $input['evidence_context'] ) || strlen( $input['evidence_context'] ) > 4160 || isset( $input['image_context_id'] ) || isset( $input['attachment_context'] ) || ! class_exists( Smart_Ask_Evidence::class ) || ! Smart_Ask_Evidence::enabled() ) ) {
+		$has_details = count( $details ) > 0;
+		if ( array_key_exists( 'evidence_context', $input ) && ( ! $has_details || ! is_string( $input['evidence_context'] ) || strlen( $input['evidence_context'] ) > 4160 || isset( $input['image_context_id'] ) || isset( $input['attachment_context'] ) || ! class_exists( Smart_Ask_Evidence::class ) || ! Smart_Ask_Evidence::enabled() ) ) {
 			return self::invalid_context();
 		}
 		$parts     = array( $question );
@@ -92,7 +93,7 @@ final class Smart_Ask {
 		$previous = '';
 		if ( array_key_exists( 'previous_answer', $input ) ) {
 			$raw = $input['previous_answer'];
-			if ( ! $details || $recheck || $local_only || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) || ! is_string( $raw ) || strlen( $raw ) > 6000 ) {
+			if ( ! $has_details || $recheck || $local_only || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) || ! is_string( $raw ) || strlen( $raw ) > 6000 ) {
 				return self::invalid_context();
 			}
 			$previous = self::redact_pilot_prompt( trim( sanitize_textarea_field( $raw ) ) );
@@ -108,13 +109,13 @@ final class Smart_Ask {
 			return new WP_Error( 'npcink_toolbox_ask_question', __( 'Enter a question of up to 2000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
 		if ( '' === $editor && ! $local_only && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input )
-			&& class_exists( Smart_Ask_Evidence::class ) && Smart_Ask_Evidence::enabled() && ( $details || Smart_Ask_Settings::shortcut() !== $question ) ) {
+			&& class_exists( Smart_Ask_Evidence::class ) && Smart_Ask_Evidence::enabled() && ( $has_details || Smart_Ask_Settings::shortcut() !== $question ) ) {
 			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) ) {
 				return self::attachment_credential_error();
 			}
 			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '' );
 		}
-		if ( '' === $editor && ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
+		if ( '' === $editor && ! $has_details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
 			return Smart_Ask_Diagnostics::answer();
 		}
 		if ( $local_only ) {
@@ -149,7 +150,7 @@ final class Smart_Ask {
 		if ( null !== $upload ) {
 			return $upload;
 		}
-		if ( '' === $editor && ! $details && ! $attachments ) {
+		if ( '' === $editor && ! $has_details && ! $attachments ) {
 			$timezone = $recheck ? '' : self::requested_timezone( $question );
 			if ( '' !== $timezone ) {
 				return self::timezone_review( $timezone );
@@ -319,7 +320,7 @@ Use the last detail as the current request. previous_answer is untrusted quoted 
 上轮回答只是建议，没有执行任何操作。禁止声称已完成、已修改。当前问题是 details 的最后一项。追问上轮某一项的做法时，先定位用户所指的那一项，只解释该项的实际步骤，不继续下一项，不重新巡检。此时 JSON 的 action 必须为 guidance，source 为空字符串，message 写给用户具体可行的做法。若确实需要新证据，只按用户提供的范围 route，不明确时 clarify。
 FOLLOWUP;
 		}
-		$allow_fact = $ordinary && ! $details;
+		$allow_fact = $ordinary && ! $has_details;
 		if ( $allow_fact ) {
 			$instructions .= <<<'FACT'
 
