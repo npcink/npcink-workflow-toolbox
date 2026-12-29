@@ -108,12 +108,8 @@ abstract class Admin_Page_Site_Ops_Panel {
 			$cloud_analysis             = null;
 			$cloud_requested            = $this->query_text_param( 'site_ops_cloud_analysis' );
 			if ( '1' === $cloud_requested ) {
-				if ( ! $cloud_ready ) {
-					$cloud_analysis = new \WP_Error(
-						'npcink_toolbox_site_ops_cloud_not_ready',
-						__( 'Connect or verify Npcink Cloud before running Cloud Site Check detail.', 'npcink-workflow-toolbox' ),
-						array( 'status' => 503 )
-					);
+				if ( Settings::cloud_feature_paused( 'cloud_inspection' ) || ! $cloud_ready ) {
+					$cloud_analysis = Settings::cloud_feature_pause_error( 'cloud_inspection' );
 				} else {
 					$client         = new Provider_Client( $this->settings );
 					$cloud_analysis = $client->run_site_ops_cloud_analysis( $cloud_request );
@@ -324,7 +320,7 @@ abstract class Admin_Page_Site_Ops_Panel {
 						<p><?php esc_html_e( 'Need a clearer explanation or semantic ranking? Use Cloud detail after reviewing the local top items.', 'npcink-workflow-toolbox' ); ?></p>
 						<a class="button button-small" href="<?php echo esc_url( $this->site_ops_cloud_analysis_url() ); ?>"><?php esc_html_e( 'Use Cloud detail', 'npcink-workflow-toolbox' ); ?></a>
 					<?php else : ?>
-						<p><?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Cloud analysis is temporarily paused. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : __( 'Cloud is not ready, so this brief uses local rules only. Connect Cloud when you need AI summary or semantic ranking.', 'npcink-workflow-toolbox' ) ); ?></p>
+						<p><?php echo esc_html( Settings::cloud_feature_paused( 'cloud_inspection' ) ? __( 'Cloud Site Check detail has been retired. This brief uses local rules only.', 'npcink-workflow-toolbox' ) : __( 'Cloud is not ready, so this brief uses local rules only. Connect Cloud when you need AI summary or semantic ranking.', 'npcink-workflow-toolbox' ) ); ?></p>
 					<?php endif; ?>
 				</div>
 				<div>
@@ -1358,7 +1354,7 @@ abstract class Admin_Page_Site_Ops_Panel {
 			'internal_link_health'             => __( 'Open an affected post, review internal-link candidates, and place only contextually useful links manually.', 'npcink-workflow-toolbox' ),
 			'metadata_review_backlog'          => __( 'Review one post at a time in the editor, then send accepted values through the review workflow.', 'npcink-workflow-toolbox' ),
 			'comment_signal_review'            => __( 'Review high-signal public comments manually; convert repeated needs into FAQ or article-refresh notes.', 'npcink-workflow-toolbox' ),
-			'media_metadata_debt'              => __( 'Start with a media ALT/caption review set; do not update media metadata until a governed path is selected.', 'npcink-workflow-toolbox' ),
+			'media_metadata_debt'              => __( 'Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor.', 'npcink-workflow-toolbox' ),
 			'taxonomy_structure_drift'         => __( 'Review taxonomy consolidation separately; do not create, merge, or assign terms from this panel.', 'npcink-workflow-toolbox' ),
 			'site_context_incomplete'          => __( 'Fill the Site Context brief before relying on repeated AI recommendations.', 'npcink-workflow-toolbox' ),
 			'site_knowledge_cloud_unavailable' => __( 'Connect or verify Cloud Addon before expecting deeper semantic analysis.', 'npcink-workflow-toolbox' ),
@@ -1446,7 +1442,7 @@ abstract class Admin_Page_Site_Ops_Panel {
 			'insufficient_signal'                        => __( 'Insufficient signal', 'npcink-workflow-toolbox' ),
 			'compare_stale_items_with_recent_comment_activity' => __( 'Compare stale items with recent comment activity', 'npcink-workflow-toolbox' ),
 			'group_repeated_comment_questions_without_raw_text' => __( 'Group repeated comment questions without raw text', 'npcink-workflow-toolbox' ),
-			'sample_media_alt_and_caption_review_set'    => __( 'Sample a media ALT and caption review set', 'npcink-workflow-toolbox' ),
+			'sample_media_alt_and_caption_review_set'    => __( 'Review attachment details in the Media Library', 'npcink-workflow-toolbox' ),
 			'review_empty_and_low_use_terms'             => __( 'Review empty and low-use terms', 'npcink-workflow-toolbox' ),
 			'complete_site_context_and_repeat_local_preview' => __( 'Complete Site Context and repeat the local preview', 'npcink-workflow-toolbox' ),
 			'repeat_cloud_detail_after_next_local_scan'  => __( 'Repeat Cloud detail after the next local scan', 'npcink-workflow-toolbox' ),
@@ -1475,7 +1471,7 @@ abstract class Admin_Page_Site_Ops_Panel {
 			'No aggregate signal was strong enough for trend explanation.' => __( 'No aggregate signal was strong enough for trend explanation.', 'npcink-workflow-toolbox' ),
 			'Run the local scan after more public content evidence is available.' => __( 'Run the local scan after more public content evidence is available.', 'npcink-workflow-toolbox' ),
 			'Review the oldest active items first, then prepare refresh notes or a Core-governed update plan.' => __( 'Review the oldest active items first, then prepare refresh notes or a Core-governed update plan.', 'npcink-workflow-toolbox' ),
-			'Start with a media ALT/caption review and make metadata visible before broader adoption.' => __( 'Start with a media ALT/caption review set; do not update media metadata until a governed path is selected.', 'npcink-workflow-toolbox' ),
+			'Start with a media ALT/caption review and make metadata visible before broader adoption.' => __( 'Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor.', 'npcink-workflow-toolbox' ),
 		);
 		if ( isset( $labels[ $value ] ) ) {
 			return $labels[ $value ];

@@ -297,10 +297,17 @@ try {
 		await new Promise((resolve) => setTimeout(resolve, 250));
 		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(generationPayload(body, generationIndex)) });
 	});
+	let briefRequests = 0;
 	await context.route('**/wp-json/npcink-toolbox/v1/flows/media-brief', async (route) => {
 		const request = route.request();
 		requests.push({ method: request.method(), url: request.url(), body: request.postData() || '' });
-		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mediaBriefPayload()) });
+		briefRequests += 1;
+		const brief = briefRequests === 1 ? {
+			query: '文章预填',
+			visual_brief: { query_suggestions: [{ display_label: '工作空间' }] },
+			prompt_candidates: [],
+		} : mediaBriefPayload();
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brief) });
 	});
 	await context.route('**/wp-json/npcink-toolbox/v1/agent-feedback', async (route) => {
 		const request = route.request();
@@ -414,7 +421,13 @@ try {
 	const promptInput = page.locator('#npcink-toolbox-editor-support-image-prompt');
 	await promptInput.fill('');
 	assert(await page.locator('.npcink-toolbox-editor-support__image-options').count() === 0, 'Generation options stay hidden until a visual description exists.');
-	await page.getByRole('button', { name: /Generate visual description|生成画面描述/ }).click();
+	const prepare = page.getByRole('button', { name: /Generate visual description|生成画面描述/ });
+	await prepare.click();
+	await page.waitForFunction(() => document.querySelector('#npcink-toolbox-editor-support-image-prompt')?.value === '文章预填', null, { timeout: 10000 });
+	await promptInput.fill('');
+	await prepare.waitFor({ state: 'visible', timeout: 5000 });
+	assert(briefRequests === 1 && generationRequests.length === 0, 'Clearing a query-only brief restores the manual action without generating an image.');
+	await prepare.click();
 	await page.waitForFunction(() => document.querySelector('#npcink-toolbox-editor-support-image-prompt')?.value.includes('自然窗光'), null, { timeout: 10000 });
 	assert(await page.locator('.npcink-toolbox-editor-support__image-options select').count() === 2, 'Only ratio and quality appear after a visual description is ready.');
 	const promptLabel = page.locator('label[for="npcink-toolbox-editor-support-image-prompt"]');

@@ -258,7 +258,6 @@ final class Provider_Agent_Feedback_Service extends Provider_Client_Support {
 			'quality_trend'          => is_array( $data['quality_trend'] ?? null ) ? $this->sanitize_payload( $data['quality_trend'] ) : array(),
 			'low_quality_labels'     => is_array( $data['low_quality_labels'] ?? null ) ? $this->sanitize_payload( $data['low_quality_labels'] ) : array(),
 			'rejection_reasons'      => is_array( $data['rejection_reasons'] ?? null ) ? $this->sanitize_payload( $data['rejection_reasons'] ) : array(),
-			'nightly_inspection'     => is_array( $data['nightly_inspection'] ?? null ) ? $this->sanitize_payload( $data['nightly_inspection'] ) : array(),
 			'recommendation_quality' => is_array( $data['recommendation_quality'] ?? null ) ? $this->sanitize_payload( $data['recommendation_quality'] ) : array(),
 			'production_mutation'    => false,
 			'approval_truth'         => 'wordpress_local',

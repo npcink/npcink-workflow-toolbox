@@ -276,22 +276,6 @@ final class Abilities {
 				),
 				array( 'proposal_input' => array( 'type' => 'object' ) )
 			),
-			'npcink-toolbox/build-nightly-inspection-review-plan' => $this->definition(
-				__( 'Build Nightly Inspection Review Plan', 'npcink-workflow-toolbox' ),
-				__( 'Build a blocked Core review proposal plan from selected scheduled review items without writing WordPress content.', 'npcink-workflow-toolbox' ),
-				array( 'selected_items' ),
-				array( $this, 'build_nightly_inspection_review_plan' ),
-				'cap.toolbox.workflow_suggest',
-				array(
-					'data_classification' => 'planning_artifact',
-					'composition_role'    => 'core_nightly_inspection_review_plan',
-					'local_recipe_id'     => 'nightly_inspection_review_v1',
-					'ability_recipe_ref'  => 'workflow/nightly_site_inspection_review',
-					'provider_execution'  => 'none',
-					'write_posture'       => 'core_proposal_handoff',
-				),
-				array( 'selected_items' => self::plan_items_schema( 1 ) )
-			),
 			'npcink-toolbox/build-media-derivative-handoff' => $this->definition(
 				__( 'Build Media Derivative Handoff', 'npcink-workflow-toolbox' ),
 				__( 'Build a one-run Core/Abilities media derivative handoff from Toolbox defaults without writing WordPress media.', 'npcink-workflow-toolbox' ),
@@ -439,11 +423,6 @@ final class Abilities {
 	public function build_site_knowledge_review_plan( $input = array() ) {
 		return $this->client->build_site_knowledge_review_plan( is_array( $input ) ? $input : array() );
 	}
-
-	public function build_nightly_inspection_review_plan( $input = array() ) {
-		return $this->client->build_nightly_inspection_review_plan( is_array( $input ) ? $input : array() );
-	}
-
 	public function build_content_metadata_apply_plan( $input = array() ) {
 		return $this->client->build_content_metadata_apply_plan( is_array( $input ) ? $input : array() );
 	}

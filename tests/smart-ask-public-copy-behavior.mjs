@@ -92,3 +92,107 @@ for (const value of [stored, { ...live, evidence: [] }, { ...live, answer_basis:
 await getActions({ answer: 'legacy', local_report: { text: '普通报告' } })[0].click();
 assert.equal(sent.pop(), '普通报告');
 console.log('Smart Ask public copy: same validated sources as display, manual fallback, budget and privacy passed.');
+
+// Reuse actual draft controls and receipt projection, not a second implementation.
+const draft = { hidden: false };
+const conversation = new Function('root', `
+ let rounds = 1, question = 'images', details = [], messages = [{ body: { answer_basis: 'clarification' } }];
+ let hadAttachments = false, imageId = 0, attachments = [];
+ ${code('withinBudget', 'const storageScope')}
+ return { canContinue, followUpTurns, reset() { question = ''; },
+ mode(basis) { hadAttachments = basis === 'attachment_guidance'; attachments = hadAttachments ? [{}] : []; imageId = basis === 'local_media_action' ? 42 : 0; messages = [{body:{answer_basis:basis}}]; }, next(value) { [question, ...details] = followUpTurns(value); rounds++; } };
+`)({ querySelector: () => draft });
+assert.equal(conversation.canContinue(), true);
+conversation.next('above 500KB');
+assert.deepEqual(conversation.followUpTurns('WebP'), ['images', 'above 500KB', 'WebP']);
+conversation.next('WebP');
+for (const basis of ['article_image_inventory', 'attachment_guidance', 'local_media_action', 'local_settings', 'site_summary', 'evidence', 'site_content', 'general_guidance']) {
+ draft.hidden = basis !== 'article_image_inventory';
+ conversation.mode(basis);
+ for (let i = 0; i < 12; i++) {
+  assert.equal(conversation.canContinue(), true, basis);
+  conversation.next(String(i));
+  const turns = conversation.followUpTurns('next');
+  if (!draft.hidden) assert.deepEqual(turns, ['images', 'above 500KB', 'WebP', ...Array.from({length:i+1}, (_, n) => String(n)), 'next']);
+  else assert.deepEqual(turns, ['images', String(i), 'next']);
+ }
+}
+draft.hidden = false;
+assert.deepEqual(conversation.followUpTurns('图'.repeat(1996)), ['11', '图'.repeat(1996)]);
+assert.deepEqual(conversation.followUpTurns('😀'.repeat(2000)), ['😀'.repeat(2000)]);
+conversation.reset();
+assert.equal(conversation.canContinue(), false);
+const delta = new Function('t', `${code('batchDelta', 'const renderMediaPreview')} return batchDelta;`)(value => value);
+const item = (before, after) => ({ status: 'succeeded', output: { format: 'webp', source_filesize_bytes: before, filesize_bytes: after } });
+assert.match(delta([item(923793, 218094), item(923793, 218140)]), /-76.39%/);
+assert.match(delta([item(10, 15), item(10, 10)]), /[+]25.00%/);
+for (const row of [{status:'failed'}, item(undefined, 1), item(10, 0)]) assert.equal(delta([row, item(10, 5)]), '');
+console.log('Draft dialogue bounds and verified batch size changes passed.');
+const updateDraftOffers = new Function(`${code('updateDraftOffers', 'const batchDelta')} return updateDraftOffers;`)();
+const task = { cloud_batch_scope: 'first', article_id: 9, items: [{ attachment_id: 42 }, { attachment_id: 44 }] };
+const history = [{ text: 'images' }, { body: { media_preview_review: task } }, { body: { media_preview_task: task } }];
+const duplicate = { media_preview_review: { ...task, cloud_batch_scope: 'new-operation' } };
+updateDraftOffers(history, duplicate);
+assert.equal(history[1].body.media_preview_review, undefined);
+assert.equal(history[2].body.media_preview_task, task);
+assert.equal(duplicate.media_preview_review, undefined);
+const changed = { media_preview_review: { ...task, cloud_batch_scope: 'second', items: [task.items[0], { attachment_id: 45 }] } };
+updateDraftOffers(history, changed);
+assert.ok(changed.media_preview_review);
+assert.equal(task.superseded, true);
+for (const count of [1, 2, 3, 4, 5]) {
+	assert.match(delta(Array(count).fill(item(10, 5))), /-50.00%/);
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: 42 + 2 * i}));
+	const offer = {media_preview_review: {...task, items}};
+	updateDraftOffers([{body:{media_preview_task:{...task, superseded:false}}}], offer);
+	assert.equal(Boolean(offer.media_preview_review), count !== 2);
+}
+assert.equal(delta([]), '');
+assert.equal(delta(Array(6).fill(item(10, 5))), '');
+const readTask = new Function('validProposalId', `${code('mediaTask', 'const snapshot')} return mediaTask;`)(() => false);
+for (const count of [1, 2, 3, 4, 5, 6]) {
+	const items = Array.from({length: count}, (_, i) => ({attachment_id: i + 1, fingerprint: 'private'}));
+	const saved = readTask({operation: 'a'.repeat(36), article_id: 9, items, cloud_batch_scope: 'b'.repeat(64)});
+	if (count === 6) assert.equal(saved, null);
+	else {
+		assert.equal(saved.cloud_batch_scope, 'b'.repeat(64));
+		assert.equal(saved.items.length, count);
+		assert.ok(!JSON.stringify(saved).includes('private'));
+	}
+}
+
+const historyWindow = new Function(`${code('historyWindow', 'const persistConversation')} return historyWindow;`)();
+const longThread = [...history, ...Array.from({length: 24}, (_, i) => ({text: String(i)}))];
+assert.equal(historyWindow(longThread)[0].body.media_preview_task, task);
+assert.ok(historyWindow(longThread).length <= 16);
+assert.equal(historyWindow(longThread).at(-1).text, '23');
+
+const old = [{body: {media_preview_review: task}}, {body: {media_preview_task: {...task, superseded:false}}}];
+updateDraftOffers(old, {answer_basis: 'article_image_inventory', editor_selection:'empty'});
+assert.equal(old[0].body.media_preview_review, undefined);
+assert.equal(old[1].body.media_preview_task.superseded, true);
+
+// Redrawing earlier tasks must not fan out GETs. Reopening and manual reads still work.
+const reads = [];
+const buttonNodes = [];
+const fixtureNode = (type, classes, label) => {
+ const node = {...el(type, classes, label), dataset:{}, isConnected:true, replaceChildren() { this.children = []; }};
+ if (type === 'button') buttonNodes.push(node);
+ return node;
+};
+const renderTask = new Function('el', 'getJson', 'window', `
+ const t = x => x, mediaTask = x => x, inFlight = false, conversationId = 'test-conversation';
+ const config = {adapterRestUrl:'adapter', coreAdminUrl:'core', restUrl:'rest'};
+ const createLink = () => el('a');
+ ${code('renderMediaReplacement', 'const renderMediaRecovery')}
+ ${code('batchDelta', 'const evidencePublicLinks')}
+ return renderMediaPreview;
+`)(fixtureNode, async (base) => { reads.push(base); return {}; }, {setTimeout: cb => cb()});
+const prior = {media_preview_task: {...task, proposal_id:'review-1', superseded:true}};
+for (let i = 0; i < 20; i++) renderTask(fixtureNode('div'), prior, false);
+assert.deepEqual(reads, []);
+await buttonNodes.find(node => node.label === 'Refresh replacement status').click();
+await buttonNodes.find(node => node.label === 'Refresh conversion progress').click();
+assert.deepEqual(reads, ['adapter', 'rest']);
+renderTask(fixtureNode('div'), prior, true);
+assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);

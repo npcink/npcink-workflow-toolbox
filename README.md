@@ -5,6 +5,14 @@ fixed, review-first tools for authors and site operators. It provides editor
 assistance, Cloud-managed web search, Cloud-managed image-source candidates,
 and governed handoffs, not a publishing or workflow execution engine.
 
+Toolbox is part of Npcink AI's AI work-integration layer. It reuses the official
+WordPress AI editor rather than replacing it: title, summary, translation and
+selected-text rewrite remain WordPress-owned tasks and are not Npcink-specific
+editor features. Toolbox focuses on fixed workflows, context, review and
+governed handoffs around the editor. Cloud is an optional hosted execution path;
+the official WordPress AI Provider path is the comparison path; no second
+local Connector is planned in this phase.
+
 **In the current source:** the editor loop centers on formatting, Article Check
 with contextual ALT, site citations and images. The admin tabs are **Start**,
 **Site & Ask**, and **Image Processing** (`toolbox_tab=tools`). Current defaults,
@@ -50,7 +58,7 @@ with stale-report warnings; see [Article review report](docs/article-review-repo
 
 Media recognition continuation ownership and failure recovery are documented in [Media Recognition Continuation](docs/media-recognition-continuation.md).
 
-The Media Library optimization implementation is retained but temporarily unavailable for new planning and execution. Historical batches and backups remain; restore and retention cleanup stay available. WordPress and Abilities Toolkit retain file mutation authority. See `docs/decisions/ADR-015-exact-manifest-local-media-optimization.md`.
+P16 removed Media Library optimization planning and execution. Historical batches, restore and backup cleanup remain. See the [retirement record](docs/smart-ask-media-dialog-proof-2026-12-14.md).
 
 Single-image import, replacement, and restore are governed external-client
 actions. OpenClaw or another client submits the Toolbox plan through Adapter to
@@ -113,9 +121,7 @@ The first version provides:
 - a route-only content opportunity helper intent that samples recent, older,
   missing-image, and taxonomy-backed public content for bounded update,
   linking, expansion, or image opportunities; operator-facing site opportunity
-  review lives in **Site Check**; media
-  ALT/caption helper contracts stay available for editor-sidebar use and future
-  batch review sets, but the standalone admin tool is not exposed;
+  review lives in **Site Check**;
 - a **support-only Site Check report** that retains the fixed-button toolbox's
   read-only decision router. It builds a local
   `site_ops_insight_pack.v1` from bounded public content, approved comment
@@ -129,15 +135,7 @@ The first version provides:
   that request to Cloud runtime for a suggestion-only
   `site_ops_cloud_analysis_result.v1`, without local queues, local run tables,
   Core proposal creation, or WordPress writes;
-- a support/compatibility **Site Check** view with two internal sections: **Current Check** for the
-  ordinary manual site report, and **Scheduled Review** for low-frequency
-  scheduled-review preview, optional local fallback settings, and a link to
-  Cloud-owned run recovery. The former Advanced and Morning Brief entries
-  remain only as compatibility routes into Site Check. Cloud run status, result
-  reads, and recovery live in the Cloud Addon Runtime Runs tab. The
-  scheduled-review preview reads bounded local public-content evidence and
-  renders a dry-run Nightly Site Inspection preview without cron, Cloud calls,
-  Core proposals, persistence, or WordPress writes. **Site Check** remains a
+- **Site Check** remains a
   manual site-check report for future reassessment, but not a default operator
   entry. Start has Ask and Images cards; folded **Support details** provides
   **Open Site Check**. The report renders only for that support link or explicit
@@ -146,12 +144,6 @@ The first version provides:
 - no local Cloud Checks or Troubleshooting Checks panel. Cloud connection,
   hosted runtime, search, image-source, quota, entitlement, and service health
   diagnostics belong in `npcink-cloud-addon` or Cloud service-plane surfaces;
-- a disabled-by-default **Local Fallback Preview (optional)** WP-Cron setting,
-  folded behind the Scheduled Review advanced disclosure, that can overwrite
-  one latest dry-run scheduled-review preview for operator review when Cloud is
-  unavailable or during trials. It is not the Cloud scheduled inspection and it
-  runs without Cloud calls, Core proposals, Action Scheduler, custom tables,
-  leases, retries, dead letters, or WordPress content writes;
 - Cloud-managed web search status, plus read-only Cloud-managed image-source
   and vector availability;
 - an administrator dashboard **Zhihu hot topics** widget that shows a cached
@@ -179,8 +171,7 @@ any scope.
 Toolbox primarily returns suggestions and planning artifacts. ADR-017 retires
 the former ADR-010/011 local image import, replacement, and restore exceptions.
 Those operations now follow OpenClaw or another client -> Adapter -> Core ->
-Toolkit. The historical ADR-003 existing-attachment featured-image proof and
-the ADR-015 exact-manifest administrator batch remain narrow local exceptions.
+Toolkit. ADR-003 retains the existing-attachment featured-image exception. ADR-015 no longer authorizes new batches.
 
 ADR-006 distinguishes a non-Toolbox write path: an author-reviewed value may be
 placed into the current article's visible, editable editor state and persisted
@@ -273,7 +264,7 @@ expect to stay discoverable from the root README:
 The default button coverage gate is machine-readable in
 [Fixed Button Contract Table](docs/fixed-button-contract-table.json). It records
 the runtime owner, write lane, handoff owner, and current Adapter parity status
-for all fifteen current buttons; partial parity is reported
+for all fourteen current buttons; partial parity is reported
 rather than hidden. New default editor flows must add their own contract row.
 
 ### Boundary Exceptions Only
@@ -284,7 +275,7 @@ scheduler truth, queues, run tables, leases, retries, dead-letter processing,
 recovery workspaces, Cloud calls, Core proposal creation, or WordPress writes:
 [Local Automation Runtime Module](modules/local-automation-runtime/README.md),
 [ADR-004: Bundle Local Automation Runtime As An Isolated Module](docs/decisions/ADR-004-bundle-local-automation-runtime-as-isolated-module.md), and
-[ADR-005: Use WP-Cron Local Preview And Cloud Batch Runtime For Nightly Automation](docs/decisions/ADR-005-wp-cron-cloud-batch-orchestration.md).
+[ADR-023: Scheduled inspection retirement](docs/decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md).
 Media and hardening detail records remain indexed at
 [Media Optimization Release Checklist](docs/media-optimization-release-checklist.md),
 [Media Optimization Stage Summary](docs/media-optimization-stage-summary.md),
@@ -339,9 +330,6 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/environment-performance/insight-pack-qa` (Smart Ask pack 4: local inventory + hosted_ai_content_support.v1; `manage_options`; suggestion-only; not a speed test)
 - `POST /wp-json/npcink-toolbox/v1/site-knowledge/search`
 - `POST /wp-json/npcink-toolbox/v1/site-knowledge/answers`
-- `POST /wp-json/npcink-toolbox/v1/site-knowledge/sync` (refresh-only bounded
-  Cloud request; no rebuild/delete, indexing lifecycle, local queue, or
-  collection controls)
 - `POST /wp-json/npcink-toolbox/v1/site-media/index-batch` (starts or returns
   the single Toolbox-owned continuation; each step contains at most 10
   Toolkit-enumerated images, while Cloud owns visual recognition, embedding,
@@ -359,20 +347,15 @@ registered.
 - `POST /wp-json/npcink-toolbox/v1/flows/article-audio-adoption-plan`
 - `POST /wp-json/npcink-toolbox/v1/local-admin-consent/featured-image`
 - `POST /wp-json/npcink-toolbox/v1/flows/site-knowledge-review-plan`
-- `POST /wp-json/npcink-toolbox/v1/flows/nightly-inspection-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/content-metadata-apply-plan`
-- `POST /wp-json/npcink-toolbox/v1/flows/media-alt-caption-review-plan`
 - `POST /wp-json/npcink-toolbox/v1/flows/media-brief`
 - `POST /wp-json/npcink-toolbox/v1/editor/content-support`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-handoff`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-health`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-manifest`
-- `GET|POST /wp-json/npcink-toolbox/v1/media-optimization-batches`
+- `GET /wp-json/npcink-toolbox/v1/media-optimization-batches`
 - `GET /wp-json/npcink-toolbox/v1/media-optimization-batches/current`
 - `GET /wp-json/npcink-toolbox/v1/media-backup-cleanup/preview`
 - `POST /wp-json/npcink-toolbox/v1/media-backup-cleanup/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/confirm`
-- `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/complete`
 - `POST /wp-json/npcink-toolbox/v1/media-optimization-batches/{batch_id}/items/{attachment_id}/restore`
 - `POST /wp-json/npcink-toolbox/v1/processed-image-preview`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-preview`
@@ -380,12 +363,6 @@ registered.
 - `GET /wp-json/npcink-toolbox/v1/media-derivative-preview/{run_id}/result`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-optimization-payload`
 - `POST /wp-json/npcink-toolbox/v1/media-derivative-local-review/{artifact_id}` (queryless, capability- and REST nonce-gated local review bytes only)
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-runtime-entitlement`
-- `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch`
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/recent`
-- `GET /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}`
-- `GET|POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/result`
-- `POST /wp-json/npcink-toolbox/v1/nightly-inspection/cloud-batch/{run_id}/retry`
 
 High-risk entries are intentionally constrained:
 
@@ -394,11 +371,7 @@ High-risk entries are intentionally constrained:
   generation runtime, model routing, prompt/runtime management, billing, quota,
   provider execution, and durable provider credentials. It does not import
   media, set featured images, or write WordPress data.
-- `/site-knowledge/sync` is an explicit Cloud Site Knowledge manifest handoff.
-  The only allowed first-version mode is a bounded refresh/manifest transport
-  to Cloud. It must not add rebuild/delete modes, local indexing queues,
-  stale-index policy, embedding configuration, vector database endpoints, or
-  vector collection lifecycle ownership.
+- Cloud Addon alone delivers anonymous public articles and pages to Site Knowledge.
 - `/site-media/index-batch` is an explicit operator-triggered projection
   refresh. Toolbox owns only its bounded local `id_asc` continuation cursor,
   retry pause, atomic lock, and single-event WP-Cron wakeup. Toolkit owns local
@@ -415,25 +388,14 @@ High-risk entries are intentionally constrained:
 - ADR-010/011 image routes are retired by ADR-017. Image import, candidate
   featured-image adoption, one-attachment replacement, and restore use the
   Adapter/Core/Toolkit governed path without Toolbox compatibility routes.
-- Nightly Inspection Cloud Batch routes are compatibility bridges to
-  Cloud-owned runtime runs. Toolbox must not store server-side run history,
-  own retry policy, expose a recovery workspace, schedule work, create Core
-  proposals, or write WordPress data.
+- ADR-023 removes scheduled inspection routes. Cloud-owned runtime runs remain outside Toolbox.
 - The retired `/vector-search`, `/knowledge-search`,
   `/flows/article-brief`, and `/flows/article-assistant` compatibility routes
   have been removed outright in the pre-release cleanup; there are no external
   callers to keep compatible. Normal editorial work belongs in the editor
   content-support sidebar or reviewed Core handoff flows.
 
-The weekly media fingerprint scan is the one recurring Toolbox WP-Cron event:
-`npcink_toolbox_weekly_media_fingerprint_scan` behind a custom
-`npcink_toolbox_weekly` recurrence, scheduled from `init` only while the Cloud
-Addon is verified and Site Knowledge transport is enabled. Each run reads at
-most 100 bounded attachment fingerprint deltas through the Site Knowledge
-projection and emits per-attachment
-`npcink_abilities_toolkit_media_file_version_changed` actions for Toolkit
-recognition staleness. It performs no media or content writes and owns no
-queue, retry, run record, or scheduler truth.
+The former weekly media fingerprint scan was removed in the internal development cleanup. It was an unattended WP-Cron scanner with no real-user evidence and duplicated freshness work owned by the Cloud Addon/Toolkit boundary. Per-item media fingerprints remain part of reviewed write safety; no recurring scan is registered.
 
 The retired `/flows/article-brief` route has been removed. Normal editorial
 work stays in the editor content-support routes; there is no replacement
@@ -448,57 +410,17 @@ host-provided runtime filter.
 
 Toolbox admin result panels can render governed `operator_feedback` payloads
 from Adapter/Core handoff failures. The feedback is for operator revision only.
-The default Media Library optimization flow is the narrow ADR-015 exception:
-choose a time and image-type range, freeze the bounded attachment-and-SHA-256
-manifest, inspect representative Cloud-qualified results, confirm once, then
-let the foreground browser loop delegate each replacement to Toolkit. It creates
-no Core proposal. Toolkit owns every backup, replacement, verification, lineage
-record, and restore; Cloud never writes WordPress.
+Use Image compression for one image or the gated Smart Ask preview for selected article images. Toolkit owns backups and file changes.
 Single-image transforms, hard-coded content URL repair, settings URL repair,
 OpenClaw, external Agent, and open-ended media batches remain Core/Adapter
 governed actions.
 Toolbox also bundles `modules/local-automation-runtime/` as an isolated
 exception record for the future `npcink-local-automation-runtime` owner. That
-module supports Phase 1A Manual Read-Only Preview for Morning Brief evidence,
-validates dry-run replay fixtures, and contains the Phase 2 Basic WP-Cron
-Dry-Run Local Fallback Preview proof. Phase 1A is a Toolbox-hosted operator
-preview, not a runtime execution phase; that manual path does not register
-hooks, create runtime job tables, schedule workers, acquire leases, retry
-actions, dead-letter failures, persist preview results, approve proposals,
-execute Adapter actions, or write WordPress data. Phase 2 Basic WP-Cron
-Dry-Run is an accepted boundary exception only; it may register one
-disabled-by-default WP-Cron hook that overwrites a single latest-preview option.
-It must not become workflow runtime lifecycle ownership, scheduler truth, queue
-ownership, retry policy, lease storage, run recovery, Cloud scheduled
-inspection, or a Pro scheduler, and it must not call Cloud, create Core
-proposals, use Action Scheduler, create custom tables, acquire leases, retry
-actions, process dead letters, or write WordPress content. Current Pro planning
-does not introduce plugin-side Action Scheduler; Pro batch processing should
-use Cloud Batch Runtime, with the plugin
-limited to read-only entitlement detail, batch intent, status/result sync, and
-reviewed Core proposal handoff.
+module validates dry-run replay fixtures only. ADR-023 removes the scheduler exception.
 The runtime module remains bundled with Toolbox for release. It should become a
 separate plugin only after a new ADR proves independent lifecycle needs, real
 runtime state, a stable cross-plugin API, explicit data migration/uninstall
 ownership, and graceful Toolbox degradation when the runtime plugin is inactive.
-The product posture is Cloud-first, not cloud-only: Pro Cloud Batch Runtime is
-the primary commercial path for reliable scoring, entitlement, usage metering,
-queue-backed execution, retry, observability, and result retention, while the
-local WP-Cron path remains a WordPress-side fallback preview and onboarding aid,
-not a second Pro scheduler.
-Cloud Addon Runtime Runs can read recent/status/result detail and request
-Cloud-owned retry for known Nightly Inspection runs. Toolbox may retain
-compatibility REST bridges for existing callers, but runtime entitlement,
-quota, batch limit, retention, recent/status/result, and retry detail belong in
-Cloud Addon Runtime Runs. The support-only Site Check view links to Cloud Addon for
-run recovery instead of presenting a second run-recovery workspace. Any local
-display of `pro_cloud_runtime` detail is not billing truth.
-Action Scheduler is reserved as a future local fallback/substrate candidate only
-if a confirmed local-batch requirement justifies the added plugin complexity.
-ADR-005 freezes this current split: WP-Cron is the local fallback preview or
-future bounded local submit trigger, Cloud Batch Runtime is the Pro execution
-path, and neither Toolbox nor Cloud becomes a second WordPress scheduler or
-write owner.
 The Site Knowledge review plan route builds a blocked Core handoff plan from
 Cloud evidence only; it does not approve, preflight, or execute that plan.
 
@@ -521,12 +443,10 @@ authorization:
 - `npcink-toolbox/search-site-knowledge`
 - `npcink-toolbox/cloud-web-search`
 - `npcink-toolbox/get-site-knowledge-status`
-- `npcink-toolbox/request-site-knowledge-sync`
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-toolbox/build-article-batch-write-plan`
 - `npcink-toolbox/build-article-media-batch-write-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
 - `npcink-toolbox/build-media-derivative-handoff`
 - `npcink-toolbox/get-content-discoverability-context`
 
@@ -580,13 +500,7 @@ editorial work should stay in the editor content-support sidebar.
 
 Toolbox fixed buttons should reuse canonical Toolkit abilities and established
 Cloud Addon transport rather than creating parallel registries or runtimes.
-Most external or open-ended write flows keep their Adapter/Core handoff. The
-default `media_optimization_v1` button is the explicit ADR-015 exception: a
-present administrator strongly confirms one exact SHA-256 manifest, then
-Toolbox delegates bounded foreground replacement and restore items to Toolkit.
-That exception does not create a second approval store, media registry,
-workflow runtime, prompt/model control plane, or general WordPress writer, and
-it is not inherited by OpenClaw or another external Agent.
+Most external or open-ended write flows keep their Adapter/Core handoff. P16 retired the `media_optimization_v1` button. Historical restore is not a new write lane for external agents.
 
 The article plan flow and `npcink-toolbox/build-article-write-plan` ability
 assemble a Core-ready `article_write_plan` for a reviewed draft. They do not
@@ -654,33 +568,12 @@ approve, execute, mutate SEO fields, or retry failures.
 See [Editor Progressive Recommendations Closeout](docs/archive/2026-06/editor-progressive-recommendations-closeout.md)
 for the local prefetch contract, quality rules, and verification record.
 Current-article image ALT/caption review belongs in the editor sidebar, where
-the post context and used images are available. The former backend ALT review
-surface (then under Image Handling) is retired; the following describes its
-retained contract, not a current admin entry. For missing ALT only, each visually confirmed row could
-build `npcink-abilities-toolkit/build-media-alt-apply-plan` through Adapter and
-submit the returned `media_alt_apply_plan.v1` to Core `/proposals/from-plan`.
-Toolbox stops after proposal creation and does not request
-`approve-and-execute`, poll, or treat candidate quality signals as
-authorization. The ALT/caption review flow performs no WordPress media import,
-media metadata write, approval, execution, or audit ownership. Image adoption
-uses the Adapter/Core/Toolkit governed path. A visual-evidence miss may use
-the existing short-lived Cloud Addon Artifact transport; matching Site
-Knowledge evidence is reused first, including by media search indexing. The
-legacy
-`/flows/media-alt-caption-review-plan` remains a local diagnostic preview and
-is not sent to Core. For current
-article `core/image` occurrences only, the editor may automatically apply
-missing ALT directly to the in-memory Gutenberg draft. This Native Commit path
-creates no proposal or Core audit and still requires the operator to use
-WordPress Save draft or Update for persistence. Context remains
-the primary ALT source. Only missing ALT with no useful nearby heading,
-paragraph, or caption may silently reuse the existing Cloud Addon
-`image_context_evidence.v1` runtime as a visual-fact fallback; failure is
-non-blocking, existing ALT is preserved, and no extra confirmation UI is added.
-ALT/caption candidates reject runtime provenance text such as model/provider
-names, prompt labels, and "Generated by" descriptions before review and again
-before governed handoff. Caption edits are excluded from the ALT apply contract
-and remain manual review work until Core exposes a separate policy.
+the post context and used images are available. The [backend ALT intent and preview plan](docs/media-alt-caption-review-set.md) are retired.
+The editor uses nearby article context and matching visual evidence first.
+New visual recognition requires explicit consent. Apply changes only to reviewed
+empty `core/image` ALT in the draft; WordPress Save draft or Update persists
+those changes. No attachment metadata is written. For attachment-level changes,
+use the native Media Library.
 Accepted excerpt, existing category, and existing tag choices can be
 converted into a dry-run `content_metadata_apply_plan` through
 `/wp-json/npcink-toolbox/v1/flows/content-metadata-apply-plan`; the plan uses
@@ -774,12 +667,9 @@ Site Check owns site-level content opportunity triage. The bounded
 `content_snapshot_suggestions` helper remains route-only for hosted AI
 composition, and reviewed draft write-plan contracts remain available only
 through REST and Abilities for future bulk import or machine-client composition.
-Media ALT/caption helper contracts remain available to editor-sidebar flows and
-future batch review sets, where the operator has either current article context
-or an explicit selected review set. In all cases, Toolbox samples only the
-supplied public-site or media metadata, Cloud produces reviewable suggestions,
-and no media library, post, SEO, proposal, crawler, or queue state is changed
-locally.
+For article images, use `image_alt_suggestions` in the editor. For attachment
+ALT and captions, use the WordPress Media Library. Independent Toolkit abilities
+are not a Toolbox batch ALT entry point.
 Publish preflight, internal-link candidates, and image candidates are the
 default editor sidebar buttons. Article narration and audio summary remain
 implemented for future restoration, with new generation paused compatibility flows but are temporarily hidden. Summary suggestions,
@@ -798,14 +688,7 @@ them. See the [admin IA](docs/admin-ia-site-and-ask-v1.md) and the
 [single-image contract](docs/processed-image-save-as-new-v1.md).
 
 `media_optimization_v1` names the fixed governed image optimization workflow,
-not a new workflow runtime or persistent run store. The paused ADR-015 batch
-contract records how Toolbox stores one bounded
-`toolbox_media_optimization_batch.v1` manifest, Cloud qualifies `auto_safe.v1`
-WebP results, the administrator confirms the exact manifest once, and the
-foreground browser loop delegates each qualified replacement or restore to
-Toolkit. The manifest is capped at 1000 items, binds each attachment to the
-current main-file SHA-256, and stops further writes when the browser closes.
-It is not a queue, Cron runner, approval registry, or media source of truth.
+not a new workflow runtime or persistent run store. The `toolbox_media_optimization_batch.v1` record is retained for history, restore and cleanup only.
 
 Single-image format, quality, crop, watermark, replacement, and restore actions
 use the Adapter/Core/Toolkit path under ADR-017. The Cloud Addon transport continues to
@@ -818,8 +701,8 @@ build a filtered settings reference repair plan with excluded formats and minimu
 image dimensions, then submit exact `patch-setting-value` actions to Core.
 Toolbox does not own Cloud credentials, an artifact registry, general approval
 truth, arbitrary media writes, post-content patches, or settings writes.
-See [Media Optimization V1](docs/media-optimization-v1.md) for the fixed
-workflow contract and expansion rule, and
+See [Media Optimization V1](docs/media-optimization-v1.md) for the historical
+workflow contract, and
 [OpenClaw Batch Media Optimization Handoff](docs/openclaw-batch-media-optimization-handoff.md)
 for the two-stage batch implementation order.
 
@@ -902,18 +785,11 @@ Cloud-managed site knowledge is the preferred high-level ability surface for
 semantic site search, related content, writing context, internal-link
 candidates, refresh suggestions, image-context lookup, FAQ candidates, content
 gap analysis, and publish preflight duplicate checks. Toolbox registers
-`search-site-knowledge`, `get-site-knowledge-status`, and
-`request-site-knowledge-sync` as WordPress Abilities. These abilities call
+`search-site-knowledge` and `get-site-knowledge-status` as WordPress Abilities. These abilities call
 Npcink Cloud through the Cloud Addon runtime seam or the
 `npcink_toolbox_site_knowledge_cloud_request` host filter; Toolbox does not
 store Cloud credentials, own vector collection lifecycle, or write WordPress
 content.
-
-Sync requests send bounded public WordPress manifests: published posts and
-pages, plus recent approved comments attached to those indexed public entries.
-Comment payloads include only public comment text and source IDs needed for
-Cloud indexing; moderation, edits, deletion, and final writes remain local
-WordPress responsibilities.
 
 When Cloud Addon exposes `npcink_cloud_addon_site_knowledge_change_bridge_health()`,
 it owns the public content-change bridge for Site Knowledge. Toolbox then shows
@@ -921,9 +797,7 @@ that bridge health under `change_bridge` in the Site Knowledge status response
 and does not register its legacy local auto-sync hooks. `auto_sync` remains only
 as a compatibility alias for older callers. Standalone installs without the
 Cloud Addon bridge show an install-and-verify requirement instead of running a
-Toolbox-owned fallback queue. Manual Site Knowledge sync remains as a
-compatibility REST and Ability contract for existing callers, but the
-operator-facing connection, refresh, indexing, and detailed delivery status
+Toolbox-owned fallback queue. Connection and delivery status
 live in Cloud Addon. Toolbox does not store provider credentials, run embeddings
 locally, own the index lifecycle, or write WordPress content.
 
@@ -936,7 +810,7 @@ Standalone Cloud diagnostics are not exposed in Toolbox. Cloud Addon owns the
 WordPress-side Cloud connection, hosted runtime status, search/image-source
 diagnostics, entitlement, quota, billing, request logs, and service health
 detail. Toolbox keeps Cloud-backed calls inside explicit product workflows.
-The paused ADR-015 batch contract remains separate from current **Image
+The retired ADR-015 batch contract remains separate from current **Image
 Processing**. The [single-image workbench](docs/processed-image-save-as-new-v1.md)
 previews an artifact and can submit a reviewed proposal through Adapter/Core;
 it does not execute replacement or restore locally.

@@ -4,7 +4,6 @@
 	const config = window.NpcinkToolbox || {};
 	const i18n = window.wp && window.wp.i18n ? window.wp.i18n : {};
 	const __ = typeof i18n.__ === 'function' ? i18n.__ : (text) => text;
-	const NIGHTLY_CLOUD_RECENT_KEY = 'npcinkToolboxNightlyCloudRecentRun.v1';
 
 	function t(text) {
 		return __(String(text), 'npcink-workflow-toolbox');
@@ -405,9 +404,6 @@
 		});
 		delete form.__npcinkToolboxInFlight;
 		form.removeAttribute('data-toolbox-in-flight');
-		if (form.matches('[data-toolbox-media-alt-caption-review]')) {
-			updateMediaAltCaptionScope(form);
-		}
 	}
 
 	function errorContainsCode(value, code, seen) {
@@ -517,15 +513,6 @@
 		return details;
 	}
 
-	function createTextDetails(text, title) {
-		const details = el('details', 'npcink-toolbox__result-details');
-		details.appendChild(el('summary', '', title || 'Advanced details'));
-		const pre = el('pre', 'npcink-toolbox__result-raw');
-		pre.textContent = String(text || '');
-		details.appendChild(pre);
-		return details;
-	}
-
 	function providerLabel(payload) {
 		if (payload && payload.provider_label) {
 			return formatLabel(payload.provider_label);
@@ -578,7 +565,6 @@
 		['data-toolbox-taxonomy-tag-review', 'taxonomy_tag'],
 		['data-toolbox-internal-link-review', 'internal_link'],
 		['data-toolbox-flagged-media-review', 'flagged_media'],
-		['data-toolbox-media-alt-caption-review', 'media_alt'],
 	];
 	let reviewTallySummaryPromise = null;
 
@@ -769,12 +755,6 @@
 		if (context === 'proposal') {
 			return t('Keep the reviewed preview, resolve the Core handoff error, then submit again. Existing successful Core proposals are not resubmitted.');
 		}
-		if (context === 'media-batch') {
-			return t('Check that Npcink Cloud is connected, then start the optimization again. Already completed images in this batch are kept.');
-		}
-		if (context === 'batch-retry') {
-			return t('Review the failed rows, then choose Retry failed previews again or deselect those rows. Successful previews remain unchanged.');
-		}
 		return t('Keep the current selection, resolve the reported issue, then use the same preview action again. Toolbox will not retry automatically.');
 	}
 
@@ -782,7 +762,7 @@
 		const result = renderShell(
 			form,
 			{ provider: context === 'proposal' ? 'core governance' : 'cloud runtime' },
-			context === 'proposal' ? 'Core handoff needs attention' : (context === 'media-batch' ? 'Optimization run needs attention' : 'Media preview needs attention'),
+			context === 'proposal' ? 'Core handoff needs attention' : 'Media preview needs attention',
 			formatErrorMessage(error || {}, 'The requested media step did not finish.')
 		);
 		if (!result) {
@@ -1835,37 +1815,6 @@
 		result.appendChild(createRawDetails(payload, 'Status payload'));
 	}
 
-	function renderSiteKnowledgeSync(form, payload) {
-		const sync = payload && payload.sync && typeof payload.sync === 'object' ? payload.sync : {};
-		const result = renderShell(
-			form,
-			payload,
-			'Site knowledge sync',
-			payload.status === 'queued'
-				? 'Cloud accepted the index refresh. Toolbox is watching status; search results may remain stale until the index is ready.'
-				: 'Cloud returned a site knowledge sync response.'
-		);
-		if (!result) {
-			return;
-		}
-
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-		appendSupportMeta(meta, t('Run'), payload.run_id);
-		appendMeta(meta, t('Action'), sync.sync_mode ? 'Index refresh' : '');
-		appendMeta(meta, t('Accepted documents'), sync.accepted_documents);
-		appendMeta(meta, t('Indexed documents'), sync.indexed_documents);
-		appendMeta(meta, t('Indexed chunks'), sync.indexed_chunks);
-		appendMeta(meta, t('Truncated documents'), sync.truncated_documents);
-		appendMeta(meta, t('Failed documents'), sync.failed_documents);
-		result.appendChild(meta);
-		if (payload.message) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', payload.message));
-		}
-		renderHandoff(result, payload.handoff);
-		result.appendChild(createRawDetails(payload, 'Sync payload'));
-	}
-
 	function renderSiteKnowledgeResults(form, payload) {
 		const results = Array.isArray(payload.results) ? payload.results : [];
 		const exactResults = results.filter((item) => item && item.exact_query_match === true);
@@ -2172,16 +2121,11 @@
 		}
 
 		const meta = el('div', 'npcink-toolbox__result-meta');
-		if (intent === 'media_alt_suggestions') {
-			appendMeta(meta, t('Service'), providerLabel(payload));
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-		} else {
-			appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
-			appendMeta(meta, t('Model'), payload.model_id || '');
-			appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-			appendSupportMeta(meta, t('Run'), payload.run_id || '');
-		}
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Model'), payload.model_id || '');
+		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
+		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
+		appendSupportMeta(meta, t('Run'), payload.run_id || '');
 		result.appendChild(meta);
 
 		renderHostedAiQualityGuardrails(result, payload);
@@ -2280,13 +2224,11 @@
 	function renderHostedAiSiteHelper(form, payload) {
 		const intent = String(payload.intent || '');
 		const titleByIntent = {
-			media_alt_suggestions: 'Review image ALT suggestions',
 			content_snapshot_suggestions: 'Content opportunities',
 			comment_moderation_suggestions: 'Review pending comment classifications',
 			flagged_media_suggestions: 'Review flagged media'
 		};
 		const summaryByIntent = {
-			media_alt_suggestions: 'Review and edit missing ALT drafts. Visually confirmed rows may be submitted to Core review; this scan does not change media ALT.',
 			content_snapshot_suggestions: 'Review opportunities from a bounded sample. This is not a full site audit and does not change content.',
 			comment_moderation_suggestions: 'Cloud classification hints for pending comments. Handle moderation in WordPress; this review does not change comment status.',
 			flagged_media_suggestions: 'Stored Cloud safety statuses for a bounded recent image sample. Handle flagged images in WordPress; this review does not change media.'
@@ -2301,37 +2243,28 @@
 			return;
 		}
 
-		if (intent !== 'media_alt_suggestions') {
-			const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
-			appendMeta(meta, t('Model'), payload.model_id || '');
-			appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
-			appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
-			appendSupportMeta(meta, t('Run'), payload.run_id || '');
-			result.appendChild(meta);
-		}
+		const meta = el('div', 'npcink-toolbox__result-meta');
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Model'), payload.model_id || '');
+		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
+		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
+		appendSupportMeta(meta, t('Run'), payload.run_id || '');
+		result.appendChild(meta);
 
-		if (intent !== 'media_alt_suggestions') {
-			renderHostedAiQualityGuardrails(result, payload);
-		}
-
-		renderMediaAltCaptionReviewSet(result, payload.media_alt_caption_review_set, form, payload);
-
+		renderHostedAiQualityGuardrails(result, payload);
 		renderCommentModerationReviewSet(result, payload.comment_moderation_review_set, form);
 
 		renderFlaggedMediaReviewSet(result, payload.flagged_media_review_set, form);
 
 		const renderedOpportunities = intent === 'content_snapshot_suggestions' ? renderContentOpportunitySuggestions(result, payload) : false;
-		if (payload.output_text && intent !== 'media_alt_suggestions' && !renderedOpportunities) {
+		if (payload.output_text && !renderedOpportunities) {
 			const pre = el('pre', 'npcink-toolbox__result-raw');
 			pre.textContent = String(payload.output_text);
 			result.appendChild(pre);
 		}
 
-		if (intent !== 'media_alt_suggestions') {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Suggestions only. No media or WordPress content was changed.'));
-			result.appendChild(createRawDetails(payload, 'Complete payload'));
-		}
+		result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Suggestions only. No media or WordPress content was changed.'));
+		result.appendChild(createRawDetails(payload, 'Complete payload'));
 	}
 
 	function renderCommentModerationReviewSet(container, reviewSet, form) {
@@ -2507,386 +2440,6 @@
 		if (reviewSet.retry_guidance) {
 			section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', String(reviewSet.retry_guidance)));
 		}
-		container.appendChild(section);
-	}
-
-	function selectedMediaAltCaptionReviewItems(container) {
-		return Array.from(container.querySelectorAll('[data-toolbox-media-alt-caption-item]'))
-			.filter((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked)
-			.map((checkbox) => {
-				const row = checkbox.closest('.npcink-toolbox__batch-row');
-				if (!row || !row.__npcinkMediaAltCaptionItem) {
-					return null;
-				}
-				const item = Object.assign({}, row.__npcinkMediaAltCaptionItem);
-				const altInput = row.querySelector('[data-toolbox-media-alt-caption-accepted-alt]');
-				if (altInput instanceof HTMLInputElement) {
-					item.accepted_alt = altInput.value.trim();
-				}
-				const contextConfirm = row.querySelector('[data-toolbox-media-alt-caption-context-confirmed]');
-				if (contextConfirm instanceof HTMLInputElement) {
-					item.context_confirmed = contextConfirm.checked;
-				}
-				const visualConfirm = row.querySelector('[data-toolbox-media-alt-caption-visual-confirmed]');
-				if (visualConfirm instanceof HTMLInputElement) {
-					item.visual_confirmed = visualConfirm.checked;
-				}
-				return item;
-			})
-			.filter(Boolean);
-	}
-
-	function renderMediaAltCaptionCoreReceipts(container, receipts, failures) {
-		const section = createSection('Core review submission');
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Submitted'), receipts.length);
-		appendMeta(meta, t('Failed'), failures.length);
-		appendMeta(meta, t('Status'), failures.length ? 'Needs attention' : 'Waiting for Core review');
-		section.appendChild(meta);
-		section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Toolbox stopped after proposal submission. Core owns review and approval; Adapter and Toolkit perform any later governed write.'));
-		receipts.forEach((receipt) => {
-			const node = renderCoreHandoffReceipt(receipt);
-			if (node) {
-				section.appendChild(node);
-			}
-		});
-		failures.forEach((failure) => {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-error', '#' + String(failure.attachment_id || '') + ': ' + String(failure.message || 'Core proposal submission failed.')));
-		});
-		if (!receipts.length && !failures.length) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'No eligible missing ALT rows were submitted.'));
-		}
-		container.appendChild(section);
-	}
-
-	function mediaAltCaptionEligibleForCore(item) {
-		const status = String(item.current_alt_status || '').toLowerCase();
-		return (status === 'missing' || status === 'empty')
-			&& !!String(item.accepted_alt || '').trim()
-			&& item.visual_confirmed === true
-			&& (!mediaAltCaptionNeedsContext(item) || item.context_confirmed === true);
-	}
-
-	function updateMediaAltCaptionHandoffButton(section) {
-		const selectedCount = selectedMediaAltCaptionReviewItems(section).filter(mediaAltCaptionEligibleForCore).length;
-		const button = section.querySelector('[data-toolbox-media-alt-caption-handoff]');
-		const count = section.querySelector('[data-toolbox-media-alt-caption-selected-count]');
-		if (count) {
-			count.textContent = String(selectedCount);
-		}
-		if (button instanceof HTMLButtonElement) {
-			button.disabled = selectedCount < 1;
-		}
-	}
-
-	function mediaAltCaptionStatusLabel(value) {
-		const labels = {
-			missing: 'Missing',
-			present: 'Present',
-			weak: 'Weak',
-			filename_like: 'Looks like a filename',
-			long_or_keyword_stuffed: 'Too long or keyword-stuffed',
-			empty: 'Missing'
-		};
-		return t(labels[String(value || '').toLowerCase()] || formatLabel(value));
-	}
-
-	function firstMediaAltCandidate(item) {
-		const candidates = asArray(item.alt_candidates).filter(Boolean);
-		return String(item.accepted_alt || candidates[0] || '');
-	}
-
-	function mediaAltCaptionNeedsContext(item) {
-		item = asObject(item);
-		const flags = asArray(item.candidate_quality_flags).map((flag) => String(flag));
-		return item.needs_context_confirmation === true
-			|| String(item.candidate_review_status || '') === 'needs_context_confirmation'
-			|| flags.indexOf('needs_context_confirmation') !== -1;
-	}
-
-	function mediaAltCaptionReasonLabel(value) {
-			const labels = {
-				missing_alt: 'Missing ALT',
-				weak_alt: 'Weak ALT',
-			missing_caption: 'Missing caption',
-			title_filename_like: 'Title looks like a filename',
-			candidate_quality_insufficient: 'Suggestion quality was too weak',
-			visual_evidence_unavailable: 'Image recognition did not produce a usable ALT. Check the image and try again.',
-			visual_evidence_pending: 'Image recognition is still processing. Try again later.',
-			caption_review_only: 'Caption review only',
-			context_confirmation_required: 'Location or proper-name context needs confirmation',
-			needs_context_confirmation: 'Confirm location or proper-name context',
-				context_only: 'Context-only metadata',
-				visual_fact: 'External visual evidence, unconfirmed',
-				metadata_fact: 'Existing metadata evidence',
-				metadata_conflict: 'Metadata needs human review',
-			source_attribution_or_url: 'Looks like source attribution or URL',
-			runtime_provenance: 'Looks like AI generation details'
-		};
-		return t(labels[String(value || '').toLowerCase()] || formatLabel(value));
-	}
-
-	function renderMediaAltCaptionReviewSet(container, reviewSet, form, payload) {
-		reviewSet = asObject(reviewSet);
-		if (!reviewSet.contract_version) {
-			return;
-		}
-
-		payload = asObject(payload);
-		const section = createSection('Scan results');
-		const eligibility = asObject(reviewSet.eligibility_summary);
-		const visualReview = asObject(reviewSet.visual_review);
-		if (Number(visualReview.pending_count || 0) > 0) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice', 'Image recognition is still processing. No ALT draft is available for those images yet. Try again later.'));
-		}
-		if (Number(visualReview.unavailable_count || 0) > 0) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Some images could not be recognized. No ALT was generated for them from metadata. Check Cloud and the image files, then try again.'));
-		}
-
-		const allSelectedItems = asArray(reviewSet.selected_items);
-		const captionOnlyItems = allSelectedItems.filter((item) => String(item.candidate_review_status || '') === 'caption_review_only');
-		const selectedItems = allSelectedItems.filter((item) => {
-			const altStatus = String(item.current_alt_status || '').toLowerCase();
-			return String(item.candidate_review_status || '') !== 'caption_review_only'
-				&& (altStatus === 'missing' || altStatus === 'empty')
-				&& asArray(item.alt_candidates).filter(Boolean).length > 0;
-		});
-		const blockedItems = asArray(reviewSet.blocked_items);
-		const imageContextRequest = asObject(reviewSet.image_context_evidence_request);
-		const imageContextRequestItems = asArray(imageContextRequest.items);
-		const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Scanned images'), eligibility.scanned_count);
-			appendMeta(meta, t('ALT draft rows'), selectedItems.length);
-			appendMeta(meta, t('Local preview rows'), eligibility.local_preview_candidate_count || eligibility.ready_for_handoff_count);
-		appendMeta(meta, t('Need context confirmation'), eligibility.context_confirmation_count);
-		appendMeta(meta, t('Need manual check'), imageContextRequestItems.length);
-		appendMeta(meta, t('Need visual evidence'), eligibility.visual_evidence_request_count);
-		appendMeta(meta, t('Excluded'), eligibility.blocked_count || blockedItems.length);
-		appendMeta(meta, t('Caption-only rows'), captionOnlyItems.length);
-		if (meta.childNodes.length) {
-			section.appendChild(meta);
-		}
-
-		if (!selectedItems.length) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'No ALT suggestions are ready for review from this sample. Try another sample or review excluded images.'));
-		} else {
-				const noticeText = imageContextRequestItems.length
-					? 'Review the rows below. Some images still need visual confirmation before their ALT draft is usable.'
-					: 'Review the image and edit the suggested ALT before submitting it to Core review.';
-				section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', noticeText));
-				section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'Only missing ALT is eligible. Submission creates one Core proposal per confirmed image; Toolbox does not approve, execute, poll, or write media metadata.'));
-			const list = el('div', 'npcink-toolbox__alt-review-table');
-			const header = el('div', 'npcink-toolbox__alt-review-header');
-			header.appendChild(el('span', '', 'Use'));
-			header.appendChild(el('span', '', 'Image'));
-			header.appendChild(el('span', '', 'ALT review'));
-			list.appendChild(header);
-			selectedItems.slice(0, 10).forEach((item, index) => {
-				const row = el('div', 'npcink-toolbox__batch-row npcink-toolbox__alt-review-row');
-				const needsContext = mediaAltCaptionNeedsContext(item);
-				const checkbox = document.createElement('input');
-				checkbox.type = 'checkbox';
-				checkbox.checked = false;
-				checkbox.setAttribute('aria-label', t('Select image for Core ALT review'));
-				checkbox.setAttribute('data-toolbox-media-alt-caption-item', String(item.attachment_id || index + 1));
-				checkbox.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-				row.appendChild(checkbox);
-				if (item.thumbnail_url) {
-					const image = document.createElement('img');
-					image.className = 'npcink-toolbox__media-thumb';
-					image.src = String(item.thumbnail_url);
-					image.alt = '';
-					row.appendChild(image);
-				} else {
-					row.appendChild(el('span', 'npcink-toolbox__media-thumb is-empty', 'No preview'));
-				}
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				const title = item.title || item.filename || 'Media item ' + (index + 1);
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + String(title)));
-				const detail = [
-					item.current_alt_status ? t('ALT status: ') + mediaAltCaptionStatusLabel(item.current_alt_status) : '',
-					Array.isArray(item.review_reasons) && item.review_reasons.length ? t('Why review: ') + item.review_reasons.map(mediaAltCaptionReasonLabel).join(t(', ')) : '',
-				].filter(Boolean).join(t(' | '));
-				if (detail) {
-					body.appendChild(el('small', '', detail));
-				}
-				const candidateDetail = [
-					item.candidate_review_status ? t('Candidate status: ') + mediaAltCaptionReasonLabel(item.candidate_review_status) : '',
-					item.candidate_confidence ? t('Confidence: ') + formatLabel(item.candidate_confidence) : '',
-					item.candidate_quality_score || item.candidate_quality_tier ? t('Quality: ') + String(item.candidate_quality_score || 0) + (item.candidate_quality_tier ? ' / ' + formatLabel(item.candidate_quality_tier) : '') : '',
-					item.automation_recommendation ? t('Review hint: ') + formatLabel(item.automation_recommendation) : '',
-					Array.isArray(item.candidate_fact_types) && item.candidate_fact_types.length ? t('Basis type: ') + item.candidate_fact_types.map(mediaAltCaptionReasonLabel).join(t(', ')) : '',
-				].filter(Boolean).join(t(' | '));
-				body.appendChild(el('small', '', t('Current ALT: ') + (item.current_alt ? String(item.current_alt) : t('Empty'))));
-				const altField = el('label', 'npcink-toolbox__alt-review-field');
-				altField.appendChild(el('span', '', 'Suggested ALT'));
-				const altInput = document.createElement('input');
-				altInput.type = 'text';
-				altInput.value = firstMediaAltCandidate(item);
-				altInput.setAttribute('data-toolbox-media-alt-caption-accepted-alt', '');
-				altInput.placeholder = t('Write concise ALT text');
-				altInput.addEventListener('input', () => updateMediaAltCaptionHandoffButton(section));
-				altField.appendChild(altInput);
-				body.appendChild(altField);
-				if (needsContext) {
-					body.appendChild(el('small', 'npcink-toolbox__result-notice is-warning', 'Location or proper-name context must be confirmed or removed before this draft can be selected.'));
-					const contextLabel = el('label', 'npcink-toolbox__inline-check');
-					const contextInput = document.createElement('input');
-					contextInput.type = 'checkbox';
-					contextInput.setAttribute('data-toolbox-media-alt-caption-context-confirmed', '');
-					contextInput.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-					contextLabel.appendChild(contextInput);
-					contextLabel.appendChild(el('span', '', 'I confirm this location or proper-name context'));
-					body.appendChild(contextLabel);
-				}
-				const visualLabel = el('label', 'npcink-toolbox__inline-check');
-				const visualInput = document.createElement('input');
-				visualInput.type = 'checkbox';
-				visualInput.setAttribute('data-toolbox-media-alt-caption-visual-confirmed', '');
-				visualInput.addEventListener('change', () => updateMediaAltCaptionHandoffButton(section));
-				visualLabel.appendChild(visualInput);
-				visualLabel.appendChild(el('span', '', 'I reviewed this image and confirm the ALT describes it in context'));
-				body.appendChild(visualLabel);
-				const evidence = asObject(item.image_context_evidence);
-				const technicalDetails = document.createElement('details');
-				technicalDetails.className = 'npcink-toolbox__result-details npcink-toolbox__alt-technical-details';
-				technicalDetails.appendChild(el('summary', '', 'Quality and evidence details'));
-				if (candidateDetail) {
-					technicalDetails.appendChild(el('small', '', candidateDetail));
-				}
-				if (evidence.visual_summary) {
-					technicalDetails.appendChild(el('small', '', t('Image clue: ') + String(evidence.visual_summary)));
-				}
-				body.appendChild(technicalDetails);
-				if (item.needs_human_visual_check) {
-					body.appendChild(el('small', 'npcink-toolbox__muted', 'Check the image before accepting this ALT draft.'));
-				}
-				row.appendChild(body);
-				row.__npcinkMediaAltCaptionItem = item;
-				list.appendChild(row);
-			});
-			section.appendChild(list);
-			const actions = el('div', 'npcink-toolbox__result-actions');
-			actions.appendChild(el('span', 'npcink-toolbox__result-meta-item', 'Selected images: '));
-			const selectedCount = el('strong', '', '0');
-			selectedCount.setAttribute('data-toolbox-media-alt-caption-selected-count', '');
-			actions.appendChild(selectedCount);
-			const handoffButton = el('button', 'button button-primary', 'Submit selected to Core review');
-			handoffButton.type = 'button';
-			handoffButton.setAttribute('data-toolbox-media-alt-caption-handoff', '');
-			handoffButton.addEventListener('click', async () => {
-				const selected = selectedMediaAltCaptionReviewItems(section).filter(mediaAltCaptionEligibleForCore);
-				if (!selected.length) {
-					return;
-				}
-				handoffButton.disabled = true;
-				handoffButton.textContent = t('Submitting to Core review...');
-				const receipts = [];
-				const failures = [];
-				for (const item of selected) {
-					const input = {
-						attachment_id: Number(item.attachment_id || 0),
-						alt: String(item.accepted_alt || '').trim(),
-						expected_current_alt: '',
-						operator_visual_review_confirmed: true,
-						review_set_contract: 'media_alt_caption_review_set.v1',
-						source_item_id: String(item.source_item_id || ('media-alt-caption:' + String(item.attachment_id || ''))),
-						evidence_refs: asArray(item.evidence_refs).slice(0, 20),
-					};
-					try {
-						const planEnvelope = await postJson(config.adapterRestUrl, 'run-read-ability', {
-							ability_id: 'npcink-abilities-toolkit/build-media-alt-apply-plan',
-							input,
-						});
-						const plan = planDataFromEnvelope(planEnvelope) || {};
-						const bridge = await postJson(config.adapterRestUrl, 'proposals/from-plan', {
-							plan_ability_id: 'npcink-abilities-toolkit/build-media-alt-apply-plan',
-							plan,
-							plan_input: input,
-						});
-						receipts.push(coreHandoffReceipt(bridge, {
-							sourceItemId: input.source_item_id,
-							handoffType: 'missing_media_alt_apply_plan',
-							targetAbilityId: 'npcink-abilities-toolkit/update-media-details',
-							operatorNextAction: 'review_in_core',
-						}));
-						const submittedRow = Array.from(section.querySelectorAll('.npcink-toolbox__alt-review-row')).find((row) => {
-							return Number(row.__npcinkMediaAltCaptionItem?.attachment_id || 0) === input.attachment_id;
-						});
-						if (submittedRow) {
-							submittedRow.querySelectorAll('input').forEach((field) => {
-								if (field instanceof HTMLInputElement) {
-									field.checked = false;
-									field.disabled = true;
-								}
-							});
-							const body = submittedRow.querySelector('.npcink-toolbox__batch-row-body');
-							if (body) {
-								body.appendChild(el('small', 'npcink-toolbox__result-notice is-pending', t('Submitted to Core review. Re-scan before creating a revised proposal.')));
-							}
-						}
-					} catch (error) {
-						failures.push({
-							attachment_id: input.attachment_id,
-							message: error && error.message ? error.message : 'Core proposal submission failed.',
-						});
-					}
-				}
-				renderMediaAltCaptionCoreReceipts(section, receipts, failures);
-				handoffButton.textContent = t('Submit selected to Core review');
-				updateMediaAltCaptionHandoffButton(section);
-			});
-			actions.appendChild(handoffButton);
-			section.appendChild(actions);
-			updateMediaAltCaptionHandoffButton(section);
-		}
-
-		if (blockedItems.length) {
-			const details = document.createElement('details');
-			details.className = 'npcink-toolbox__result-details';
-			details.appendChild(el('summary', '', 'Review excluded images'));
-			const blockedList = el('div', 'npcink-toolbox__batch-list');
-			blockedItems.slice(0, 10).forEach((item) => {
-				const row = el('div', 'npcink-toolbox__batch-row is-skipped');
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + t('excluded')));
-				body.appendChild(el('small', '', mediaAltCaptionReasonLabel(item.blocked_reason || 'not_selected')));
-				row.appendChild(body);
-				blockedList.appendChild(row);
-			});
-			details.appendChild(blockedList);
-			section.appendChild(details);
-		}
-
-		if (captionOnlyItems.length) {
-			const details = document.createElement('details');
-			details.className = 'npcink-toolbox__result-details';
-			details.setAttribute('data-toolbox-media-alt-caption-caption-only', String(captionOnlyItems.length));
-			details.appendChild(el('summary', '', 'Caption-only items (not part of ALT review)'));
-			const captionList = el('div', 'npcink-toolbox__batch-list');
-			captionOnlyItems.slice(0, 10).forEach((item) => {
-				const row = el('div', 'npcink-toolbox__batch-row is-skipped');
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + String(item.title || item.filename || 'Media item')));
-				body.appendChild(el('small', '', 'This image has no actionable ALT draft; caption review belongs in a separate workflow.'));
-				row.appendChild(body);
-				captionList.appendChild(row);
-			});
-			details.appendChild(captionList);
-			section.appendChild(details);
-		}
-
-		if (imageContextRequest.contract_version && imageContextRequestItems.length) {
-			section.appendChild(createRawDetails(imageContextRequest, 'Advanced: image context request'));
-		}
-
-		if (payload.output_text) {
-			section.appendChild(createTextDetails(payload.output_text, 'Advanced: AI raw output'));
-		}
-		if (Object.keys(payload).length) {
-			section.appendChild(createRawDetails(payload, 'Advanced: full payload'));
-		}
-
 		container.appendChild(section);
 	}
 
@@ -4054,131 +3607,6 @@
 		return { width, height };
 	}
 
-	function localDateString(date) {
-		const pad = (number) => String(number).padStart(2, '0');
-		return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-	}
-
-	function monthBounds(offset) {
-		const now = new Date();
-		const start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-		const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
-		return {
-			date_from: localDateString(start),
-			date_to: localDateString(end),
-		};
-	}
-
-	function resolveMediaBatchScopePreset(raw) {
-		raw = raw || {};
-		const preset = String(raw.batch_scope_preset || 'current_month');
-		let scope = {};
-		if (preset === 'current_month') {
-			scope = monthBounds(0);
-		} else if (preset === 'previous_month') {
-			scope = monthBounds(-1);
-		} else if (preset === 'custom') {
-			scope = {};
-		}
-
-		if (raw.batch_date_from) {
-			scope.date_from = String(raw.batch_date_from);
-		}
-		if (raw.batch_date_to) {
-			scope.date_to = String(raw.batch_date_to);
-		}
-		return scope;
-	}
-
-	function resolveMediaBatchRecipeDefaults(raw) {
-		raw = raw || {};
-		const recipe = String(raw.batch_recipe || 'smart_optimize');
-		const selectedFormat = String(raw.batch_target_format || 'webp');
-		if (recipe === 'resize_only') {
-			return {
-				recipe,
-				target_format: 'original',
-				exclude_formats: 'gif,svg',
-				min_dimensions: '800x800',
-			};
-		}
-		if (recipe === 'convert_format') {
-			return {
-				recipe,
-				target_format: selectedFormat,
-				exclude_formats: selectedFormat + ',gif,svg',
-				min_dimensions: '0x0',
-			};
-		}
-		if (recipe === 'watermark') {
-			return {
-				recipe,
-				target_format: selectedFormat,
-				exclude_formats: 'gif,svg',
-				min_dimensions: '0x0',
-			};
-		}
-		return {
-			recipe,
-			target_format: selectedFormat || 'webp',
-			exclude_formats: 'webp,gif,svg',
-			min_dimensions: '800x800',
-		};
-	}
-
-	function syncMediaBatchFixedFlow(form) {
-		const recipeField = form.querySelector('[name="batch_recipe"]');
-		const formatField = form.querySelector('[name="batch_target_format"]');
-		if (recipeField instanceof HTMLSelectElement && formatField instanceof HTMLSelectElement) {
-			if (recipeField.value === 'resize_only') {
-				formatField.value = 'original';
-			} else if (recipeField.value === 'smart_optimize' && formatField.value === 'original') {
-				formatField.value = 'webp';
-			}
-		}
-
-		const scopeField = form.querySelector('[name="batch_scope_preset"]');
-		const advanced = form.querySelector('.npcink-toolbox__advanced-filters');
-		if (scopeField instanceof HTMLSelectElement && advanced instanceof HTMLDetailsElement && scopeField.value === 'custom') {
-			advanced.open = true;
-		}
-	}
-
-	function mediaDerivativeBatchPlanInput(form) {
-		const raw = serialize(form);
-		const preset = String(raw.batch_scope_preset || 'one_month');
-		const now = new Date();
-		const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-		if (preset === 'one_month') {
-			start.setMonth(start.getMonth() - 1);
-		} else if (preset === 'three_months') {
-			start.setMonth(start.getMonth() - 3);
-		} else if (preset === 'this_year') {
-			start.setMonth(0, 1);
-		}
-		const dateValue = (date) => date.toISOString().slice(0, 10);
-		const imageType = String(raw.batch_image_type || 'recommended');
-		const imageTypes = ['jpeg', 'png', 'webp'].includes(imageType) ? [imageType] : ['jpeg', 'png', 'webp'];
-		const attachmentIds = parseAttachmentIds(raw.attachment_ids || '');
-		const input = {
-			mime_type: 'image',
-			optimization_mode: 'auto_safe',
-			optimization_profile: 'auto_safe.v1',
-			image_types: imageTypes,
-			resize_mode: String(raw.batch_resize_mode || 'preserve') === 'fit' ? 'fit' : 'preserve',
-			max_items: 1000,
-		};
-		if (attachmentIds.length) input.attachment_ids = attachmentIds.slice(0, 1000);
-		if (preset === 'custom') {
-			if (raw.batch_date_from) input.date_from = String(raw.batch_date_from);
-			if (raw.batch_date_to) input.date_to = String(raw.batch_date_to) + ' 23:59:59';
-		} else if (preset !== 'all') {
-			input.date_from = dateValue(start);
-			input.date_to = dateValue(now) + ' 23:59:59';
-		}
-		return input;
-	}
-
 	function mediaAttachmentId(form) {
 		const field = form.querySelector('[data-toolbox-media-attachment]');
 		if (!(field instanceof HTMLInputElement)) {
@@ -4361,165 +3789,6 @@
 		return Number.isFinite(numeric) ? numeric : fallback;
 	}
 
-	function mediaBatchBlockedReason(item) {
-		return firstFilled([
-			item && item.blocked_reason,
-			item && item.reason,
-			item && item.message,
-			item && item.status,
-		], 'blocked');
-	}
-
-	function mediaBatchRetryGuidanceText(value) {
-		const guidance = asObject(value);
-		return firstFilled([
-			guidance.operator_next_action,
-			guidance.reason,
-			typeof value === 'string' ? value : '',
-		], '');
-	}
-
-	function buildLocalAutomationMediaConversionReviewSet(plan, candidates, blockedItems) {
-		const filters = asObject(plan.filters);
-		const eligibility = asObject(plan.eligibility_summary);
-		const targetFormat = firstFilled([
-			filters.target_format,
-			candidates.length ? candidates[0].target_format : '',
-			candidates.length ? asObject(candidates[0].cloud_request_input).preferred_format : '',
-		], 'webp');
-		const selectedItems = candidates.map((candidate) => {
-			const attachmentId = integerOr(candidate.attachment_id || candidate.id, 0);
-			return {
-				attachment_id: attachmentId,
-				source_mime_type: firstFilled([candidate.mime_type, candidate.source_mime_type], 'image/unknown'),
-				target_format: firstFilled([candidate.target_format, asObject(candidate.cloud_request_input).preferred_format], targetFormat),
-				preview_required: true,
-				target_ability_id: 'npcink-abilities-toolkit/build-media-derivative-cloud-request',
-				proposal_path: 'core_proposal_required',
-				result_ref: firstFilled([candidate.result_ref, candidate.result_reference], 'attachment:' + String(attachmentId)),
-				direct_wordpress_write: false,
-			};
-		});
-		const normalizedBlocked = blockedItems.map((item) => ({
-			attachment_id: integerOr(item.attachment_id || item.id, 0),
-			source_mime_type: firstFilled([item.mime_type, item.source_mime_type], 'image/unknown'),
-			blocked_reason: mediaBatchBlockedReason(item),
-			operator_next_action: firstFilled([item.operator_next_action], 'adjust_filters_or_skip'),
-			retryable: false,
-		}));
-		const retryable = Boolean(plan.retryable);
-		const selectedIds = selectedItems.concat(normalizedBlocked)
-			.map((item) => integerOr(item.attachment_id, 0))
-			.filter(Boolean)
-			.filter((value, index, list) => list.indexOf(value) === index);
-
-		return {
-			contract_version: 'npcink_local_automation_media_conversion_review_set.v1',
-			runtime_owner: 'npcink-local-automation-runtime',
-			operation_family: 'media_conversion',
-			mode: 'governed_review_set',
-			trigger: 'operator_manual_review',
-			scope: {
-				object_type: 'attachment',
-				source: 'media_library',
-				target_format: targetFormat,
-				max_items: integerOr(filters.max_items, candidates.length),
-				selected_attachment_ids: selectedIds,
-			},
-			eligibility_summary: {
-				items_total: integerOr(firstFilled([eligibility.total_count, eligibility.items_total], selectedItems.length + normalizedBlocked.length), selectedItems.length + normalizedBlocked.length),
-				eligible_count: integerOr(eligibility.eligible_count, selectedItems.length),
-				selected_count: selectedItems.length,
-				blocked_count: normalizedBlocked.length,
-				needs_input_count: integerOr(eligibility.needs_input_count, 0),
-				risk_level: 'medium',
-				target_ability_ids: ['npcink-abilities-toolkit/build-media-derivative-cloud-request'],
-			},
-			selected_items: selectedItems,
-			blocked_items: normalizedBlocked,
-			operator_next_action: plan.operator_next_action,
-			retryable: retryable,
-			retry_guidance: {
-				retryable: retryable,
-				reason: retryable ? 'review_set_can_be_rebuilt' : 'review_set_not_execution_state',
-				operator_next_action: mediaBatchRetryGuidanceText(plan.retry_guidance) || (retryable ? 'adjust_filters_or_selection_then_rebuild' : 'adjust_selection_or_generate_selected_previews'),
-			},
-			safety: {
-				dry_run: true,
-				direct_wordpress_write: false,
-				core_proposal_created: false,
-				approval_performed: false,
-				preflight_performed: false,
-				execution_performed: false,
-				action_scheduler_used: false,
-				custom_tables_created: false,
-				local_queue_created: false,
-				lease_store_created: false,
-				retry_worker_created: false,
-				dead_letter_created: false,
-				cloud_scheduler_truth: false,
-			},
-		};
-	}
-
-	function normalizeMediaDerivativeBatchPlan(rawPlan) {
-		const plan = Object.assign({}, asObject(rawPlan));
-		const sourceSummary = asObject(plan.summary);
-		const sourceEligibility = asObject(plan.eligibility_summary);
-		const candidates = asArray(firstFilled([plan.candidates, plan.eligible_items], []));
-		const skipped = asArray(plan.skipped);
-		const blockedItems = asArray(firstFilled([plan.blocked_items, plan.blocked, skipped], []));
-		const eligibleCount = integerOr(
-			firstFilled([
-				sourceEligibility.eligible_count,
-				sourceEligibility.candidate_count,
-				sourceSummary.eligible_count,
-				sourceSummary.candidate_count,
-			], candidates.length),
-			candidates.length
-		);
-		const blockedCount = integerOr(
-			firstFilled([
-				sourceEligibility.blocked_count,
-				sourceEligibility.skipped_count,
-				sourceSummary.blocked_count,
-				sourceSummary.skipped_count,
-			], blockedItems.length),
-			blockedItems.length
-		);
-		const totalCount = integerOr(
-			firstFilled([
-				sourceEligibility.total_count,
-				sourceEligibility.total_matched,
-				sourceSummary.total_count,
-				sourceSummary.total_matched,
-			], eligibleCount + blockedCount),
-			eligibleCount + blockedCount
-		);
-
-		plan.candidates = candidates;
-		plan.skipped = skipped;
-		plan.blocked_items = blockedItems;
-		plan.summary = sourceSummary;
-		plan.eligibility_summary = Object.assign({
-			total_count: totalCount,
-			eligible_count: eligibleCount,
-			blocked_count: blockedCount,
-			selected_count: eligibleCount,
-		}, sourceEligibility);
-		plan.retryable = Boolean(plan.retryable);
-		plan.retry_guidance = firstFilled([
-			plan.retry_guidance,
-			plan.retryGuidance,
-		], candidates.length ? 'Change the selected items or rebuild the plan after adjusting filters.' : 'Adjust scope, filters, or blocked media details, then rebuild the plan.');
-		plan.operator_next_action = firstFilled([
-			plan.operator_next_action,
-			plan.operatorNextAction,
-		], candidates.length ? 'Review eligible items, then generate selected previews.' : 'Review blocked reasons or adjust filters before rebuilding the plan.');
-		plan.local_automation_review_set = buildLocalAutomationMediaConversionReviewSet(plan, candidates, blockedItems);
-		return plan;
-	}
-
 	function proposalIdFromResponse(payload) {
 		const proposal = asObject(payload);
 		const data = asObject(proposal.data);
@@ -4639,31 +3908,6 @@
 		return section;
 	}
 
-	function mediaBatchResultStatus(state) {
-		if (state && state.batchPreviewError) {
-			return 'preview_failed';
-		}
-		if (state && state.localReviewStatus === 'failed') {
-			return 'preview_verification_failed';
-		}
-		if (state && state.batchExecutionError) {
-			return 'execution_failed';
-		}
-		if (state && state.batchExecutionResult) {
-			return 'executed';
-		}
-		if (state && state.batchProposalError) {
-			return 'proposal_failed';
-		}
-		if (state && state.batchProposalResult) {
-			return 'submitted';
-		}
-		if (state && state.derivative) {
-			return state.localReviewStatus === 'verified' ? 'preview_verified' : 'preview_verification_pending';
-		}
-		return state && state.batchStatus ? state.batchStatus : 'pending';
-	}
-
 	function formatMediaBytes(value) {
 		let bytes = Number(value || 0);
 		if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -4676,16 +3920,6 @@
 			unit += 1;
 		}
 		return (unit === 0 ? String(Math.round(bytes)) : bytes.toFixed(bytes >= 10 ? 1 : 2)) + ' ' + units[unit];
-	}
-
-	function mediaBatchSavingsLabel(originalBytes, previewBytes) {
-		originalBytes = Number(originalBytes || 0);
-		previewBytes = Number(previewBytes || 0);
-		if (originalBytes <= 0 || previewBytes <= 0) {
-			return '';
-		}
-		const percent = Math.round((1 - (previewBytes / originalBytes)) * 100);
-		return formatMediaBytes(originalBytes) + ' → ' + formatMediaBytes(previewBytes) + ' (' + (percent >= 0 ? '-' + String(percent) : '+' + String(Math.abs(percent))) + '%)';
 	}
 
 	function renderMediaDerivativeRun(form, state, message) {
@@ -4793,126 +4027,6 @@
 		result.appendChild(createRawDetails(payload, 'Cloud result payload'));
 	}
 
-	function renderMediaDerivativeBatchPlan(form, planEnvelope, plan) {
-		const panel = form.querySelector('[data-toolbox-media-batch-plan]');
-		if (!panel) {
-			return;
-		}
-		const candidates = asArray(plan.candidates);
-		const skipped = asArray(plan.skipped);
-		const reviewSet = asObject(plan.local_automation_review_set);
-		const reviewSetEligibility = asObject(reviewSet.eligibility_summary);
-		const reviewSetScope = asObject(reviewSet.scope);
-		const blockedItems = asArray(firstFilled([reviewSet.blocked_items, plan.blocked_items], []));
-		const summary = asObject(plan.summary);
-		const eligibility = Object.assign({}, asObject(plan.eligibility_summary), reviewSetEligibility);
-		panel.hidden = false;
-		panel.innerHTML = '';
-
-		const heading = el('div', 'npcink-toolbox__batch-heading');
-		heading.appendChild(el('h4', '', 'Media conversion review set'));
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Eligible'), eligibility.eligible_count || summary.candidate_count || candidates.length);
-		appendMeta(meta, t('Blocked'), eligibility.blocked_count || summary.skipped_count || blockedItems.length || skipped.length);
-		appendMeta(meta, t('Matched'), eligibility.items_total || eligibility.total_count || summary.total_matched);
-		const selectedMetaItem = el('span', 'npcink-toolbox__result-meta-item');
-		selectedMetaItem.appendChild(el('span', 'npcink-toolbox__result-meta-label', 'Selected'));
-		selectedMetaItem.appendChild(el('span', 'npcink-toolbox__result-meta-value', eligibility.selected_count || candidates.length));
-		selectedMetaItem.setAttribute('data-toolbox-media-batch-selected-meta', '');
-		meta.appendChild(selectedMetaItem);
-		appendMeta(meta, t('Retryable'), reviewSet.retryable || plan.retryable ? t('Yes') : t('No'));
-		appendMeta(meta, t('Mode'), reviewSet.mode || plan.plan_mode || 'dry_run');
-		appendMeta(meta, t('Contract'), reviewSet.contract_version);
-		appendMeta(meta, t('Target'), reviewSetScope.target_format ? String(reviewSetScope.target_format).toUpperCase() : '');
-		appendMeta(meta, t('Runtime owner'), reviewSet.runtime_owner);
-		heading.appendChild(meta);
-		panel.appendChild(heading);
-
-		if (reviewSet.operator_next_action || plan.operator_next_action) {
-			panel.appendChild(el('div', 'npcink-toolbox__result-notice is-ok', 'Next action: ' + String(reviewSet.operator_next_action || plan.operator_next_action)));
-		}
-		const retryGuidanceText = mediaBatchRetryGuidanceText(reviewSet.retry_guidance || plan.retry_guidance);
-		if (retryGuidanceText) {
-			panel.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Retry guidance: ' + retryGuidanceText));
-		}
-		panel.appendChild(el('div', 'npcink-toolbox__result-notice is-ok', 'Toolbox is rendering a governed review set only. Previews and Core proposal submission still require selected operator action.'));
-
-		if (!candidates.length) {
-			panel.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'No candidates are ready for derivative previews. Review skipped reasons or adjust filters.'));
-		}
-
-		const list = el('div', 'npcink-toolbox__batch-list');
-		const selectedItems = asArray(reviewSet.selected_items);
-		candidates.forEach((candidate, index) => {
-			const reviewItem = selectedItems[index] || {};
-			const row = el('label', 'npcink-toolbox__batch-row');
-			const checkbox = document.createElement('input');
-			checkbox.type = 'checkbox';
-			checkbox.checked = true;
-			checkbox.setAttribute('data-toolbox-media-batch-candidate', String(candidate.attachment_id || ''));
-			checkbox.addEventListener('change', function () {
-				updateMediaBatchSelectedCount(form);
-			});
-			row.appendChild(checkbox);
-			const thumbnailUrl = candidate.thumbnail_url || candidate.attachment_url || candidate.url || '';
-			if (thumbnailUrl) {
-				const thumbnail = el('img', 'npcink-toolbox__batch-thumb');
-				thumbnail.src = String(thumbnailUrl);
-				thumbnail.alt = '';
-				thumbnail.loading = 'lazy';
-				row.appendChild(thumbnail);
-			}
-			const body = el('span', 'npcink-toolbox__batch-row-body');
-			body.appendChild(el('strong', '', '#' + String(candidate.attachment_id || '') + ' ' + String(candidate.title || 'Untitled media')));
-			const detail = [
-				candidate.source_format ? String(candidate.source_format).toUpperCase() : '',
-				candidate.target_format ? 'to ' + String(candidate.target_format).toUpperCase() : '',
-				candidate.width && candidate.height ? String(candidate.width) + ' x ' + String(candidate.height) : '',
-				candidate.filesize_bytes ? String(candidate.filesize_bytes) + ' bytes' : '',
-			].filter(Boolean).join(' · ');
-			body.appendChild(el('small', '', detail));
-			const status = [
-				candidate.status ? formatLabel(candidate.status) : 'Eligible',
-				candidate.reason || candidate.eligibility_reason || '',
-				reviewItem.proposal_path ? formatLabel(reviewItem.proposal_path) : '',
-				reviewItem.result_ref || candidate.result_ref || candidate.result_reference || '',
-			].filter(Boolean).join(' · ');
-			if (status) {
-				body.appendChild(el('small', 'npcink-toolbox__batch-status', status));
-			}
-			row.appendChild(body);
-			row.__npcinkMediaBatchCandidate = Object.assign({}, candidate, { batch_index: index });
-			list.appendChild(row);
-		});
-		panel.appendChild(list);
-
-		if (blockedItems.length || skipped.length) {
-			const details = el('details', 'npcink-toolbox__result-details');
-			details.appendChild(el('summary', '', 'Blocked or skipped media'));
-			const blockedTotal = Math.max(blockedItems.length, skipped.length);
-			if (blockedTotal > 20) {
-				details.appendChild(el('p', 'description', t('Showing the first 20 blocked items; ') + String(blockedTotal - 20) + t(' more are available in the downloaded plan payload.')));
-			}
-			const skippedList = el('div', 'npcink-toolbox__batch-list');
-			(blockedItems.length ? blockedItems : skipped).slice(0, 20).forEach((item) => {
-				const row = el('div', 'npcink-toolbox__batch-row is-skipped');
-				const body = el('span', 'npcink-toolbox__batch-row-body');
-				body.appendChild(el('strong', '', '#' + String(item.attachment_id || '') + ' ' + String(item.title || 'Skipped media')));
-				body.appendChild(el('small', '', String(mediaBatchBlockedReason(item))));
-				if (item.operator_next_action) {
-					body.appendChild(el('small', 'npcink-toolbox__batch-status', 'Next action: ' + String(item.operator_next_action)));
-				}
-				row.appendChild(body);
-				skippedList.appendChild(row);
-			});
-			details.appendChild(skippedList);
-			panel.appendChild(details);
-		}
-
-		panel.appendChild(createRawDetails(planEnvelope, 'Batch plan payload'));
-		updateMediaBatchSelectedCount(form);
-	}
-
 	function renderMediaUrlResolution(form, resolutionEnvelope, resolution) {
 		const panel = form.querySelector('[data-toolbox-media-url-resolution]');
 		if (!panel) {
@@ -4981,329 +4095,6 @@
 		}
 
 		panel.appendChild(createRawDetails(resolutionEnvelope, 'URL resolution payload'));
-	}
-
-	function selectedMediaBatchCandidates(form) {
-		const rows = Array.from(form.querySelectorAll('[data-toolbox-media-batch-candidate]'));
-		return rows
-			.filter((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked)
-			.map((checkbox) => {
-				const row = checkbox.closest('.npcink-toolbox__batch-row');
-				return row && row.__npcinkMediaBatchCandidate ? row.__npcinkMediaBatchCandidate : null;
-			})
-			.filter(Boolean);
-	}
-
-	function mediaBatchAttachmentId(value) {
-		value = asObject(value);
-		const abilityInput = asObject(value.abilityInput);
-		const candidate = asObject(value.batchCandidate);
-		return parseInt(abilityInput.attachment_id || candidate.attachment_id || value.attachment_id || '0', 10) || 0;
-	}
-
-	function mediaBatchArtifactReady(state) {
-		return Boolean(
-			state
-			&& !state.batchPreviewError
-			&& state.derivative
-			&& state.derivative.artifact_id
-			&& mediaBatchAttachmentId(state) > 0
-			&& mediaDerivativeLocalReviewTransport(state.localReview)
-		);
-	}
-
-	function mediaBatchPreviewReady(state) {
-		return mediaBatchArtifactReady(state) && mediaDerivativeLocalReviewVerified(state);
-	}
-
-	function selectedMediaBatchStates(form) {
-		const selectedIds = new Set(selectedMediaBatchCandidates(form).map((candidate) => mediaBatchAttachmentId(candidate)).filter(Boolean));
-		const states = Array.isArray(form.__npcinkMediaDerivativeBatchStates) ? form.__npcinkMediaDerivativeBatchStates : [];
-		return states.filter((state) => selectedIds.has(mediaBatchAttachmentId(state)));
-	}
-
-	function selectedMediaBatchPreviewStates(form) {
-		return selectedMediaBatchStates(form).filter(mediaBatchPreviewReady);
-	}
-
-	function updateMediaBatchSelectedCount(form) {
-		const selectedCount = selectedMediaBatchCandidates(form).length;
-		const selectedPreviewStates = selectedMediaBatchPreviewStates(form);
-		const previewReadyCount = selectedPreviewStates.length;
-		const pendingProposalCount = selectedPreviewStates.filter((state) => !state.batchProposalResult).length;
-		const selectedValue = form.querySelector('[data-toolbox-media-batch-selected-meta] .npcink-toolbox__result-meta-value');
-		const previewButton = form.querySelector('[data-toolbox-run-media-batch-previews]');
-		const submitButton = form.querySelector('[data-toolbox-submit-media-batch-proposals]');
-		if (selectedValue) {
-			selectedValue.textContent = String(selectedCount);
-		}
-		if (previewButton instanceof HTMLButtonElement) {
-			previewButton.disabled = selectedCount < 1;
-			previewButton.hidden = !form.__npcinkMediaDerivativeBatchPlan || selectedCount < 1;
-		}
-		if (submitButton instanceof HTMLButtonElement) {
-			submitButton.disabled = selectedCount < 1 || previewReadyCount !== selectedCount || pendingProposalCount < 1;
-			submitButton.hidden = previewReadyCount < 1;
-		}
-	}
-
-	function updateMediaBatchVerificationStatus(form) {
-		const statusNode = form.querySelector('[data-toolbox-media-batch-verification-summary]');
-		if (!statusNode) {
-			return;
-		}
-		const states = Array.isArray(form.__npcinkMediaDerivativeBatchStates) ? form.__npcinkMediaDerivativeBatchStates : [];
-		const returnedCount = states.filter(mediaBatchArtifactReady).length;
-		const verifiedCount = states.filter(mediaBatchPreviewReady).length;
-		const failedCount = states.filter((state) => state && (state.batchPreviewError || state.localReviewStatus === 'failed')).length;
-		statusNode.classList.remove('is-ok', 'is-warning', 'is-pending');
-		if (failedCount > 0) {
-			statusNode.classList.add('is-warning');
-			statusNode.textContent = String(failedCount) + ' item(s) need attention. Verified items remain available; retry only failed preview reads or runs.';
-			return;
-		}
-		if (returnedCount > 0 && verifiedCount === returnedCount) {
-			statusNode.classList.add('is-ok');
-			statusNode.textContent = String(verifiedCount) + ' verified preview image(s) are ready. Compare them with the originals before Core review.';
-			return;
-		}
-		statusNode.classList.add('is-pending');
-		statusNode.textContent = String(returnedCount) + ' artifact descriptor(s) returned; ' + String(verifiedCount) + ' verified image read(s) complete.';
-	}
-
-	function renderMediaDerivativeBatchResults(form, states, title, summary, batchContext) {
-		batchContext = asObject(batchContext);
-		const selectedCount = integerOr(batchContext.selected_count || batchContext.selectedCount, states.length);
-		const submittedCount = integerOr(
-			batchContext.submitted_count || batchContext.submittedCount,
-			states.filter((state) => state && state.batchProposalResult).length
-		);
-		const failedCount = integerOr(
-			batchContext.failed_count || batchContext.failedCount,
-			states.filter((state) => state && (state.batchPreviewError || state.batchProposalError || state.localReviewStatus === 'failed')).length
-		);
-		const returnedCount = states.filter(mediaBatchArtifactReady).length;
-		const previewedCount = states.filter(mediaBatchPreviewReady).length;
-		const result = renderShell(
-			form,
-			{ provider: submittedCount > 0 ? 'core governance' : 'cloud runtime' },
-			title || 'Batch media derivative previews',
-			summary || 'Selected media now have short-lived derivative artifact evidence. Submit Core proposals before artifact expiry.'
-		);
-		if (!result) {
-			return;
-		}
-
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Selected'), selectedCount);
-		appendMeta(meta, t('Returned'), returnedCount);
-		appendMeta(meta, t('Verified'), previewedCount);
-		appendMeta(meta, t('Submitted'), submittedCount);
-		appendMeta(meta, t('Failed'), failedCount);
-		appendMeta(meta, t('Partial success'), batchContext.partial_success ? t('Yes') : t('No'));
-		appendMeta(meta, t('Retryable'), batchContext.retryable ? t('Yes') : t('No'));
-		appendMeta(meta, t('Proposal path'), 'Core review only');
-		appendMeta(meta, t('Crop'), states.length ? mediaDerivativeCropLabel(states[0].abilityInput) : '');
-		appendMeta(meta, t('Watermark'), states.length ? mediaDerivativeWatermarkLabel(states[0].abilityInput) : '');
-		result.appendChild(meta);
-
-		if (submittedCount > 0) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-ok', String(submittedCount) + ' selected item(s) were handed to Core review. Toolbox did not approve or execute them.'));
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'After any later approved replacement, rollback and backup restoration stay in the governed Core, Adapter, and Abilities path. Return to the Core record for execution evidence or recovery.'));
-		} else {
-			const verificationSummary = el('div', 'npcink-toolbox__result-notice is-pending', String(returnedCount) + ' artifact descriptor(s) returned; verified browser image reads are still required.');
-			verificationSummary.setAttribute('data-toolbox-media-batch-verification-summary', '');
-			result.appendChild(verificationSummary);
-		}
-
-		if (batchContext.operator_next_action) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice ' + (failedCount > 0 ? 'is-warning' : 'is-ok'), 'Next action: ' + String(batchContext.operator_next_action)));
-		}
-		if (batchContext.retry_guidance) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Retry guidance: ' + String(batchContext.retry_guidance)));
-		}
-		if (batchContext.core_preflight_evidence) {
-			result.appendChild(createRawDetails(batchContext.core_preflight_evidence, 'Core preflight evidence'));
-		}
-		if (states.some((state) => state && (state.batchPreviewError || mediaBatchArtifactReady(state)))) {
-			const retryActions = el('div', 'npcink-toolbox__result-actions');
-			retryActions.hidden = !states.some((state) => state && (state.batchPreviewError || state.localReviewStatus === 'failed'));
-			retryActions.setAttribute('data-toolbox-media-retry-actions', '');
-			const retryButton = el('button', 'button', 'Retry failed previews');
-			retryButton.type = 'button';
-			retryButton.setAttribute('data-toolbox-retry-failed-media-previews', '');
-			retryActions.appendChild(retryButton);
-			result.appendChild(retryActions);
-		}
-
-		const list = el('div', 'npcink-toolbox__result-list');
-		states.forEach((state) => {
-			const derivative = state.derivative || {};
-			const localReview = state.localReview || {};
-			const candidate = asObject(state.batchCandidate);
-			const row = el('article', 'npcink-toolbox__result-item');
-			row.appendChild(el('h4', '', '#' + String(state.abilityInput && state.abilityInput.attachment_id ? state.abilityInput.attachment_id : '') + ' ' + String(candidate.title || (derivative.format ? String(derivative.format).toUpperCase() : 'Derivative'))));
-			const itemMeta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(itemMeta, t('Status'), formatLabel(mediaBatchResultStatus(state)));
-			appendMeta(itemMeta, t('Artifact'), derivative.artifact_id || derivative.id);
-			appendMeta(itemMeta, t('Proposal'), proposalIdFromResponse(state.batchProposalResult));
-			appendMeta(itemMeta, t('Size'), derivative.width && derivative.height ? derivative.width + ' x ' + derivative.height : '');
-			appendMeta(itemMeta, t('File saving'), mediaBatchSavingsLabel(candidate.filesize_bytes, derivative.filesize_bytes));
-			appendMeta(itemMeta, t('Expires'), formatDateTime(derivative.expires_at));
-			appendMeta(itemMeta, t('Crop'), mediaDerivativeCropLabel(state.abilityInput));
-			appendMeta(itemMeta, t('Watermark'), mediaDerivativeWatermarkLabel(state.abilityInput));
-			row.appendChild(itemMeta);
-			if (candidate.reason || candidate.eligibility_reason || candidate.result_ref || candidate.result_reference) {
-				row.appendChild(el('p', '', [
-					candidate.reason || candidate.eligibility_reason || '',
-					candidate.result_ref || candidate.result_reference || '',
-				].filter(Boolean).join(' · ')));
-			}
-			if (state.batchProposalError) {
-				row.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Core handoff failed: ' + formatErrorMessage(state.batchProposalError) + ' Resolve the error, then submit selected items again; successful proposals will not be resubmitted.'));
-			}
-			if (state.batchPreviewError) {
-				row.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Preview failed: ' + formatErrorMessage(state.batchPreviewError) + ' Use Retry failed previews or deselect this row before Core submission.'));
-				const resumeContext = mediaDerivativeTimeoutContext(state.batchPreviewError);
-				if (resumeContext) {
-					const continueButton = el('button', 'button button-primary', 'Continue checking this run');
-					continueButton.type = 'button';
-					continueButton.setAttribute('data-toolbox-continue-media-run', '');
-					continueButton.__npcinkMediaDerivativeResume = Object.assign({}, resumeContext, {
-						batch_attachment_id: mediaBatchAttachmentId(state),
-					});
-					row.appendChild(continueButton);
-				}
-			}
-			const localReviewTransport = mediaDerivativeLocalReviewTransport(localReview);
-			let verifiedReadStatus = null;
-			if (mediaBatchPreviewReady(state) && localReviewTransport) {
-				verifiedReadStatus = el('div', 'npcink-toolbox__result-notice is-pending', 'Reading verified preview bytes through local WordPress authorization.');
-				row.appendChild(verifiedReadStatus);
-			}
-			const originalUrl = candidate.thumbnail_url || candidate.attachment_url || candidate.url || '';
-			if (originalUrl || localReviewTransport) {
-				const comparison = el('div', 'npcink-toolbox__media-comparison');
-				if (originalUrl) {
-					const originalFigure = el('figure');
-					const originalImage = el('img');
-					originalImage.src = String(originalUrl);
-					originalImage.alt = '';
-					originalImage.loading = 'lazy';
-					originalFigure.appendChild(originalImage);
-					originalFigure.appendChild(el('figcaption', '', 'Original'));
-					comparison.appendChild(originalFigure);
-				}
-				if (localReviewTransport) {
-					const previewFigure = el('figure');
-					const previewImage = el('img');
-					previewImage.alt = '';
-					previewImage.loading = 'lazy';
-					previewFigure.appendChild(previewImage);
-					const previewCaption = el('figcaption', '', 'Loading optimized preview');
-					previewFigure.appendChild(previewCaption);
-					comparison.appendChild(previewFigure);
-					startMediaDerivativePreviewImage(
-						previewImage,
-						localReview,
-						() => {
-							state.localReviewStatus = 'verified';
-							delete state.localReviewError;
-							previewCaption.textContent = t('Optimized preview');
-							if (verifiedReadStatus) {
-								verifiedReadStatus.classList.remove('is-pending');
-								verifiedReadStatus.classList.add('is-ok');
-								verifiedReadStatus.textContent = t('Verified preview ready. Compare it with the original before Core review.');
-							}
-							updateMediaBatchSelectedCount(form);
-							updateMediaBatchVerificationStatus(form);
-						},
-						(error) => {
-							state.localReviewStatus = 'failed';
-							state.localReviewError = error || { message: 'Optimized preview unavailable.' };
-							previewCaption.textContent = t('Optimized preview unavailable');
-							if (verifiedReadStatus) {
-								verifiedReadStatus.classList.remove('is-pending');
-								verifiedReadStatus.classList.add('is-warning');
-								verifiedReadStatus.textContent = t('Verified result could not be displayed. Generate a new preview before expiry; do not submit this item to Core yet.');
-							}
-							updateMediaBatchSelectedCount(form);
-							updateMediaBatchVerificationStatus(form);
-							const retryActions = form.querySelector('[data-toolbox-media-retry-actions]');
-							if (retryActions) {
-								retryActions.hidden = false;
-							}
-						}
-					);
-				}
-				row.appendChild(comparison);
-			}
-			const feedback = el('div', 'npcink-toolbox__media-canary-feedback');
-			feedback.setAttribute('data-toolbox-media-canary-feedback', '');
-			const feedbackStatus = el('span', 'npcink-toolbox__batch-status', t('Sample review pending'));
-			feedbackStatus.setAttribute('data-toolbox-media-canary-feedback-status', '');
-			feedback.appendChild(feedbackStatus);
-			const acceptButton = el('button', 'button button-small', t('Sample looks good'));
-			acceptButton.type = 'button';
-			acceptButton.setAttribute('data-toolbox-media-canary-accept', '');
-			const rejectButton = el('button', 'button button-small', t('Sample needs work'));
-			rejectButton.type = 'button';
-			rejectButton.setAttribute('data-toolbox-media-canary-reject', '');
-			const reason = document.createElement('select');
-			reason.setAttribute('data-toolbox-media-canary-reason', '');
-			reason.innerHTML = '<option value="visual_quality_low">' + t('Visual quality is lower') + '</option><option value="savings_too_low">' + t('Savings are too low') + '</option><option value="original_clearer">' + t('Original is clearer') + '</option><option value="unsafe_or_overreaching">' + t('Should not be processed') + '</option><option value="other">' + t('Other') + '</option>';
-			reason.hidden = true;
-			feedback.appendChild(acceptButton);
-			feedback.appendChild(rejectButton);
-			feedback.appendChild(reason);
-			const sendFeedback = async (outcome, labels) => {
-				acceptButton.disabled = true;
-				rejectButton.disabled = true;
-				reason.disabled = true;
-				feedbackStatus.textContent = t('Saving sample feedback...');
-				try {
-					const candidateId = mediaBatchAttachmentId(state);
-					await postJson(config.adapterRestUrl, 'agent-feedback', {
-						agent_id: 'media_governance_canary_reviewer',
-						source_runtime: 'media_governance',
-						local_surface: 'toolbox_media_governance_canary',
-						local_outcome: outcome,
-						feedback_labels: labels,
-						source_object_type: 'attachment',
-						source_object_id: String(candidateId),
-						source_action_id: 'media-canary-' + String(candidateId),
-						source_reason_codes: labels,
-						source_score: Math.round(Number(candidate.filesize_bytes || 0) > 0 && Number(derivative.filesize_bytes || 0) > 0 ? Math.max(0, Math.min(100, (1 - Number(derivative.filesize_bytes) / Number(candidate.filesize_bytes)) * 100)) : 0),
-						evidence_ref_ids: [String(derivative.artifact_id || derivative.id || 'attachment:' + String(candidateId))],
-					});
-				feedbackStatus.textContent = outcome === 'accepted' ? t('Accepted and recorded') : t('Rejected and recorded');
-				feedbackStatus.classList.add('is-ok');
-				feedback.classList.add('is-complete');
-			} catch (error) {
-				feedbackStatus.textContent = t('Could not save feedback. Try again.');
-					feedbackStatus.classList.add('is-warning');
-					acceptButton.disabled = false;
-					rejectButton.disabled = false;
-					reason.disabled = false;
-				}
-			};
-			acceptButton.addEventListener('click', () => sendFeedback('accepted', ['operator_confidence_high']));
-			rejectButton.addEventListener('click', () => {
-				if (reason.hidden) {
-					reason.hidden = false;
-					return;
-				}
-				sendFeedback('rejected', [reason.value]);
-			});
-			row.appendChild(feedback);
-			const proposalUrl = coreHandoffProposalUrl(proposalIdFromResponse(state.batchProposalResult));
-			if (proposalUrl) {
-				row.appendChild(createLink(proposalUrl, 'Open in Core review'));
-			}
-			list.appendChild(row);
-		});
-		result.appendChild(list);
-		updateMediaBatchVerificationStatus(form);
 	}
 
 	function renderProposalCreated(form, proposal, options) {
@@ -5433,11 +4224,6 @@
 			return;
 		}
 
-		if (payload.artifact_type === 'site_knowledge_sync_request') {
-			renderSiteKnowledgeSync(form, payload);
-			return;
-		}
-
 		if (payload.artifact_type === 'site_knowledge_results') {
 			renderSiteKnowledgeResults(form, payload);
 			return;
@@ -5547,11 +4333,6 @@
 		const endpoint = form.getAttribute('data-toolbox-endpoint');
 		if (!endpoint || !config.restUrl) {
 			return;
-		}
-		if (form.matches('[data-toolbox-media-alt-caption-review]')) {
-			updateMediaAltCaptionScope(form);
-			const submit = form.querySelector('button[type="submit"]');
-			if (!(submit instanceof HTMLButtonElement) || submit.disabled) return;
 		}
 		if (!beginToolboxInFlight(form, 'tool')) {
 			return;
@@ -5788,42 +4569,10 @@
 		if (!resumeContext.run_id || !resumeContext.create || !resumeContext.input) {
 			throw { message: 'No resumable media derivative run context is available.' };
 		}
-		const batchAttachmentId = parseInt(resumeContext.batch_attachment_id || '0', 10) || 0;
 		renderMediaDerivativeProgress(form, 'process', t('Still checking the previous image task. Nothing is uploaded again.'));
-		let state;
-		try {
-			state = await finishMediaDerivativePreview(resumeContext, (stage, detail) => {
-				renderMediaDerivativeProgress(form, stage, detail);
-			});
-		} catch (error) {
-			if (batchAttachmentId && isMediaDerivativePollTimeout(error) && mediaDerivativeTimeoutContext(error)) {
-				error.media_derivative_resume.batch_attachment_id = batchAttachmentId;
-			}
-			throw error;
-		}
-
-		if (batchAttachmentId) {
-			const states = Array.isArray(form.__npcinkMediaDerivativeBatchStates) ? form.__npcinkMediaDerivativeBatchStates : [];
-			const stateIndex = states.findIndex((item) => mediaBatchAttachmentId(item) === batchAttachmentId);
-			const previousState = stateIndex >= 0 ? states[stateIndex] : {};
-			state.batchCandidate = asObject(previousState.batchCandidate);
-			state.batchStatus = 'preview_verification_pending';
-			if (stateIndex >= 0) {
-				states[stateIndex] = state;
-			} else {
-				states.push(state);
-			}
-			form.__npcinkMediaDerivativeBatchStates = states;
-			updateMediaBatchSelectedCount(form);
-			renderMediaDerivativeBatchResults(form, states, 'Cloud run result received', 'The existing run returned artifact evidence. Verified browser image reads are still required before Core submission.', {
-				selected_count: selectedMediaBatchCandidates(form).length,
-				previewed_count: states.filter(mediaBatchPreviewReady).length,
-				failed_count: states.filter((item) => item && (item.batchPreviewError || item.localReviewStatus === 'failed')).length,
-				operator_next_action: 'Wait for the local preview image to verify, then review it before Core submission.',
-			});
-			return;
-		}
-
+		const state = await finishMediaDerivativePreview(resumeContext, (stage, detail) => {
+			renderMediaDerivativeProgress(form, stage, detail);
+		});
 		form.__npcinkMediaDerivativePendingRun = null;
 		form.__npcinkMediaDerivativeState = state;
 		updateMediaDerivativeSubmitState(form, state);
@@ -5856,178 +4605,6 @@
 		renderTextResult(form, t('Media URL resolution returned candidates. Choose one attachment before generating a preview.'), 'warning');
 	}
 
-	async function buildMediaDerivativeBatchPlan(form) {
-		if (!config.restUrl) {
-			throw { message: t('Npcink Toolbox REST URL is unavailable.') };
-		}
-		if (!beginToolboxInFlight(form, 'media-batch-plan')) {
-			return;
-		}
-
-		try {
-			await ensureMediaOptimizationCloudReady(form);
-			const input = mediaDerivativeBatchPlanInput(form);
-			renderTextResult(form, t('Building media derivative batch plan...'), 'pending');
-			const planEnvelope = await postJson(config.restUrl, 'media-optimization-manifest', input);
-			await completeMediaDerivativeBatchPlan(form, planEnvelope);
-		} finally {
-			endToolboxInFlight(form);
-		}
-	}
-
-	async function ensureMediaOptimizationCloudReady(form) {
-		if (!config.restUrl) {
-			throw { message: t('Npcink Toolbox REST URL is unavailable.') };
-		}
-
-		try {
-			const health = await getJson(config.restUrl, 'media-optimization-health');
-			if (health && health.ready === true) return health;
-			const blockedReason = health && health.blocked_reason ? String(health.blocked_reason) : 'cloud_runtime_unavailable';
-			const advice = mediaOptimizationCloudAdvice(blockedReason);
-			throw {
-				code: 'toolbox_media_cloud_unavailable',
-				blocked_reason: blockedReason,
-				next_action: health && health.next_action ? String(health.next_action) : 'check_cloud_connection',
-				message: advice + ' ' + t('Connect Npcink Cloud and try again.'),
-			};
-		} catch (error) {
-			if (error && error.code === 'toolbox_media_cloud_unavailable') throw error;
-			throw Object.assign({}, error || {}, {
-				code: error && error.code ? error.code : 'toolbox_media_cloud_unavailable',
-				message: mediaOptimizationCloudAdvice(error && error.code ? error.code : 'cloud_runtime_unavailable') + ' ' + t('Connect Npcink Cloud and try again.'),
-			});
-		}
-	}
-
-	function mediaOptimizationCloudAdvice(reason) {
-		reason = String(reason || '').toLowerCase();
-		if (reason.indexOf('not_installed') >= 0) {
-			return t('Install the Cloud Addon plugin, then return here to check media optimization again.');
-		}
-		if (reason.indexOf('not_connected') >= 0 || reason.indexOf('connection') >= 0) {
-			return t('Open Cloud Addon settings, save and verify the connection, then check media optimization again.');
-		}
-		if (reason.indexOf('capability') >= 0 || reason.indexOf('feature') >= 0 || reason.indexOf('unsupported') >= 0) {
-			return t('Cloud Addon is connected, but the media optimization capability is unavailable. Update or enable that capability, then retry.');
-		}
-		return t('Cloud media optimization is unavailable. Check Cloud Addon transport status, then retry.');
-	}
-
-	function representativeMediaCandidates(candidates) {
-		const picked = [];
-		const add = (candidate) => {
-			if (candidate && !picked.some((item) => mediaBatchAttachmentId(item) === mediaBatchAttachmentId(candidate))) picked.push(candidate);
-		};
-		const bySize = candidates.slice().sort((a, b) => Number(b.filesize_bytes || 0) - Number(a.filesize_bytes || 0));
-		add(bySize[0]);
-		add(candidates.find((item) => item.is_oversized));
-		['png', 'jpeg', 'webp'].forEach((format) => add(candidates.find((item) => String(item.source_format || '') === format)));
-		bySize.forEach((candidate) => { if (picked.length < 6) add(candidate); });
-		return picked.slice(0, 6);
-	}
-
-	function estimatedMediaOptimizationSavings(plan, sampleStates) {
-		const qualified = asArray(sampleStates).filter((state) => !state.skipped && Number(asObject(state.derivative).filesize_bytes || 0) > 0);
-		const sampledSourceBytes = qualified.reduce((total, state) => total + Number(asObject(state.batchCandidate).filesize_bytes || 0), 0);
-		const sampledSavedBytes = qualified.reduce((total, state) => {
-			const before = Number(asObject(state.batchCandidate).filesize_bytes || 0);
-			const after = Number(asObject(state.derivative).filesize_bytes || 0);
-			return total + Math.max(0, before - after);
-		}, 0);
-		if (!sampledSourceBytes || !sampledSavedBytes) return 0;
-		const candidateBytes = asArray(plan.candidates).reduce((total, candidate) => total + Number(candidate.filesize_bytes || 0), 0);
-		return Math.round(candidateBytes * sampledSavedBytes / sampledSourceBytes);
-	}
-
-	function renderOneClickMediaBatch(form, batch, sampleStates, plan) {
-		const host = form.querySelector('[data-toolbox-media-batch-plan]');
-		if (!host) return;
-		host.hidden = false;
-		host.replaceChildren();
-		const summary = asObject(batch.summary);
-		const planSummary = asObject(asObject(plan).summary);
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Images found'), Number(planSummary.candidate_count || summary.total || 0));
-		appendMeta(meta, t('Estimated saving'), mediaOptimizationBytes(estimatedMediaOptimizationSavings(plan, sampleStates)));
-		appendMeta(meta, t('Skipped during check'), Number(planSummary.skipped_count || 0));
-		appendMeta(meta, t('Preview sample'), String(asArray(sampleStates).length) + ' / 6');
-		appendMeta(meta, t('Maximum batch size'), 1000);
-		host.appendChild(meta);
-		host.appendChild(el('p', 'description', t('Estimated saving is extrapolated from the small sample checked above; the real result may differ.')));
-		const failedIds = new Set(asArray(sampleStates).filter((state) => state && (state.batchPreviewError || state.localReviewStatus === 'failed')).map((state) => mediaBatchAttachmentId(state)).filter(Boolean));
-		const selection = el('details', 'npcink-toolbox__result-details');
-		selection.open = true;
-		selection.appendChild(el('summary', '', t('Images to optimize')));
-		const selectionList = el('div', 'npcink-toolbox__batch-list');
-		asArray(plan.candidates).forEach((candidate) => {
-			const attachmentId = mediaBatchAttachmentId(candidate);
-			const row = el('label', 'npcink-toolbox__batch-row');
-			const checkbox = document.createElement('input');
-			checkbox.type = 'checkbox';
-			checkbox.checked = !failedIds.has(attachmentId);
-			checkbox.setAttribute('data-toolbox-media-batch-candidate', String(attachmentId));
-			checkbox.addEventListener('change', function () { updateMediaBatchSelectedCount(form); });
-			row.appendChild(checkbox);
-			const body = el('span', 'npcink-toolbox__batch-row-body');
-			body.appendChild(el('strong', '', String(candidate.title || ('Image #' + attachmentId))));
-			body.appendChild(el('small', '', candidate.filesize_bytes ? mediaOptimizationBytes(candidate.filesize_bytes) : ''));
-			row.appendChild(body);
-			row.__npcinkMediaBatchCandidate = candidate;
-			selectionList.appendChild(row);
-		});
-		selection.appendChild(selectionList);
-		host.appendChild(selection);
-		if (Array.isArray(sampleStates) && sampleStates.length) {
-			const samples = el('div', 'npcink-toolbox__media-samples');
-			sampleStates.forEach((state) => {
-				const candidate = asObject(state.batchCandidate);
-				const row = el('article', 'npcink-toolbox__result-item');
-				row.appendChild(el('h4', '', String(candidate.title || ('Image #' + mediaBatchAttachmentId(candidate)))));
-				if (state.batchPreviewError) {
-					row.appendChild(el('p', 'npcink-toolbox__result-notice is-error', t('Sample preview could not be verified. Check the images again before starting optimization.')));
-				} else if (state.skipped) {
-					row.appendChild(el('p', 'npcink-toolbox__result-notice is-pending', t('Cloud checked this image and skipped it because the safe saving threshold was not met.')));
-				} else {
-					const comparison = el('div', 'npcink-toolbox__media-comparison');
-					const original = el('img'); original.src = String(candidate.url || ''); original.alt = '';
-					const before = el('figure'); before.append(original, el('figcaption', '', t('Original')));
-					comparison.appendChild(before);
-					const transport = mediaDerivativeLocalReviewTransport(state.localReview);
-					if (transport) {
-						const optimized = el('img'); optimized.alt = '';
-						const after = el('figure'); after.append(optimized, el('figcaption', '', t('Optimized preview')));
-						comparison.appendChild(after);
-						startMediaDerivativePreviewImage(optimized, state.localReview, () => {
-							state.localReviewStatus = 'verified';
-							syncOneClickMediaBatchStartState(form, plan, sampleStates);
-						}, () => {
-							state.localReviewStatus = 'failed';
-							syncOneClickMediaBatchStartState(form, plan, sampleStates);
-						});
-					}
-					row.appendChild(comparison);
-					row.appendChild(el('p', '', mediaBatchSavingsLabel(candidate.filesize_bytes, asObject(state.derivative).filesize_bytes)));
-				}
-				samples.appendChild(row);
-			});
-			host.appendChild(samples);
-		}
-	}
-
-	function syncOneClickMediaBatchStartState(form, plan, sampleStates) {
-		const submitButton = form.querySelector('[data-toolbox-submit-media-batch-proposals]');
-		if (!(submitButton instanceof HTMLButtonElement)) return;
-		const states = asArray(sampleStates);
-		const selectedIds = new Set(selectedMediaBatchCandidates(form).map((candidate) => mediaBatchAttachmentId(candidate)).filter(Boolean));
-		const selectedStates = states.filter((state) => selectedIds.has(mediaBatchAttachmentId(state)));
-		const hasVerifiedPreview = selectedStates.some((state) => !state.skipped && state.localReviewStatus === 'verified');
-		const allSettled = selectedStates.length === 0 || selectedStates.every((state) => state.skipped || state.localReviewStatus === 'verified' || state.localReviewStatus === 'failed' || state.batchPreviewError);
-		const ready = selectedIds.size > 0 && allSettled && hasVerifiedPreview;
-		submitButton.disabled = !ready;
-		submitButton.hidden = !ready;
-	}
-
 	function mediaOptimizationBytes(bytes) {
 		bytes = Number(bytes || 0);
 		if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
@@ -6046,11 +4623,11 @@
 
 	function mediaOptimizationRecoveryLabel(reason) {
 		const recovery = {
-			processing_failed: t('Retry this image or continue the batch after checking Cloud readiness.'),
-			cloud_not_qualified: t('No replacement was applied. Leave it skipped or rebuild the plan after changing the optimization settings.'),
-			source_fingerprint_changed: t('Rebuild the exact batch plan before retrying this image.'),
+			processing_failed: t('Check Cloud readiness before making a new single-image preview.'),
+			cloud_not_qualified: t('No replacement was applied.'),
+			source_fingerprint_changed: t('Check the current original before requesting a new preview.'),
 		};
-		return recovery[String(reason || '')] || t('Refresh the batch history and retry this image when it is ready.');
+		return recovery[String(reason || '')] || t('Review the current image in the Media Library.');
 	}
 
 	function renderMediaOptimizationHistory(form, batch) {
@@ -6167,225 +4744,6 @@
 		return result;
 	}
 
-	async function completeMediaDerivativeBatchPlan(form, planEnvelope) {
-		const plan = normalizeMediaDerivativeBatchPlan(planDataFromEnvelope(planEnvelope) || {});
-		form.__npcinkMediaDerivativeBatchReadAuthorization = null;
-		form.__npcinkMediaDerivativeBatchPlan = plan;
-		const batch = await postJson(config.restUrl, 'media-optimization-batches', { plan });
-		form.__npcinkMediaOptimizationBatch = batch;
-		const resizeChoice = form.querySelector('[data-toolbox-media-resize-choice]');
-		if (resizeChoice) resizeChoice.hidden = !(Number(asObject(plan.summary).oversized_count || 0) > 0);
-		const samples = representativeMediaCandidates(asArray(plan.candidates));
-		const states = [];
-		for (let index = 0; index < samples.length; index += 1) {
-			const candidate = samples[index];
-			renderTextResult(form, t('Checking sample ') + String(index + 1) + t(' of ') + String(samples.length) + '...', 'pending');
-			try {
-				const state = await createMediaDerivativePreview(asObject(candidate.cloud_request_input), {}, true, null, '', true);
-				state.batchCandidate = candidate;
-				states.push(state);
-			} catch (error) {
-				states.push({ batchCandidate: candidate, batchPreviewError: error });
-			}
-		}
-		form.__npcinkMediaDerivativeBatchStates = states;
-		renderOneClickMediaBatch(form, batch, states, plan);
-		syncOneClickMediaBatchStartState(form, plan, states);
-		renderTextResult(form, t('Check complete. Review the samples, then start optimization once.'), 'ok');
-	}
-
-
-	async function runMediaDerivativeBatchPreviews(form) {
-		if (!config.adapterRestUrl) {
-			throw { message: t('Npcink Adapter REST URL is unavailable.') };
-		}
-
-		const candidates = selectedMediaBatchCandidates(form);
-		if (!candidates.length) {
-			throw { message: t('Select at least one batch candidate before generating previews.') };
-		}
-		syncWatermarkTemplateSelection(form);
-		const raw = serialize(form);
-		const cropInput = mediaDerivativeCropInput(raw);
-		const watermarkInput = mediaDerivativeWatermarkInput(raw);
-		const states = [];
-		form.__npcinkMediaDerivativeBatchStates = states;
-		updateMediaBatchSelectedCount(form);
-		for (let index = 0; index < candidates.length; index += 1) {
-			const candidate = candidates[index] || {};
-			const input = Object.assign({}, candidate.cloud_request_input || {}, cropInput, watermarkInput);
-			if (!input.attachment_id && candidate.attachment_id) {
-				input.attachment_id = candidate.attachment_id;
-			}
-			const itemLabel = 'Item ' + String(index + 1) + ' of ' + String(candidates.length) + ': ';
-			renderMediaDerivativeProgress(form, 'upload', itemLabel + 'preparing the selected source.');
-			try {
-				const state = await createMediaDerivativePreview(input, {}, false, (stage, detail) => {
-					renderMediaDerivativeProgress(form, stage, itemLabel + detail);
-				});
-				state.batchCandidate = candidate;
-				state.batchStatus = 'preview_verification_pending';
-				states.push(state);
-			} catch (error) {
-				const resumeContext = mediaDerivativeTimeoutContext(error);
-				if (resumeContext) {
-					resumeContext.batch_attachment_id = mediaBatchAttachmentId(candidate) || parseInt(input.attachment_id || '0', 10) || 0;
-				}
-				states.push({
-					abilityInput: input,
-					batchCandidate: candidate,
-					batchStatus: 'preview_failed',
-					batchPreviewError: error,
-				});
-			}
-		}
-
-		form.__npcinkMediaDerivativeBatchStates = states;
-		const previewReadyCount = states.filter(mediaBatchPreviewReady).length;
-		const failedCount = states.filter((state) => state && state.batchPreviewError).length;
-		updateMediaBatchSelectedCount(form);
-		renderMediaDerivativeBatchResults(form, states, '', '', {
-			selected_count: candidates.length,
-			submitted_count: 0,
-			previewed_count: previewReadyCount,
-			failed_count: failedCount,
-			retryable: failedCount > 0,
-			operator_next_action: failedCount > 0 ? 'Continue checking timed-out runs or retry only failed previews.' : 'Wait for verified local image reads, then review selected previews before Core submission.',
-			retry_guidance: failedCount > 0 ? 'Retry failed previews without regenerating successful items, or deselect failed rows before Core submission.' : 'Change selected media or rebuild the plan before generating previews again.',
-		});
-	}
-
-	async function retryFailedMediaDerivativeBatchPreviews(form) {
-		const states = Array.isArray(form.__npcinkMediaDerivativeBatchStates) ? form.__npcinkMediaDerivativeBatchStates : [];
-		const failedIndexes = states.map((state, index) => state && (state.batchPreviewError || state.localReviewStatus === 'failed') ? index : -1).filter((index) => index >= 0);
-		if (!failedIndexes.length) {
-			throw { message: t('No failed previews are available to retry.') };
-		}
-
-		for (let offset = 0; offset < failedIndexes.length; offset += 1) {
-			const stateIndex = failedIndexes[offset];
-			const failedState = states[stateIndex] || {};
-			const itemLabel = 'Retry ' + String(offset + 1) + ' of ' + String(failedIndexes.length) + ': ';
-			renderMediaDerivativeProgress(form, 'upload', itemLabel + 'preparing the failed item again.');
-			try {
-				const retriedState = await createMediaDerivativePreview(asObject(failedState.abilityInput), {}, false, (stage, detail) => {
-					renderMediaDerivativeProgress(form, stage, itemLabel + detail);
-				});
-				retriedState.batchCandidate = asObject(failedState.batchCandidate);
-				retriedState.batchStatus = 'preview_verification_pending';
-				states[stateIndex] = retriedState;
-			} catch (error) {
-				const resumeContext = mediaDerivativeTimeoutContext(error);
-				if (resumeContext) {
-					resumeContext.batch_attachment_id = mediaBatchAttachmentId(failedState);
-				}
-				failedState.batchPreviewError = error;
-				failedState.batchStatus = 'preview_failed';
-				states[stateIndex] = failedState;
-			}
-		}
-
-		form.__npcinkMediaDerivativeBatchStates = states;
-		const previewReadyCount = states.filter(mediaBatchPreviewReady).length;
-		const failedCount = states.filter((state) => state && (state.batchPreviewError || state.localReviewStatus === 'failed')).length;
-		updateMediaBatchSelectedCount(form);
-		renderMediaDerivativeBatchResults(form, states, 'Preview retry finished', failedCount > 0 ? 'Some previews still need attention.' : 'Artifact descriptors returned; verified browser image reads are still required.', {
-			selected_count: selectedMediaBatchCandidates(form).length,
-			previewed_count: previewReadyCount,
-			failed_count: failedCount,
-			retryable: failedCount > 0,
-			operator_next_action: failedCount > 0 ? 'Retry failed previews again or deselect those rows.' : 'Review selected previews, then submit selected items to Core review.',
-			retry_guidance: failedCount > 0 ? 'Successful preview evidence was preserved.' : '',
-		});
-	}
-
-	async function submitMediaDerivativeBatchProposals(form) {
-		let batch = asObject(form.__npcinkMediaOptimizationBatch);
-		if (!batch.batch_id) throw { message: t('Check optimizable images before starting.') };
-		// One foreground run per form: a second concurrent loop would double-replace
-		// images and overwrite the shared batch state from two directions.
-		if (form.hasAttribute('data-toolbox-media-batch-running')) {
-			return;
-		}
-		const selectedCount = selectedMediaBatchCandidates(form).length;
-		const resuming = ['running', 'paused'].includes(String(batch.status || ''));
-		if (!resuming && !window.confirm(t('Start optimizing the selected images now? ') + String(selectedCount) + t(' selected image(s) will be replaced with Cloud-qualified versions. Originals stay available for restore.'))) {
-			return;
-		}
-		form.setAttribute('data-toolbox-media-batch-running', '1');
-		form.__npcinkMediaBatchCancelRequested = false;
-		const cancelButton = form.querySelector('[data-toolbox-cancel-media-batch]');
-		if (cancelButton instanceof HTMLButtonElement) {
-			cancelButton.hidden = false;
-			cancelButton.disabled = false;
-			cancelButton.textContent = t('Cancel optimization');
-		}
-		try {
-			await ensureMediaOptimizationCloudReady(form);
-			batch = await postJson(config.restUrl, 'media-optimization-batches/' + encodeURIComponent(batch.batch_id) + '/confirm', {
-				confirm: true,
-				manifest_digest: batch.manifest_digest,
-			});
-			form.__npcinkMediaOptimizationBatch = batch;
-			const progress = form.querySelector('[data-toolbox-media-batch-progress]');
-			if (progress) progress.hidden = false;
-			const selectedIds = new Set(selectedMediaBatchCandidates(form).map((candidate) => mediaBatchAttachmentId(candidate)).filter(Boolean));
-			const pending = asArray(batch.items).filter((item) => !['completed', 'skipped'].includes(String(item.status || '')) && selectedIds.has(mediaBatchAttachmentId(item)));
-			const deselected = asArray(batch.items).filter((item) => !['completed', 'skipped'].includes(String(item.status || '')) && !selectedIds.has(mediaBatchAttachmentId(item)));
-			for (let index = 0; index < deselected.length; index += 1) {
-				if (form.__npcinkMediaBatchCancelRequested) break;
-				batch = await postJson(config.restUrl, 'media-optimization-batches/' + encodeURIComponent(batch.batch_id) + '/items/' + encodeURIComponent(String(deselected[index].attachment_id)) + '/complete', { status: 'skipped', reason: 'not_selected' });
-				form.__npcinkMediaOptimizationBatch = batch;
-			}
-			for (let index = 0; index < pending.length; index += 1) {
-				if (form.__npcinkMediaBatchCancelRequested) break;
-				const item = pending[index];
-				if (progress) progress.textContent = t('Optimizing ') + String(index + 1) + t(' of ') + String(pending.length) + ' (' + String(pending.length ? Math.round(((index + 1) / pending.length) * 100) : 100) + '%)...';
-				let completion;
-				try {
-					const state = await createMediaDerivativePreview(asObject(item.cloud_request_input), {}, true, null, '', true);
-					const localReviewTransport = mediaDerivativeLocalReviewTransport(state.localReview);
-					completion = state.skipped
-						? { status: 'skipped', reason: asArray(state.optimization.decision_reasons)[0] || 'cloud_not_qualified' }
-						: { status: 'qualified', derivative_artifact: localReviewTransport ? localReviewTransport.artifact : null };
-				} catch (error) {
-					completion = { status: 'failed', reason: String(error && error.code || 'processing_failed') };
-				}
-				try {
-					batch = await postJson(config.restUrl, 'media-optimization-batches/' + encodeURIComponent(batch.batch_id) + '/items/' + encodeURIComponent(String(item.attachment_id)) + '/complete', completion);
-				} catch (error) {
-					// A dropped connection or interrupted request must not masquerade as a
-					// governance failure: the batch is recoverable from its history entry.
-					form.__npcinkMediaOptimizationBatch = batch;
-					renderMediaOptimizationHistory(form, batch);
-					renderTextResult(form, t('The optimization run was interrupted before finishing. Reload this page and use "Continue optimization" from the batch history to resume.'), 'warning');
-					return;
-				}
-				form.__npcinkMediaOptimizationBatch = batch;
-				const summary = asObject(batch.summary);
-				if (progress) progress.textContent = [
-					t('Completed: ') + String(summary.success || 0),
-					t('Skipped: ') + String(summary.skipped || 0),
-					t('Failed: ') + String(summary.failed || 0),
-					mediaOptimizationBytes(summary.bytes_saved || 0) + t(' saved'),
-				].join(' · ');
-				if (batch.status === 'paused') break;
-			}
-			renderMediaOptimizationHistory(form, batch);
-			if (form.__npcinkMediaBatchCancelRequested) {
-				renderTextResult(form, t('Optimization cancelled. Completed items were kept; continue when ready.'), 'warning');
-			} else {
-				renderTextResult(form, batch.status === 'completed' ? t('Optimization complete. Originals remain available for restore.') : t('Optimization paused. Completed items were kept; continue when ready.'), batch.status === 'completed' ? 'ok' : 'warning');
-			}
-		} finally {
-			form.removeAttribute('data-toolbox-media-batch-running');
-			if (cancelButton instanceof HTMLButtonElement) {
-				cancelButton.hidden = true;
-				cancelButton.disabled = false;
-			}
-		}
-	}
-
 	async function submitMediaDerivativeProposal(form) {
 		if (!config.adapterRestUrl) {
 			throw { message: t('Npcink Adapter REST URL is unavailable.') };
@@ -6413,1026 +4771,6 @@
 			title: t('Media optimization proposal submitted'),
 			summary: t('Core created one governed replacement proposal. Approval and execution remain outside Toolbox.'),
 			rawTitle: t('Core media optimization response'),
-		});
-	}
-
-	function nightlyCloudSettingValue(name, fallback) {
-		const input = document.querySelector('[name="' + name + '"]');
-		if (!input) {
-			return fallback;
-		}
-		if (input.type === 'checkbox') {
-			return input.checked ? input.value : '';
-		}
-		return input.value;
-	}
-
-	function nightlyCloudRunIdFromPayload(payload) {
-		if (!payload || typeof payload !== 'object') {
-			return '';
-		}
-		if (payload.run_id) {
-			return String(payload.run_id);
-		}
-		if (payload.cloud_run && payload.cloud_run.run_id) {
-			return String(payload.cloud_run.run_id);
-		}
-		if (payload.result && payload.result.run_id) {
-			return String(payload.result.run_id);
-		}
-		return '';
-	}
-
-	function nightlyCloudRunId(root) {
-		const input = root.querySelector('[data-toolbox-nightly-cloud-run-id]');
-		return String(input ? input.value : root.dataset.toolboxNightlyCloudRunId || '').trim();
-	}
-
-	function setNightlyCloudRunId(root, runId) {
-		const normalized = String(runId || '').trim();
-		if (!normalized) {
-			return;
-		}
-		root.dataset.toolboxNightlyCloudRunId = normalized;
-		const input = root.querySelector('[data-toolbox-nightly-cloud-run-id]');
-		if (input) {
-			input.value = normalized;
-		}
-	}
-
-	function nightlyCloudLocalMorningBrief(root) {
-		const encoded = root.dataset.toolboxNightlyLocalBrief || '';
-		const marker = root.querySelector('[data-toolbox-nightly-local-brief]');
-		const serialized = encoded || (marker ? marker.textContent : '');
-		if (!String(serialized || '').trim()) {
-			return {};
-		}
-		try {
-			const parsed = JSON.parse(serialized);
-			return parsed && typeof parsed === 'object' ? parsed : {};
-		} catch (error) {
-			return {};
-		}
-	}
-
-	function nightlyCloudControlsEnabled(root) {
-		return root && root.dataset.toolboxNightlyCloudEnabled === '1';
-	}
-
-	function nightlyCloudReady(root) {
-		return root && root.dataset.toolboxNightlyCloudReady === '1';
-	}
-
-	function nightlyCloudSubmitAllowed(root) {
-		return nightlyCloudControlsEnabled(root) && root.dataset.toolboxNightlyCloudQuotaExhausted !== '1';
-	}
-
-	function nightlyCloudLifecycle(payload) {
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		return cloudRun.run_lifecycle && typeof cloudRun.run_lifecycle === 'object' ? cloudRun.run_lifecycle : {};
-	}
-
-	function nightlyCloudStatus(payload) {
-		const lifecycle = nightlyCloudLifecycle(payload);
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		return String(
-			(payload && payload.status) ||
-			cloudRun.status ||
-			lifecycle.terminal_status ||
-			lifecycle.phase ||
-			''
-		).toLowerCase();
-	}
-
-	function nightlyCloudTerminal(payload) {
-		const lifecycle = nightlyCloudLifecycle(payload);
-		const status = nightlyCloudStatus(payload);
-		return ['succeeded', 'failed', 'canceled', 'cancelled'].indexOf(status) >= 0 ||
-			['succeeded', 'failed', 'canceled', 'cancelled'].indexOf(String(lifecycle.terminal_status || '').toLowerCase()) >= 0;
-	}
-
-	function nightlyCloudSucceeded(payload) {
-		const lifecycle = nightlyCloudLifecycle(payload);
-		return nightlyCloudStatus(payload) === 'succeeded' || String(lifecycle.terminal_status || '').toLowerCase() === 'succeeded';
-	}
-
-	function nightlyCloudRunPhase(payload) {
-		const lifecycle = nightlyCloudLifecycle(payload);
-		if (lifecycle.phase) {
-			return String(lifecycle.phase);
-		}
-		if (nightlyCloudTerminal(payload)) {
-			return 'ended';
-		}
-		return nightlyCloudStatus(payload) || 'submitted';
-	}
-
-	function nightlyCloudCounts(payload) {
-		const patch = payload && payload.morning_brief_patch && typeof payload.morning_brief_patch === 'object' ? payload.morning_brief_patch : {};
-		const merged = payload && payload.merged_morning_brief && typeof payload.merged_morning_brief === 'object' ? payload.merged_morning_brief : {};
-		return {
-			actionCount: Number.isFinite(Number(patch.action_count)) ? Number(patch.action_count) : null,
-			mergedPriorityCount: merged.cloud_runtime && Number.isFinite(Number(merged.cloud_runtime.merged_priority_count)) ? Number(merged.cloud_runtime.merged_priority_count) : null,
-			merged: !!merged.cloud_runtime
-		};
-	}
-
-	function nightlyCloudResultStatus(payload) {
-		const result = payload && payload.result && typeof payload.result === 'object' ? payload.result : {};
-		return String((payload && payload.result_status) || result.status || '').toLowerCase();
-	}
-
-	function nightlyCloudRunState(payload) {
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		if (cloudRun.run_state && typeof cloudRun.run_state === 'object') {
-			return cloudRun.run_state;
-		}
-		if (payload && payload.run_state && typeof payload.run_state === 'object') {
-			return payload.run_state;
-		}
-		return {};
-	}
-
-	function nightlyCloudRetryGuidance(payload) {
-		const result = payload && payload.result && typeof payload.result === 'object' ? payload.result : {};
-		const runState = nightlyCloudRunState(payload);
-		if (result.retry_guidance && typeof result.retry_guidance === 'object') {
-			return result.retry_guidance;
-		}
-		if (payload && payload.retry_guidance && typeof payload.retry_guidance === 'object') {
-			return payload.retry_guidance;
-		}
-		if (runState.retry && typeof runState.retry === 'object') {
-			return runState.retry;
-		}
-		return {};
-	}
-
-	function nightlyCloudRetryable(payload) {
-		const guidance = nightlyCloudRetryGuidance(payload);
-		return guidance.retryable === true || guidance.available === true;
-	}
-
-	function nightlyCloudPayloadFromRecentCard(card) {
-		const item = card && typeof card === 'object' ? card : {};
-		const summary = item.summary && typeof item.summary === 'object' ? item.summary : {};
-		return {
-			provider: 'npcink_cloud',
-			provider_mode: 'cloud_managed',
-			contract_version: 'nightly_site_inspection_recent_run_card.v1',
-			status: String(item.status || item.result_status || ''),
-			result_status: String(item.result_status || ''),
-			cloud_runtime: 'npcink_cloud_addon',
-			cloud_run: {
-				run_id: String(item.run_id || ''),
-				status: String(item.status || ''),
-				trace_id: String(item.trace_id || ''),
-				run_lifecycle: item.run_lifecycle && typeof item.run_lifecycle === 'object' ? item.run_lifecycle : {},
-				run_state: item.run_state && typeof item.run_state === 'object' ? item.run_state : {}
-			},
-			morning_brief_patch: {
-				action_count: Number.isFinite(Number(summary.reviewable_count)) ? Number(summary.reviewable_count) : null
-			},
-			retry_guidance: item.retry_guidance && typeof item.retry_guidance === 'object' ? item.retry_guidance : {},
-			safety: {
-				direct_wordpress_write: false,
-				cloud_scheduler_truth: false,
-				requires_local_review: true
-			}
-		};
-	}
-
-	function nightlyCloudStoredRun() {
-		try {
-			const parsed = JSON.parse(window.localStorage.getItem(NIGHTLY_CLOUD_RECENT_KEY) || '{}');
-			return parsed && typeof parsed === 'object' ? parsed : {};
-		} catch (error) {
-			return {};
-		}
-	}
-
-	function storeNightlyCloudRun(root, payload, label) {
-		const runId = nightlyCloudRunIdFromPayload(payload) || nightlyCloudRunId(root);
-		if (!runId) {
-			return;
-		}
-
-		const counts = nightlyCloudCounts(payload);
-		const record = {
-			run_id: runId,
-			status: nightlyCloudStatus(payload) || 'submitted',
-			result_status: nightlyCloudResultStatus(payload),
-			phase: nightlyCloudRunPhase(payload),
-			merged: counts.merged,
-			retryable: nightlyCloudRetryable(payload),
-			action_count: counts.actionCount,
-			merged_priority_count: counts.mergedPriorityCount,
-			label: label || '',
-			updated_at: new Date().toISOString()
-		};
-		try {
-			window.localStorage.setItem(NIGHTLY_CLOUD_RECENT_KEY, JSON.stringify(record));
-		} catch (error) {
-			// Browser storage is convenience-only; Cloud remains the run-state truth.
-		}
-		renderNightlyCloudRecentRun(root);
-	}
-
-	function renderNightlyCloudRecentRun(root) {
-		const container = root.querySelector('[data-toolbox-nightly-cloud-recent-run]');
-		if (!container) {
-			return;
-		}
-
-		const record = nightlyCloudStoredRun();
-		clearNode(container);
-		if (!record.run_id) {
-			container.hidden = true;
-			return;
-		}
-
-		const label = record.merged
-			? 'Merged preview'
-			: record.status
-				? formatLabel(record.status)
-				: 'Recorded';
-		const count = Number.isFinite(Number(record.merged_priority_count))
-			? String(record.merged_priority_count) + ' local match(es)'
-			: Number.isFinite(Number(record.action_count))
-				? String(record.action_count) + ' Cloud action(s)'
-				: 'Nightly check details';
-		container.appendChild(nightlyCloudSummaryItem(
-			'Recent run',
-			record.merged ? 'ok' : nightlyCloudTerminal({ status: record.status }) ? 'warning' : 'pending',
-			label,
-			String(record.run_id)
-		));
-		container.appendChild(nightlyCloudSummaryItem(
-			'Next step',
-			record.merged ? 'ok' : 'warning',
-			record.merged ? 'Needs your review' : 'Result not loaded yet',
-			count
-		));
-		if (record.result_status === 'partially_succeeded' || record.retryable) {
-			container.appendChild(nightlyCloudSummaryItem(
-				'Retry',
-				'warning',
-				record.retryable ? 'Available' : 'What to do',
-				record.result_status === 'partially_succeeded' ? 'Some items did not finish.' : 'This check can be tried again.'
-			));
-		}
-
-		const actions = el('div', 'npcink-toolbox__result-actions');
-		const useButton = el('button', 'button', 'Use run');
-		useButton.type = 'button';
-		useButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			renderTextResult(root, 'Loaded the last nightly check. You can refresh it below.', 'pending');
-		});
-		actions.appendChild(useButton);
-
-		const statusButton = el('button', 'button', 'Refresh status');
-		statusButton.type = 'button';
-		statusButton.disabled = !nightlyCloudControlsEnabled(root);
-		statusButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			refreshNightlyCloudBatchStatus(root, statusButton);
-		});
-		actions.appendChild(statusButton);
-
-		const resultButton = el('button', 'button', 'Load result');
-		resultButton.type = 'button';
-		resultButton.disabled = !nightlyCloudControlsEnabled(root);
-		resultButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			readNightlyCloudBatchResult(root, resultButton);
-		});
-		actions.appendChild(resultButton);
-		const retryButton = el('button', 'button', 'Retry run');
-		retryButton.type = 'button';
-		retryButton.disabled = !nightlyCloudControlsEnabled(root);
-		retryButton.addEventListener('click', () => {
-			setNightlyCloudRunId(root, record.run_id);
-			retryNightlyCloudBatch(root, retryButton);
-		});
-		actions.appendChild(retryButton);
-		container.appendChild(actions);
-		container.hidden = false;
-	}
-
-	function updateNightlyCloudButtonState(root, busy) {
-		const controlsEnabled = nightlyCloudControlsEnabled(root);
-		root.querySelectorAll('[data-toolbox-nightly-cloud-entitlement]').forEach((button) => {
-			button.disabled = busy || !nightlyCloudReady(root);
-		});
-		root.querySelectorAll('[data-toolbox-nightly-cloud-submit]').forEach((button) => {
-			button.disabled = busy || !nightlyCloudSubmitAllowed(root);
-		});
-		root.querySelectorAll('[data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-recent], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
-			button.disabled = busy || !controlsEnabled;
-		});
-	}
-
-	function setNightlyCloudBusy(root, busy, activeButton) {
-		root.querySelectorAll('[data-toolbox-nightly-cloud-entitlement], [data-toolbox-nightly-cloud-submit], [data-toolbox-nightly-cloud-status], [data-toolbox-nightly-cloud-result-read], [data-toolbox-nightly-cloud-recent], [data-toolbox-nightly-cloud-retry]').forEach((button) => {
-			if (!button.__npcinkOriginalText) {
-				button.__npcinkOriginalText = button.textContent;
-			}
-			button.setAttribute('aria-busy', busy ? 'true' : 'false');
-			if (button === activeButton) {
-				button.textContent = busy ? 'Working...' : button.__npcinkOriginalText;
-			} else if (!busy) {
-				button.textContent = button.__npcinkOriginalText;
-			}
-		});
-		updateNightlyCloudButtonState(root, busy);
-	}
-
-	function nightlyCloudRequestPayload() {
-		const postLimit = Number(nightlyCloudSettingValue('npcink_toolbox_settings[nightly_inspection_post_limit]', 12));
-		const mediaLimit = Number(nightlyCloudSettingValue('npcink_toolbox_settings[nightly_inspection_media_limit]', 12));
-		const retentionDays = Number(nightlyCloudSettingValue('npcink_toolbox_settings[nightly_inspection_cloud_retention_days]', 14));
-		const payloadMode = nightlyCloudSettingValue('npcink_toolbox_settings[nightly_inspection_cloud_payload_mode]', 'metadata_only');
-		return {
-			post_limit: Number.isFinite(postLimit) && postLimit > 0 ? postLimit : 12,
-			media_limit: Number.isFinite(mediaLimit) && mediaLimit > 0 ? mediaLimit : 12,
-			payload_mode: payloadMode || 'metadata_only',
-			retention_ttl: (Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 14) * 86400,
-			idempotency_key: 'nightly-cloud-batch-' + Date.now()
-		};
-	}
-
-	function renderNightlyCloudEntitlement(root, payload) {
-		const runtime = payload && payload.pro_cloud_runtime && typeof payload.pro_cloud_runtime === 'object' ? payload.pro_cloud_runtime : {};
-		root.dataset.toolboxNightlyCloudQuotaExhausted = runtime.quota_exhausted ? '1' : '0';
-		updateNightlyCloudButtonState(root, false);
-
-		const title = runtime.quota_exhausted ? 'AI credits used up' : 'Credits updated';
-		const summary = runtime.quota_exhausted
-			? 'No nightly checks are left this billing period. You can still view earlier results.'
-			: 'Shows your current plan from Npcink Cloud. Nothing here changes your site.';
-		const result = renderShell(root, payload || { provider: 'Your plan' }, title, summary);
-		if (!result) {
-			return;
-		}
-
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Package'), payload && payload.package_label ? payload.package_label : '');
-		appendMeta(meta, t('Status'), payload && payload.status ? formatLabel(payload.status) : '');
-		appendMeta(meta, t('Used'), runtime.used_nightly_inspection_runs);
-		appendMeta(meta, t('Remaining'), runtime.remaining_nightly_inspection_runs);
-		appendMeta(meta, t('Run limit'), runtime.max_nightly_inspection_runs_per_period);
-		appendMeta(meta, t('Batch limit'), runtime.max_batch_items);
-		appendMeta(meta, t('Retention'), runtime.result_retention_days ? runtime.result_retention_days + ' days' : '');
-		appendMeta(meta, t('Payload modes'), Array.isArray(runtime.payload_modes) ? runtime.payload_modes.map(formatLabel).join(', ') : '');
-		appendMeta(meta, t('Cloud role'), runtime.cloud_role ? formatLabel(runtime.cloud_role) : '');
-		if (meta.childNodes.length) {
-			result.appendChild(meta);
-		}
-
-		if (runtime.quota_exhausted) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Your AI credits have run out. Top up on Npcink Cloud, then try again.'));
-		}
-		result.appendChild(createRawDetails(payload, 'Details for support'));
-	}
-
-	function renderNightlyCloudRecentRuns(root, payload) {
-		const items = Array.isArray(payload && payload.items) ? payload.items : [];
-		const latest = payload && payload.latest && typeof payload.latest === 'object' ? payload.latest : (items[0] || {});
-		const latestFailure = payload && payload.latest_failure && typeof payload.latest_failure === 'object' ? payload.latest_failure : {};
-		if (latest.run_id) {
-			setNightlyCloudRunId(root, latest.run_id);
-			storeNightlyCloudRun(root, nightlyCloudPayloadFromRecentCard(latest), 'Last nightly check');
-		}
-
-		const result = renderShell(
-			root,
-			payload || { provider: 'Recent nightly checks' },
-			'Recent nightly checks',
-			items.length ? 'These are the recent nightly checks for this site. They are for viewing only and do not change your site.' : 'No recent nightly checks yet.'
-		);
-		if (!result) {
-			return;
-		}
-
-		const guidance = payload && payload.toolbox_guidance && typeof payload.toolbox_guidance === 'object' ? payload.toolbox_guidance : {};
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Runs'), items.length);
-		appendMeta(meta, t('Next action'), guidance.primary_next_action ? formatLabel(guidance.primary_next_action) : '');
-		appendMeta(meta, t('Scheduled by'), guidance.cloud_scheduler_truth === false ? t('No') : '');
-		appendMeta(meta, t('Changes your site'), payload && payload.safety && payload.safety.direct_wordpress_write === false ? t('No') : '');
-		if (meta.childNodes.length) {
-			result.appendChild(meta);
-		}
-
-		if (latestFailure.run_id) {
-			const failurePayload = nightlyCloudPayloadFromRecentCard(latestFailure);
-			const retry = nightlyCloudRetryGuidance(failurePayload);
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', t('The last nightly check did not finish. You can try it again; nothing on your site was changed.')));
-			const retryMeta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(retryMeta, t('Retryable'), nightlyCloudRetryable(failurePayload) ? t('Yes') : '');
-			appendMeta(retryMeta, t('Unfinished items'), Array.isArray(retry.failed_action_ids) ? retry.failed_action_ids.join(', ') : '');
-			appendMeta(retryMeta, t('Next action'), retry.operator_next_action ? formatLabel(retry.operator_next_action) : '');
-			if (retryMeta.childNodes.length) {
-				result.appendChild(retryMeta);
-			}
-		}
-
-		if (items.length) {
-			const section = createSection('Recent checks');
-			items.slice(0, 5).forEach((item) => {
-				const card = nightlyCloudPayloadFromRecentCard(item);
-				const row = el('article', 'npcink-toolbox__result-item');
-				row.appendChild(el('h4', '', t('Nightly check')));
-				const rowMeta = el('div', 'npcink-toolbox__result-meta');
-				appendSupportMeta(rowMeta, t('Run'), item.run_id || '');
-				appendMeta(rowMeta, t('Run status'), item.status ? formatLabel(item.status) : '');
-				appendMeta(rowMeta, t('Result'), item.result_status ? formatLabel(item.result_status) : '');
-				appendMeta(rowMeta, t('Reviewable'), item.summary && item.summary.reviewable_count);
-				appendMeta(rowMeta, t('Retryable'), nightlyCloudRetryable(card) ? t('Yes') : '');
-				row.appendChild(rowMeta);
-				const actions = el('div', 'npcink-toolbox__result-actions');
-				const use = el('button', 'button button-small', 'Use run');
-				use.type = 'button';
-				use.addEventListener('click', () => {
-					setNightlyCloudRunId(root, item.run_id);
-					storeNightlyCloudRun(root, card, 'Last nightly check');
-					renderTextResult(root, 'Loaded this nightly check. You can refresh, load the result, or try again.', 'pending');
-				});
-				actions.appendChild(use);
-				row.appendChild(actions);
-				section.appendChild(row);
-			});
-			result.appendChild(section);
-		}
-
-		result.appendChild(createRawDetails(payload, 'Details for support'));
-	}
-
-	function renderNightlyCloudActions(result, patch) {
-		const actions = patch && Array.isArray(patch.actions) ? patch.actions : [];
-		if (!actions.length) {
-			return;
-		}
-
-		const section = createSection('Items to review');
-		actions.slice(0, 12).forEach((action) => {
-			const item = el('article', 'npcink-toolbox__result-item');
-			const title = [
-				formatLabel(action && action.type ? action.type : 'Review item'),
-				action && action.object_type ? formatLabel(action.object_type) : '',
-				action && action.object_id ? '#' + action.object_id : ''
-			].filter(Boolean).join(' ');
-			item.appendChild(el('h4', '', title || 'Review item'));
-			if (action && action.recommendation) {
-				item.appendChild(el('p', '', action.recommendation));
-			}
-			const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Score'), action && action.score);
-			appendMeta(meta, t('Severity'), action && action.severity ? formatLabel(action.severity) : '');
-			appendMeta(meta, t('Writes'), action && action.write_path ? action.write_path : 'None');
-			if (meta.childNodes.length) {
-				item.appendChild(meta);
-			}
-			section.appendChild(item);
-		});
-		result.appendChild(section);
-	}
-
-	function nightlyCloudResultPayload(payload) {
-		return payload && payload.result && typeof payload.result === 'object' ? payload.result : {};
-	}
-
-	function nightlyCloudMorningBriefV2(payload) {
-		const cloudResult = nightlyCloudResultPayload(payload);
-		return cloudResult.morning_brief && typeof cloudResult.morning_brief === 'object' ? cloudResult.morning_brief : {};
-	}
-
-	function renderNightlyCloudMorningBrief(result, payload) {
-		const brief = nightlyCloudMorningBriefV2(payload);
-		const priorityQueue = Array.isArray(brief.priority_queue) ? brief.priority_queue : [];
-		const issueGroups = Array.isArray(brief.issue_groups) ? brief.issue_groups : [];
-		if (!priorityQueue.length && !issueGroups.length && !brief.top_summary) {
-			return;
-		}
-
-		const section = createSection('Scheduled review queue');
-		const topSummary = brief.top_summary && typeof brief.top_summary === 'object' ? brief.top_summary : {};
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Scanned'), topSummary.items_scanned);
-		appendMeta(meta, t('Reviewable'), topSummary.reviewable_items);
-		appendMeta(meta, t('Warnings'), topSummary.warnings);
-		appendMeta(meta, t('Critical'), topSummary.critical);
-		appendMeta(meta, t('Average score'), topSummary.average_score);
-		appendMeta(meta, t('Score version'), topSummary.score_version);
-		if (meta.childNodes.length) {
-			section.appendChild(meta);
-		}
-
-		if (issueGroups.length) {
-			renderSupportItems(
-				section,
-				'Issue groups',
-				issueGroups.slice(0, 8).map((group) => ({
-					name: formatLabel(group.label || group.id || 'Issue group'),
-					value: (group.count || 0) + ' item' + (Number(group.count || 0) === 1 ? '' : 's'),
-					reason: Array.isArray(group.reason_codes) ? group.reason_codes.map(formatLabel).join(', ') : ''
-				})),
-				'No issue groups returned.'
-			);
-		}
-
-		if (priorityQueue.length) {
-			const list = el('div', 'npcink-toolbox__result-list');
-			priorityQueue.slice(0, 5).forEach((item) => {
-				const row = el('article', 'npcink-toolbox__result-item');
-				row.appendChild(el('h4', '', [
-					item.title || 'Review item',
-					item.object_type ? formatLabel(item.object_type) : '',
-					item.object_id ? '#' + item.object_id : ''
-				].filter(Boolean).join(' ')));
-				if (item.evidence_summary) {
-					row.appendChild(el('p', '', item.evidence_summary));
-				}
-				const itemMeta = el('div', 'npcink-toolbox__result-meta');
-				appendMeta(itemMeta, t('Score'), item.score);
-				appendMeta(itemMeta, t('Severity'), item.severity ? formatLabel(item.severity) : '');
-				appendMeta(itemMeta, t('Priority'), item.priority_reason ? formatLabel(item.priority_reason) : '');
-				appendMeta(itemMeta, t('Groups'), Array.isArray(item.group_ids) ? item.group_ids.map(formatLabel).join(', ') : '');
-				appendMeta(itemMeta, t('Next action'), item.recommended_next_action ? formatLabel(item.recommended_next_action) : '');
-				if (itemMeta.childNodes.length) {
-					row.appendChild(itemMeta);
-				}
-				list.appendChild(row);
-			});
-			section.appendChild(list);
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'These results are for viewing only. History and follow-up are handled in Npcink Cloud.'));
-		}
-		result.appendChild(section);
-	}
-
-	function renderNightlyCloudScoreBreakdown(result, payload) {
-		const cloudResult = nightlyCloudResultPayload(payload);
-		const actions = Array.isArray(cloudResult.actions) ? cloudResult.actions : [];
-		const scoredActions = actions.filter((action) => action && action.score_breakdown && Array.isArray(action.score_breakdown.dimensions));
-		if (!scoredActions.length) {
-			return;
-		}
-		const section = createSection('Score breakdown');
-		scoredActions.slice(0, 3).forEach((action) => {
-			const item = el('article', 'npcink-toolbox__result-item');
-			item.appendChild(el('h4', '', [
-				action.title || 'Scored item',
-				action.object_type ? formatLabel(action.object_type) : '',
-				action.object_id ? '#' + action.object_id : ''
-			].filter(Boolean).join(' ')));
-			const meta = el('div', 'npcink-toolbox__result-meta');
-			appendMeta(meta, t('Overall'), action.score);
-			appendMeta(meta, t('Severity'), action.severity ? formatLabel(action.severity) : '');
-			appendMeta(meta, t('Priority'), action.priority_reason ? formatLabel(action.priority_reason) : '');
-			item.appendChild(meta);
-			renderSupportItems(
-				item,
-				'Dimensions',
-				action.score_breakdown.dimensions
-					.filter((dimension) => Number(dimension.impact || 0) > 0)
-					.slice(0, 6)
-					.map((dimension) => ({
-						name: formatLabel(dimension.label || dimension.id || 'Dimension'),
-						value: 'impact ' + String(dimension.impact || 0),
-						reason: Array.isArray(dimension.reason_codes) ? dimension.reason_codes.map(formatLabel).join(', ') : ''
-					})),
-				'No scoring impacts returned.'
-			);
-			section.appendChild(item);
-		});
-		result.appendChild(section);
-	}
-
-	function firstNightlyCloudText(source, keys) {
-		const item = source && typeof source === 'object' ? source : {};
-		for (let index = 0; index < keys.length; index += 1) {
-			const value = item[keys[index]];
-			if (value !== undefined && value !== null && String(value).trim() !== '') {
-				return String(value).trim();
-			}
-		}
-		return '';
-	}
-
-	function nightlyCloudOutcomeLabel(payload) {
-		if (nightlyCloudResultStatus(payload) === 'partially_succeeded') {
-			return 'Partial success';
-		}
-		if (nightlyCloudSucceeded(payload)) {
-			return 'Finished';
-		}
-		if (nightlyCloudTerminal(payload)) {
-			return 'Did not finish';
-		}
-		return 'Running';
-	}
-
-	function nightlyCloudReviewFocus(patch, merged) {
-		const cloudRuntime = merged && merged.cloud_runtime && typeof merged.cloud_runtime === 'object' ? merged.cloud_runtime : {};
-		const mergedCount = Number.isFinite(Number(cloudRuntime.merged_priority_count)) ? Number(cloudRuntime.merged_priority_count) : null;
-		const actionCount = Number.isFinite(Number(patch && patch.action_count)) ? Number(patch.action_count) : null;
-		if (mergedCount !== null && mergedCount > 0) {
-			return {
-				label: String(mergedCount) + ' local priorities',
-				description: t('Look over the matched items first.')
-			};
-		}
-		if (actionCount !== null && actionCount > 0) {
-			return {
-				label: String(actionCount) + ' Cloud review items',
-				description: t('Load the result first.')
-			};
-		}
-		return {
-			label: t('No review items'),
-			description: t('Nothing needs follow-up from this check.')
-		};
-	}
-
-	function renderNightlyCloudRunDetail(result, payload) {
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		const lifecycle = cloudRun.run_lifecycle && typeof cloudRun.run_lifecycle === 'object' ? cloudRun.run_lifecycle : {};
-		const requestSummary = payload && payload.cloud_request_summary && typeof payload.cloud_request_summary === 'object' ? payload.cloud_request_summary : {};
-		const retryGuidance = nightlyCloudRetryGuidance(payload);
-		const section = createSection('Nightly check details');
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Run state'), nightlyCloudOutcomeLabel(payload));
-		appendMeta(meta, t('Progress'), formatLabel(nightlyCloudRunPhase(payload)));
-		appendMeta(meta, t('Result'), nightlyCloudResultStatus(payload) ? formatLabel(nightlyCloudResultStatus(payload)) : '');
-		appendMeta(meta, t('Started'), formatDateTime(lifecycle.processing_started_at || lifecycle.started_at || cloudRun.started_at));
-		appendMeta(meta, t('Finished'), formatDateTime(lifecycle.processing_finished_at || lifecycle.completed_at || lifecycle.terminal_at || cloudRun.completed_at));
-		appendSupportMeta(meta, t('Failure code'), firstNightlyCloudText(lifecycle, ['error_code', 'failure_code', 'reason_code']) || firstNightlyCloudText(cloudRun, ['error_code', 'failure_code', 'reason_code']));
-		appendMeta(meta, t('Retryable'), nightlyCloudRetryable(payload) ? t('Yes') : '');
-		appendPositiveMeta(meta, 'Items checked', requestSummary.item_count);
-		appendMeta(meta, t('Retention'), requestSummary.retention_ttl ? Math.round(Number(requestSummary.retention_ttl) / 86400) + ' days' : '');
-		appendSupportMeta(meta, t('Cloud role'), requestSummary.cloud_role ? formatLabel(requestSummary.cloud_role) : '');
-		if (meta.childNodes.length) {
-			section.appendChild(meta);
-		}
-		if (nightlyCloudTerminal(payload) && !nightlyCloudSucceeded(payload)) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'The AI request did not succeed. Try again later; if it keeps failing, share any run ID shown in Details for support.'));
-		} else if (nightlyCloudResultStatus(payload) === 'partially_succeeded') {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'Some items did not finish. Check the failed items, then try them again.'));
-		} else if (!nightlyCloudTerminal(payload)) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'The check is still running in Npcink Cloud. Refresh later; nothing runs on your site.'));
-		}
-		if (nightlyCloudRetryable(payload)) {
-			const retryMeta = el('div', 'npcink-toolbox__result-meta');
-			appendSupportMeta(retryMeta, t('Retry owner'), retryGuidance.retry_owner ? formatLabel(retryGuidance.retry_owner) : 'Npcink Cloud');
-			appendMeta(retryMeta, t('Try again'), retryGuidance.operator_next_action ? formatLabel(retryGuidance.operator_next_action) : 'Retry run');
-			appendMeta(retryMeta, t('Unfinished items'), Array.isArray(retryGuidance.failed_action_ids) ? retryGuidance.failed_action_ids.join(', ') : '');
-			if (retryMeta.childNodes.length) {
-				section.appendChild(retryMeta);
-			}
-		}
-		result.appendChild(section);
-	}
-
-	function renderNightlyCloudHandoff(result, payload, patch, merged) {
-		const focus = nightlyCloudReviewFocus(patch, merged);
-		const hasMerged = !!(merged && merged.cloud_runtime);
-		const strip = el('div', 'npcink-toolbox__readiness-strip');
-		strip.appendChild(nightlyCloudSummaryItem(
-			'Nightly check',
-			nightlyCloudSucceeded(payload) ? 'ok' : nightlyCloudTerminal(payload) ? 'warning' : 'pending',
-			nightlyCloudOutcomeLabel(payload),
-			nightlyCloudRunIdFromPayload(payload) ? '' : 'Waiting for the check to start.'
-		));
-		strip.appendChild(nightlyCloudSummaryItem(
-			'Most important',
-			focus.label === 'No review items' ? 'warning' : 'ok',
-			focus.label,
-			focus.description
-		));
-		strip.appendChild(nightlyCloudSummaryItem(
-			'Next step',
-			hasMerged ? 'ok' : 'warning',
-			hasMerged ? 'Open Npcink Cloud' : 'Load the result first',
-			'This page only shows results; it does not change your site.'
-		));
-
-		const section = createSection('More in Npcink Cloud');
-		section.appendChild(strip);
-		if (hasMerged) {
-			section.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'See full history in Npcink Cloud. Any change to your site still needs your approval.'));
-		}
-		result.appendChild(section);
-	}
-
-	function nightlyCloudSummaryItem(title, status, label, description) {
-		const item = el('div', 'npcink-toolbox__readiness-item is-' + (status || 'warning'));
-		item.appendChild(el('span', '', title));
-		item.appendChild(el('strong', '', label || 'Pending'));
-		item.appendChild(el('small', '', description || ''));
-		return item;
-	}
-
-	function updateNightlyCloudRunSummary(root, payload, stageLabel) {
-		const summary = root.querySelector('[data-toolbox-nightly-cloud-run-summary]');
-		if (!summary) {
-			return;
-		}
-
-		clearNode(summary);
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		const lifecycle = cloudRun.run_lifecycle && typeof cloudRun.run_lifecycle === 'object' ? cloudRun.run_lifecycle : {};
-		const patch = payload && payload.morning_brief_patch && typeof payload.morning_brief_patch === 'object' ? payload.morning_brief_patch : {};
-		const merged = payload && payload.merged_morning_brief && typeof payload.merged_morning_brief === 'object' ? payload.merged_morning_brief : {};
-		const runId = nightlyCloudRunIdFromPayload(payload) || nightlyCloudRunId(root);
-		const status = payload && payload.status ? String(payload.status) : String(cloudRun.status || '');
-		const resultStatus = nightlyCloudResultStatus(payload);
-		const succeeded = status === 'succeeded' || lifecycle.terminal_status === 'succeeded';
-		const failed = status === 'failed' || status === 'canceled' || lifecycle.terminal_status === 'failed' || lifecycle.terminal_status === 'canceled';
-		const phase = lifecycle.phase || (succeeded || failed ? 'ended' : status || 'submitted');
-		const mergedCount = merged.cloud_runtime && Number.isFinite(Number(merged.cloud_runtime.merged_priority_count)) ? Number(merged.cloud_runtime.merged_priority_count) : null;
-		const actionCount = Number.isFinite(Number(patch.action_count)) ? Number(patch.action_count) : null;
-
-		summary.appendChild(nightlyCloudSummaryItem(
-			'Run status',
-			failed || resultStatus === 'partially_succeeded' ? 'warning' : succeeded ? 'ok' : 'warning',
-			resultStatus === 'partially_succeeded' ? 'Partial Success' : status ? formatLabel(status) : formatLabel(stageLabel || 'Submitted'),
-			runId ? '' : 'Waiting for the check to start.'
-		));
-		summary.appendChild(nightlyCloudSummaryItem(
-			'Progress',
-			succeeded ? 'ok' : 'warning',
-			formatLabel(phase),
-			lifecycle.processing_started_at ? t('Started') + ': ' + formatDateTime(lifecycle.processing_started_at) : 'Runs in Npcink Cloud.'
-		));
-		summary.appendChild(nightlyCloudSummaryItem(
-			'Result',
-			merged.cloud_runtime ? 'ok' : 'warning',
-			merged.cloud_runtime ? 'Result loaded' : 'Result not loaded yet',
-			merged.cloud_runtime ? t('%d matched items; please look them over.').replace('%d', String(mergedCount === null ? actionCount || 0 : mergedCount)) : 'Load the result after the check finishes.'
-		));
-		summary.hidden = false;
-	}
-
-	function renderNightlyCloudBatchPayload(root, payload, title, summary) {
-		const result = renderShell(root, payload || { provider: 'Cloud Batch' }, title, summary);
-		if (!result) {
-			return;
-		}
-		updateNightlyCloudRunSummary(root, payload, title);
-
-		const meta = el('div', 'npcink-toolbox__result-meta');
-		const cloudRun = payload && payload.cloud_run && typeof payload.cloud_run === 'object' ? payload.cloud_run : {};
-		const requestSummary = payload && payload.cloud_request_summary && typeof payload.cloud_request_summary === 'object' ? payload.cloud_request_summary : {};
-		const patch = payload && payload.morning_brief_patch && typeof payload.morning_brief_patch === 'object' ? payload.morning_brief_patch : {};
-		const merged = payload && payload.merged_morning_brief && typeof payload.merged_morning_brief === 'object' ? payload.merged_morning_brief : {};
-		appendSupportMeta(meta, t('Run'), nightlyCloudRunIdFromPayload(payload));
-		appendMeta(meta, t('Status'), payload && payload.status ? formatLabel(payload.status) : (cloudRun.status ? formatLabel(cloudRun.status) : ''));
-		appendMeta(meta, t('Result'), nightlyCloudResultStatus(payload) ? formatLabel(nightlyCloudResultStatus(payload)) : '');
-		appendPositiveMeta(meta, 'Items checked', requestSummary.item_count);
-		appendMeta(meta, t('Payload'), requestSummary.payload_mode ? formatLabel(requestSummary.payload_mode) : '');
-		appendMeta(meta, t('Retention'), requestSummary.retention_ttl ? Math.round(Number(requestSummary.retention_ttl) / 86400) + ' days' : '');
-		appendMeta(meta, t('Suggested actions'), patch.action_count);
-		appendMeta(meta, t('Matched items'), merged.cloud_runtime && merged.cloud_runtime.merged_priority_count);
-		if (meta.childNodes.length) {
-			result.appendChild(meta);
-		}
-
-		renderNightlyCloudRunDetail(result, payload);
-		renderNightlyCloudActions(result, patch);
-		renderNightlyCloudMorningBrief(result, payload);
-		renderNightlyCloudScoreBreakdown(result, payload);
-		renderNightlyCloudHandoff(result, payload, patch, merged);
-
-		if (merged.cloud_runtime) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-success', 'The results were added to your review list. Nothing on your site was changed.'));
-			result.appendChild(createRawDetails(merged, 'Details for support'));
-		} else if (!nightlyCloudTerminal(payload)) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-pending', 'The check is still running. This page checks back for a short while; you can also refresh it yourself.'));
-		} else if (nightlyCloudSucceeded(payload)) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', 'The check finished. Load the result to see it.'));
-		} else if (nightlyCloudTerminal(payload)) {
-			result.appendChild(el('div', 'npcink-toolbox__result-notice is-error', 'The check ended without a result. Nothing on your site was changed; you can try again.'));
-		}
-
-		storeNightlyCloudRun(root, payload, title);
-		result.appendChild(createRawDetails(payload, 'Details for support'));
-	}
-
-	async function autoPollNightlyCloudBatch(root, runId) {
-		let payload = null;
-		for (let attempt = 1; attempt <= 4; attempt += 1) {
-			await sleep(attempt === 1 ? 1200 : 2200);
-			payload = await getJson(config.restUrl, 'nightly-inspection/cloud-batch/' + encodeURIComponent(runId));
-			setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload) || runId);
-			renderNightlyCloudBatchPayload(root, payload, 'Nightly check status', t('Checking the status automatically (%1$d of 4). The check runs in Npcink Cloud; nothing runs on your site.').replace('%1$d', String(attempt)));
-			if (nightlyCloudTerminal(payload)) {
-				break;
-			}
-		}
-		return payload;
-	}
-
-	async function autoReadNightlyCloudBatchResult(root, runId) {
-		const payload = await postJson(config.restUrl, 'nightly-inspection/cloud-batch/' + encodeURIComponent(runId) + '/result', {
-			morning_brief: nightlyCloudLocalMorningBrief(root)
-		});
-		setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload) || runId);
-		renderNightlyCloudBatchPayload(root, payload, 'Nightly check result', 'The results were added to your review list automatically. Nothing on your site was changed.');
-		return payload;
-	}
-
-	async function submitNightlyCloudBatch(root, button) {
-		if (!nightlyCloudSubmitAllowed(root)) {
-			renderTextResult(root, t(root.dataset.toolboxNightlyCloudQuotaExhausted === '1' ? 'Your AI credits have run out. Top up on Npcink Cloud, then try again.' : 'Turn on nightly checks in the settings and save, then try again.'), 'warning');
-			return null;
-		}
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await postJson(config.restUrl, 'nightly-inspection/cloud-batch', nightlyCloudRequestPayload());
-			setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload));
-			renderNightlyCloudBatchPayload(root, payload, 'Nightly check started', 'Npcink Cloud is checking your site. Nothing on your site will be changed.');
-			const runId = nightlyCloudRunIdFromPayload(payload) || nightlyCloudRunId(root);
-			if (!runId) {
-				return payload;
-			}
-
-			let statusPayload = payload;
-			try {
-				statusPayload = nightlyCloudTerminal(payload) ? payload : await autoPollNightlyCloudBatch(root, runId);
-				if (nightlyCloudSucceeded(statusPayload)) {
-					return await autoReadNightlyCloudBatchResult(root, runId);
-				}
-			} catch (followupError) {
-				renderNightlyCloudBatchPayload(root, payload, 'Nightly check started', 'The check started, but this page stopped waiting for it. Refresh later to see the result.');
-				const result = root.querySelector('.npcink-toolbox__result');
-				if (result) {
-					result.appendChild(el('div', 'npcink-toolbox__result-notice is-warning', formatErrorMessage(followupError, 'The AI request did not succeed. Try again later; if it keeps failing, share any run ID shown in Details for support.')));
-				}
-				return payload;
-			}
-			if (statusPayload && nightlyCloudTerminal(statusPayload)) {
-				renderNightlyCloudBatchPayload(root, statusPayload, 'Nightly check finished', 'The check ended without a result. You can try again.');
-				return statusPayload;
-			}
-			renderNightlyCloudBatchPayload(root, statusPayload || payload, 'Nightly check still running', 'The check is still running in Npcink Cloud. Refresh later to see the result; nothing runs on your site.');
-			return statusPayload || payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'The AI request did not succeed. Try again later; if it keeps failing, share any run ID shown in Details for support.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function refreshNightlyCloudEntitlement(root, button) {
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await getJson(config.restUrl, 'nightly-inspection/cloud-runtime-entitlement');
-			renderNightlyCloudEntitlement(root, payload);
-			return payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'Could not update your credits. Try again later.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function refreshNightlyCloudRecentRuns(root, button) {
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await getJson(config.restUrl, 'nightly-inspection/cloud-batch/recent?limit=5');
-			renderNightlyCloudRecentRuns(root, payload);
-			return payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'Could not load recent checks. Try again later.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function refreshNightlyCloudBatchStatus(root, button) {
-		const runId = nightlyCloudRunId(root);
-		if (!runId) {
-			renderTextResult(root, 'Pick a nightly check first.', 'warning');
-			return null;
-		}
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await getJson(config.restUrl, 'nightly-inspection/cloud-batch/' + encodeURIComponent(runId));
-			setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload) || runId);
-			renderNightlyCloudBatchPayload(root, payload, 'Nightly check status', 'Latest status of this nightly check.');
-			if (nightlyCloudSucceeded(payload)) {
-				await autoReadNightlyCloudBatchResult(root, runId);
-			}
-			return payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'Could not refresh the status. Try again later.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function readNightlyCloudBatchResult(root, button) {
-		const runId = nightlyCloudRunId(root);
-		if (!runId) {
-			renderTextResult(root, 'Pick a nightly check first.', 'warning');
-			return null;
-		}
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await postJson(config.restUrl, 'nightly-inspection/cloud-batch/' + encodeURIComponent(runId) + '/result', {
-				morning_brief: nightlyCloudLocalMorningBrief(root)
-			});
-			setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload) || runId);
-			renderNightlyCloudBatchPayload(root, payload, 'Nightly check result', 'Here are the results to review. Nothing on your site was changed.');
-			return payload;
-		} catch (error) {
-			if (error && (Number(error.status) === 409 || String(error.code || '').toLowerCase().indexOf('not_terminal') >= 0 || String(error.message || '').toLowerCase().indexOf('not terminal') >= 0)) {
-				renderTextResult(root, 'The result is not ready yet. Refresh after the check finishes.', 'warning');
-			} else {
-				renderErrorResult(root, error, 'Could not load the result. Try again later.');
-			}
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	async function retryNightlyCloudBatch(root, button) {
-		const runId = nightlyCloudRunId(root);
-		if (!runId) {
-			renderTextResult(root, 'Pick a nightly check first.', 'warning');
-			return null;
-		}
-		setNightlyCloudBusy(root, true, button);
-		try {
-			const payload = await postJson(config.restUrl, 'nightly-inspection/cloud-batch/' + encodeURIComponent(runId) + '/retry', nightlyCloudRequestPayload());
-			setNightlyCloudRunId(root, nightlyCloudRunIdFromPayload(payload) || runId);
-			renderNightlyCloudBatchPayload(root, payload, 'Trying the check again', 'The check will run again in Npcink Cloud. Nothing on your site was changed.');
-			const retryRunId = nightlyCloudRunIdFromPayload(payload);
-			if (retryRunId) {
-				const statusPayload = await autoPollNightlyCloudBatch(root, retryRunId);
-				if (nightlyCloudSucceeded(statusPayload)) {
-					return await autoReadNightlyCloudBatchResult(root, retryRunId);
-				}
-				return statusPayload || payload;
-			}
-			return payload;
-		} catch (error) {
-			renderErrorResult(root, error, 'Could not start the check again. Try again later.');
-			return null;
-		} finally {
-			setNightlyCloudBusy(root, false, button);
-		}
-	}
-
-	function initNightlyCloudBatch() {
-		document.querySelectorAll('[data-toolbox-nightly-cloud-batch]').forEach((root) => {
-			updateNightlyCloudButtonState(root, false);
-			renderNightlyCloudRecentRun(root);
-			const entitlementButton = root.querySelector('[data-toolbox-nightly-cloud-entitlement]');
-			if (entitlementButton) {
-				entitlementButton.addEventListener('click', () => {
-					refreshNightlyCloudEntitlement(root, entitlementButton);
-				});
-			}
-			const recentButton = root.querySelector('[data-toolbox-nightly-cloud-recent]');
-			if (recentButton) {
-				recentButton.addEventListener('click', () => {
-					refreshNightlyCloudRecentRuns(root, recentButton);
-				});
-			}
-			const submitButton = root.querySelector('[data-toolbox-nightly-cloud-submit]');
-			root.addEventListener('submit', (event) => {
-				event.preventDefault();
-				if (!nightlyCloudSubmitAllowed(root)) {
-					renderTextResult(root, t(root.dataset.toolboxNightlyCloudQuotaExhausted === '1' ? 'Your AI credits have run out. Top up on Npcink Cloud, then try again.' : 'Turn on nightly checks in the settings and save, then try again.'), 'warning');
-					return;
-				}
-				submitNightlyCloudBatch(root, submitButton);
-			});
-			const statusButton = root.querySelector('[data-toolbox-nightly-cloud-status]');
-			if (statusButton) {
-				statusButton.addEventListener('click', () => {
-					refreshNightlyCloudBatchStatus(root, statusButton);
-				});
-			}
-			const resultButton = root.querySelector('[data-toolbox-nightly-cloud-result-read]');
-			if (resultButton) {
-				resultButton.addEventListener('click', () => {
-					readNightlyCloudBatchResult(root, resultButton);
-				});
-			}
-			const retryButton = root.querySelector('[data-toolbox-nightly-cloud-retry]');
-			if (retryButton) {
-				retryButton.addEventListener('click', () => {
-					retryNightlyCloudBatch(root, retryButton);
-				});
-			}
 		});
 	}
 
@@ -7599,13 +4937,12 @@
 			site_check_tab: null,
 			site_ops_insights_preview: null,
 			site_ops_cloud_analysis: null,
-			nightly_inspection_preview: null,
 			_wpnonce: null,
 		};
 	}
 
 	function hasPreviewActionParams(params) {
-		return params.has('site_ops_insights_preview') || params.has('site_ops_cloud_analysis') || params.has('nightly_inspection_preview');
+		return params.has('site_ops_insights_preview') || params.has('site_ops_cloud_analysis');
 	}
 
 	function updateToolboxUrl(values) {
@@ -7703,44 +5040,8 @@
 			tool: null,
 			toolbox_tab: target,
 			toolbox_tool: null,
-			site_check_tab: target === 'site-and-ask' ? activeSiteCheckTab() : null,
+			site_check_tab: null,
 		});
-	}
-
-	function activeSiteCheckTab() {
-		const workspace = document.querySelector('[data-toolbox-site-check-tabs]');
-		if (!workspace) {
-			return null;
-		}
-		const target = activeTarget(workspace, '[data-toolbox-site-check-target]', 'data-toolbox-site-check-target');
-		return target || 'current-check';
-	}
-
-	function activateSiteCheckTab(target, updateUrl) {
-		const workspace = document.querySelector('[data-toolbox-site-check-tabs]');
-		if (!workspace || !hasTarget(workspace, '[data-toolbox-site-check-panel]', 'data-toolbox-site-check-panel', target)) {
-			return false;
-		}
-
-		activateTarget(
-			workspace,
-			'[data-toolbox-site-check-target]',
-			'[data-toolbox-site-check-panel]',
-			'data-toolbox-site-check-target',
-			'data-toolbox-site-check-panel',
-			target
-		);
-
-		if (updateUrl) {
-			updateToolboxUrl({
-				tab: null,
-				tool: null,
-				toolbox_tab: 'site-and-ask',
-				toolbox_tool: null,
-				site_check_tab: target,
-			});
-		}
-		return true;
 	}
 
 	function activateTopTab(target, updateUrl) {
@@ -7813,7 +5114,6 @@
 		const params = new URL(window.location.href).searchParams;
 		const requestedTab = params.get('toolbox_tab') || '';
 		const requestedTool = params.get('toolbox_tool') || '';
-		const requestedSiteCheckTab = params.get('site_check_tab') || (params.get('nightly_inspection_preview') === '1' ? 'scheduled-review' : '');
 		let tab = requestedTab;
 
 		const requestedToolWorkspace = requestedTool ? toolWorkspaceForTarget(requestedTool) : null;
@@ -7839,7 +5139,6 @@
 			activateTopTab(tab, false);
 		}
 		if (tab === 'site-and-ask') {
-			activateSiteCheckTab(requestedSiteCheckTab === 'scheduled-review' ? 'scheduled-review' : 'current-check', false);
 			if (window.location.hash === '#npcink-toolbox-site-check') {
 				const fold = document.getElementById('npcink-toolbox-site-check');
 				if (fold && typeof fold.scrollIntoView === 'function') {
@@ -7903,35 +5202,13 @@
 		});
 	}
 
-	function updateMediaAltCaptionScope(form) {
-		const scope = form.querySelector('[data-toolbox-media-alt-scope]');
-		const postField = form.querySelector('[data-toolbox-media-alt-post-field]');
-		const postInput = postField ? postField.querySelector('input[name="post_id"]') : null;
-		const selectedIds = parseAttachmentIds(form.querySelector('[data-toolbox-selected-attachment-ids]') instanceof HTMLInputElement ? form.querySelector('[data-toolbox-selected-attachment-ids]').value : '');
-		const useArticle = scope instanceof HTMLSelectElement && scope.value === 'current_article_used_images';
-		if (postField) {
-			postField.hidden = !useArticle || selectedIds.length > 0;
-		}
-		if (postInput instanceof HTMLInputElement) {
-			postInput.required = useArticle && selectedIds.length <= 0;
-			if (!useArticle || selectedIds.length > 0) {
-				postInput.value = '';
-			}
-		}
-		const sample = form.querySelector('.npcink-toolbox__alt-sample-options');
-		const submit = form.querySelector('button[type="submit"]');
-		if (submit instanceof HTMLButtonElement) {
-			submit.disabled = Boolean(form.__npcinkToolboxInFlight) || (selectedIds.length === 0 && !(sample instanceof HTMLDetailsElement && sample.open));
-		}
-	}
-
 	function prefillSelectedAttachmentIds(form) {
 		const field = form.querySelector('[data-toolbox-selected-attachment-ids]');
 		if (!(field instanceof HTMLInputElement)) {
 			return;
 		}
 		const ids = selectedAttachmentIdsFromUrl();
-		if (ids.length && !field.value.trim() && !form.matches('[data-toolbox-media-alt-caption-review]')) {
+		if (ids.length && !field.value.trim()) {
 			field.value = ids.join(', ');
 		}
 		const summary = form.querySelector('[data-toolbox-selected-attachment-summary]');
@@ -7947,27 +5224,6 @@
 				? t('Using selected media-library images: ') + currentIds.join(', ')
 				: t('You can start from the media library bulk action, or leave this empty to use the bounded sample below.');
 		}
-	}
-
-	function initMediaAltCaptionControls() {
-		document.querySelectorAll('[data-toolbox-media-alt-caption-review]').forEach((form) => {
-			prefillSelectedAttachmentIds(form);
-			updateMediaAltCaptionScope(form);
-			const sample = form.querySelector('.npcink-toolbox__alt-sample-options');
-			if (sample) {
-				sample.addEventListener('toggle', () => updateMediaAltCaptionScope(form));
-			}
-			form.addEventListener('input', () => updateMediaAltCaptionScope(form));
-			form.addEventListener('change', (event) => {
-				if (event.target instanceof Element && event.target.matches('[data-toolbox-media-alt-scope]')) {
-					updateMediaAltCaptionScope(form);
-				}
-				if (event.target instanceof Element && event.target.matches('[data-toolbox-selected-attachment-ids]')) {
-					prefillSelectedAttachmentIds(form);
-					updateMediaAltCaptionScope(form);
-				}
-			});
-		});
 	}
 
 	function activateContextSection(target) {
@@ -8419,6 +5675,7 @@
 			let question = '';
 			let details = [];
 			let rounds = 0;
+			let draftSelection = ''; // Live only; never store the scope nonce or source fingerprints.
 			let addingDetail = false;
 			let retryKind = '';
 			let sourceHint = root.getAttribute('data-source-hint') || '';
@@ -8430,10 +5687,17 @@
 			};
 			const idlePlaceholder = questionField.getAttribute('placeholder');
 			const withinBudget = (value) => Array.from(value).length <= 2000 && new TextEncoder().encode(value).length <= 8000;
-			// Keep the original question and a rolling pair of operator observations. Never replay stored answers.
+			const draftMedia = root.querySelector('[data-editor-media]');
+			const draftActive = () => draftMedia && !draftMedia.hidden;
 			const ordinaryAnswer = (body) => ['general_guidance', 'site_summary', 'clarification'].includes(body?.answer_basis) && !body.local_report && !body.media_preview_review && !body.actionReceipt;
-			const canContinue = () => rounds > 0 && Boolean(question) && (rounds < 3 || (!hadAttachments && !attachments.length && !imageId && ordinaryAnswer(messages.at(-1)?.body)));
-			const followUpDetails = (value) => [...details.slice(-1), value];
+			const canContinue = () => rounds > 0 && Boolean(question);
+			const followUpTurns = (value) => {
+				if (!draftActive()) return [question, ...details.slice(-1), value];
+				// Live operator turns only. Drop whole oldest turns, never the new request.
+				const turns = [question, ...details, value];
+				while (turns.length > 1 && !withinBudget(turns.join('\n\n'))) turns.shift();
+				return turns;
+			};
 			const answerReference = (entry) => {
 				if (!entry?.live || !ordinaryAnswer(entry.body)) return '';
 				const answer = entry.body.answer.trim();
@@ -8462,8 +5726,9 @@
 				if (ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) return null;
 				const task = { operation: value.operation, article_id: value.article_id, items: ids.map(attachment_id => ({ attachment_id })) };
 				if (/^[0-9a-f]{64}$/.test(value.batch_proof || '')) task.batch_proof = value.batch_proof;
-				if (ids.length === 2 && /^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
+				if (/^[0-9a-f]{64}$/.test(value.cloud_batch_scope || '')) task.cloud_batch_scope = value.cloud_batch_scope;
 				if (validProposalId(value.proposal_id)) task.proposal_id = value.proposal_id;
+				if (value.superseded === true) task.superseded = true;
 				if (value.review_initiated === true) task.review_initiated = true;
 				return task;
 			};
@@ -8580,7 +5845,7 @@
 				const hasContext = Boolean(imageId || attachments.length || questionField.value.trim());
 				for (const shortcut of [settingsShortcut, ...localShortcuts]) {
 					if (!shortcut) continue;
-					shortcut.hidden = rounds > 0;
+					shortcut.hidden = Boolean(draftActive()) || rounds > 0;
 					shortcut.disabled = inFlight || hasContext;
 				}
 			};
@@ -8600,7 +5865,7 @@
 					removeImage.disabled = inFlight;
 				}
 				if (attach) {
-					attach.hidden = Boolean(imageId) || rounds >= 3 || (rounds > 0 && !canContinue());
+					attach.hidden = Boolean(draftActive()) || Boolean(imageId) || (rounds > 0 && !canContinue());
 					attach.disabled = inFlight;
 				}
 				if (!fileList || !fileNote) return;
@@ -8651,7 +5916,7 @@
 					labelEl.textContent = addingDetail ? t('Additional detail') : t('Question');
 				}
 				questionField.setAttribute('placeholder', addingDetail ? t('What else did you notice?') : idlePlaceholder);
-				if (continueButton) continueButton.hidden = !canAddDetail() || addingDetail || !withinBudget([question, ...followUpDetails('x')].join('\n\n'));
+				if (continueButton) continueButton.hidden = !canAddDetail() || addingDetail || !withinBudget(followUpTurns('x').join('\n\n'));
 				if (recheckButton) {
 					recheckButton.hidden = !canContinue() || !retryKind || Boolean(imageId) || attachments.length > 0 || hadAttachments;
 					recheckButton.disabled = inFlight || Boolean(questionField.value.trim());
@@ -8778,7 +6043,7 @@
 				local_settings: t('Read directly from this site. No AI was used.'),
 				attachment_guidance: t('Based on text from your attachments. Live site data was not checked.'),
 			})[basis] || '';
-			const renderMediaReplacement = (block, task, batchFields) => {
+			const renderMediaReplacement = (block, task, batchFields, autoRead) => {
 				const review = el('button', 'button', t('Review replacement for all images'));
 				const section = el('section');
 				const details = el('div');
@@ -8792,7 +6057,7 @@
 				const ids = task.items.map(item => item.attachment_id);
 				let busy = false;
 				let batchReady = false;
-				const canReview = () => batchReady && config.smartAskMediaReplacementPilot && (batchFields || task.batch_proof) && !task.proposal_id && !task.review_initiated;
+				const canReview = () => !task.superseded && batchReady && config.smartAskMediaReplacementPilot && (batchFields || task.batch_proof) && !task.proposal_id && !task.review_initiated;
 				const linkToCore = (id) => createLink(config.coreAdminUrl + '&proposal_id=' + encodeURIComponent(id), t('Open in Core review'));
 				const proposalPath = () => 'proposals/' + encodeURIComponent(task.proposal_id);
 				const load = async () => {
@@ -8824,12 +6089,12 @@
 							list.append(entry);
 						}
 						details.append(list, linkToCore(task.proposal_id));
-						if (config.smartAskMediaReplacementPilot && !finished && ['pending', 'approved'].includes(proposal.status) && proposal?.media_replacement_readiness?.ready && rows.every(row => Date.parse(row.expires_at) > Date.now()) && (proposal.status !== 'approved' || state?.executable)) {
+						if (config.smartAskMediaReplacementPilot && !task.superseded && !finished && ['pending', 'approved'].includes(proposal.status) && proposal?.media_replacement_readiness?.ready && rows.every(row => Date.parse(row.expires_at) > Date.now()) && (proposal.status !== 'approved' || state?.executable)) {
 							const approve = el('button', 'button button-primary', proposal.status === 'pending' ? t('Approve and replace these images') : t('Execute this approved replacement'));
 							approve.type = 'button';
 							approve.dataset.smartAskMediaReplacementApply = '';
 							approve.addEventListener('click', async () => {
-								if (busy) return;
+								if (busy || inFlight || !section.isConnected || task.superseded) return;
 								busy = true;
 								approve.disabled = true;
 								status.textContent = t('Replacing reviewed images in WordPress…');
@@ -8849,6 +6114,9 @@
 						status.textContent = t('The replacement review could not be verified. No replacement is reported.');
 						details.append(linkToCore(task.proposal_id));
 					}
+					appendRefresh();
+				};
+				const appendRefresh = () => {
 					const refresh = el('button', 'button', t('Refresh replacement status'));
 					refresh.type = 'button';
 					refresh.addEventListener('click', async () => {
@@ -8859,7 +6127,7 @@
 					details.append(refresh);
 				};
 				review.addEventListener('click', async () => {
-					if (busy || !canReview()) return;
+					if (busy || inFlight || !section.isConnected || !canReview()) return;
 					busy = true;
 					task.review_initiated = true;
 					persistConversation();
@@ -8875,7 +6143,10 @@
 						status.textContent = formatErrorMessage(error) + ' ' + t('Check Core before requesting another replacement review.');
 					} finally { busy = false; }
 				});
-				if (task.proposal_id) void load();
+				if (task.proposal_id) {
+					if (autoRead) void load();
+					else appendRefresh();
+				}
 				else if (task.review_initiated) status.textContent = t('The review receipt was not recorded here. Check Core before requesting another replacement review.');
 				return (ready) => { batchReady = ready; review.hidden = !canReview(); };
 			};
@@ -8926,7 +6197,26 @@
 					finally { check.disabled = false; }
 				});
 			};
-			const renderMediaPreview = (element, body) => {
+			const updateDraftOffers = (history, current) => {
+				const offer = current.media_preview_review;
+				for (const { body } of history) {
+					if (!body) continue;
+					delete body.media_preview_review;
+					const task = body.media_preview_task;
+					if (!task?.cloud_batch_scope || task.superseded) continue;
+					if (offer?.cloud_batch_scope && task.article_id === offer.article_id && task.items.length === offer.items.length
+						&& task.items.every((item, i) => item.attachment_id === offer.items[i].attachment_id)) delete current.media_preview_review;
+					else if (offer || current.answer_basis === 'article_image_inventory') task.superseded = true;
+				}
+			};
+			const batchDelta = (results) => {
+				if (!results.length || results.length > 5 || !results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'
+					&& [output.source_filesize_bytes, output.filesize_bytes].every(size => Number.isSafeInteger(size) && size > 0))) return '';
+				const before = results.reduce((sum, item) => sum + item.output.source_filesize_bytes, 0);
+				const after = results.reduce((sum, item) => sum + item.output.filesize_bytes, 0);
+				return before.toLocaleString() + ' → ' + after.toLocaleString() + ' ' + t('bytes') + ' (' + (after > before ? '+' : '') + ((after - before) / before * 100).toFixed(2) + '%)';
+			};
+			const renderMediaPreview = (element, body, autoRead) => {
 				const review = body.media_preview_review;
 				const started = mediaTask(body.media_preview_task);
 				const task = started || mediaTask(review);
@@ -8943,8 +6233,9 @@
 					source_budget_exceeded: t('Images exceed this site’s preview limit. Choose smaller images; nothing was sent.'),
 					result_unavailable: t('Cloud finished, but the preview could not be verified'),
 				};
-				const rows = task.items.map((item) => {
-					const row = el('li', '', '#' + item.attachment_id);
+				const itemLabel = index => (index + 1) + '. #' + task.items[index].attachment_id;
+				const rows = task.items.map((item, index) => {
+					const row = el('li', '', itemLabel(index));
 					list.append(row);
 					return row;
 				});
@@ -8957,18 +6248,20 @@
 					attachment_ids: task.items.map(item => item.attachment_id).join(','), cloud_batch_scope: task.cloud_batch_scope,
 				});
 				const batchRun = el('p', 'description');
+				const delta = el('strong');
 				const batchStates = ({ run_id, items, status }) => {
 					if (/^run_[0-9a-f]{32}$/.test(run_id || '')) batchRun.textContent = 'run_id: ' + run_id;
 					return Array.isArray(items) && items.length === rows.length ? items : rows.map(() => ({ status }));
 				};
 				let showReview = () => {};
 				const show = (results) => {
+					if (cloudBatch) delta.textContent = batchDelta(results);
 					showReview(results.every(({ status, output }) => status === 'succeeded' && output?.format === 'webp'));
 					results.forEach(({ status, output }, index) => {
 						const source = Number.isSafeInteger(output?.source_filesize_bytes) ? output.source_filesize_bytes.toLocaleString() + ' → ' : '';
 						const facts = status === 'succeeded' && output?.format === 'webp' && Number.isSafeInteger(output.filesize_bytes)
 							? ' · WebP ' + output.width + ' × ' + output.height + ' · ' + source + output.filesize_bytes.toLocaleString() + ' ' + t('bytes') : '';
-						rows[index].textContent = '#' + task.items[index].attachment_id + ' · ' + (labels[status] || labels.unavailable) + facts;
+						rows[index].textContent = itemLabel(index) + ' · ' + (labels[status] || labels.unavailable) + facts;
 					});
 				};
 				const unavailable = () => ({ status: 'unavailable' });
@@ -8996,7 +6289,7 @@
 				};
 				let dispatched = Boolean(started);
 				control.addEventListener('click', async () => {
-					if (control.disabled) return;
+					if (control.disabled || inFlight || !block.isConnected) return;
 					if (dispatched) { await refresh(); return; }
 					body.media_preview_task = task;
 					persistConversation();
@@ -9022,14 +6315,14 @@
 					else control.disabled = false;
 				});
 				block.append(note);
-				if (cloudBatch) block.append(batchRun);
+				if (cloudBatch) block.append(delta, batchRun);
 				block.append(list, control);
 				if (config.adapterRestUrl && config.coreAdminUrl && (task.proposal_id || (config.smartAskMediaReplacementPilot && (cloudBatch || task.batch_proof)))) {
 					if (started) body.media_preview_task = task;
-					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null);
+					showReview = renderMediaReplacement(block, task, cloudBatch ? batchFields : null, autoRead);
 				}
 				element.append(block);
-				if (started) window.setTimeout(() => refresh(), 0);
+				if (started && autoRead) window.setTimeout(() => refresh(), 0);
 			};
 			const evidencePublicLinks = (body) => {
 				if (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop)
@@ -9051,7 +6344,7 @@
 				}
 				return Array.from(links.values());
 			};
-			const renderAnswer = (element, body) => {
+			const renderAnswer = (element, body, autoRead = true) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
 				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
 				if (body.answer_basis === 'evidence') {
@@ -9120,7 +6413,7 @@
 					if (body.actionReceipt.at) receipt.append(document.createTextNode(' · ' + formatDateTime(body.actionReceipt.at)));
 					element.append(receipt);
 				}
-				renderMediaPreview(element, body);
+				renderMediaPreview(element, body, autoRead);
 			};
 			const answerRetryKind = (basis) => {
 				if (['site_summary', 'upload_limit', 'local_environment'].includes(basis)) return 'recheck';
@@ -9193,7 +6486,7 @@
 					basisEl.textContent = basisLabel(body.answer_basis);
 					basisEl.hidden = !basisEl.textContent;
 				}
-				retryKind = answerRetryKind(body.answer_basis);
+				retryKind = draftActive() ? '' : answerRetryKind(body.answer_basis);
 				recheckButton = null;
 				if (answerActions) answerActions.replaceChildren(buildAnswerActions(entry, true, support));
 				resultEl.hidden = false;
@@ -9208,7 +6501,7 @@
 				mediaPanel.append(form);
 				initProcessedImageTools(form, intent, saveReceipt, (busy) => setBusy(busy, false));
 			};
-			const renderEarlier = () => {
+			const renderEarlier = (autoRead = false) => {
 				if (!past) return;
 				past.replaceChildren();
 				messages.slice(0, -2).forEach((entry) => {
@@ -9217,7 +6510,7 @@
 					if (entry.body) {
 						const card = el('div', 'npcink-toolbox__ask-answer-card');
 						const answer = el('div', 'npcink-toolbox__markdown');
-						renderAnswer(answer, entry.body);
+						renderAnswer(answer, entry.body, autoRead);
 						card.append(answer);
 						const label = basisLabel(entry.body.answer_basis);
 						if (label) {
@@ -9362,15 +6655,20 @@
 			}
 			const openConversation = (record, focus, focusId = '') => {
 				if (inFlight) return;
+				if (draftActive()) {
+					draftMedia.hidden = true;
+					updateToolboxUrl({ ask_draft: null });
+				}
 				clearFiles();
 				setHistoryOpen(false);
 				hadAttachments = record?.request?.hadAttachments === true || (record?.messages || []).some(entry => entry.body?.answer_basis === 'attachment_guidance');
 					conversationId = record?.id || '';
+					draftSelection = '';
 				conversationTitle = record?.title || '';
 					messages = record?.messages.slice() || [];
 					question = record?.request?.question || '';
 					details = record?.request?.details || [];
-					rounds = record ? (record.request?.rounds || 3) : 0;
+					rounds = record ? (record.request?.rounds || record.messages.filter(entry => entry.body).length) : 0;
 					addingDetail = canAddDetail();
 				retryKind = '';
 				recheckButton = null;
@@ -9390,20 +6688,27 @@
 					setStatus('', '');
 					const last = messages.at(-1);
 					if (last) renderLast(last);
-					renderEarlier();
+					renderEarlier(true);
 					updateControls();
 					renderHistory(focusId);
 					scrollToLatest();
 					if (focus) (questionField.hidden ? newAfterLimit : questionField)?.focus();
 			};
+			// Keep the latest dispatched task reachable even after its question scrolls out of saved history.
+			const historyWindow = entries => {
+				const recent = entries.slice(-16);
+				if (entries.length <= 16 || recent.some(entry => entry.body?.media_preview_task)) return recent;
+				const task = entries.findLast(entry => entry.body?.media_preview_task);
+				return task ? [task, ...recent.slice(-14)] : recent;
+			};
 			const persistConversation = () => {
 				if (messages.some(entry => entry.body?.answer_basis === 'evidence')) return;
 				const records = readHistory();
 				const title = records.find((record) => record.id === conversationId)?.title || conversationTitle || titleFor(question);
-				const storedMessages = messages.slice(-16).map((entry) => entry.body
+				const storedMessages = historyWindow(messages).map((entry) => entry.body
 					? { body: snapshot(entry.body), answeredAt: entry.answeredAt }
 					: { text: text(entry.text, 4000) });
-				storeHistory([{ id: conversationId, title, request: { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
+				storeHistory([{ id: conversationId, title, request: draftActive() || !question ? null : { question, details, rounds, hint: sourceHint, hadAttachments }, messages: storedMessages }, ...records.filter((record) => record.id !== conversationId)]);
 			};
 			const saveReceipt = (message) => {
 				const latest = messages.at(-1)?.body;
@@ -9442,8 +6747,8 @@
 				}
 				// Local settings resolve standalone questions; keep earlier turns only in the transcript.
 				const independent = !recheck && followsLocalSettings();
-				const nextQuestion = rounds && !independent ? question : typed;
-				const nextDetails = independent ? [] : rounds && !recheck ? followUpDetails(typed) : details;
+				const [nextQuestion, ...nextDetails] = !rounds || independent ? [typed]
+					: recheck ? [question, ...details] : followUpTurns(typed);
 				const nextHint = independent ? '' : sourceHint;
 				if (!withinBudget([nextQuestion, ...nextDetails].join('\n\n'))) {
 					setStatus(t('Keep the question and details within 2000 characters.'), 'is-warning');
@@ -9471,7 +6776,10 @@
 				}, 90000);
 				try {
 					const payload = { question: nextQuestion, source_hint: nextHint };
-					if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
+					if (draftActive()) {
+						payload.editor_media = draftMedia.dataset.editorMedia;
+						if (draftSelection) payload.editor_selection = draftSelection;
+					} else if (nextDetails.length && !recheck && !localOnly && !imageId && !attachments.length && !hadAttachments) {
 						const reference = answerReference(messages.at(-1));
 						if (reference) payload.previous_answer = reference;
 					}
@@ -9500,6 +6808,10 @@
 					const entry = { live: !imageId && !attachments.length && !localOnly && (body.answer_basis !== 'site_summary' || Boolean(body.decision_run_id)), body: snapshot(body, undefined, true), answeredAt: new Date().toISOString() };
 					const traces = [runId && 'run_id: ' + runId, body.decision_run_id && 'decision_run_id: ' + String(body.decision_run_id), body.diagnostic_code && 'diagnostic_code: ' + String(body.diagnostic_code), packRunId && 'pack_run_id: ' + packRunId, elapsed && 'elapsed_ms: ' + elapsed];
 					const support = [t('Question') + ': ' + [nextQuestion, ...nextDetails].join('\n\n'), t('Answer summary') + ':\n' + entry.body.answer, basisLabel(body.answer_basis), ...traces].filter(Boolean).join('\n\n');
+					if (draftActive()) {
+						if (body.answer_basis === 'article_image_inventory') draftSelection = text(body.editor_selection, 1600);
+						updateDraftOffers(messages, entry.body);
+					}
 					const retried = retryKind === 'retry';
 					renderLast(entry, support);
 					resultEl.hidden = false;
@@ -9530,7 +6842,6 @@
 							? t('The upload limit was read again. This is not a new environment summary.')
 							: t('Site information checked again.');
 					}
-					if (!canContinue()) message = t('This question has reached its limit. Start a new question to continue.');
 					if (partialSearch) message = t('Search results are available, but there is no publish preflight result.');
 					// The localized fallback answer already explains the failure; keep stop codes in details.
 					if (incompleteEvidence) message = body.evidence_stop === 'budget' ? t('Partial answer: some details could not be verified.') : '';
@@ -9644,23 +6955,6 @@
 				if (window.ResizeObserver) new window.ResizeObserver(fitWorkspace).observe(adminContent);
 				fitWorkspace();
 			}
-		});
-	}
-
-	function initSiteCheckTabs() {
-		document.querySelectorAll('[data-toolbox-site-check-tabs]').forEach((workspace) => {
-			workspace.addEventListener('click', (event) => {
-				if (!(event.target instanceof Element)) {
-					return;
-				}
-
-				const button = event.target.closest('[data-toolbox-site-check-target]');
-				if (!button || !workspace.contains(button)) {
-					return;
-				}
-
-				activateSiteCheckTab(button.getAttribute('data-toolbox-site-check-target'), true);
-			});
 		});
 	}
 
@@ -10273,13 +7567,6 @@
 	}
 
 	function initMediaDerivativeControls() {
-		window.addEventListener('beforeunload', (event) => {
-			if (!document.querySelector('[data-toolbox-media-batch-running="1"]')) {
-				return;
-			}
-			event.preventDefault();
-			event.returnValue = '';
-		});
 		document.querySelectorAll('[data-toolbox-media-derivative]').forEach((form) => {
 			let lightbox = form.querySelector('[data-toolbox-image-lightbox]');
 			if (!lightbox) {
@@ -10294,38 +7581,12 @@
 			const repairButton = form.querySelector('[data-toolbox-submit-reference-repair]');
 			const settingsRepairButton = form.querySelector('[data-toolbox-submit-settings-repair]');
 			prefillSelectedAttachmentIds(form);
-			syncMediaBatchFixedFlow(form);
-			const scopeField = form.querySelector('[name="batch_scope_preset"]');
-			const customDates = form.querySelector('[data-toolbox-custom-media-dates]');
-			const syncCustomDates = () => {
-				if (customDates) customDates.hidden = !(scopeField instanceof HTMLSelectElement && scopeField.value === 'custom');
-			};
-			syncCustomDates();
-			if (scopeField instanceof HTMLSelectElement) scopeField.addEventListener('change', syncCustomDates);
 			if (form.querySelector('[data-toolbox-media-batch-history]') && config.restUrl) {
 				getJson(config.restUrl, 'media-optimization-batches/current').then((batch) => {
 					form.__npcinkMediaOptimizationBatch = batch;
 					renderMediaOptimizationHistory(form, batch);
-					const start = form.querySelector('[data-toolbox-submit-media-batch-proposals]');
-					if (start instanceof HTMLButtonElement && ['running', 'paused'].includes(String(batch.status || ''))) {
-						start.hidden = false;
-						start.disabled = false;
-						start.textContent = t('Continue optimization');
-					}
 				}).catch(() => {});
 			}
-			form.querySelectorAll('[name="batch_resize_mode"]').forEach((field) => {
-				field.addEventListener('change', () => {
-					if (!form.__npcinkMediaOptimizationBatch) return;
-					buildMediaDerivativeBatchPlan(form).catch((error) => renderTextResult(form, formatErrorMessage(error), 'error'));
-				});
-			});
-			['batch_recipe', 'batch_scope_preset'].forEach((name) => {
-				const field = form.querySelector('[name="' + name + '"]');
-				if (field instanceof HTMLSelectElement) {
-					field.addEventListener('change', () => syncMediaBatchFixedFlow(form));
-				}
-			});
 			if (idField instanceof HTMLInputElement) {
 				idField.addEventListener('input', () => {
 					if (repairButton instanceof HTMLButtonElement) {
@@ -10412,74 +7673,27 @@
 					return;
 				}
 
-					const batchPlanButton = event.target.closest('[data-toolbox-build-media-batch-plan]');
-				if (batchPlanButton && form.contains(batchPlanButton)) {
+				const restoreBatchItemButton = event.target.closest('[data-toolbox-restore-media-batch-item]');
+				if (restoreBatchItemButton && form.contains(restoreBatchItemButton)) {
 					event.preventDefault();
-					buildMediaDerivativeBatchPlan(form).catch((error) => {
-						renderTextResult(form, error && error.message ? error.message : (config.labels && config.labels.error ? config.labels.error : t('Request failed.')), 'error');
-					});
-					return;
-					}
-
-					const restoreBatchItemButton = event.target.closest('[data-toolbox-restore-media-batch-item]');
-					if (restoreBatchItemButton && form.contains(restoreBatchItemButton)) {
-						event.preventDefault();
-						const select = form.querySelector('[data-toolbox-media-restore-selection]');
-						restoreMediaOptimizationItem(form, parseInt(select && select.value || '0', 10)).catch((error) => renderTextResult(form, formatErrorMessage(error), 'error'));
-						return;
-					}
-
-					const restoreBatchAllButton = event.target.closest('[data-toolbox-restore-media-batch-all]');
-					if (restoreBatchAllButton && form.contains(restoreBatchAllButton)) {
-						event.preventDefault();
-						restoreWholeMediaOptimizationBatch(form).catch((error) => renderTextResult(form, formatErrorMessage(error), 'error'));
-						return;
-					}
-
-					const cleanupBackupsButton = event.target.closest('[data-toolbox-cleanup-expired-backups]');
-					if (cleanupBackupsButton && form.contains(cleanupBackupsButton)) {
-						event.preventDefault();
-						cleanupExpiredMediaBackups(form, cleanupBackupsButton).catch((error) => {
-							cleanupBackupsButton.disabled = false;
-							renderTextResult(form, formatErrorMessage(error), 'error');
-						});
-						return;
-					}
-
-				const batchPreviewButton = event.target.closest('[data-toolbox-run-media-batch-previews]');
-				if (batchPreviewButton && form.contains(batchPreviewButton)) {
-					event.preventDefault();
-					runMediaDerivativeBatchPreviews(form).catch((error) => {
-						renderMediaDerivativeFailure(form, error, 'preview');
-					});
+					const select = form.querySelector('[data-toolbox-media-restore-selection]');
+					restoreMediaOptimizationItem(form, parseInt(select && select.value || '0', 10)).catch((error) => renderTextResult(form, formatErrorMessage(error), 'error'));
 					return;
 				}
 
-				const batchProposalButton = event.target.closest('[data-toolbox-submit-media-batch-proposals]');
-				if (batchProposalButton && form.contains(batchProposalButton)) {
+				const restoreBatchAllButton = event.target.closest('[data-toolbox-restore-media-batch-all]');
+				if (restoreBatchAllButton && form.contains(restoreBatchAllButton)) {
 					event.preventDefault();
-					submitMediaDerivativeBatchProposals(form).catch((error) => {
-						renderMediaDerivativeFailure(form, error, 'media-batch');
-					});
+					restoreWholeMediaOptimizationBatch(form).catch((error) => renderTextResult(form, formatErrorMessage(error), 'error'));
 					return;
 				}
 
-				const cancelMediaBatchButton = event.target.closest('[data-toolbox-cancel-media-batch]');
-				if (cancelMediaBatchButton && form.contains(cancelMediaBatchButton)) {
+				const cleanupBackupsButton = event.target.closest('[data-toolbox-cleanup-expired-backups]');
+				if (cleanupBackupsButton && form.contains(cleanupBackupsButton)) {
 					event.preventDefault();
-					form.__npcinkMediaBatchCancelRequested = true;
-					if (cancelMediaBatchButton instanceof HTMLButtonElement) {
-						cancelMediaBatchButton.disabled = true;
-						cancelMediaBatchButton.textContent = t('Cancelling optimization...');
-					}
-					return;
-				}
-
-				const retryFailedPreviewButton = event.target.closest('[data-toolbox-retry-failed-media-previews]');
-				if (retryFailedPreviewButton && form.contains(retryFailedPreviewButton)) {
-					event.preventDefault();
-					retryFailedMediaDerivativeBatchPreviews(form).catch((error) => {
-						renderMediaDerivativeFailure(form, error, 'batch-retry');
+					cleanupExpiredMediaBackups(form, cleanupBackupsButton).catch((error) => {
+						cleanupBackupsButton.disabled = false;
+						renderTextResult(form, formatErrorMessage(error), 'error');
 					});
 					return;
 				}
@@ -10588,11 +7802,6 @@
 			prepare: openOverviewSystemStatus,
 		},
 		{
-			anchorId: 'npcink-toolbox-tour-batch-optimize',
-			copy: t('Image Handling holds the one bounded flow with local write authority; originals stay restorable.'),
-			prepare: openImageHandlingTools,
-		},
-		{
 			anchorId: 'npcink-toolbox-tour-system-status',
 			copy: t('Readiness and defaults stay visible without becoming a runtime.'),
 			prepare: openOverviewSystemStatus,
@@ -10642,16 +7851,6 @@
 		const details = document.querySelector('[data-toolbox-start-readiness] .npcink-toolbox__start-support');
 		if (details) {
 			details.open = true;
-		}
-	}
-
-	function openImageHandlingTools() {
-		activateTopTab('tools', true);
-		const workspace = document.querySelector('[data-toolbox-tools]');
-		if (workspace) {
-			if (!activateToolPanel('media-batch-optimize', false, workspace)) {
-				activateToolGroup('media', false, workspace);
-			}
 		}
 	}
 
@@ -10801,6 +8000,50 @@
 	}
 	// --- End of onboarding tour ---
 
+	function initEditorService() {
+		const form = document.querySelector('[data-editor-service]');
+		if (!form) return;
+		const provider = form.querySelector('[data-service-provider]');
+		const label = form.querySelector('[data-service-model]');
+		const model = label.querySelector('select');
+		const status = form.querySelector('[role="status"]');
+		const save = form.querySelector('button[type="submit"]');
+		let version = 0;
+		model.addEventListener('change', () => { save.disabled = !model.value; });
+		provider.addEventListener('change', async () => {
+			const request = ++version;
+			const id = provider.value;
+			model.replaceChildren();
+			label.hidden = model.disabled = save.disabled = true;
+			status.textContent = '';
+			if (!id) return;
+			if (id === 'npcink-cloud' || id === 'disabled') {
+				model.add(new Option(provider.selectedOptions[0].text, id));
+				model.disabled = save.disabled = false;
+				return;
+			}
+			status.textContent = status.dataset.loading;
+			try {
+				const response = await fetch(window.ajaxurl, {
+					method: 'POST', body: new URLSearchParams({
+						action: 'npcink_toolbox_editor_models', provider: id, _ajax_nonce: form.dataset.editorService,
+					}),
+				});
+				const result = await response.json();
+				if (request !== version) return;
+				if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error();
+				status.textContent = result.data.length ? '' : status.dataset.empty;
+				if (!result.data.length) return;
+				model.add(new Option(status.dataset.choose, ''));
+				result.data.forEach((value) => model.add(new Option(value.slice(id.length + 1), value)));
+				label.hidden = model.disabled = false;
+			} catch {
+				if (request === version) status.textContent = status.dataset.failed;
+			}
+		});
+	}
+
+	initEditorService();
 	initCopyJsonButtons();
 	initTopTabs();
 	initToolSwitcher();
@@ -10808,15 +8051,12 @@
 	initContextSectionSwitcher();
 	initContextGroupSwitcher();
 	initSmartAsk();
-	initSiteCheckTabs();
 	initOperationsInsightsTabs();
 	initContextDrafts();
 	initWebSearchPresets();
-	initNightlyCloudBatch();
 	initWatermarkTemplateLibrary();
 	initMediaDerivativeControls();
 	initProcessedImageTools();
-	initMediaAltCaptionControls();
 	initUrlState();
 	initOnboardingTour();
 

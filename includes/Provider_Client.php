@@ -7,7 +7,6 @@
 
 namespace Npcink_Toolbox;
 
-use Npcink\LocalAutomationRuntime\NightlyInspection\Cloud_Batch_Result_Merger;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,13 +23,9 @@ final class Provider_Client extends Provider_Client_Support {
 
 	private Provider_Agent_Feedback_Service $agent_feedback_service;
 
-	private Provider_Nightly_Inspection_Service $nightly;
-
 	private Provider_Ai_Image_Service $ai_image;
 
 	private Provider_Web_Search_Service $web_search;
-
-	private Provider_Media_Alt_Caption_Service $media_alt;
 
 	private Provider_Comment_Moderation_Service $comment_moderation;
 
@@ -101,7 +96,20 @@ final class Provider_Client extends Provider_Client_Support {
 	 * Delegates to the media_recognition_service service.
 	 */
 	public function resolve_media_image_context_evidence( array $request, bool $sync_fresh_projection = false, string $upload_scope = '', bool $allow_recognition = true ) {
-		return $this->media_recognition_service->resolve_media_image_context_evidence( ...func_get_args() );
+		if ( 'local_attachment_current_fingerprint_only' === ( $request['source_policy'] ?? '' ) ) {
+			return ( new Media_Recognition_Continuation( $this ) )->guard_editor_request(
+				$allow_recognition,
+				fn( bool $busy, array $pending ) => $this->media_recognition_service->resolve_media_image_context_evidence(
+					$request,
+					$sync_fresh_projection,
+					$upload_scope,
+					$allow_recognition,
+					$busy,
+					$pending
+				)
+			);
+		}
+		return $this->media_recognition_service->resolve_media_image_context_evidence( $request, $sync_fresh_projection, $upload_scope, $allow_recognition );
 	}
 
 	/**
@@ -110,7 +118,6 @@ final class Provider_Client extends Provider_Client_Support {
 	public function media_visual_evidence_reuse_policy( int $attachment_id, string $current_fingerprint, string $evidence_fingerprint, array $visual ): string {
 		return $this->media_recognition_service->media_visual_evidence_reuse_policy( ...func_get_args() );
 	}
-	private const MEDIA_FINGERPRINT_SCAN_LOOKBACK_DAYS = 7;
 
 	public function __construct( Settings $settings ) {
 		parent::__construct( $settings );
@@ -125,13 +132,9 @@ final class Provider_Client extends Provider_Client_Support {
 
 		$this->agent_feedback_service = new Provider_Agent_Feedback_Service( $settings );
 
-		$this->nightly = new Provider_Nightly_Inspection_Service( $settings );
-
 		$this->ai_image = new Provider_Ai_Image_Service( $settings );
 
 		$this->web_search = new Provider_Web_Search_Service( $settings, $this );
-
-		$this->media_alt = new Provider_Media_Alt_Caption_Service( $settings, $this );
 
 		$this->comment_moderation = new Provider_Comment_Moderation_Service( $settings, $this );
 
@@ -150,47 +153,6 @@ final class Provider_Client extends Provider_Client_Support {
 		$this->plans = new Provider_Workflow_Plans_Service( $settings, $this );
 	}
 
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function submit_nightly_inspection_cloud_batch( array $snapshot, array $options = array() ) {
-		return $this->nightly->submit_nightly_inspection_cloud_batch( $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_recent_runs( int $limit = 5 ) {
-		return $this->nightly->get_nightly_inspection_cloud_recent_runs( $limit );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_status( string $run_id ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_status( $run_id );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_batch_result( string $run_id, array $morning_brief = array() ) {
-		return $this->nightly->get_nightly_inspection_cloud_batch_result( $run_id, $morning_brief );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function retry_nightly_inspection_cloud_batch( string $run_id, array $snapshot, array $options = array() ) {
-		return $this->nightly->retry_nightly_inspection_cloud_batch( $run_id, $snapshot, $options );
-	}
-
-	/**
-	 * Delegates to the nightly inspection service.
-	 */
-	public function get_nightly_inspection_cloud_runtime_entitlement() {
-		return $this->nightly->get_nightly_inspection_cloud_runtime_entitlement();
-	}
 	/**
 	 * Delegates to the AI image service.
 	 */
@@ -234,6 +196,11 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the Site Knowledge service.
 	 */
+	public function revalidate_cached_knowledge( array $results ): array {
+		return $this->site_knowledge->revalidate_cached_knowledge( $results );
+	}
+
+
 	public function search_site_knowledge( array $input ) {
 		return $this->site_knowledge->search_site_knowledge( $input );
 	}
@@ -245,12 +212,6 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->site_knowledge->get_site_knowledge_status( $input );
 	}
 
-	/**
-	 * Delegates to the Site Knowledge service.
-	 */
-	public function request_site_knowledge_sync( array $input ) {
-		return $this->site_knowledge->request_site_knowledge_sync( $input );
-	}
 	/**
 	 * Delegates to the content collector service.
 	 */
@@ -268,29 +229,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the content collector service.
 	 */
-	public function collect_hosted_ai_media_alt_snapshot( int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		return $this->collectors->collect_hosted_ai_media_alt_snapshot( $limit, $filter );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_hosted_ai_current_article_media_alt_snapshot( int $post_id, int $limit ): array {
-		return $this->collectors->collect_hosted_ai_current_article_media_alt_snapshot( $post_id, $limit );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		return $this->collectors->collect_hosted_ai_selected_media_alt_snapshot( $attachment_ids, $limit, $filter );
-	}
-
-	/**
-	 * Delegates to the content collector service.
-	 */
-	public function collect_site_knowledge_documents( array $post_ids, int $max_posts ): array {
-		return $this->collectors->collect_site_knowledge_documents( $post_ids, $max_posts );
+	public function collect_hosted_ai_media_alt_snapshot( int $limit ): array {
+		return $this->collectors->collect_hosted_ai_media_alt_snapshot( $limit );
 	}
 
 	/**
@@ -307,26 +247,6 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->hosted_ai->hosted_ai_media_alt_snapshot_item( $attachment_id, $source );
 	}
 
-	/**
-	 * Delegates to the hosted AI service.
-	 */
-	public function hosted_ai_content_image_attachment_ids( string $content ): array {
-		return $this->hosted_ai->hosted_ai_content_image_attachment_ids( $content );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_is_too_short( string $value ): bool {
-		return $this->media_alt->media_alt_caption_candidate_is_too_short( $value );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_is_filename_like( string $value, array $item ): bool {
-		return $this->media_alt->media_alt_caption_is_filename_like( $value, $item );
-	}
 	/**
 	 * Delegates to the workflow plans service.
 	 */
@@ -372,22 +292,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the workflow plans service.
 	 */
-	public function build_nightly_inspection_review_plan( array $input ) {
-		return $this->plans->build_nightly_inspection_review_plan( $input );
-	}
-
-	/**
-	 * Delegates to the workflow plans service.
-	 */
 	public function build_content_metadata_apply_plan( array $input ) {
 		return $this->plans->build_content_metadata_apply_plan( $input );
-	}
-
-	/**
-	 * Delegates to the workflow plans service.
-	 */
-	public function build_media_alt_caption_review_plan( array $input ): array {
-		return $this->plans->build_media_alt_caption_review_plan( $input );
 	}
 
 	/**
@@ -440,27 +346,6 @@ final class Provider_Client extends Provider_Client_Support {
 	}
 
 	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_clean_candidate( string $value ): string {
-		return $this->media_alt->media_alt_caption_clean_candidate( $value );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_rejection_reason( string $candidate, array $item, string $target_field ): string {
-		return $this->media_alt->media_alt_caption_candidate_rejection_reason( $candidate, $item, $target_field );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function media_alt_caption_candidate_needs_context_confirmation( string $candidate ): bool {
-		return $this->media_alt->media_alt_caption_candidate_needs_context_confirmation( $candidate );
-	}
-
-	/**
 	 * Delegates to the discoverability service.
 	 */
 	public function resolve_discoverability_source( array $input ) {
@@ -486,34 +371,6 @@ final class Provider_Client extends Provider_Client_Support {
 	 */
 	public function content_discoverability_candidate( string $field, array $source, array $context ) {
 		return $this->discoverability->content_discoverability_candidate( $field, $source, $context );
-	}
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function build_media_alt_caption_review_set( array $media_snapshot, int $max_items, array $image_context_evidence = array() ): array {
-		return $this->media_alt->build_media_alt_caption_review_set( $media_snapshot, $max_items, $image_context_evidence );
-	}
-
-
-	/**
-	 * Builds the backend review using current Cloud visual evidence only.
-	 */
-	public function build_visual_media_alt_caption_review_set( array $media_snapshot, int $max_items ): array {
-		return $this->media_alt->build_visual_media_alt_caption_review_set( $media_snapshot, $max_items );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function maybe_request_media_alt_caption_image_context_evidence( array $review_set ): array {
-		return $this->media_alt->maybe_request_media_alt_caption_image_context_evidence( $review_set );
-	}
-
-	/**
-	 * Delegates to the media ALT/caption service.
-	 */
-	public function local_media_alt_caption_review_response( array $runtime_payload, array $review_set, string $cloud_status = 'optional_not_requested' ): array {
-		return $this->media_alt->local_media_alt_caption_review_response( $runtime_payload, $review_set, $cloud_status );
 	}
 
 	/**
@@ -674,22 +531,27 @@ final class Provider_Client extends Provider_Client_Support {
 			return $evidence;
 		}
 		$evidence_run_id = is_array( $evidence ) ? sanitize_text_field( (string) ( $evidence['run_id'] ?? '' ) ) : '';
-		if ( '' !== $evidence_run_id ) {
+		if ( '' === $evidence_run_id && ! empty( $evidence['managed_media'] ) && count( $evidence_request['items'] ) !== ( $evidence['reused_count'] ?? 0 ) ) {
+			return new WP_Error( 'media_recognition_receipt_missing', 'Managed media recognition has no confirmed receipt.' );
+		}
+		if ( '' !== $evidence_run_id || ! empty( $evidence['managed_media'] ) ) {
 			$total = absint( $inventory['total'] ?? count( $items ) );
 			return array(
 				'artifact_type'                    => 'site_media_index_batch.v1',
 				'contract_version'                 => 'site_media_index_batch.v1',
-				'status'                           => 'processing',
+				'status'                           => '' !== $evidence_run_id ? 'processing' : 'completed',
+				'managed_media'                    => ! empty( $evidence['managed_media'] ),
+				'submitted_fingerprints'           => $evidence['submitted_fingerprints'] ?? array(),
 				'page'                             => $page,
 				'per_page'                         => $per_page,
 				'total'                            => $total,
 				'indexed_items'                    => count( $items ),
-				'visual_evidence_items'            => 0,
+				'visual_evidence_items'            => absint( $evidence['reused_count'] ?? 0 ),
 				'visual_evidence_reused_items'     => absint( $evidence['reused_count'] ?? 0 ),
 				'visual_evidence_submitted_items'  => absint( $evidence['submitted_count'] ?? 0 ),
 				'screened_items'                   => max( 0, count( $items ) - count( $evidence_request['items'] ) ),
 				'visual_evidence_recognized_items' => 0,
-				'visual_evidence_status'           => 'processing',
+				'visual_evidence_status'           => '' !== $evidence_run_id ? 'processing' : 'ready',
 				'visual_evidence_error_code'       => '',
 				'visual_evidence_run_id'           => $evidence_run_id,
 				'has_more'                         => $has_more,
@@ -711,8 +573,15 @@ final class Provider_Client extends Provider_Client_Support {
 			if ( $attachment_id <= 0 ) {
 				continue;
 			}
-			$visual            = is_array( $evidence_by_id[ $attachment_id ] ?? null ) ? $evidence_by_id[ $attachment_id ] : array();
-			$visual_source     = $this->local_media_visual_source( $attachment_id );
+			if ( ! empty( $provided_evidence ) && ! isset( $evidence_by_id[ $attachment_id ] ) ) {
+				continue;
+			}
+			$visual        = is_array( $evidence_by_id[ $attachment_id ] ?? null ) ? $evidence_by_id[ $attachment_id ] : array();
+			$visual_source = $this->local_media_visual_source( $attachment_id );
+			$expected      = $input['submitted_fingerprints'][ $attachment_id ] ?? '';
+			if ( ! empty( $provided_evidence ) && '' !== $expected && $expected !== ( $visual_source['media_fingerprint'] ?? $this->runtime_safe_media_fingerprint( (string) ( $item['media_fingerprint'] ?? '' ) ) ) ) {
+				return new WP_Error( 'media_recognition_source_changed', 'Media changed during recognition.' );
+			}
 			$media_fingerprint = sanitize_text_field(
 				(string) (
 					$visual['media_fingerprint']
@@ -762,6 +631,10 @@ final class Provider_Client extends Provider_Client_Support {
 			return $sync;
 		}
 
+		if ( empty( $sync['run_id'] ) ) {
+			return new WP_Error( 'media_sync_receipt_missing', 'Media sync has no traceable receipt.' );
+		}
+		$sync['sync_run_id']                      = $sync['run_id'];
 		$sync['page']                             = $page;
 		$sync['per_page']                         = $per_page;
 		$sync['total']                            = absint( $inventory['total'] ?? count( $items ) );
@@ -786,125 +659,7 @@ final class Provider_Client extends Provider_Client_Support {
 		return $sync;
 	}
 
-	/**
-	 * Compares a bounded recent media sample with the current Cloud projection.
-	 * The existing Toolkit media-version hook remains the only invalidation lane.
-	 *
-	 * @return array<int,array{attachment_id:int,media_fingerprint:string}>
-	 */
-	public function scan_media_fingerprint_changes( int $limit = 100 ): array {
-		$ids = $this->media_fingerprint_scan_candidate_ids( $limit );
-		if ( empty( $ids ) ) {
-			return array();
-		}
-
-		$status = $this->site_knowledge->get_site_knowledge_status( array( 'media_attachment_ids' => $ids ) );
-		$known  = array();
-		foreach ( (array) ( is_array( $status ) ? ( $status['media_evidence_items'] ?? array() ) : array() ) as $item ) {
-			if ( is_array( $item ) && absint( $item['attachment_id'] ?? 0 ) > 0 ) {
-				$known[ absint( $item['attachment_id'] ) ] = $this->runtime_safe_media_fingerprint( (string) ( $item['media_fingerprint'] ?? '' ) );
-			}
-		}
-
-		$changes = array();
-		foreach ( $ids as $attachment_id ) {
-			$source  = $this->local_media_visual_source( $attachment_id );
-			$current = $this->runtime_safe_media_fingerprint( (string) ( $source['media_fingerprint'] ?? '' ) );
-			if ( '' !== $current && isset( $known[ $attachment_id ] ) && $current !== $known[ $attachment_id ] ) {
-				$changes[] = array(
-					'attachment_id'     => $attachment_id,
-					'media_fingerprint' => $current,
-				);
-			}
-		}
-		return $changes;
-	}
-
-	/** @return array<int,int> */
-	private function media_fingerprint_scan_candidate_ids( int $limit ): array {
-		$limit       = max( 1, min( 100, $limit ) );
-		$lookback_at = gmdate( 'Y-m-d H:i:s', time() - ( self::MEDIA_FINGERPRINT_SCAN_LOOKBACK_DAYS * DAY_IN_SECONDS ) );
-		$ids         = array();
-		$append_ids  = static function ( array &$target, $values ): void {
-			foreach ( (array) $values as $value ) {
-				$id = absint( $value );
-				if ( $id > 0 && ! in_array( $id, $target, true ) ) {
-					$target[] = $id;
-				}
-			}
-		};
-
-		$recent_attachments = get_posts(
-			array(
-				'post_type'      => 'attachment',
-				'post_status'    => 'inherit',
-				'post_mime_type' => 'image',
-				'posts_per_page' => $limit,
-				'fields'         => 'ids',
-				'orderby'        => 'post_modified_gmt',
-				'order'          => 'DESC',
-				'date_query'     => array(
-					array(
-						'column' => 'post_modified_gmt',
-						'after'  => $lookback_at,
-					),
-				),
-			)
-		);
-		$append_ids( $ids, $recent_attachments );
-
-		$recent_posts = get_posts(
-			array(
-				'post_type'      => array( 'post', 'page' ),
-				'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
-				'posts_per_page' => min( 100, max( 20, $limit ) ),
-				'fields'         => 'ids',
-				'orderby'        => 'post_modified_gmt',
-				'order'          => 'DESC',
-				'date_query'     => array(
-					array(
-						'column' => 'post_modified_gmt',
-						'after'  => $lookback_at,
-					),
-				),
-			)
-		);
-		foreach ( (array) $recent_posts as $post_id ) {
-			$content = function_exists( 'get_post_field' ) ? (string) get_post_field( 'post_content', absint( $post_id ) ) : '';
-			$blocks  = function_exists( 'parse_blocks' ) ? parse_blocks( $content ) : array();
-			$collect = function ( $nested ) use ( &$collect, &$ids, $append_ids ): void {
-				foreach ( (array) $nested as $block ) {
-					if ( ! is_array( $block ) ) {
-						continue;
-					}
-					$name  = (string) ( $block['blockName'] ?? '' );
-					$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-					if ( in_array( $name, array( 'core/image', 'core/cover' ), true ) ) {
-						$append_ids( $ids, array( $attrs['id'] ?? 0, $attrs['mediaId'] ?? 0, $attrs['media_id'] ?? 0 ) );
-					}
-					if ( 'core/gallery' === $name ) {
-						foreach ( (array) ( $attrs['images'] ?? array() ) as $image ) {
-							$append_ids( $ids, array( is_array( $image ) ? ( $image['id'] ?? $image['mediaId'] ?? 0 ) : 0 ) );
-						}
-					}
-					$collect( $block['innerBlocks'] ?? array() );
-				}
-			};
-			$collect( $blocks );
-			if ( count( $ids ) >= $limit ) {
-				break;
-			}
-		}
-
-		$evidence_ids = apply_filters( 'npcink_toolbox_media_fingerprint_scan_evidence_attachment_ids', array(), $limit );
-		$prioritized  = array();
-		$append_ids( $prioritized, $evidence_ids );
-		$append_ids( $prioritized, $ids );
-		return array_slice( $prioritized, 0, $limit );
-	}
-
-
-
+	/** @return array|WP_Error Local inventory data or a Toolkit availability/response error. */
 	public function toolkit_media_inventory( array $input ) {
 		$ability_id = 'npcink-abilities-toolkit/get-media-inventory-health';
 		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {
@@ -994,7 +749,7 @@ final class Provider_Client extends Provider_Client_Support {
 			'timeout_seconds'     => 'whole_run_offload' === $execution_pattern ? 60 : 20,
 			'retry_max'           => 'whole_run_offload' === $execution_pattern ? 1 : 0,
 			'policy'              => array(
-				'allow_fallback' => true,
+				'allow_fallback' => 'npcink-cloud/site-knowledge-search' !== $ability_name || 'media_library_search' === ( $input['intent'] ?? '' ),
 			),
 		);
 
@@ -1023,13 +778,8 @@ final class Provider_Client extends Provider_Client_Support {
 			);
 		}
 
-		$trace_id        = $this->trace_id( 'site_knowledge' );
-		$idempotency_key = $this->trace_id( str_replace( '.', '_', $contract_version ) );
-		$response        = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
+		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime( $runtime_payload, $ability_name, $contract_version );
 		if ( is_wp_error( $response ) ) {
-			if ( $this->is_cloud_concurrency_error( $response ) ) {
-				return $this->site_knowledge->site_knowledge_active_run_response( $artifact_type, $composition_role, $runtime_payload );
-			}
 			return $response;
 		}
 

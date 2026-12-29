@@ -87,8 +87,20 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 			return $this->params[ $key ] ?? null;
 		}
 
+		public function get_url_params(): array {
+			return $this->params['url_params'] ?? $this->params;
+		}
+
 		public function get_params(): array {
 			return $this->params;
+		}
+
+		public function get_body(): string {
+			return (string) json_encode( $this->params );
+		}
+
+		public function get_query_params(): array {
+			return array();
 		}
 
 		public function get_json_params() {
@@ -266,6 +278,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 		);
 	}
 	if ( 'npcink_toolbox_site_knowledge_cloud_request' === $hook ) {
+		if ( isset( $GLOBALS['direct_knowledge_failure'] ) ) { return null; }
 		global $npcink_toolbox_progressive_site_knowledge_inputs, $npcink_toolbox_site_knowledge_status_mode;
 		$site_knowledge_runtime = is_array( $args[0] ?? null ) ? $args[0] : array();
 		$npcink_toolbox_progressive_site_knowledge_inputs[] = is_array( $site_knowledge_runtime['input'] ?? null ) ? $site_knowledge_runtime['input'] : array();
@@ -293,7 +306,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 					'status'  => 'ready',
 					'intent'  => 'writing_support_plan',
 					'results' => array(
-						array( 'post_id' => 88, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
+						array( 'source_type' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 'media' : 'post', 'post_id' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 88 : 991, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
 					),
 				),
 			),
@@ -417,7 +430,7 @@ function npcink_toolbox_provider_services_media_inventory( array $input ): array
 
 function npcink_abilities_toolkit_get_registered(): array {
 	return array(
-		'npcink-abilities-toolkit/suggest-post-taxonomy-terms' => array(
+		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
 			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
 		),
 		'npcink-abilities-toolkit/get-media-inventory-health' => array(
@@ -443,7 +456,10 @@ function npcink_toolbox_progressive_taxonomy_suggestion_item( string $taxonomy, 
 	);
 }
 
-function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array {
+function npcink_toolbox_progressive_taxonomy_suggestions( array $input, bool $include_candidates ): array {
+	if ( ! $include_candidates ) {
+		throw new RuntimeException( 'Expected candidates from the same review.' );
+	}
 	global $npcink_toolbox_progressive_taxonomy_inputs;
 	$npcink_toolbox_progressive_taxonomy_inputs[] = $input;
 
@@ -481,7 +497,9 @@ function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array 
 	return array(
 		'success' => true,
 		'data'    => array(
-			'artifact_type'          => 'article_taxonomy_suggestions.v1',
+			'artifact_type'          => 'taxonomy_tag_review_set',
+			'contract_version'       => 'taxonomy_tag_review_set.v1',
+			'proposal_created'       => false,
 			'write_posture'          => 'suggestion_only',
 			'final_write_path'       => 'core_proposal_required',
 			'direct_wordpress_write' => false,
@@ -527,12 +545,21 @@ function npcink_cloud_addon_execute_toolbox_site_helper_runtime( array $payload,
 	return array( 'run_id' => 'site-helper-addon-run', 'result' => array( 'output_text' => 'Review only.' ) );
 }
 
+function current_user_can( $capability, $post_id = 0 ): bool {
+	if ( 'upload_files' === $capability ) { return ! empty( $GLOBALS['can_review_alt'] ); }
+	return 'edit_post' === $capability && in_array( $post_id, array( 31, 88 ), true ) && ( $GLOBALS['can_edit_fixture'] ?? true );
+}
+
 function get_post( int $post_id ) {
+	if ( $post_id >= 991 && $post_id <= 994 ) {
+		return (object) array( 'ID' => $post_id, 'post_type' => 992 === $post_id ? 'page' : 'post',
+			'post_password' => 993 === $post_id ? '0' : '', 'post_status' => 994 === $post_id ? 'private' : 'publish' );
+	}
 	if ( 902 === $post_id ) {
 		return new WP_Post();
 	}
-	if ( 31 === $post_id ) {
-		return (object) array( 'ID' => 31, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
+	if ( in_array( $post_id, array( 31, 88 ), true ) ) {
+		return (object) array( 'ID' => $post_id, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
 	}
 	return null;
 }
@@ -542,7 +569,7 @@ function get_post_type( $post ): string {
 }
 
 function wp_attachment_is_image( int $attachment_id ): bool {
-	return 31 === $attachment_id;
+	return in_array( $attachment_id, array( 31, 88 ), true );
 }
 
 function wp_get_attachment_image_src( int $attachment_id, string $size ) {
@@ -558,32 +585,12 @@ function wp_get_attachment_url( int $attachment_id ): string {
 }
 
 function npcink_cloud_addon_get_connection_state(): array {
-	$verified = $GLOBALS['npcink_toolbox_nightly_addon_verified'] ?? false;
+	$verified = false;
 	return array( 'configured' => $verified, 'verified' => $verified );
 }
 
 function has_filter( string $hook ): bool {
 	return false;
-}
-
-function npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs( int $limit, string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'recent', $limit );
-	return array( 'items' => array( array( 'run_id' => 'fixture-run' ) ) );
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_run( string $run_id, string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'status', $run_id );
-	return array( 'status' => 'succeeded', 'run_id' => $run_id );
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_run_result( string $run_id, string $trace_id ): WP_Error {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'result', $run_id );
-	return new WP_Error( 'fixture_run_forbidden', 'The Addon denied this run.', array( 'status' => 403 ) );
-}
-
-function npcink_cloud_addon_get_toolbox_runtime_entitlement( string $trace_id ): array {
-	$GLOBALS['npcink_toolbox_nightly_addon_reads'][] = array( 'entitlement' );
-	return array( 'status' => 'ok' );
 }
 
 if ( ! class_exists( 'Npcink_Toolbox\\Plugin' ) ) {
@@ -619,7 +626,6 @@ require_once dirname( __DIR__ ) . '/includes/Rest_Flow_Plan_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Media_Derivative_Previews.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Knowledge_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Web_Search_Bridges.php';
-require_once dirname( __DIR__ ) . '/includes/Rest_Nightly_Inspection_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Ops_Insight_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Content_Structure_Insight_Builder.php';
@@ -678,37 +684,10 @@ function npcink_toolbox_provider_services_error_status( $error ): int {
 
 // Verify the default pause before exercising dormant implementation below.
 $pause_before_calls = $npcink_toolbox_progressive_cloud_calls;
-$paused_inspection = $client->submit_nightly_inspection_cloud_batch( array() );
 $paused_site_ops = $client->run_site_ops_cloud_analysis( array() );
-npcink_toolbox_provider_services_assert( is_wp_error( $paused_inspection ) && 'npcink_toolbox_feature_paused' === $paused_inspection->get_error_code(), 'Cloud inspection is paused before sampling or transport.' );
 npcink_toolbox_provider_services_assert( is_wp_error( $paused_site_ops ) && 'npcink_toolbox_feature_paused' === $paused_site_ops->get_error_code(), 'Site Ops Cloud analysis is paused before transport.' );
 npcink_toolbox_provider_services_assert( $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Cloud features perform zero provider calls.' );
 
-// Exercise the REST bridge with the real provider service and an isolated Addon fixture.
-$GLOBALS['npcink_toolbox_nightly_addon_reads']    = array();
-$GLOBALS['npcink_toolbox_nightly_addon_verified'] = true;
-$nightly_bridge = new Npcink_Toolbox\Rest_Nightly_Inspection_Bridges( $settings, $client );
-$nightly_request = new WP_REST_Request( array( 'run_id' => 'fixture-run' ) );
-foreach ( array( $nightly_bridge->nightly_inspection_cloud_batch( $nightly_request ), $nightly_bridge->nightly_inspection_cloud_batch_retry( $nightly_request ), $client->retry_nightly_inspection_cloud_batch( 'fixture-run', array() ) ) as $paused_operation ) {
-	npcink_toolbox_provider_services_assert(
-		409 === npcink_toolbox_provider_services_error_status( $paused_operation ) && 'npcink_toolbox_feature_paused' === $paused_operation->get_error_code() && false === $paused_operation->get_error_data()['retryable'],
-		'Nightly submission and retry stop with a non-retryable pause even when Addon is connected.'
-	);
-}
-npcink_toolbox_provider_services_assert( array() === $GLOBALS['npcink_toolbox_nightly_addon_reads'] && $pause_before_calls === $npcink_toolbox_progressive_cloud_calls, 'Paused Nightly operations do not call Addon or the provider.' );
-$nightly_recent = $nightly_bridge->nightly_inspection_cloud_batch_recent( new WP_REST_Request( array( 'limit' => 2 ) ) );
-$nightly_status = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
-$nightly_result = $nightly_bridge->nightly_inspection_cloud_batch_result( $nightly_request );
-$nightly_entitlement = $nightly_bridge->nightly_inspection_cloud_runtime_entitlement();
-npcink_toolbox_provider_services_assert( $nightly_recent instanceof WP_REST_Response && 'fixture-run' === $nightly_recent->get_data()['items'][0]['run_id'], 'Legacy recent reads remain available during the pause.' );
-npcink_toolbox_provider_services_assert( $nightly_status instanceof WP_REST_Response && 'fixture-run' === $nightly_status->get_data()['cloud_run']['run_id'], 'Legacy status reads remain available during the pause.' );
-npcink_toolbox_provider_services_assert( 403 === npcink_toolbox_provider_services_error_status( $nightly_result ) && 'fixture_run_forbidden' === $nightly_result->get_error_code(), 'Legacy result reads preserve the Addon denial.' );
-npcink_toolbox_provider_services_assert( $nightly_entitlement instanceof WP_REST_Response && 'ok' === $nightly_entitlement->get_data()['status'], 'Legacy entitlement remains a read during the pause.' );
-$nightly_reads = array( array( 'recent', 2 ), array( 'status', 'fixture-run' ), array( 'result', 'fixture-run' ), array( 'entitlement' ) );
-$GLOBALS['npcink_toolbox_nightly_addon_verified'] = false;
-$nightly_disconnected = $nightly_bridge->nightly_inspection_cloud_batch_status( $nightly_request );
-npcink_toolbox_provider_services_assert( 503 === npcink_toolbox_provider_services_error_status( $nightly_disconnected ) && $nightly_reads === $GLOBALS['npcink_toolbox_nightly_addon_reads'], 'Legacy reads use only the expected Addon calls and refuse disconnected access before transport.' );
-unset( $GLOBALS['npcink_toolbox_nightly_addon_verified'], $GLOBALS['npcink_toolbox_nightly_addon_reads'] );
 
 $paused_audio = $client->run_audio_generation( array( 'intent' => 'article_narration' ) );
 npcink_toolbox_provider_services_assert( is_wp_error( $paused_audio ) && 'npcink_toolbox_feature_paused' === $paused_audio->get_error_code(), 'Audio is paused before summary generation or transport.' );
@@ -718,6 +697,20 @@ $retained_feature_policy = new ReflectionProperty( Npcink_Toolbox\Settings::clas
 $retained_feature_policy->setAccessible( true );
 $retained_feature_snapshot = $retained_feature_policy->getValue();
 $retained_feature_policy->setValue( null, array() );
+
+// A policy toggle alone cannot bring back a removed Addon transport.
+
+foreach ( array(
+	$client->run_audio_generation( array( 'text' => 'Fixture narration' ) ),
+	$client->run_site_ops_cloud_analysis( array() ),
+) as $retired_operation ) {
+	npcink_toolbox_provider_services_assert(
+		is_wp_error( $retired_operation ) && 409 === npcink_toolbox_provider_services_error_status( $retired_operation )
+		&& false === $retired_operation->get_error_data()['retryable']
+		&& 'This Cloud feature has been retired. Reconnecting will not restore it.' === $retired_operation->get_error_message(),
+		'Retired transports remain unavailable without retry or reconnection advice even with the pause policy cleared.'
+	);
+}
 
 // ---- Provider_Workflow_Plans_Service -------------------------------------
 
@@ -752,6 +745,13 @@ npcink_toolbox_provider_services_assert( is_array( $batch ), 'A two-article batc
 npcink_toolbox_provider_services_assert( 2 === count( $batch['write_actions'] ?? array() ), 'Batch write plan carries one write action per reviewed article.' );
 npcink_toolbox_provider_services_assert( false === ( $batch['commit_execution'] ?? true ) && false === ( $batch['direct_wordpress_write'] ?? true ), 'Batch write plan stays uncommitted with no direct write.' );
 
+$review = $workflow_plans::review_facts( 'article_workflow', $plan, array(), array( 'direct_wordpress_write' => false ) );
+npcink_toolbox_provider_services_assert( $review['article_goal_brief'] === $plan['article_goal_brief'] && ! isset( $review['write_actions'] ), 'Review selects evidence without forwarding execution inputs.' );
+$batch['max_actions'] = 999;
+$review = $workflow_plans::review_facts( 'article_batch_workflow', $batch, array( 'max_actions' => 5 ), array( 'direct_wordpress_write' => false ) );
+npcink_toolbox_provider_services_assert( 5 === $review['max_actions'] && 2 === $review['article_count'] && $batch['articles'] === $review['articles'], 'Use actual article count and host bounds, not submitted hints.' );
+npcink_toolbox_provider_services_assert( null === $workflow_plans::review_facts( 'unknown', $plan, array(), array() ), 'Unknown review sections have no fallback.' );
+
 // 4. Content metadata apply plans only target existing terms.
 $metadata = $workflow_plans->build_content_metadata_apply_plan( array(
 	'post_id'  => 31,
@@ -769,12 +769,42 @@ if ( is_array( $metadata ) ) {
 	npcink_toolbox_provider_services_assert( false !== strpos( wp_json_encode( $metadata ), '"create_missing":false' ) || in_array( 'npcink-abilities-toolkit/set-post-terms', $ability_ids, true ), 'Metadata apply plan keeps existing-terms-only semantics on the Toolkit path.' );
 }
 
+// Direct transport must not turn search errors into a successful indexing receipt.
+function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload, $ability, $contract ) {
+	$GLOBALS['direct_knowledge_payload'] = $payload;
+	return $GLOBALS['direct_knowledge_failure'];
+}
+$GLOBALS['direct_knowledge_failure'] = new WP_Error( 'concurrency', 'max active cloud runs' );
+foreach ( array( 'internal_links', 'writing_context', 'related_content', 'media_library_search' ) as $intent ) {
+	$response = $client->search_site_knowledge( array( 'query' => 'fixture', 'intent' => $intent ) );
+	$payload = $GLOBALS['direct_knowledge_payload'];
+	npcink_toolbox_provider_services_assert( $response === $GLOBALS['direct_knowledge_failure'] && ( 'media_library_search' === $intent ) === $payload['policy']['allow_fallback'], 'Preserve direct search errors and isolate text from fallback: ' . $intent );
+}
+unset( $GLOBALS['direct_knowledge_failure'], $GLOBALS['direct_knowledge_payload'] );
+
 // ---- Site Knowledge status round trip -----------------------------------
 
 $status_bridge = new Npcink_Toolbox\Rest_Site_Knowledge_Bridges( $client );
 $status_projection = new ReflectionMethod( $status_bridge, 'site_knowledge_article_index_statuses' );
 $status_projection->setAccessible( true );
 $status_service = new Npcink_Toolbox\Provider_Site_Knowledge_Service( $settings, $client );
+foreach ( array( false, true ) as $may_edit ) {
+	$GLOBALS['can_edit_fixture'] = $may_edit;
+	$filtered = $status_service->normalize_site_knowledge_cloud_response(
+		array( 'result' => array( 'results' => array(
+			array( 'source_type' => 'post', 'post_id' => 991, 'source_id' => 991 ),
+			array( 'source_type' => 'page', 'post_id' => 992 ),
+			array( 'source_type' => 'post', 'post_id' => 993 ),
+			array( 'source_type' => 'post', 'post_id' => 994 ),
+			array( 'source_type' => 'comment', 'post_id' => 991 ),
+			array( 'source_type' => 'page', 'post_id' => 991 ),
+			array( 'source_type' => 'post', 'post_id' => 991, 'source_id' => 992 ),
+			array( 'source_type' => 'media', 'post_id' => 31 ),
+		) ) ), 'site_knowledge_results', 'site_knowledge_context', array()
+	);
+	npcink_toolbox_provider_services_assert( ( $may_edit ? array( 991, 992, 31 ) : array( 991, 992 ) ) === array_column( $filtered['results'], 'post_id' ), 'Knowledge results exclude comments, wrong identities, password and private posts; retain attachment permissions.' );
+}
+unset( $GLOBALS['can_edit_fixture'] );
 foreach ( array( 80, 81, 1000, 1001 ) as $status_size ) {
 	$status_ids = range( 10000, 10000 + $status_size - 1 );
 	$compared_ids = array_slice( $status_ids, 0, 1000 );
@@ -866,14 +896,10 @@ try {
 }
 
 // 6. Site-helper quality contracts expose a fail-closed review contract.
-$quality = $hosted_ai->hosted_ai_site_helper_quality_contract( 'media_alt_suggestions' );
-npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $quality, 'The media ALT site-helper quality contract is present.' );
+$quality = $hosted_ai->hosted_ai_site_helper_quality_contract( 'content_snapshot_suggestions' );
+npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $quality, 'The content snapshot site-helper quality contract is present.' );
 $quality_json = wp_json_encode( $quality );
 npcink_toolbox_provider_services_assert( false === strpos( $quality_json, 'wp_insert_post' ) && false === strpos( $quality_json, 'update_post_meta' ), 'The quality contract never names WordPress write functions.' );
-
-// 7. Attachment id extraction is deterministic for mixed markup.
-$ids = $hosted_ai->hosted_ai_content_image_attachment_ids( '<!-- wp:image {"id":31} --><img class="wp-image-31"> plain <img src="x.png"> <!-- wp:image {"id":45} -->' );
-npcink_toolbox_provider_services_assert( in_array( 31, $ids, true ) && in_array( 45, $ids, true ) && ! in_array( 0, $ids, true ), 'Attachment id extraction finds block ids and skips images without ids.' );
 
 // 8. Site-media search keeps a sanitized string status even when the
 //    evidence status call answers with a full response payload or fails.
@@ -980,7 +1006,6 @@ foreach ( array(
 	'build-article-batch-write-plan'       => array( 'articles', 'array', 2 ),
 	'build-article-media-batch-write-plan' => array( 'articles', 'array', 1 ),
 	'build-site-knowledge-review-plan'    => array( 'proposal_input', 'object', null ),
-	'build-nightly-inspection-review-plan' => array( 'selected_items', 'array', 1 ),
 ) as $slug => list( $field, $type, $minimum ) ) {
 	$id           = 'npcink-toolbox/' . $slug;
 	$native       = $GLOBALS['toolbox_native_definitions'][ $id ];
@@ -1039,19 +1064,14 @@ $paused_media_abilities = new Npcink_Toolbox\Abilities( $pause_settings, $pause_
 $paused_media_abilities->register_native_abilities();
 npcink_toolbox_progressive_assert( ! in_array( 'npcink-toolbox/build-media-derivative-handoff', $GLOBALS['pause_native_abilities'], true ) && in_array( 'npcink-toolbox/get-site-knowledge-status', $GLOBALS['pause_native_abilities'], true ), 'Paused media planning is undiscoverable while Site Knowledge remains discoverable.' );
 $default_projection = $pause_projection_method->invoke( $pause_surface, true );
-npcink_toolbox_progressive_assert( false === $default_projection['surfaces']['nightly_inspection']['available'], 'Ready Cloud does not advertise paused inspection availability.' );
-
-$GLOBALS['npcink_toolbox_pause_options'][Npcink_Toolbox\Plugin::OPTION_NAME] = array(
-    'nightly_inspection_pro_enabled' => true,
-    'nightly_inspection_cloud_payload_mode' => 'excerpt',
-    'nightly_inspection_cloud_retention_days' => 14,
-);
-$paused_saved_settings = $pause_settings->sanitize( array( 'nightly_inspection_enabled' => true ) );
-npcink_toolbox_progressive_assert( true === $paused_saved_settings['nightly_inspection_pro_enabled'] && 'excerpt' === $paused_saved_settings['nightly_inspection_cloud_payload_mode'] && 14 === $paused_saved_settings['nightly_inspection_cloud_retention_days'], 'An ordinary local settings save preserves paused Cloud preferences exactly.' );
-npcink_toolbox_progressive_assert( false === $pause_settings->get_nightly_inspection_settings()['pro_enabled'], 'Retained enabled preference cannot restore effective Cloud inspection availability.' );
 
 
-// Backend ALT must recognize metadata-rich images too, without a text-only fallback.
+npcink_toolbox_progressive_assert( ! isset( $default_projection['surfaces']['nightly_inspection'] ), 'No inspection surface even with a ready connection.' );
+$legacy = array( 'nightly_inspection_enabled' => true, 'nightly_inspection_pro_enabled' => true );
+$GLOBALS['npcink_toolbox_pause_options'][Npcink_Toolbox\Plugin::OPTION_NAME] = $legacy;
+npcink_toolbox_progressive_assert( ! array_intersect_key( $legacy, $pause_settings->get_all() + $pause_settings->sanitize( $legacy ) ), 'Saved and submitted legacy switches have no effect.' );
+
+// Shared recognition must still respect cache lineage and pending receipts.
 function npcink_cloud_addon_request_image_context_evidence( array $request, string $trace_id, string $idempotency_key ) {
 	$GLOBALS['npcink_toolbox_alt_visual_requests'][] = $request;
 	if ( 'error' === ( $GLOBALS['npcink_toolbox_alt_visual_mode'] ?? 'ready' ) ) {
@@ -1101,48 +1121,22 @@ $alt_item     = array(
 	'mime_type'         => 'image/jpeg',
 	'media_fingerprint' => 'sha256:' . str_repeat( 'a', 64 ),
 );
-$alt_input    = array(
-	'intent'         => 'media_alt_suggestions',
-	'media_snapshot' => array( 'items' => array( $alt_item ) ),
-);
-$alt_response = $client->run_hosted_ai_site_helper( $alt_input );
-$alt_review   = $alt_response['media_alt_caption_review_set'];
-$alt_row      = $alt_review['selected_items'][0] ?? array();
-npcink_toolbox_provider_services_assert( 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ) && 42 === $GLOBALS['npcink_toolbox_alt_visual_requests'][0]['items'][0]['attachment_id'], 'Metadata-rich missing ALT still requests actual image recognition.' );
-npcink_toolbox_provider_services_assert( 'ready' === $alt_response['status'] && ! empty( $alt_row['alt_candidates'] ), 'Successful visual evidence produces reviewable ALT.' );
-npcink_toolbox_provider_services_assert( false === stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'mountain' ) && false !== stripos( wp_json_encode( $alt_row['alt_candidates'] ), 'bicycle' ), 'Conflicting metadata does not become an alternative ALT candidate.' );
-npcink_toolbox_provider_services_assert( false === $alt_response['direct_wordpress_write'] && false === $alt_review['proposal_created'] && false === $alt_review['execution_created'], 'Visual ALT remains a suggestion and creates no proposal, execution, or media write.' );
 
-$caption_first = $alt_input;
-$caption_first['review_set_limit'] = 1;
-$caption_first['media_snapshot']['items'] = array( array_merge( $alt_item, array( 'attachment_id' => 41, 'alt' => 'A complete existing description of the mountain lake.' ) ), $alt_item );
-$alt_after_caption = $client->run_hosted_ai_site_helper( $caption_first );
-npcink_toolbox_provider_services_assert( 42 === ( $alt_after_caption['media_alt_caption_review_set']['selected_items'][0]['attachment_id'] ?? 0 ), 'An earlier caption-only image cannot consume the requested ALT review slot.' );
-
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'error';
-$alt_input['image_context_evidence']       = array(
-	'contract_version'       => 'image_context_evidence.v1',
+$request = array(
+	'contract_version'       => 'image_context_evidence_request.v1',
 	'write_posture'          => 'suggestion_only',
 	'direct_wordpress_write' => false,
-	'items'                  => array(
-		array(
-			'attachment_id'  => 42,
-			'visual_summary' => 'Client-supplied claim about the image.',
-		),
-	),
+	'items'                  => array( $alt_item ),
 );
-$alt_failed                                = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'unavailable' === $alt_failed['status'] && array() === $alt_failed['media_alt_caption_review_set']['selected_items'] && 1 === $alt_failed['media_alt_caption_review_set']['visual_review']['unavailable_count'], 'Vision errors fail closed instead of using metadata or caller-supplied visual claims.' );
-
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
-$alt_processing = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'processing' === $alt_processing['status'] && 1 === $alt_processing['media_alt_caption_review_set']['visual_review']['pending_count'] && 0 === $alt_processing['media_alt_caption_review_set']['visual_review']['unavailable_count'] && 'vision-processing-run' === $alt_processing['run_id'] && array() === $alt_processing['media_alt_caption_review_set']['selected_items'], 'Processing recognition preserves its run id without claiming failure or generating a metadata draft.' );
-
-$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'partial';
-$alt_input['media_snapshot']['items'][]    = array_merge( $alt_item, array( 'attachment_id' => 43 ) );
-$alt_partial                               = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'partial' === $alt_partial['status'] && 1 === count( $alt_partial['media_alt_caption_review_set']['selected_items'] ) && 1 === $alt_partial['media_alt_caption_review_set']['visual_review']['unavailable_count'], 'Partial recognition retains successful ALT and reports the failed image without a metadata draft.' );
-
+$reads = count( $npcink_toolbox_progressive_site_knowledge_inputs );
+$legacy = $controller->hosted_ai_site_helper( new WP_REST_Request( array( 'intent' => 'media_alt_suggestions', 'attachment_ids' => array( 42 ) ) ) );
+npcink_toolbox_provider_services_assert( is_wp_error( $legacy ) && 'npcink_toolbox_unsupported_provider_field' === $legacy->get_error_code() && 400 === $legacy->get_error_data()['status'], 'Legacy attachment payload is rejected by the REST field list.' );
+$retired = $controller->hosted_ai_site_helper( new WP_REST_Request( array( 'intent' => 'media_alt_suggestions' ) ) );
+npcink_toolbox_provider_services_assert( is_wp_error( $retired ) && 'npcink_toolbox_invalid_hosted_ai_site_helper_intent' === $retired->get_error_code() && 400 === $retired->get_error_data()['status'] && $reads === count( $npcink_toolbox_progressive_site_knowledge_inputs ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Retired ALT intent cannot start recognition.' );
+$GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'error';
+$failed = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( array() === $failed && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Status failure is not a recognition miss.' );
+$GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'ready';
 $GLOBALS['npcink_toolbox_alt_cached_evidence'] = array(
 	array(
 		'attachment_id'     => 42,
@@ -1153,23 +1147,13 @@ $GLOBALS['npcink_toolbox_alt_cached_evidence'] = array(
 		),
 	),
 );
-$alt_input['media_snapshot']['items']          = array( $alt_item );
-$calls_before_cache                            = count( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
-$alt_cached                                    = $client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( 'ready' === $alt_cached['status'] && 1 === $alt_cached['media_alt_caption_review_set']['visual_review']['reused_count'] && $calls_before_cache === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Current fingerprint-matched pixel evidence is reused without a fresh model request.' );
-$alt_input['media_snapshot']['items'][0]['media_fingerprint'] = 'sha256:' . str_repeat( 'b', 64 );
-$client->run_hosted_ai_site_helper( $alt_input );
-npcink_toolbox_provider_services_assert( $calls_before_cache + 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Changed image fingerprint requests fresh recognition instead of reusing stale evidence.' );
-unset( $GLOBALS['npcink_toolbox_alt_cached_evidence'] );
-$alt_input['media_snapshot']['items'] = array_fill( 0, 15, $alt_item );
-foreach ( $alt_input['media_snapshot']['items'] as $index => &$item ) {
-	$item['attachment_id'] = 100 + $index;
-}
-unset( $item );
-$alt_input['review_set_limit'] = 5;
-$client->run_hosted_ai_site_helper( $alt_input );
-$last_request = end( $GLOBALS['npcink_toolbox_alt_visual_requests'] );
-npcink_toolbox_provider_services_assert( 5 === count( $last_request['items'] ), 'Visual recognition respects the requested review limit instead of recognizing the whole scan.' );
+$cached = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( ! empty( $cached['items'] ) && ! $GLOBALS['npcink_toolbox_alt_visual_requests'], 'Matching evidence avoids fresh recognition.' );
+$request['items'][0]['media_fingerprint'] = 'sha256:' . str_repeat( 'b', 64 );
+$GLOBALS['npcink_toolbox_alt_visual_mode'] = 'processing';
+$pending = $client->resolve_media_image_context_evidence( $request );
+npcink_toolbox_provider_services_assert( 'vision-processing-run' === ( $pending['run_id'] ?? '' ) && 1 === count( $GLOBALS['npcink_toolbox_alt_visual_requests'] ), 'Changed image requests recognition once and retains run ID.' );
+unset( $GLOBALS['npcink_toolbox_alt_cached_evidence'], $GLOBALS['npcink_toolbox_alt_visual_mode'] );
 
 $helper = new ReflectionMethod( Npcink_Toolbox\Provider_Client_Support::class, 'bounded_text' );
 $helper->setAccessible( true );

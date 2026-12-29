@@ -28,3 +28,21 @@
 - 合成五题中原生、试点、Smart Ask 静态材料分别命中 5、2、4 项，不能据此推断产品成功率。隔离 30 题中两入口各完成 27 项，Smart Ask 另有一项链接缺证。不要覆盖初测，复测另记。
 - 本机浏览器五题：最近文章、摘要和特色图片、分类计数两边均正确；概括文章时工作区读到部分正文，Smart Ask 退回摘要；单独索取链接时两个入口均能点击到正确文章，工作区多一步展开。工作区与 Smart Ask 各用 12、15 次模型请求，响应中位约 2.62、4.45 秒。单站小样本不代表长期胜率或维护成本。
 - 下次优先复现用户实际遇到的失败。比较完成质量、额外操作、端到端时间、每次成功成本和维护负担。没有收益就撤回，缺证不强行打分。合并不等于部署，清理工作树前独立保存证据和回滚点。
+
+## 2026-12-24：公开文章入口与开发依赖（P6–P8）
+
+文章事实归 WordPress；匿名正文与字面片段复用 Toolkit 的 `Smart_Ask_Projection`，语义搜索共用 `Native_Article_Search` → Addon → Cloud Site Knowledge。不同入口不继承授权，不新增采集、索引、定时任务或钱包。原生直接搜索、混合搜索和公开 ID 查询均在派发后、读取对象前复核授权；撤销不读、不建快照。有效空集不同于查询失败。相同 Workspace 查询在请求内复用，包括失败；MCP 按调用清空缓存，keyword 不发 Cloud 搜索，hybrid 至多一次语义检索，片段不拼接链接。
+
+- 正式站：原生文章搜索要求 Addon 独立的搜索许可，不能用投递开关代替。Addon #449 已提供基于站点许可的增量投递路径，旧开发清单不是客户前置条件。仍需连接、站点同意、对应 Cloud 许可、可用 WP-Cron 与匿名可读来源。历史内容不自动回填。安装与连接成功不能证明已有可搜数据。
+- 119 专用：`Daily_Article_Access` 仅用于 development 指定站点和 `npcink119_daily`，依赖网关配对与单容器计数。编辑器仅官方标题/摘要 REST，忽略编辑缓冲区并移除上下文，采用公开文章匿名正文；缺依赖拒绝，不开放草稿。Workspace 另需只读及公开读取试点和指定用户；`workspace_public_results` 独立且默认关闭，因本地结果仍可能进入模型历史。MCP 单独授权。未启用原生文章试点时不调用不存在的搜索类。
+- Cloud `deploy/wp119/articles.js` 与网关配置是开发外发约束；日常编辑不再逐次开窗，selector、review 与未配对 Workspace 试验仍有单次许可消费者。不要把这些脚本带到正式站或绕过它们。待已授权的正式链路验证同等范围、费用、在途回执与撤权后，再归档退出临时限制。回退先停对应试点，不恢复双写或模型直连。
+
+本次离线覆盖：`tests/native-article-search-behavior.php`、`tests/daily-editor.php`、`tests/daily-article-search.php`。未在全新客户站实装、发起付费调用、切换 119 或验证生产。开发现场另有搜索计时代码，不能以整个文件覆盖主线或反向覆盖现场。
+
+## 官方客户端升级复核（WordPress 7.2 / AI 1.6.0）
+
+不能只测 PHP `prepare_input` 或手写 REST 包。升级 Core、AI 或改变入口时，从 `wp_get_abilities()` 逐项取 `wp_prepare_json_schema_for_client( $ability->get_input_schema() )`，递归查对象和数组元素。用同版 Core abilities 模块 `executeAbility` 和只回显输入的本地 callback 对照省略、显式合法值、错误类型及新增字段，不执行真实能力。将输出与 REST 省略形态分别送进对应消费者；有差异先查实际用途，不按上游全部字段放行。复核拒绝时零派发、撤权和匿名正文边界。
+
+本次 31 项 ai 能力中实测 8 项补字段：摘要 length=medium；正文 raw=false；回复 tone=friendly；分类 taxonomy=post_tag、strategy=existing_only、max_suggestions=5、method=llm；调整内容 action=rephrase；翻译 target_language=en-us；别名 number_of_suggestions=3；草稿 items 内 post_type=post、status=draft。get-site-info 根默认 {} 未把 undefined 改成对象。标题和搜索未补字段。
+
+`php tests/daily-editor.php` 覆盖标题、摘要省略及三个长度、错类型、异常枚举和额外字段；正文由 Toolkit `tests/workspace-readonly-pilot.php` 复核，只有布尔 false 等同省略，不能要求原文。其余六项不是这两个受限入口，不因此新增授权、恢复冻结功能或推断已端到端通过。升级时用实测结果更新相应消费方用例。

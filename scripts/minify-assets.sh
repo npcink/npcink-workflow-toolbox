@@ -48,6 +48,7 @@ css_bundles=(
 	"assets/admin.css"
 	"assets/editor-content-support.css"
 	"assets/article-audio-playback.css"
+	"assets/native-media-search.css"
 )
 
 total_before=0

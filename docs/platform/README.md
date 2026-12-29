@@ -9,6 +9,10 @@ runtime, governance, ability, or transport contracts.
 
 开工前先读[AI 产品核心开发原则（12 条）](../development-workflow.md#ai-产品核心开发原则)，再按任务查下方专项规范。
 
+涉及 AI 能力组合时，先查[产品入口与复用决策](ai-product-strategy-and-boundary-v1.md)及[图片试验收尾](ai-composable-capability-layer-v1.md)。
+
+跨仓联调、试用、部署与回退按[共享开发与试用验收规范](shared-development-acceptance.md)执行。
+
 ## AI 入口优先原则（2026-12-18）
 
 **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。**
@@ -20,6 +24,8 @@ runtime, governance, ability, or transport contracts.
 正文读取、搜索或格式转换改动前，先查[原生能力与移除记录](native-content-decisions.md)，避免重建已撤销的限制或重复执行渲染。
 
 详见[开发与验收原则](../development-workflow.md#ai-behavior-and-conversation-quality)及[工作区与 Smart Ask 对照结论](ai-entry-evaluation-2026-12-19.md)。
+
+P1 历史经验摘要见[工作区、MCP 与公开文章检索复核](workspace-knowledge-p1.md)，仅用于边界和证据分层，不代表当前开通。
 
 ## Decision
 
@@ -212,3 +218,5 @@ change would make any project look like one of these owners:
   its accepted runtime owner;
 - Cloud, Cloud Addon, Adapter, or Toolbox as a replacement for Core governance
   truth.
+
+[公开文章检索：站长指南与独立授权验证](public-article-search-guide.md)（区分普通站点与配对开发站）。

@@ -8,6 +8,9 @@ not current instructions. The previous long-form orientation is retained in
 
 ## Review Records And Proposals
 
+- [编辑器审阅去重与回退](review-once-2026-12-24.md)
+
+- [P22 Smart Ask 对话架构审查](smart-ask-dialogue-review-p22.md) — 默认路径、开发试点、证据缺口与减法顺序。
 - [WordPress 原生搜索增强：验收与交接](native-search-enhancement-2026-12-17.md)
 
 - [Smart Ask 按需取证试点（2026-12-15）](smart-ask-evidence-pilot.md) — 开发开关、实际调用顺序与隔离 Flash 验收边界。
@@ -27,6 +30,7 @@ not current instructions. The previous long-form orientation is retained in
 - [Smart Ask 开发对话框验收 — 2026-12-04](smart-ask-development-dialog-acceptance-2026-12-04.md) — 隔离环境下上传限额与指定文章的模型选工具实测，不代表常规安装或发布。
 - [Smart Ask article-read dialog preview — 2026-12-04](smart-ask-article-read-preview-2026-12-04.md) — default-off browser acceptance of two existing Toolkit read abilities.
 - [智能提问：长期记忆暂缓与实用性验证](smart-ask-memory-decision-2026-12-04.md) — 重启所需的证据、用户隔离边界及无记忆任务验收。
+- [配图描述清空后重新预填](editor-image-brief-retry.md) — 无规划候选时保留操作入口。
 - [Editor and Smart Ask text budgets — 2026-11-17](editor-text-budgets-2026-11-17.md) — approved Unicode/input/output limits, end-to-end regressions and candidate evidence.
 - [图片处理与后台收敛：会话收尾 — 2026-11-16](processed-image-session-closeout-2026-11-16.md) — 17 个应用 PR 的合并、任务分支清理、受保护工作区、剩余验收与开发经验。
 - [Legacy backup settings removal — 2026-11-13](legacy-backup-settings-removal-2026-11-13.md) — product decision, disposition ledger and PC evidence.
@@ -62,6 +66,9 @@ not current instructions. The previous long-form orientation is retained in
 - [知识库状态数量限制修复 — 2026-10-28](recommendation-status-bounds-2026-10-28.md) — 1,000-ID request/response bounds, malformed-receipt protection and real REST before/after evidence.
 - [Editor Intent Convergence Decision](editor-intent-convergence-decision.md)
 - [Platform Governance Index](platform/README.md)
+- [用 AI 查找本站公开文章](platform/public-article-search-guide.md)
+- [工作区、MCP 与公开文章检索：P1 历史复核](platform/workspace-knowledge-p1.md) — 仅作历史证据，不是开通说明。
+- [共享开发与试用验收规范](platform/shared-development-acceptance.md)
 - [Cross-Repo Platform Governance History](platform/cross-repo-platform-governance-history-2026-07-08.md)
 - [Product Positioning](product-positioning.md)
 - [Boundary](boundary.md)
@@ -105,6 +112,8 @@ not current instructions. The previous long-form orientation is retained in
 - [AI Development Quality Workflow](ai-development-quality-workflow.md)
 - [AI Change Envelope Template](ai-change-envelope-template.md)
 - [WordPress 正文：原生能力与移除记录](platform/native-content-decisions.md)
+- [AI 产品战略与能力边界](platform/ai-product-strategy-and-boundary-v1.md)
+- [AI 可组合能力层与图片试验收尾](platform/ai-composable-capability-layer-v1.md)
 - [AI 工作区与 Smart Ask 对照结论](platform/ai-entry-evaluation-2026-12-19.md)
 - [AI Code Review Standard v1](platform/ai-code-review-standard-v1.md)
 - [AI Code Review Effectiveness Metrics](platform/ai-code-review-metrics.md)
@@ -325,3 +334,4 @@ afterwards an archived record is edited only to fix link targets.
 - [Smart Ask media dialogue proof (2026-12-14)](smart-ask-media-dialog-proof-2026-12-14.md) — isolated model-selected read inventory, shared media entry points and the remaining governed execution proof.
 - [Smart Ask remaining-work closeout matrix (2026-12-08)](smart-ask-closeout-2026-12-08.md) — isolated and local target evidence, reusable QA procedure, production/shared-environment gates, and unmerged candidate disposition.
 - [Temporary image recovery PC receipt](temporary-image-backup-visual-receipt-2026-11-13.md) — installed deterministic states, PC widths and visual review.
+- [ADR-023: retire internal scheduled inspection surfaces](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md) — removal baseline, retained safety boundaries, replacement entry points, and reopen conditions.

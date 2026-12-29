@@ -110,8 +110,7 @@ The review set must keep these flags false:
 - `dead_letter_created`;
 - `cloud_scheduler_truth`.
 
-This keeps local batch work separate from Cloud nightly article/data analysis
-and from future unattended execution.
+This review set does not authorize unattended execution.
 
 ## Handoff
 

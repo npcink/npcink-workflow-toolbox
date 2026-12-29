@@ -109,8 +109,8 @@ $required_evidence = array(
 	),
 	array(
 		'file'    => 'README.md',
-		'needle'  => 'refresh-only bounded',
-		'message' => 'README must constrain Site Knowledge sync to bounded refresh.',
+		'needle'  => 'Cloud Addon alone delivers anonymous public articles and pages',
+		'message' => 'README must identify the single public content sender.',
 	),
 	array(
 		'file'    => 'docs/boundary.md',
@@ -129,8 +129,8 @@ $required_evidence = array(
 	),
 	array(
 		'file'    => 'docs/product-positioning.md',
-		'needle'  => 'The disabled Local Fallback WP-Cron dry-run preview is an accepted boundary',
-		'message' => 'Product positioning must constrain Local Fallback WP-Cron as an exception.',
+		'needle'  => 'ADR-023 retires the scheduled preview exception. Site Check is manual only.',
+		'message' => 'Product positioning must forbid scheduled fallback execution.',
 	),
 	array(
 		'file'    => 'docs/connector-ability-exposure.md',

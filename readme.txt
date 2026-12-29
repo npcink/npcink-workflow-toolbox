@@ -38,10 +38,9 @@ The plugin provides a WordPress admin surface and post-editor panel for:
 * existing-category and existing-tag recommendations for review;
 * internal-link candidates and source-coverage notes;
 * image-source candidates, reviewed hosted image candidates, current-article
-  media ALT/caption review sets;
+  contextual ALT suggestions in the editor (no batch ALT helper or preview route);
 * Cloud-managed site knowledge search, status, and sync requests when a
   compatible host runtime is connected;
-* local, review-only Scheduled Review previews;
 * scoped editor access so authors and editors can run the post editor's
   suggestion-only content-support flows without administrator rights;
 * read-only comment moderation and flagged media review sets that send one
@@ -176,8 +175,7 @@ Privacy: https://www.pexels.com/privacy-policy/
 
 Npcink Workflow Toolbox stores local WordPress options for feature settings,
 non-secret site guidance, media optimization settings and templates, bounded
-foreground media optimization history, media-recognition continuation, the
-latest local Nightly Inspection dry-run preview, and a fallback hot-topic
+foreground media optimization history, media-recognition continuation, and a fallback hot-topic
 snapshot. Short-lived transients cache hot-topic and editor request results.
 
 Uninstall removes those Toolbox-owned options, transients, locks, and scheduled

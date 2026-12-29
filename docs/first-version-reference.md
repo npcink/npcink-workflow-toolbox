@@ -47,7 +47,7 @@ Current runtime providers:
 Toolbox no longer configures vector providers locally. The legacy
 `vector-search` REST route returns a Cloud-managed site knowledge compatibility
 pointer. New Ability callers should use `search-site-knowledge`,
-`get-site-knowledge-status`, and the explicit `/site-knowledge/sync` route.
+and `get-site-knowledge-status`.
 
 Toolbox must not store vector provider keys, embedding models, dimensions,
 provider endpoints, collection names, rerank settings, or vector lifecycle
@@ -80,18 +80,13 @@ or image diagnostics, Cloud API key verification, entitlement, billing, quota,
 request logs, and service monitoring belong in Cloud Addon or Cloud
 service-plane surfaces. Toolbox keeps task-owned product panels only: Content
 Library Usage for read-only Site Knowledge status/result consumption,
-Site Check for manual site reports, Morning Brief for scheduled-review
-preview and local fallback settings, and Image Handling for selected-media
-review/handoff flows. Nightly Inspection Cloud run recent/status/result/retry
-detail lives in the Cloud Addon Runtime Runs tab.
-Cloud runtime routes may remain bounded compatibility call sites for those workflows.
+Site Check for manual site reports, and reviewed image handoffs.
 Standalone diagnostics do not live in Toolbox. Marketplace, provider routing,
 vector provider settings, and vector lifecycle controls do not belong in
 Toolbox.
 
 The admin page should default to Overview (Start). The visible top-level tabs are
-Start, Site & Ask, Site Check, and Image Handling; Site Knowledge and
-Morning Brief remain hidden compatibility/deep-link panels. Overview should not
+Start, Site & Ask and Image Processing. Overview should not
 render a single-post article-support work block.
 Article-specific jobs use the editor Content Support sidebar:
 publish preflight, internal links, and image candidates. Article narration and
@@ -100,7 +95,7 @@ default menu. Summary, category, tag, outline, discoverability,
 article-checkup, and current-article ALT remain compatible route or rendering
 paths, so `writing_support` remains
 route-compatible but is not a default editor button.
-Site Check is directly visible as the fourth top-level tab while Overview
+Site Check is support-only under Site & Ask while Overview
 remains the default operator entry. The stable `operations-insights` deep link
 remains capability-gated for compatibility and still opens the same panel. It
 builds a manual local `site_ops_insight_pack.v1` from bounded public content,
@@ -113,36 +108,15 @@ views remain supporting detail.
 It does not call Cloud, persist run state, schedule jobs, create Core proposals,
 or write WordPress data. It may also render a copyable
 `site_ops_cloud_analysis_request.v1`; generating that request still does not
-send it or create local runtime state. When Cloud is ready, an administrator
-can explicitly run Cloud detail and review the suggestion-only
+send it or create local runtime state. Cloud detail remains paused; the retained response contract is
 `site_ops_cloud_analysis_result.v1` without Toolbox creating a local queue,
 local run table, Core proposal, or WordPress write.
-The low-frequency Scheduled Review path is the **Scheduled Review** sub tab
-inside Site Check. **Current Check** contains the ordinary manual report.
-`toolbox_tab=advanced` may remain only as a compatibility alias into the
-hidden Site Check panel instead of rendering a separate directory or listing
-Site Check detail and Scheduled Review preview as parallel choices.
-The removed `toolbox_tab=morning-brief` alias used to open the Scheduled
-Review sub tab; use `toolbox_tab=operations-insights` with
-`site_check_tab=scheduled-review` instead. Scheduled Review uses the Nightly/Morning Brief
-preview and folded optional local fallback settings, but it is not presented as
-a second site-check product. Its Cloud run recovery action links to Cloud Addon
-Runtime Runs instead of rendering run recovery controls locally.
-The admin Image Handling tab defaults to Media Library Optimization. Media
-Library attachment details and row actions expose ALT review; single-image
-import, replacement, and restore use the Adapter/Core/Toolkit path. Admin URLs
+The Image Handling tab defaults to single-image compression. Admin URLs
 use canonical `toolbox_tab`/`toolbox_tool` parameters only; the historical
 `tab`/`tool` alias URLs were removed in the pre-release cleanup. Toolbox no
-longer exposes a standalone one-image picker page. The media library bulk action can send selected
-attachment IDs into Batch Image ALT or Media Library Optimization. Toolbox owns
-the exact-manifest check, one administrator confirmation, foreground progress,
-and history presentation; Toolkit owns each replacement and restore. The
-default batch creates no Core proposal. Toolbox does not expose the former
+longer exposes a standalone one-image picker page. Toolbox does not expose the former
 single-article Image Text Checks tool or the saved-post Media Brief tool.
-Article-level featured-image recommendation and media brief planning belong in the editor sidebar. Batch
-Image ALT is a separate selected media-library review-set surface that can
-prepare a local handoff preview without scanning the whole library, creating
-proposals, approving, executing, or writing media metadata.
+Article-level featured-image recommendation and media brief planning belong in the editor sidebar. Batch ALT and its preview API are retired.
 The separate Content Review tab and standalone content opportunity tool are
 retired. Site content opportunity review belongs in Site Check; the
 bounded `content_snapshot_suggestions` helper remains route-only/internal for
@@ -151,8 +125,7 @@ Reviewed draft write plans remain route/Ability-only for future import
 workflows and machine clients. The article-brief, article-assistant, and
 article-plan compatibility URLs were removed in the pre-release cleanup;
 article-brief and article-assistant no longer have REST routes at all, and old
-article-plan URLs fall back to the default Image Handling tool. Batch media
-entry points use `toolbox_tab=tools&toolbox_tool=media-alt-caption-review` and
+article-plan URLs fall back to the default Image Handling tool. Compression uses
 `toolbox_tab=tools&toolbox_tool=media-batch-optimize`. The
 lower-level `taxonomy_tags` intent remains available to the route but is not a
 separate default button in the editor UI.
@@ -200,7 +173,6 @@ Toolbox ability ids stay under `npcink-toolbox/*`:
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
 - `npcink-toolbox/get-content-discoverability-context`
 
 See [Connector Ability Exposure](connector-ability-exposure.md) for the general
@@ -247,8 +219,7 @@ Site knowledge status and sync:
 
 - `npcink-toolbox/get-site-knowledge-status` reads Cloud-managed coverage
   and freshness state.
-- `/site-knowledge/sync` is an explicit refresh request, not an ability. Cloud
-  owns the index update; Addon owns automatic delivery and detailed status.
+- Addon owns automatic delivery. Cloud owns indexing.
 
 Site Knowledge Agent handoff acceptance:
 
@@ -476,7 +447,6 @@ The first-version route matrix is exact:
 - `POST /web-search/test`
 - `POST /web-search/diagnostics`
 - `POST /site-knowledge/search`
-- `POST /site-knowledge/sync`
 - `GET /site-knowledge/status`
 - `POST /agent-feedback`
 - `POST /agent-feedback/summary`
@@ -489,27 +459,17 @@ The first-version route matrix is exact:
 - `POST /flows/image-candidate-adoption-plan`
 - `POST /local-admin-consent/featured-image`
 - `POST /flows/site-knowledge-review-plan`
-- `POST /flows/nightly-inspection-review-plan`
 - `POST /flows/content-metadata-apply-plan`
-- `POST /flows/media-alt-caption-review-plan`
 - `POST /flows/media-brief`
 - `POST /editor/content-support`
 - `POST /media-derivative-handoff`
-- `GET /nightly-inspection/cloud-runtime-entitlement`
-- `POST /nightly-inspection/cloud-batch`
-- `GET /nightly-inspection/cloud-batch/recent`
-- `GET /nightly-inspection/cloud-batch/{run_id}`
-- `GET|POST /nightly-inspection/cloud-batch/{run_id}/result`
-- `POST /nightly-inspection/cloud-batch/{run_id}/retry`
 
 Do not add routes for publish, delivery, workflow-run consoles, queues,
 schedulers, approval stores, write confirmation, featured-image mutation, media
 upload/import, SEO mutation, indexing, or re-indexing without a new boundary
 decision.
 
-Nightly Inspection recent and retry routes are bounded Cloud detail bridges.
-They do not create a server-side Toolbox run history, local queue, retry
-processor, Core proposal, or WordPress write.
+ADR-023 removed scheduled inspection, including run reads and retries.
 
 ## Verification Gates
 

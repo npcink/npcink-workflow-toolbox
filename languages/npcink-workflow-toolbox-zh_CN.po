@@ -1697,9 +1697,6 @@ msgstr "生成文章助手工作台"
 msgid "Build one local article_draft_v1 workbench artifact from topic, evidence, site context, draft notes, and reviewed draft input without writing WordPress content."
 msgstr "根据主题、证据、站点上下文、草稿笔记和已审阅草稿输入，生成一个本地 article_draft_v1 工作台制品，不写入 WordPress 内容。"
 
-msgid "Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
-msgstr "Toolbox 只转发公开 Site Knowledge 刷新请求。重建、删除和 collection 生命周期操作属于 Cloud Site Knowledge。"
-
 msgid "Build Article Write Plan"
 msgstr "生成文章写入计划"
 
@@ -1907,12 +1904,6 @@ msgstr "图片来源运行时载荷无效。"
 
 msgid "Connect Npcink Cloud before searching managed image-source candidates. Reviewed image URLs can still be adopted from the editor image sidebar."
 msgstr "搜索托管图片来源候选前请先连接 Npcink Cloud。已审阅的图片 URL 仍可在编辑器图片侧栏中采用。"
-
-msgid "Cloud indexing is already running for this site."
-msgstr "此站点的 Cloud 索引已在运行。"
-
-msgid "A Cloud run is already active for this site. Refresh status before starting another sync."
-msgstr "此站点已有活跃 Cloud 运行。开始另一次同步前请刷新状态。"
 
 msgid "The provider returned an invalid JSON response."
 msgstr "提供方返回了无效 JSON 响应。"
@@ -2192,18 +2183,6 @@ msgstr "AI 站点助手"
 
 msgid "Site Helpers"
 msgstr "站点助手"
-
-msgid "Small hosted checks for media ALT and public content opportunities."
-msgstr "用于媒体 ALT 和公开内容机会的小型托管检查。"
-
-msgid "Media ALT Suggestions"
-msgstr "媒体 ALT 建议"
-
-msgid "Sample recent image metadata with missing or weak ALT and return reviewable ALT/caption ideas."
-msgstr "采样近期缺失或较弱 ALT 的图片元数据，并返回可审阅的 ALT/说明文字建议。"
-
-msgid "Suggest media ALT"
-msgstr "建议媒体 ALT"
 
 msgid "Content Snapshot Suggestions"
 msgstr "内容快照建议"
@@ -3280,9 +3259,6 @@ msgstr "仅在已有审阅输入，或编辑器路径不足时使用。"
 msgid "Cloud Capability Checks"
 msgstr "云端能力检查"
 
-msgid "Verify Cloud-managed search, image-source, Site Knowledge, and Nightly Inspection reachability when an operator flow needs troubleshooting."
-msgstr "当操作流程需要排障时，验证 Cloud 托管搜索、图片来源、站点知识和夜间巡检可达性。"
-
 msgid "Content Operations coverage and Agent quality summaries now live in Cloud Addon Monitoring. Toolbox keeps only capability checks and fixed workflow handoffs here."
 msgstr "Content Operations 覆盖范围和 Agent 质量摘要现在位于 Cloud Addon Monitoring。Toolbox 此处只保留能力检查和固定工作流交接。"
 
@@ -3412,14 +3388,8 @@ msgstr "选择一篇文章，然后使用 Npcink 内容支持侧栏进行文章�
 msgid "Advanced directory"
 msgstr "高级目录"
 
-msgid "Setup, diagnostics, fallback previews, and lower-frequency workbench entries."
-msgstr "设置、诊断、降级预览和低频工作台入口。"
-
 msgid "Advanced entries"
 msgstr "高级入口"
-
-msgid "Open the Nightly Inspection diagnostics surface with a nonce-protected local dry-run preview."
-msgstr "打开夜间巡检诊断界面，并生成受 nonce 保护的本地 dry-run 预览。"
 
 msgid "Fill a compact site brief, then tune SEO, AEO, and GEO guidance. Draft buttons only prefill this form; nothing is saved until you click Save content context. Article-specific checks belong in the editor sidebar."
 msgstr "填写简洁站点简报，再调整 SEO、AEO 和 GEO 指导。草稿按钮只会预填此表单；点击保存内容上下文前不会保存任何内容。文章级检查属于编辑器侧栏。"
@@ -3430,20 +3400,8 @@ msgstr "工作流分组"
 msgid "Verify Cloud-managed search, image-source, Site Knowledge, and workflow evidence when an operator flow needs troubleshooting."
 msgstr "当操作流程需要排障时，验证 Cloud 托管搜索、图片来源、站点知识和工作流证据。"
 
-msgid "Verify Cloud-managed search, image-source, Site Knowledge, Nightly Inspection, and workflow evidence when an operator flow needs troubleshooting."
-msgstr "当操作流程需要排障时，验证 Cloud 托管搜索、图片来源、站点知识、夜间巡检和工作流证据。"
-
-msgid "Nightly Inspection"
-msgstr "夜间巡检"
-
 msgid "Runtime detail"
 msgstr "运行时详情"
-
-msgid "Nightly Inspection runtime"
-msgstr "夜间巡检运行时"
-
-msgid "Use this surface for fallback preview settings, Pro Cloud Runtime checks, and run recovery. Daily article work stays in the editor sidebar."
-msgstr "此界面用于降级预览设置、Pro Cloud Runtime 检查和运行恢复。日常文章工作仍留在编辑器侧栏。"
 
 msgid "Quality summary"
 msgstr "质量摘要"
@@ -3960,12 +3918,6 @@ msgstr "站点检查"
 msgid "Site check"
 msgstr "站点检查"
 
-msgid "Site Check sections"
-msgstr "站点检查分区"
-
-msgid "Current check"
-msgstr "当前检查"
-
 msgid "Use these entry points for full-site analysis, site knowledge, and media review; diagnostics and fallback controls stay folded below."
 msgstr "使用这些入口处理全站分析、站点知识和媒体复核；诊断和回退控制保持折叠。"
 
@@ -4107,9 +4059,6 @@ msgstr "当前有限样本未在此分析区域生成高优先级问题。"
 msgid "The Site Check preview link expired. Reload the page and try again."
 msgstr "站点检查预览链接已过期。请刷新页面后重试。"
 
-msgid "Connect or verify Npcink Cloud before running Cloud Site Check detail."
-msgstr "运行 Cloud 站点检查详情前，请先连接或验证 Npcink Cloud。"
-
 msgid "Could not build the local Site Check preview."
 msgstr "无法生成本地站点检查预览。"
 
@@ -4193,9 +4142,6 @@ msgstr "按需可用"
 
 msgid "Optional"
 msgstr "可选"
-
-msgid "Writes"
-msgstr "写入"
 
 msgid "Disabled"
 msgstr "已禁用"
@@ -4482,8 +4428,8 @@ msgstr "对比旧内容与近期评论活跃度"
 msgid "Group repeated comment questions without raw text"
 msgstr "在不返回原始评论文本的前提下归组重复问题"
 
-msgid "Sample a media ALT and caption review set"
-msgstr "抽样媒体 ALT 与说明文字复核集"
+msgid "Review attachment details in the Media Library"
+msgstr "在媒体库检查附件详情"
 
 msgid "Review empty and low-use terms"
 msgstr "复核空词条和低使用词条"
@@ -4680,8 +4626,8 @@ msgstr "先在单篇文章中使用编辑器元数据建议，再把确认后的
 msgid "Review high-signal public comments manually; convert repeated needs into FAQ or article-refresh notes."
 msgstr "人工审阅高信号公开评论；把重复需求转成 FAQ 或文章刷新备注。"
 
-msgid "Start with a media ALT/caption review set; do not update media metadata until a governed path is selected."
-msgstr "先从媒体 ALT/说明文字复核集开始；在选择治理路径前不要更新媒体元数据。"
+msgid "Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor."
+msgstr "在媒体库中检查附件的 ALT 和说明文字。文章中的图片区块请在编辑器内单独检查。"
 
 msgid "Review taxonomy consolidation separately; do not create, merge, or assign terms from this panel."
 msgstr "单独复核分类法合并；不要从此面板创建、合并或分配词条。"
@@ -5316,9 +5262,6 @@ msgstr "运行基础连接检查"
 msgid "Detailed diagnostics"
 msgstr "详细诊断"
 
-msgid "Search, image suggestions, content library, and scheduled review checks for troubleshooting."
-msgstr "用于排查搜索、图片建议、内容库和定期站点检查。"
-
 msgid "Needs connection"
 msgstr "需要连接"
 
@@ -5385,38 +5328,11 @@ msgstr "仅用于检查 AI 是否能搜索已有公开文章和页面。"
 msgid "Open content library setup"
 msgstr "打开内容库设置"
 
-msgid "Scheduled review checks"
-msgstr "定期站点检查"
-
-msgid "Use this only when scheduled site review needs preview, status, or recovery checks. Daily article work stays in the editor sidebar."
-msgstr "仅在定期站点检查需要预览、状态或恢复检查时使用。日常文章工作仍在编辑器侧边栏中完成。"
-
-msgid "Morning Brief"
-msgstr "Morning Brief"
-
-msgid "Scheduled Review / Morning Brief"
-msgstr "定期站点检查 / Morning Brief"
-
-msgid "Preview the scheduled site review, inspect local fallback state, or recover a Cloud inspection run. This is separate from troubleshooting checks and does not change WordPress content."
-msgstr "预览定期站点检查、查看本地备用状态，或恢复 Cloud 检查运行。它与故障排查检查分离，也不会更改 WordPress 内容。"
-
-msgid "Morning Brief workspace"
-msgstr "Morning Brief 工作区"
-
-msgid "Use this low-frequency area for scheduled-review preview. Site Check remains the ordinary manual site-check report."
-msgstr "这个低频区域用于定期检查预览。站点检查仍是普通手动站点检查报告。"
-
 msgid "Open Site Check"
 msgstr "打开站点检查"
 
-msgid "Open current check"
-msgstr "打开当前检查"
-
 msgid "Advanced: fallback and Cloud recovery"
 msgstr "高级：本地备用和 Cloud 恢复"
-
-msgid "Local fallback preview settings, Pro Cloud Runtime, and run recovery controls."
-msgstr "本地备用预览设置、Pro Cloud Runtime 和运行恢复控制项。"
 
 msgid "Use these entries only when you need setup, occasional review tools, or governed handoff previews."
 msgstr "仅在需要设置、偶尔复核工具或受治理交接预览时使用这些入口。"
@@ -5427,17 +5343,11 @@ msgstr "仅在需要偶尔使用复核工具或治理交接预览时使用这些
 msgid "Let AI use existing public posts and pages as reference material."
 msgstr "让 AI 把已有公开文章和页面作为参考材料。"
 
-msgid "Check whether search, image suggestions, content library, and scheduled review are working."
-msgstr "检查搜索、图片建议、内容库和定期站点检查是否正常工作。"
-
 msgid "Site check details"
 msgstr "站点检查详情"
 
 msgid "Open the detailed read-only report for the current site check."
 msgstr "打开当前站点检查的详细只读报告。"
-
-msgid "Preview what the scheduled site review would report. Nothing is changed."
-msgstr "预览定期站点检查会报告什么内容。不会更改任何内容。"
 
 msgid "Check your site, improve images, and prepare safe AI suggestions without changing WordPress automatically."
 msgstr "检查站点、优化图片，并准备安全的 AI 建议，不会自动更改 WordPress。"
@@ -5601,9 +5511,6 @@ msgstr "打开只读问题和当前站点证据。"
 msgid "Planning and handoff"
 msgstr "规划与移交"
 
-msgid "Preview scheduled-review artifacts before any governed follow-up."
-msgstr "在任何受治理的后续操作前预览定期复核工件。"
-
 msgid "After the library is ready, article suggestions can find related public content without showing index settings to daily users."
 msgstr "内容库准备好后，文章建议可以查找相关公开内容，而不用把索引设置暴露给日常用户。"
 
@@ -5661,9 +5568,6 @@ msgstr "Cloud 返回一个短期有效的衍生制品。Toolbox 负责媒体优�
 msgid "Cloud run ID"
 msgstr "Cloud 运行 ID"
 
-msgid "Cloud runtime is not configured, so Pro Cloud Runtime controls are disabled."
-msgstr "Cloud 运行时尚未配置，因此 Pro Cloud Runtime 控制项已禁用。"
-
 msgid "Connect the AI service before reading content library coverage."
 msgstr "读取内容库覆盖情况前，请先连接 AI 服务。"
 
@@ -5675,12 +5579,6 @@ msgstr "内容库设置"
 
 msgid "Content Library Setup"
 msgstr "内容库设置"
-
-msgid "Advanced: download dry-run JSON"
-msgstr "高级：下载 dry-run JSON"
-
-msgid "Could not build the local Morning Brief preview."
-msgstr "无法生成本地 Morning Brief 预览。"
 
 msgid "Crop anchor"
 msgstr "裁剪锚点"
@@ -5703,26 +5601,11 @@ msgstr "默认范围是已被某篇文章使用的图片。最近媒体库抽样
 msgid "Default watermark type"
 msgstr "默认水印类型"
 
-msgid "Download dry-run JSON"
-msgstr "下载 dry-run JSON"
-
 msgid "Download the replay payload only for support or debugging. It is not embedded in this page, saved automatically, or used to create scheduled work."
 msgstr "仅在支持或排查时下载 replay 载荷。它不会嵌入此页面、自动保存，也不会用于创建定时工作。"
 
 msgid "Eligible media sample"
 msgstr "符合条件的媒体样本"
-
-msgid "Enable local WP-Cron fallback preview"
-msgstr "启用本地 WP-Cron 备用预览"
-
-msgid "Enable optional local WP-Cron fallback preview"
-msgstr "启用可选本地 WP-Cron 备用预览"
-
-msgid "Enable Pro Cloud Runtime controls"
-msgstr "启用 Pro Cloud Runtime 控制项"
-
-msgid "Enable Pro Cloud Runtime controls and save settings before submitting a Cloud run."
-msgstr "提交 Cloud 运行前，请先启用 Pro Cloud Runtime 控制项并保存设置。"
 
 msgid "Execution"
 msgstr "执行"
@@ -5751,9 +5634,6 @@ msgstr "包含短摘录"
 msgid "Indexing is disabled until the AI service connection is available."
 msgstr "AI 服务连接可用前，索引功能保持禁用。"
 
-msgid "Latest cron dry-run preview: %1$s, %2$d review items."
-msgstr "最新 cron dry-run 预览：%1$s，%2$d 个审阅项。"
-
 msgid "Let AI search existing public posts and pages when building suggestions."
 msgstr "生成建议时，让 AI 搜索已有公开文章和页面。"
 
@@ -5763,20 +5643,11 @@ msgstr "让 AI 建议搜索已有公开文章和页面。Toolbox 会发送公开
 msgid "Load Cloud recent"
 msgstr "加载最近 Cloud 运行"
 
-msgid "Local Fallback Preview"
-msgstr "本地备用预览"
-
-msgid "Local fallback preview (optional)"
-msgstr "本地备用预览（可选）"
-
 msgid "Logo attachment ID"
 msgstr "Logo 附件 ID"
 
 msgid "Manual dry-run only. The preview reads local content, produces review signals, and does not schedule, call Cloud, create Core proposals, or write WordPress data."
 msgstr "仅手动 dry-run。预览会读取本地内容并生成审阅信号，不会调度任务、调用 Cloud、创建 Core 提案或写入 WordPress 数据。"
-
-msgid "Media scan limit"
-msgstr "媒体扫描上限"
 
 msgid "Media scope"
 msgstr "媒体范围"
@@ -5784,32 +5655,14 @@ msgstr "媒体范围"
 msgid "Metadata only"
 msgstr "仅元数据"
 
-msgid "Morning Brief preview"
-msgstr "Morning Brief 预览"
-
-msgid "Morning Brief preview summary"
-msgstr "Morning Brief 预览摘要"
-
 msgid "No cron, worker, Cloud call, Core proposal, or write."
 msgstr "没有 cron、worker、Cloud 调用、Core 提案或写入。"
-
-msgid "No cron dry-run preview has been generated yet."
-msgstr "尚未生成 cron dry-run 预览。"
 
 msgid "No crop"
 msgstr "不裁剪"
 
 msgid "No priority review items were found in this bounded preview."
 msgstr "这个有边界的预览中没有发现优先审阅项。"
-
-msgid "Generated %d preview signals. This only confirms scheduled review can read local content; use Current check for ordinary site maintenance."
-msgstr "已生成 %d 个预览信号。这只用于确认定期巡检可以读取本地内容；日常站点维护请使用当前检查。"
-
-msgid "Oldest modified public posts and pages."
-msgstr "最早修改的公开文章和页面。"
-
-msgid "Open a local dry-run preview for scheduled site review."
-msgstr "打开定期站点检查的本地 dry-run 预览。"
 
 msgid "Operator flow"
 msgstr "运营流程"
@@ -5826,9 +5679,6 @@ msgstr "页面"
 msgid "Post"
 msgstr "文章"
 
-msgid "Post/page scan limit"
-msgstr "文章/页面扫描上限"
-
 msgid "Preview signals"
 msgstr "预览信号"
 
@@ -5838,23 +5688,11 @@ msgstr "只读线索，不是任务。"
 msgid "Preview first, review the result, then hand off only the accepted change. Article-specific writing support stays in the editor sidebar."
 msgstr "先预览并审阅结果，然后只交接已接受的更改。单篇文章写作支持仍在编辑器侧边栏中。"
 
-msgid "Preview Morning Brief"
-msgstr "预览 Morning Brief"
-
-msgid "Pro Cloud Runtime"
-msgstr "Pro Cloud Runtime"
-
-msgid "Pro Cloud Runtime is review-only: Cloud may score, meter entitlement, retain results, and return details, but WordPress writes and Core proposals stay local and operator reviewed."
-msgstr "Pro Cloud Runtime 仅供审阅：Cloud 可以评分、计量权益、保留结果并返回详情，但 WordPress 写入和 Core 提案仍保留在本地并由运营人员审阅。"
-
 msgid "Read-only coverage summary for public content AI can use as suggestion context."
 msgstr "公开内容的只读覆盖摘要，AI 可将其作为建议上下文。"
 
 msgid "Read result"
 msgstr "读取结果"
-
-msgid "Recent image attachments."
-msgstr "最近图片附件。"
 
 msgid "Recent media library sample (advanced)"
 msgstr "最近媒体库样本（高级）"
@@ -5865,14 +5703,8 @@ msgstr "推荐的流程工具箱操作"
 msgid "Refresh Cloud quota"
 msgstr "刷新 Cloud 配额"
 
-msgid "Refresh preview"
-msgstr "刷新预览"
-
 msgid "Replacement boundary"
 msgstr "替换边界"
-
-msgid "Retry run"
-msgstr "重试运行"
 
 msgid "Review handoff"
 msgstr "审阅交接"
@@ -5880,23 +5712,14 @@ msgstr "审阅交接"
 msgid "Review images already used by one article and return ALT/caption ideas without changing media metadata."
 msgstr "审阅某篇文章已使用的图片，并返回 ALT/说明文字建议，不更改媒体元数据。"
 
-msgid "Scheduled review status"
-msgstr "定期巡检状态"
-
 msgid "Review set size"
 msgstr "审阅集大小"
-
-msgid "Run a Cloud-scored site inspection and merge review-only findings into the Morning Brief preview. Cloud owns entitlement, usage, queue, retry, and retention detail; no local job queue or write path is created."
-msgstr "运行由 Cloud 评分的站点检查，并把仅供审阅的发现合并进 Morning Brief 预览。Cloud 负责权益、用量、队列、重试和保留详情；本地不会创建任务队列或写入路径。"
 
 msgid "Run Cloud inspection"
 msgstr "运行 Cloud 检查"
 
 msgid "Run ID from Cloud Batch"
 msgstr "Cloud Batch 运行 ID"
-
-msgid "Run time"
-msgstr "运行时间"
 
 msgid "Run Zhihu check"
 msgstr "运行知乎检查"
@@ -5907,23 +5730,8 @@ msgstr "安全图片流程"
 msgid "Reviewed changes stay in the image workflow"
 msgstr "已审阅的更改仍留在图片流程中"
 
-msgid "Save fallback preview"
-msgstr "保存备用预览"
-
-msgid "Save local fallback"
-msgstr "保存本地备用"
-
 msgid "Save media optimization defaults"
 msgstr "保存媒体优化默认值"
-
-msgid "Scanned media"
-msgstr "已扫描媒体"
-
-msgid "Scanned posts"
-msgstr "已扫描文章"
-
-msgid "Scheduled review"
-msgstr "定期巡检"
 
 msgid "Start or refresh the public content library used by AI suggestions. Advanced cleanup stays outside this page."
 msgstr "启动或刷新 AI 建议使用的公开内容库。高级清理不在此页面处理。"
@@ -5936,24 +5744,6 @@ msgstr "提交所选 Core 审阅"
 
 msgid "The handoff appears only after the content library returns proposal input with evidence references."
 msgstr "只有内容库返回带证据引用的提案输入后，交接才会出现。"
-
-msgid "The Morning Brief preview link expired. Reload the page and try again."
-msgstr "Morning Brief 预览链接已过期。请刷新页面后重试。"
-
-msgid "Low-frequency scheduled-review preview only. Daily site maintenance starts with Current check."
-msgstr "仅用于低频定期巡检预览。日常站点维护从当前检查开始。"
-
-msgid "Use this only to preview whether the scheduled review can read local content. Cloud run history and recovery open in Cloud Addon."
-msgstr "这里只用于预览定期巡检是否能读取本地内容。Cloud 运行历史和恢复请在 Cloud Addon 打开。"
-
-msgid "You do not have permission to download this scheduled review preview."
-msgstr "您没有权限下载此定期巡检预览。"
-
-msgid "Permission denied"
-msgstr "权限不足"
-
-msgid "Scheduled review download failed"
-msgstr "定期巡检下载失败"
 
 msgid "Toolbox defaults"
 msgstr "流程工具箱默认值"
@@ -6005,33 +5795,6 @@ msgstr "适用场景"
 
 msgid "Open Cloud run recovery"
 msgstr "打开 Cloud 运行恢复"
-
-msgid "The scheduled review preview link expired. Reload the page and try again."
-msgstr "定期巡检预览链接已过期。请刷新页面后重试。"
-
-msgid "Could not build the local scheduled review preview."
-msgstr "无法生成本地定期巡检预览。"
-
-msgid "Scheduled review preview"
-msgstr "巡检预览"
-
-msgid "Scheduled review preview summary"
-msgstr "定期巡检预览摘要"
-
-msgid "Optional WordPress-side WP-Cron dry-run fallback. Use it only when Cloud is unavailable or during trials; it is not the Cloud scheduled inspection."
-msgstr "这是 WordPress 侧可选的 WP-Cron dry-run 备用方案。仅在 Cloud 不可用或试用阶段使用；它不是 Cloud 定期巡检。"
-
-msgid "Latest scheduled dry-run preview: %1$s, %2$d review items."
-msgstr "最新定期 dry-run 预览：%1$s，%2$d 个审阅项。"
-
-msgid "Preview scheduled review"
-msgstr "预览定期巡检"
-
-msgid "Advanced: optional local fallback preview"
-msgstr "高级：可选本地备用预览"
-
-msgid "WP-Cron fallback settings stay here because they control local WordPress dry-run preview only."
-msgstr "WP-Cron 备用设置保留在这里，因为它们只控制本地 WordPress dry-run 预览。"
 
 msgid "全网搜"
 msgstr "全网搜"
@@ -6204,29 +5967,11 @@ msgstr "图片任务"
 msgid "Optimize existing images, plan bounded media support, or review image text suggestions. Nothing is changed automatically."
 msgstr "优化已有图片、规划有限媒体支持，或审阅图片文字建议。不会自动更改任何内容。"
 
-msgid "Optimize existing images or prepare reviewed ALT suggestions. Nothing is written automatically."
-msgstr "优化已有图片，或准备已审阅的 ALT 建议。不会自动写入任何内容。"
-
 msgid "Advanced tools"
 msgstr "高级工具"
 
-msgid "Batch ALT Completion"
-msgstr "批量补全 ALT"
-
-msgid "Batch Image ALT"
-msgstr "批量图片 ALT"
-
-msgid "Batch Check Image ALT"
-msgstr "批量检查图片 ALT"
-
-msgid "Find images that need ALT text, review suggestions, and submit selected rows for Core review."
-msgstr "查找需要 ALT 文本的图片，审阅建议，并将选中的行提交给 Core 审核。"
-
 msgid "Scan and generate suggestions"
 msgstr "扫描并生成建议"
-
-msgid "Review selected image ALT suggestions before submitting them for Core review."
-msgstr "提交给 Core 审核前，先审阅选中的图片 ALT 建议。"
 
 msgid "Image Text Review"
 msgstr "图片文字审阅"
@@ -6234,20 +5979,11 @@ msgstr "图片文字审阅"
 msgid "Batch Image Text Review"
 msgstr "批量图片文字审阅"
 
-msgid "Batch ALT Review Handoff"
-msgstr "批量 ALT 审阅交接"
-
 msgid "Build a selected media review set for missing ALT text, then hand accepted rows to Core review."
 msgstr "为缺失 ALT 文本的媒体构建选定审阅集，然后将接受的行交给 Core 审核。"
 
-msgid "Build a small review set from recent media-library images with weak ALT or caption metadata, then choose items for Core handoff."
-msgstr "从近期媒体库中 ALT 或说明文字较弱的图片构建小型审阅集，然后选择要交给 Core 的项目。"
-
 msgid "Build review set"
 msgstr "构建审阅集"
-
-msgid "Review selected media ALT and caption suggestions without writing metadata."
-msgstr "审阅已选择媒体的 ALT 和说明文字建议，不写入元数据。"
 
 msgid "Connect Cloud Addon before building image text review sets."
 msgstr "构建图片文字审阅集前，请先连接 Cloud Addon。"
@@ -6300,12 +6036,6 @@ msgstr "审核行数"
 msgid "Problem type"
 msgstr "问题类型"
 
-msgid "Missing or weak ALT"
-msgstr "缺失或较弱 ALT"
-
-msgid "Missing ALT only"
-msgstr "仅缺失 ALT"
-
 msgid "All recent images"
 msgstr "全部近期图片"
 
@@ -6317,9 +6047,6 @@ msgstr "可选：产品截图、图表，或缺少说明文字的图片"
 
 msgid "This does not scan the whole media library, create proposals, or write media metadata."
 msgstr "这不会扫描整个媒体库、创建提案，也不会写入媒体元数据。"
-
-msgid "No media ALT is changed here. Review the rows, then submit selected items for Core review."
-msgstr "这里不会更改媒体 ALT。请先审核各行，再将选中项提交给 Core 审核。"
 
 msgid "Check this article images"
 msgstr "检查这篇文章的图片"
@@ -6438,20 +6165,11 @@ msgstr "Npcink AI"
 msgid "Review this image from the media library."
 msgstr "从媒体库审阅这张图片。"
 
-msgid "Complete ALT for this image"
-msgstr "补全这张图片的 ALT"
-
 msgid "Use the Media Library bulk action for governed image optimization."
 msgstr "请使用媒体库批量操作执行受治理的图片优化。"
 
 msgid "Npcink ALT"
 msgstr "Npcink ALT"
-
-msgid "Npcink: complete ALT for selected images"
-msgstr "Npcink：补全所选图片 ALT"
-
-msgid "Npcink: optimize selected images"
-msgstr "Npcink：优化所选图片"
 
 msgid "Media Library Optimization"
 msgstr "媒体库优化"
@@ -6561,12 +6279,6 @@ msgstr "生成站点知识审核计划"
 msgid "Build a Core review proposal plan from a Cloud Site Knowledge agent handoff without writing WordPress content."
 msgstr "基于 Cloud Site Knowledge agent 交接生成 Core 审核提案计划，不写入 WordPress 内容。"
 
-msgid "Build Nightly Inspection Review Plan"
-msgstr "生成夜间巡检审核计划"
-
-msgid "Build a blocked Core review proposal plan from selected Nightly Morning Brief items without writing WordPress content."
-msgstr "基于选中的夜间 Morning Brief 条目生成已阻塞的 Core 审核提案计划，不写入 WordPress 内容。"
-
 msgid "Build a one-run Core/Abilities media derivative handoff from Toolbox defaults without writing WordPress media."
 msgstr "根据 Toolbox 默认设置生成一次性 Core/Abilities 媒体衍生物交接，不写入 WordPress 媒体。"
 
@@ -6585,17 +6297,8 @@ msgstr "只读数据"
 msgid "Batch Fill Missing ALT"
 msgstr "批量补全缺失 ALT"
 
-msgid "Find images that need ALT text, review suggestions, then submit selected rows for review."
-msgstr "查找需要 ALT 文本的图片，审阅建议，然后将选中行提交审核。"
-
-msgid "Review selected image ALT suggestions before submitting them for review."
-msgstr "提交审核前，先审阅选中的图片 ALT 建议。"
-
 msgid "Toolbox only prepares ALT suggestions. Media ALT text changes only after selected rows pass review."
 msgstr "Toolbox 只准备 ALT 建议。选中行通过审核后，媒体 ALT 文本才会变更。"
-
-msgid "No media ALT is changed here. Review the rows, then submit selected items for review."
-msgstr "这里不会更改媒体 ALT。请先审核各行，再提交选中项审核。"
 
 msgid "Optional one-run crop for common publishing ratios. Cloud returns only a preview; final adoption still requires review."
 msgstr "可选的一次性裁剪，用于常见发布比例。Cloud 只返回预览，最终采用仍需审核。"
@@ -6773,9 +6476,6 @@ msgstr "站点内容索引"
 msgid "Content library usage"
 msgstr "内容库使用"
 
-msgid "Review the site report first; scheduled review and Cloud recovery controls are folded there."
-msgstr "先查看站点报告；定期巡检和 Cloud 恢复控制项折叠在这里。"
-
 msgid "Advanced setup"
 msgstr "高级设置"
 
@@ -6932,18 +6632,6 @@ msgstr "阻塞指引："
 msgid "Local scan still works when Cloud is unavailable; Cloud detail requires a verified Cloud Addon connection."
 msgstr "Cloud 不可用时本地扫描仍可使用；Cloud 详情需要已验证的 Cloud Addon 连接。"
 
-msgid "Build a blocked Core review proposal plan from selected scheduled review items without writing WordPress content."
-msgstr "基于选中的定期巡检条目生成已阻塞的 Core 审核提案计划，不写入 WordPress 内容。"
-
-msgid "Select at least one scheduled review item before creating a Core proposal."
-msgstr "创建 Core 提案前，请至少选择一个定期巡检条目。"
-
-msgid "Scheduled review item"
-msgstr "定期巡检条目"
-
-msgid "Scheduled review found reviewable content quality signals. Human draft title and content are required before execution can be considered."
-msgstr "定期巡检发现了可审阅的内容质量信号。必须先补充人工草稿标题和正文，才能考虑执行。"
-
 msgid "Internal-link health needs review"
 msgstr "内链健康状况需要审核"
 
@@ -6995,26 +6683,11 @@ msgstr "V1 默认入口是从来源材料起草、发布预检、分类建议、
 msgid "No image blocks were found in the current article. Add an image block before previewing contextual ALT."
 msgstr "当前文章中没有找到图片区块。请先添加图片区块，再预览上下文 ALT。"
 
-msgid "Batch ALT Review"
-msgstr "批量 ALT 审核"
-
 msgid "Review ALT Suggestions"
 msgstr "审核 ALT 建议"
 
-msgid "Generate missing or weak ALT drafts by looking at the images. Review each draft before submitting it."
-msgstr "识别图片内容，为缺失或薄弱的 ALT 生成草稿。逐张检查后再提交审核。"
-
 msgid "Build ALT review preview"
 msgstr "生成 ALT 审核预览"
-
-msgid "Batch Image ALT Review"
-msgstr "批量图片 ALT 审核"
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media."
-msgstr "在本地检查并编辑 ALT 草稿。此阶段不会提交或更新媒体。"
-
-msgid "Connect Cloud Addon to recognize these images. Metadata alone cannot generate ALT drafts."
-msgstr "请连接 Cloud Addon 以识别图片。仅凭元数据不会生成 ALT 草稿。"
 
 msgid "Look at images to draft ALT"
 msgstr "看图生成 ALT"
@@ -7039,9 +6712,6 @@ msgstr "扫描为只读。查看图片后，仅缺失 ALT 的行可提交至 Cor
 
 msgid "Submit selected previews to Core review"
 msgstr "将所选预览提交到 Core 审核"
-
-msgid "Submit selected to Core review"
-msgstr "将所选项提交到 Core 审核"
 
 msgid "This page prepares previews and submits selected rows to Core review only. Approval and execution happen from the governed Core/Adapter review path."
 msgstr "此页面只负责生成预览并将所选行提交到 Core 审核。批准和执行在受治理的 Core/Adapter 审核路径中完成。"
@@ -7088,9 +6758,6 @@ msgstr "Core 无法记录编辑器确认。"
 msgid "No ALT changes were kept in the editor."
 msgstr "编辑器中未保留任何 ALT 更改。"
 
-msgid "Applying reviewed ALT drafts requires an administrator editor session."
-msgstr "应用已审核的 ALT 草稿需要管理员编辑会话。"
-
 msgid "You do not have permission to edit this post."
 msgstr "你没有编辑此文章的权限。"
 
@@ -7103,9 +6770,6 @@ msgstr "此上下文 ALT 操作不符合编辑器确认条件。"
 msgid "Apply %d reviewed article image ALT draft to the current editor state."
 msgid_plural "Apply %d reviewed article image ALT drafts to the current editor state."
 msgstr[0] "将 %d 条已审核的文章图片 ALT 草稿应用到当前编辑器状态。"
-
-msgid "Choose between one and twelve reviewed article image ALT drafts."
-msgstr "请选择 1 至 12 条已审核的文章图片 ALT 草稿。"
 
 msgid "Each contextual ALT audit item must be an object."
 msgstr "每个上下文 ALT 审计项都必须是对象。"
@@ -8543,16 +8207,9 @@ msgstr "后台图片识别在连续失败后已暂停。请检查 Cloud 连接�
 msgid "Resume background recognition"
 msgstr "继续后台图片识别"
 
-#: includes/Media_Fingerprint_Scan.php
-msgid "Once Weekly"
-msgstr "每周一次"
-
 #: includes/Rest_Controller.php
 msgid "Media recognition continuation is unavailable."
 msgstr "媒体识别续跑当前不可用。"
-msgid "The weekly media fingerprint scan is overdue. Check the site server cron before relying on background freshness checks."
-msgstr "每周媒体指纹扫描已逾期。依赖后台新鲜度检查前，请先检查站点服务器 Cron。"
-
 msgid "%d image file(s) changed and need fresh visual evidence. No Cloud recognition has run."
 msgstr "%d 个图片文件已变化，需要新的视觉证据。Cloud 识别尚未运行。"
 
@@ -8564,6 +8221,12 @@ msgstr "请逐页审阅空的图片 ALT。只有您明确请求后才会运行�
 
 msgid "Page %1$d of %2$d"
 msgstr "第 %1$d 页，共 %2$d 页"
+
+msgid "Image recognition in progress"
+msgstr "图片识别中"
+
+msgid "Visual evidence unavailable"
+msgstr "暂时无法获取图片识别结果"
 
 msgid "Visual recognition needed"
 msgstr "需要视觉识别"
@@ -8827,8 +8490,6 @@ msgid "Core created one governed replacement proposal. Approval and execution re
 msgstr "Core 已创建一个受治理的替换提案。批准与执行仍在 Toolbox 之外。"
 msgid "Load or inspect the result before proposal work."
 msgstr "提案工作前请先加载或查看结果。"
-msgid "Review the matched scheduled review priorities before proposal work."
-msgstr "提案工作前请先审阅匹配的定期巡检优先级。"
 msgid "Select image"
 msgstr "选择图片"
 msgid "Settings URL repair proposal submitted"
@@ -8854,9 +8515,6 @@ msgstr " 张已优化图片恢复为原图吗？"
 msgid " selected image(s) will be replaced with Cloud-qualified versions. Originals stay available for restore."
 msgstr " 张选中图片将被替换为 Cloud 认证的安全版本。原图保留，可随时恢复。"
 
-msgid "ALT draft rows"
-msgstr "ALT 草稿行数"
-
 msgid "Accepted and recorded"
 msgstr "已接受并记录"
 
@@ -8869,20 +8527,11 @@ msgstr "Agent"
 msgid "Approval"
 msgstr "审批"
 
-msgid "Average score"
-msgstr "平均分"
-
-msgid "Batch limit"
-msgstr "批量上限"
-
 msgid "Batch restore finished, but "
 msgstr "整批恢复已完成，但 "
 
 msgid "Batch restore finished. Every image in this batch is back to its original."
 msgstr "整批恢复已完成，本批所有图片均已恢复原图。"
-
-msgid "Caption-only rows"
-msgstr "仅 caption 行数"
 
 msgid "Check optimizable images before starting."
 msgstr "请先检查可优化图片，再开始优化。"
@@ -8914,9 +8563,6 @@ msgstr "请连接 Npcink Cloud 后重试。"
 msgid "Cloud Addon is required before media optimization can run."
 msgstr "运行媒体优化前需要 Cloud Addon。"
 
-msgid "Saved values shown above are the values used by the preview: %1$d posts/pages and %2$d media items. Each value is constrained to the 1–50 range."
-msgstr "上方显示的保存值就是预览实际使用的值：%1$d 篇文章/页面和 %2$d 个媒体项目。每个值都会限制在 1–50 范围内。"
-
 msgid "Contract"
 msgstr "契约"
 
@@ -8931,9 +8577,6 @@ msgstr "复制失败，请手动选择 JSON 文本。"
 
 msgid "Could not save feedback. Try again."
 msgstr "反馈保存失败，请重试。"
-
-msgid "Critical"
-msgstr "严重"
 
 msgid "Crop"
 msgstr "裁剪"
@@ -8953,9 +8596,6 @@ msgstr "失败动作"
 msgid "Failure"
 msgstr "失败"
 
-msgid "Failure code"
-msgstr "失败代码"
-
 msgid "Feedback status"
 msgstr "反馈状态"
 
@@ -8965,9 +8605,6 @@ msgstr "文件节省"
 msgid "Fill the form with this template? Your current field values will be replaced."
 msgstr "用此模板填充表单？当前字段内容将被覆盖。"
 
-msgid "Finished"
-msgstr "已完成"
-
 msgid "Groups"
 msgstr "分组"
 
@@ -8976,12 +8613,6 @@ msgstr "交接类型"
 
 msgid "Merged priorities"
 msgstr "合并优先级"
-
-msgid "Need context confirmation"
-msgstr "需确认上下文"
-
-msgid "Need visual evidence"
-msgstr "需视觉识别"
 
 msgid "Next action"
 msgstr "下一步"
@@ -8998,9 +8629,6 @@ msgstr "Npcink Toolbox REST 地址不可用。"
 msgid "Original is clearer"
 msgstr "原图更清晰"
 
-msgid "Overall"
-msgstr "总体"
-
 msgid "Pack"
 msgstr "数据包"
 
@@ -9010,17 +8638,11 @@ msgstr "数据包契约"
 msgid "Package"
 msgstr "打包"
 
-msgid "Partial success"
-msgstr "部分成功"
-
 msgid "Patch actions"
 msgstr "修补动作"
 
 msgid "Payload"
 msgstr "载荷"
-
-msgid "Payload modes"
-msgstr "载荷模式"
 
 msgid "Priority"
 msgstr "优先级"
@@ -9031,41 +8653,17 @@ msgstr "回执"
 msgid "Rejected and recorded"
 msgstr "已拒绝并记录"
 
-msgid "Remaining"
-msgstr "剩余"
-
 msgid "Restore all "
 msgstr "恢复全部 "
 
 msgid "Result"
 msgstr "结果"
 
-msgid "Retention"
-msgstr "保留期"
-
 msgid "Retry action"
 msgstr "重试动作"
 
-msgid "Retry owner"
-msgstr "重试归属"
-
-msgid "Retryable"
-msgstr "可重试"
-
 msgid "Returned"
 msgstr "已返回"
-
-msgid "Reviewable"
-msgstr "可审阅"
-
-msgid "Run limit"
-msgstr "运行上限"
-
-msgid "Run state"
-msgstr "运行状态"
-
-msgid "Run status"
-msgstr "运行状态"
 
 msgid "Runs"
 msgstr "运行次数"
@@ -9091,9 +8689,6 @@ msgstr "节省幅度过低"
 msgid "Scope mode"
 msgstr "范围模式"
 
-msgid "Score version"
-msgstr "评分版本"
-
 msgid "Should not be processed"
 msgstr "不应被处理"
 
@@ -9105,9 +8700,6 @@ msgstr "来源优先级"
 
 msgid "Start optimizing the selected images now? "
 msgstr "现在开始优化选中图片？"
-
-msgid "Started"
-msgstr "已开始"
 
 msgid "Storage"
 msgstr "存储"
@@ -9799,17 +9391,17 @@ msgstr "检查站点内容上下文"
 msgid "Check whether the operator-maintained site context has enough fields for ordinary content suggestions."
 msgstr "检查操作者维护的站点上下文是否具有普通内容建议所需的字段。"
 
+msgid "This Cloud feature has been retired. Reconnecting will not restore it."
+msgstr "此项云端功能已下线，重新连接无法恢复。"
+
 msgid "This Cloud feature is temporarily paused."
 msgstr "此 Cloud 功能已暂时停用。"
 
-msgid "Analysis is temporarily paused. This brief uses local rules only."
-msgstr "分析已暂时停用，本次仅使用本地规则。"
+msgid "Inspection analysis has been retired. This brief uses local rules only."
+msgstr "巡检分析已下线，此摘要仅使用本地规则。"
 
-msgid "Cloud analysis is temporarily paused. This brief uses local rules only."
-msgstr "Cloud 分析已暂时停用，此摘要仅使用本地规则。"
-
-msgid "Preview whether the local scheduled review can read public content."
-msgstr "预览本地定时检查能否读取公开内容。"
+msgid "Cloud Site Check detail has been retired. This brief uses local rules only."
+msgstr "云端站点专项分析已下线，此摘要仅使用本地规则。"
 
 #: includes/Admin_Page.php
 msgid "Ask about this check"
@@ -10027,17 +9619,8 @@ msgstr "AI 请求没有成功。请稍后再试，若一直失败请到「检查
 msgid "Details for support"
 msgstr "给客服的信息"
 
-msgid "The last nightly check did not finish. You can try it again; nothing on your site was changed."
-msgstr "上一次夜间巡检没有完成。可以重新试一次，站点内容没有任何改动。"
-
-msgid "Nightly check"
-msgstr "夜间巡检"
-
 msgid "Still checking the previous image task. Nothing is uploaded again."
 msgstr "正在继续查看上一个图片任务，不会重新上传。"
-
-msgid "Some items did not finish. Check the failed items, then try them again."
-msgstr "有部分项目没有完成。请查看失败的项目后再试。"
 
 msgid "The AI gave no suggestions for this paragraph, so the local check is shown instead."
 msgstr "AI 没有给出这段的建议，下面显示的是本地检查结果。"
@@ -10045,14 +9628,8 @@ msgstr "AI 没有给出这段的建议，下面显示的是本地检查结果。
 msgid "The AI did not return a usable suggestion. Try again, or use the full-article check."
 msgstr "AI 没有给出可用的建议。请再试一次，或使用全文检查。"
 
-msgid "Nightly check details"
-msgstr "夜间巡检详情"
-
 msgid "Needs your review"
 msgstr "需要你来查看"
-
-msgid "Result not loaded yet"
-msgstr "结果还没载入"
 
 msgid "What to do"
 msgstr "怎么处理"
@@ -10063,248 +9640,32 @@ msgstr "有部分项目没有完成。"
 msgid "This check can be tried again."
 msgstr "这次巡检可以重新试一次。"
 
-msgid "Loaded the last nightly check. You can refresh it below."
-msgstr "已载入上一次夜间巡检，可以在下方刷新。"
-
-msgid "AI credits used up"
-msgstr "AI 积分已用完"
-
-msgid "Credits updated"
-msgstr "积分已更新"
-
-msgid "No nightly checks are left this billing period. You can still view earlier results."
-msgstr "本计费周期的夜间巡检次数已用完，之前的结果仍可查看。"
-
-msgid "Shows your current plan from Npcink Cloud. Nothing here changes your site."
-msgstr "显示你在 Npcink Cloud 的当前套餐，这里不会改动网站。"
-
-msgid "Your plan"
-msgstr "当前套餐"
-
-msgid "Last nightly check"
-msgstr "上一次夜间巡检"
-
-msgid "Recent nightly checks"
-msgstr "最近的夜间巡检"
-
-msgid "These are the recent nightly checks for this site. They are for viewing only and do not change your site."
-msgstr "这是本站最近的夜间巡检，只供查看，不会改动网站。"
-
-msgid "No recent nightly checks yet."
-msgstr "还没有最近的夜间巡检。"
-
 msgid "Scheduled by"
 msgstr "由谁安排"
 
 msgid "Changes your site"
 msgstr "会改动网站"
 
-msgid "Unfinished items"
-msgstr "未完成的项目"
-
 msgid "Recent checks"
 msgstr "最近的巡检"
-
-msgid "Loaded this nightly check. You can refresh, load the result, or try again."
-msgstr "已载入这次夜间巡检，可以刷新、载入结果或重试。"
-
-msgid "Items to review"
-msgstr "要查看的项目"
-
-msgid "These results are for viewing only. History and follow-up are handled in Npcink Cloud."
-msgstr "这些结果只供查看，历史记录和后续处理在 Npcink Cloud 中进行。"
-
-msgid "Look over the matched items first."
-msgstr "请先看一下匹配到的项目。"
-
-msgid "Load the result first."
-msgstr "请先载入结果。"
-
-msgid "Nothing needs follow-up from this check."
-msgstr "这次巡检没有需要跟进的事项。"
 
 msgid "Progress"
 msgstr "进度"
 
-msgid "Items checked"
-msgstr "检查的项目数"
-
-msgid "The check is still running in Npcink Cloud. Refresh later; nothing runs on your site."
-msgstr "巡检仍在 Npcink Cloud 中进行，请稍后刷新；网站上不会运行任何任务。"
-
-msgid "Load the result first"
-msgstr "请先载入结果"
-
-msgid "This page only shows results; it does not change your site."
-msgstr "此页面只显示结果，不会改动网站。"
-
-msgid "More in Npcink Cloud"
-msgstr "在 Npcink Cloud 中查看更多"
-
-msgid "See full history in Npcink Cloud. Any change to your site still needs your approval."
-msgstr "完整历史请到 Npcink Cloud 查看；任何对网站的改动都仍需你确认。"
-
-msgid "Waiting for the check to start."
-msgstr "正在等待巡检开始。"
-
-msgid "Load the result after the check finishes."
-msgstr "巡检完成后再载入结果。"
-
-msgid "Suggested actions"
-msgstr "建议的操作"
-
-msgid "Matched items"
-msgstr "匹配到的项目"
-
-msgid "The results were added to your review list. Nothing on your site was changed."
-msgstr "结果已加入待查看列表，网站内容没有改动。"
-
-msgid "The check is still running. This page checks back for a short while; you can also refresh it yourself."
-msgstr "巡检还在进行。此页面会短暂自动查看，你也可以手动刷新。"
-
-msgid "The check finished. Load the result to see it."
-msgstr "巡检已完成，载入结果即可查看。"
-
-msgid "The check ended without a result. Nothing on your site was changed; you can try again."
-msgstr "巡检结束了但没有结果，网站内容没有改动，可以重新试一次。"
-
-msgid "Nightly check status"
-msgstr "夜间巡检状态"
-
-msgid "Nightly check result"
-msgstr "夜间巡检结果"
-
-msgid "The results were added to your review list automatically. Nothing on your site was changed."
-msgstr "结果已自动加入待查看列表，网站内容没有改动。"
-
-msgid "Turn on nightly checks in the settings and save, then try again."
-msgstr "请先在设置中开启夜间巡检并保存，再试一次。"
-
-msgid "Nightly check started"
-msgstr "夜间巡检已开始"
-
-msgid "Npcink Cloud is checking your site. Nothing on your site will be changed."
-msgstr "Npcink Cloud 正在检查你的网站，不会改动网站内容。"
-
-msgid "The check started, but this page stopped waiting for it. Refresh later to see the result."
-msgstr "巡检已开始，但此页面没有等到结果，请稍后刷新查看。"
-
-msgid "Nightly check finished"
-msgstr "夜间巡检已结束"
-
-msgid "The check ended without a result. You can try again."
-msgstr "巡检结束了但没有结果，可以重新试一次。"
-
-msgid "Nightly check still running"
-msgstr "夜间巡检仍在进行"
-
-msgid "The check is still running in Npcink Cloud. Refresh later to see the result; nothing runs on your site."
-msgstr "巡检仍在 Npcink Cloud 中进行，请稍后刷新查看结果；网站上不会运行任何任务。"
-
-msgid "Could not update your credits. Try again later."
-msgstr "没能更新积分，请稍后再试。"
-
 msgid "Could not load recent checks. Try again later."
 msgstr "没能载入最近的巡检，请稍后再试。"
-
-msgid "Pick a nightly check first."
-msgstr "请先选择一次夜间巡检。"
-
-msgid "Latest status of this nightly check."
-msgstr "这次夜间巡检的最新状态。"
-
-msgid "Could not refresh the status. Try again later."
-msgstr "没能刷新状态，请稍后再试。"
-
-msgid "Here are the results to review. Nothing on your site was changed."
-msgstr "以下是要查看的结果，网站内容没有改动。"
-
-msgid "The result is not ready yet. Refresh after the check finishes."
-msgstr "结果还没准备好，请在巡检完成后刷新。"
-
-msgid "Could not load the result. Try again later."
-msgstr "没能载入结果，请稍后再试。"
-
-msgid "Trying the check again"
-msgstr "正在重新巡检"
-
-msgid "The check will run again in Npcink Cloud. Nothing on your site was changed."
-msgstr "巡检会在 Npcink Cloud 中重新运行，网站内容没有改动。"
-
-msgid "Could not start the check again. Try again later."
-msgstr "没能重新开始巡检，请稍后再试。"
-
-#, php-format
-msgid "Checking the status automatically (%1$d of 4). The check runs in Npcink Cloud; nothing runs on your site."
-msgstr "正在自动查看状态（第 %1$d 次，共 4 次）。巡检在 Npcink Cloud 中进行，网站上不会运行任何任务。"
-
-msgid "Advanced: download the preview file"
-msgstr "高级：下载预览文件"
-
-msgid "Advanced: check on this site (optional)"
-msgstr "高级：在本站检查（可选）"
 
 msgid "Check the Npcink Cloud connection, then try again."
 msgstr "请检查与 Npcink Cloud 的连接后再试。"
 
-msgid "Could not build the preview. Try again later."
-msgstr "没能生成预览，请稍后再试。"
-
-msgid "Download preview file"
-msgstr "下载预览文件"
-
-msgid "Only needed when support asks for it. Downloading it does not change your site."
-msgstr "只在客服需要时下载，下载不会改动网站。"
-
-msgid "Also check on this site when Npcink Cloud is unavailable"
-msgstr "Npcink Cloud 不可用时也在本站检查"
-
-#, php-format
-msgid "Found %d things to look at. This only confirms the check can read your content; for everyday upkeep use Current check."
-msgstr "找到 %d 处可以看看的地方。这只用于确认巡检能读取你的内容；日常维护请用「当前检查」。"
-
 msgid "Install and connect Npcink Cloud Addon to use this."
 msgstr "请安装并连接 Npcink Cloud Addon 后再使用。"
-
-#, php-format
-msgid "Latest preview: %1$s, %2$d items to look at."
-msgstr "最近一次预览：%1$s，%2$d 处可以看看。"
-
-msgid "Check on this site (optional)"
-msgstr "在本站检查（可选）"
-
-msgid "For an occasional look only. For everyday upkeep, start with Current check."
-msgstr "只适合偶尔看看。日常维护请从「当前检查」开始。"
-
-msgid "Preview only. It reads your content and lists things to look at; it does not schedule anything, contact Npcink Cloud, or change your site."
-msgstr "只是预览：读取你的内容并列出可以看看的地方，不会安排任务、不会联系 Npcink Cloud，也不会改动网站。"
-
-msgid "No preview yet."
-msgstr "还没有预览。"
-
-msgid "Nothing is scheduled, sent, or changed."
-msgstr "不会安排任务、发送数据或改动网站。"
-
-msgid "Nothing important was found in this preview."
-msgstr "这次预览没有发现需要优先处理的地方。"
 
 msgid "Open Npcink Cloud settings"
 msgstr "打开 Npcink Cloud 设置"
 
-msgid "See nightly check history"
-msgstr "查看夜间巡检记录"
-
-msgid "Optional backup that checks on this site. Use it only when Npcink Cloud is unavailable or while trying things out; it is not the nightly check."
-msgstr "可选的本站备用检查。只在 Npcink Cloud 不可用或试用时使用，它不是夜间巡检。"
-
-msgid "Things to look at"
-msgstr "可以看看的地方"
-
 msgid "Preview whether the check can read your public content."
 msgstr "预览巡检能否读取你的公开内容。"
-
-msgid "Hints only; nothing is changed."
-msgstr "只是提示，不会改动任何内容。"
 
 msgid "Connect this site to Npcink Cloud to use this."
 msgstr "请先把此站点连接到 Npcink Cloud 再使用。"
@@ -10312,33 +9673,8 @@ msgstr "请先把此站点连接到 Npcink Cloud 再使用。"
 msgid "Save"
 msgstr "保存"
 
-msgid "Use this only to check that your content can be read. Nightly check history is in Npcink Cloud."
-msgstr "这里只用于确认内容能被读取。夜间巡检记录请到 Npcink Cloud 查看。"
-
-msgid "These settings only affect the preview on this site."
-msgstr "这些设置只影响本站的预览。"
-
-msgid "Did not finish"
-msgstr "没有完成"
-
-msgid "Runs in Npcink Cloud."
-msgstr "在 Npcink Cloud 中进行。"
-
-msgid "Result loaded"
-msgstr "结果已载入"
-
-#, c-format
-msgid "%d matched items; please look them over."
-msgstr "匹配到 %d 处，请看一下。"
-
-msgid "Most important"
-msgstr "最需要处理"
-
 msgid "Open Npcink Cloud"
 msgstr "打开 Npcink Cloud"
-
-msgid "Partial Success"
-msgstr "部分完成"
 
 msgid "Ended"
 msgstr "已结束"
@@ -10443,12 +9779,6 @@ msgstr "三条常见运营路径。未经你确认不会写入任何内容。"
 msgid "Open Site & Ask to fill the site profile and run Smart Ask packs."
 msgstr "打开「站点与提问」填写站点档案并运行智能提问 packs。"
 
-msgid "Open Site Check for the current local check and scheduled review."
-msgstr "打开「站点检查」查看当前检查与定时回顾。"
-
-msgid "Open Image Handling for ALT review, optimization, and watermark settings."
-msgstr "打开「图片处理」进行 ALT 审核、优化与水印设置。"
-
 msgid "Open Site & Ask"
 msgstr "打开站点与提问"
 
@@ -10460,12 +9790,6 @@ msgstr "选择下一步要做的事。未经你确认不会写入任何内容。
 
 msgid "Fill the site profile and ask questions about this site."
 msgstr "填写站点档案，并向本站提问。"
-
-msgid "Run a local site check or open scheduled review."
-msgstr "运行本站检查，或打开定时回顾。"
-
-msgid "Review ALT text, optimize images, or manage watermarks."
-msgstr "审核 ALT、优化图片或管理水印。"
 
 msgid "Choose a task"
 msgstr "选择任务"
@@ -10538,12 +9862,6 @@ msgstr "填写简短站点简介，用大白话提问，或运行站点检查。
 
 msgid "Site profile, Smart Ask, and Site Check"
 msgstr "站点画像、智能提问与站点检查"
-
-msgid "Scan this site, then ask about the result. Scheduled review stays here too."
-msgstr "先扫描本站，再针对结果提问。定时回顾也在这里。"
-
-msgid "Run a local site check or open scheduled review under Site & Ask."
-msgstr "在「站点与提问」里运行本站检查，或打开定时回顾。"
 
 #: assets/editor-content-support.js
 msgid "Found %d related articles. Open an article to decide whether to use it."
@@ -10711,21 +10029,6 @@ msgstr "文章配图"
 msgid "Find images in this site's Media Library, search external sources, or generate a candidate for this article."
 msgstr "从本站媒体库或外部来源找图，也可为当前文章生成候选图片。"
 
-msgid "Generate ALT drafts from nearby article context. Review and confirm to apply to this draft's image blocks, then save or update in WordPress. Media Library ALT is unchanged."
-msgstr "根据图片附近的文章内容生成 ALT 草稿。审阅确认后可应用到当前草稿的图片区块，再通过 WordPress 保存或更新。媒体库 ALT 不变。"
-
-msgid "Ask about your site, run local checks, and review image ALT drafts. AI suggestions require human review."
-msgstr "提问了解本站、运行本地检查、审阅图片 ALT 草稿。AI 建议需由人工审阅。"
-
-msgid "Preview image ALT drafts and review image settings. Media optimization is paused."
-msgstr "预览图片 ALT 草稿、查看图片设置。媒体优化当前暂停。"
-
-msgid "Select a small Media Library sample and preview ALT drafts. This step does not update media."
-msgstr "选择少量媒体库图片，预览 ALT 草稿。此步骤不会更新媒体。"
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media. To apply ALT to the current article, use Image ALT Review in the editor Publish preflight results."
-msgstr "在本地查看和编辑 ALT 草稿，本阶段不会提交或更新媒体。若要应用到当前文章，请使用编辑器发布预检结果中的「图片 ALT 审阅」。"
-
 msgid "Review these suggestions in the WordPress Categories or Tags panel and select existing terms there. Creating a Core review proposal requires administrator permission."
 msgstr "请对照建议，在 WordPress 的分类或标签面板中手动选择现有条目。创建 Core 审核提案需要管理员权限。"
 
@@ -10882,9 +10185,6 @@ msgstr "备份保留 30 天（固定策略）。"
 msgid "Save cleanup mode"
 msgstr "保存清理方式"
 
-msgid "Review ALT drafts here; media optimization is paused."
-msgstr "在此审阅 ALT 草稿；媒体优化当前暂停。"
-
 #: includes/Admin_Page.php
 msgid "Manage backup cleanup. Expand watermark settings when needed."
 msgstr "管理备份清理，需要时展开水印设置。"
@@ -10892,10 +10192,6 @@ msgstr "管理备份清理，需要时展开水印设置。"
 #: includes/Admin_Page.php
 msgid "Media optimization is paused. Saved templates remain available to edit."
 msgstr "媒体优化已暂停，已有水印模板仍可展开编辑。"
-
-#: includes/Admin_Page.php
-msgid "Check that public content can be read. This preview does not enable automatic inspections."
-msgstr "检查能否读取本站公开内容，此预览不会开启自动巡检。"
 
 #: includes/Admin_Page.php
 msgid "Give AI your site positioning, audience, and preferred voice."
@@ -11000,29 +10296,14 @@ msgstr "部分图片识别失败，未使用元数据代替生成 ALT。请检�
 msgid "Image recognition is still processing. Try again later."
 msgstr "图片仍在识别中，请稍后重试。"
 
-msgid "Image recognition is still processing. No ALT draft is available for those images yet. Try again later."
-msgstr "图片仍在识别中，暂未生成这些图片的 ALT 草稿，请稍后重试。"
-
-msgid "Ask about your site and review image ALT drafts. AI suggestions require human review."
-msgstr "向本站提问，或审阅图片 ALT 草稿。AI 建议仍需人工确认。"
-
 msgid "Describe what you need help with. Suggestions do not change your site."
 msgstr "描述你需要帮助的问题。建议不会改动站点。"
 
 msgid "Ask a question about your site. Relevant background is prepared automatically."
 msgstr "直接描述本站的问题，系统会自动准备相关背景。"
 
-msgid "Select images in the Media Library to complete ALT, or manage watermarks and backups."
-msgstr "从媒体库选择图片补全 ALT，或管理水印与备份。"
-
 msgid "Media Library"
 msgstr "媒体库"
-
-msgid "Complete ALT for selected images"
-msgstr "补全所选图片的 ALT"
-
-msgid "Draft missing ALT for the images you selected. Review each draft before submitting it for approval."
-msgstr "为所选图片生成缺失的 ALT 草稿，逐张检查后再提交审批。"
 
 msgid "Generate ALT drafts"
 msgstr "生成 ALT 草稿"
@@ -11030,20 +10311,11 @@ msgstr "生成 ALT 草稿"
 msgid "Choose images where you manage them."
 msgstr "从媒体库选择要处理的图片。"
 
-msgid "Review missing ALT drafts for your selection."
-msgstr "检查所选图片缺失的 ALT 草稿。"
-
 msgid "Work with images in the Media Library"
 msgstr "从媒体库处理图片"
 
-msgid "Select the images that need ALT, then choose the Npcink bulk action to draft missing descriptions."
-msgstr "在媒体库勾选需要补全 ALT 的图片，再选择 Npcink 批量操作生成草稿。"
-
 msgid "For images in an article, use the article editor so the description fits its context. Decorative images may need empty ALT."
 msgstr "文章中的图片请在文章编辑器内处理，让描述符合上下文。装饰性图片可以保留空 ALT。"
-
-msgid "Open ALT support page"
-msgstr "打开 ALT 补全支持页"
 
 #. translators: %d: number of selected media-library images.
 #, php-format
@@ -11053,14 +10325,8 @@ msgstr "已选择 %d 张图片"
 msgid "Select images in the Media Library first. Sampling and attachment IDs are available in Support details."
 msgstr "请先从媒体库选择图片。抽样检查与附件 ID 在支持详情中。"
 
-msgid "Draft generation does not change images. Only missing ALT can be submitted for approval."
-msgstr "生成草稿不会更改图片，仅缺失的 ALT 可提交审批。"
-
 msgid "Attachment IDs"
 msgstr "附件 ID"
-
-msgid "Enable JavaScript to generate ALT drafts and use the sample options."
-msgstr "请启用 JavaScript，以生成 ALT 草稿或使用抽样选项。"
 
 #: includes/Admin_Page.php
 msgid "Manage watermark templates and original-image backups."
@@ -11525,9 +10791,6 @@ msgstr "问题和补充合计最多 2,000 个字符。"
 
 msgid "This site has not been checked for this response."
 msgstr "这次答复尚未检查本站。"
-
-msgid "This question has reached its limit. Start a new question to continue."
-msgstr "当前问题已达轮次上限。开始新问题可继续提问。"
 
 msgid "Site information checked again."
 msgstr "已重新检查站点信息。"
@@ -12300,3 +11563,184 @@ msgstr "正在查找相似图片…"
 #: includes/Native_Article_Search.php
 msgid "No matching posts. The current list is unchanged."
 msgstr "未找到匹配文章，当前列表未更改。"
+
+#: includes/Native_Article_Search.php
+msgid "Search by keyword or description"
+msgstr "输入关键词或描述文章内容"
+
+#: includes/Native_Article_Search.php
+msgid "Keywords only"
+msgstr "仅关键词"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information."
+msgstr "智能搜索仅检索公开文章，搜索词会发送到云端，可能产生费用。请勿输入隐私信息。"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search · Cloud may charge"
+msgstr "智能搜索 · 云端处理，可能计费"
+
+#: includes/Native_Article_Search.php
+msgid "Still searching…"
+msgstr "还在查找，请稍候…"
+
+#: includes/Native_Article_Search.php
+msgid "Loading results…"
+msgstr "正在加载结果…"
+
+#: includes/Native_Article_Search.php
+msgid "Smart search unavailable. Showing keyword matches only."
+msgstr "智能搜索暂不可用，仅显示关键词结果。"
+
+#: includes/Native_Article_Search.php
+msgid "These results expired. Search again."
+msgstr "结果已过期，请重新搜索。"
+
+#: includes/Native_Article_Search.php
+msgid "All posts"
+msgstr "全部文章"
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr "询问已保存草稿中的图片"
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr "请重新打开已保存的草稿以检查图片。"
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr "本次对话仅针对草稿“%s”中已保存的图片，不包含未保存的改动。"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr "已保存的草稿"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
+msgstr "需要检查哪些图片？如需替换或恢复，请使用对应的预览或替换记录。"
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr "占匹配图片总体积的 %s%%"
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
+msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已保存的草稿重新进入以取消筛选。"
+
+msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
+msgstr "安装并验证 Cloud Addon 后，即可自动同步公开内容的变更。"
+
+#: includes/Public_Article_Grants.php:76
+msgid "Public article search"
+msgstr "公开文章搜索"
+
+#: includes/Public_Article_Grants.php:77
+msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
+msgstr "每个工具可指定一名编辑或管理员。仅搜索该账号能编辑的公开文章。选择“关闭”并保存即可撤销。"
+
+#: includes/Public_Article_Grants.php:78
+msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
+msgstr "搜索在本站完成，无需连接 Npcink Cloud。标题、链接和正文片段可能发送给所选客户端及其模型，并保存在历史记录中。工作区还可能附带用户 ID 和角色。模型可能收费，撤销授权不会删除已有历史。"
+
+#: includes/Public_Article_Grants.php:80
+msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
+msgstr "请启用兼容的 Npcink Abilities Toolkit，才能使用搜索。"
+
+#: includes/Public_Article_Grants.php:104
+msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+msgstr "各工具还需要各自的使用权限。更改后请重新连接 MCP。本地搜索请指定 keyword 模式。"
+
+#: includes/Public_Article_Grants.php:105
+msgid "Save search access"
+msgstr "保存搜索授权"
+
+msgid "Editor AI service"
+msgstr "编辑器 AI 服务"
+
+msgid "Current service:"
+msgstr "当前服务："
+
+msgid "Not configured"
+msgstr "未配置"
+
+msgid "Disable these three actions"
+msgstr "停用这三项功能"
+
+msgid "Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged."
+msgstr "有文章编辑权限和编辑器建议权限的用户均可使用。相关文章推荐、正文整理和文末 FAQ 可能会向所选服务发送标题或正文（包括未保存的修改），费用由所选服务账户承担。"
+
+msgid "Choose a provider"
+msgstr "请选择提供方"
+
+msgid "Default model"
+msgstr "默认模型"
+
+msgid "Loading text models…"
+msgstr "正在读取文本模型…"
+
+msgid "No text models found."
+msgstr "未找到文本模型。"
+
+msgid "Could not load models. Check Settings → Connectors and Tools → Connector Approvals for Toolbox."
+msgstr "读取失败。请检查「设置 → 连接器」，并在「工具 → 连接器审批」中核对 Toolbox 的授权。"
+
+msgid "Choose a text model"
+msgstr "请选择文本模型"
+
+msgid "Save AI service"
+msgstr "保存 AI 服务"
+
+msgid "AI service unchanged. Check the connector, approval and model."
+msgstr "未更改 AI 服务。请检查连接器、授权及型号。"
+
+msgid "Ask the administrator to check the AI service and connector approval."
+msgstr "请联系站长检查 AI 服务和连接器授权。"
+
+msgid "Related reading, formatting and FAQ use %s. Titles or body text may be sent to this service. Charges may apply."
+msgstr "相关文章推荐、正文整理和文末 FAQ 使用 %s，可能发送标题或正文并产生费用。"
+
+msgid "Ask the administrator to configure the editor AI service in Toolbox content preferences."
+msgstr "请联系站长在 Toolbox 内容偏好中配置编辑器 AI 服务。"
+
+msgid "This editor request is not authorized. Reload the editor."
+msgstr "该请求未获授权，请刷新编辑器后重试。"
+
+msgid "Choose editor AI service and model"
+msgstr "选择编辑器 AI 服务和模型"
+
+msgid "No WordPress AI provider found. Activate a provider plugin such as DeepSeek, set it up under Settings → Connectors, then return here to choose a model."
+msgstr "未找到 WordPress AI 提供方。请先启用 DeepSeek 等提供方插件，在「设置 → 连接器」中完成配置，再回到这里选择模型。"
+
+msgid "Choose one service for related reading, formatting and end-of-post FAQ."
+msgstr "为相关文章推荐、正文整理和文末 FAQ 选择一种 AI 服务。"
+
+msgid "Use your own model"
+msgstr "使用自己的模型"
+
+msgid "Set up a WordPress connector such as DeepSeek, then select a default model for your editors. No Cloud connection is required."
+msgstr "在 WordPress 中配置 DeepSeek 等连接器，再为编辑选择默认模型。无需连接 Cloud。"
+
+msgid "Use Npcink Cloud"
+msgstr "使用 Npcink Cloud"
+
+msgid "Cloud manages the model for you. Connect the Cloud Addon to use hosted features such as Smart Ask."
+msgstr "由 Cloud 管理模型，无需自备密钥。连接 Cloud Addon 后，还可以使用智能提问等托管功能。"
+
+msgid "Manage WordPress connectors"
+msgstr "管理 WordPress 连接器"
+
+msgid "Manage plugins"
+msgstr "管理插件"
+
+msgid "Npcink Cloud is not connected."
+msgstr "尚未连接 Npcink Cloud。"
+
+msgid "Only hosted features require Cloud."
+msgstr "仅托管功能需要连接 Cloud。"

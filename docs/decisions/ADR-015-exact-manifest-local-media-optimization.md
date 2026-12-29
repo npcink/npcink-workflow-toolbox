@@ -1,6 +1,6 @@
 # ADR-015: Exact-manifest local media optimization
 
-Status: Accepted
+Status: Historical for new execution. [P16](../smart-ask-media-dialog-proof-2026-12-14.md) removed planning, confirmation and execution. Preserve historical reads, present-admin restore and backup cleanup only.
 
 ## Context
 

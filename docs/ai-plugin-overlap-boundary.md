@@ -94,7 +94,6 @@ Toolbox keeps the operator-facing Npcink workflow surface:
 - Image Candidates and governed image adoption planning;
 - Article audio candidates and governed audio adoption planning;
 - Media Library Optimization;
-- Batch ALT Review Handoff;
 - Core/Adapter handoff receipts and failure feedback.
 
 These surfaces are review-only unless a separate Core/Adapter/Abilities path

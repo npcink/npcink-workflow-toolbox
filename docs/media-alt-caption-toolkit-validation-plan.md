@@ -1,6 +1,6 @@
 # Media ALT/Caption Toolkit Validation Plan
 
-Status: first review-artifact extraction merged.
+Historical extraction plan. The [single-builder decision](review-once-2026-12-24.md) supersedes the compatibility fallback below.
 
 ## Decision
 

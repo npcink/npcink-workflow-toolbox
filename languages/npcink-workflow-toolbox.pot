@@ -193,14 +193,6 @@ msgstr ""
 msgid "Build a Core review proposal plan from a Cloud Site Knowledge agent handoff without writing WordPress content."
 msgstr ""
 
-#: includes/Abilities.php:256
-msgid "Build Nightly Inspection Review Plan"
-msgstr ""
-
-#: includes/Abilities.php:257
-msgid "Build a blocked Core review proposal plan from selected scheduled review items without writing WordPress content."
-msgstr ""
-
 #: includes/Abilities.php:271
 msgid "Build Media Derivative Handoff"
 msgstr ""
@@ -294,10 +286,6 @@ msgstr ""
 #: assets/editor-content-support.js:1317
 #: assets/editor-content-support.js:7112
 msgid "Site Knowledge"
-msgstr ""
-
-#: includes/Ability_Surface_Metadata.php:26
-msgid "Batch ALT Review Handoff"
 msgstr ""
 
 #: includes/Ability_Surface_Metadata.php:27
@@ -503,24 +491,12 @@ msgstr ""
 msgid "Review this image from the media library."
 msgstr ""
 
-#: includes/Admin_Page.php:265
-msgid "Complete ALT for this image"
-msgstr ""
-
 #: includes/Admin_Page.php:266
 msgid "Use the Media Library bulk action for governed image optimization."
 msgstr ""
 
 #: includes/Admin_Page.php:293
 msgid "Npcink ALT"
-msgstr ""
-
-#: includes/Admin_Page.php:308
-msgid "Npcink: complete ALT for selected images"
-msgstr ""
-
-#: includes/Admin_Page.php:309
-msgid "Npcink: optimize selected images"
 msgstr ""
 
 #: includes/Admin_Page.php:355
@@ -922,19 +898,6 @@ msgstr ""
 msgid "Run one read-only check that routes current site issues to the right fixed workflow, manual review, or optional Cloud detail. It does not create Core proposals or WordPress writes."
 msgstr ""
 
-#: includes/Admin_Page.php:804
-msgid "Site Check sections"
-msgstr ""
-
-#: includes/Admin_Page.php:805
-msgid "Current check"
-msgstr ""
-
-#: includes/Admin_Page.php:806
-#: includes/Admin_Page.php:1247
-msgid "Scheduled review"
-msgstr ""
-
 #: includes/Admin_Page.php:810
 msgid "Site Check readiness"
 msgstr ""
@@ -965,10 +928,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:814
 msgid "Optional"
-msgstr ""
-
-#: includes/Admin_Page.php:815
-msgid "Writes"
 msgstr ""
 
 #: includes/Admin_Page.php:815
@@ -1170,58 +1129,8 @@ msgstr ""
 msgid "No local trend chart is shown because Toolbox does not store historical Site Check runs. Cross-run trend analysis belongs in Cloud runtime/detail output."
 msgstr ""
 
-#: includes/Admin_Page.php:1003
-msgid "You do not have permission to download this scheduled review preview."
-msgstr ""
-
-#: includes/Admin_Page.php:1004
-msgid "Permission denied"
-msgstr ""
-
-#: includes/Admin_Page.php:1017
-#: includes/Admin_Page.php:1063
-msgid "Could not build the local scheduled review preview."
-msgstr ""
-
-#: includes/Admin_Page.php:1018
-msgid "Scheduled review download failed"
-msgstr ""
-
-#: includes/Admin_Page.php:1047
-msgid "The scheduled review preview link expired. Reload the page and try again."
-msgstr ""
-
-#: includes/Admin_Page.php:1079
-#: includes/Admin_Page.php:1095
-msgid "Scheduled review preview"
-msgstr ""
-
 #: includes/Admin_Page.php:1096
 msgid "Manual dry-run only. The preview reads local content, produces review signals, and does not schedule, call Cloud, create Core proposals, or write WordPress data."
-msgstr ""
-
-#: includes/Admin_Page.php:1098
-msgid "Refresh preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1100
-msgid "Scheduled review preview summary"
-msgstr ""
-
-#: includes/Admin_Page.php:1102
-msgid "Scanned posts"
-msgstr ""
-
-#: includes/Admin_Page.php:1102
-msgid "Oldest modified public posts and pages."
-msgstr ""
-
-#: includes/Admin_Page.php:1103
-msgid "Scanned media"
-msgstr ""
-
-#: includes/Admin_Page.php:1103
-msgid "Recent image attachments."
 msgstr ""
 
 #: includes/Admin_Page.php:1104
@@ -1244,60 +1153,8 @@ msgstr ""
 msgid "No priority review items were found in this bounded preview."
 msgstr ""
 
-#. translators: %d: number of preview signals.
-#: includes/Admin_Page.php:1115
-#, php-format
-msgid "Generated %d preview signals. This only confirms scheduled review can read local content; use Current check for ordinary site maintenance."
-msgstr ""
-
-#: includes/Admin_Page.php:1122
-msgid "Advanced: download dry-run JSON"
-msgstr ""
-
 #: includes/Admin_Page.php:1123
 msgid "Download the replay payload only for support or debugging. It is not embedded in this page, saved automatically, or used to create scheduled work."
-msgstr ""
-
-#: includes/Admin_Page.php:1124
-msgid "Download dry-run JSON"
-msgstr ""
-
-#: includes/Admin_Page.php:1138
-msgid "Local fallback preview (optional)"
-msgstr ""
-
-#: includes/Admin_Page.php:1139
-msgid "Optional WordPress-side WP-Cron dry-run fallback. Use it only when Cloud is unavailable or during trials; it is not the Cloud scheduled inspection."
-msgstr ""
-
-#: includes/Admin_Page.php:1152
-msgid "Enable optional local WP-Cron fallback preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1156
-msgid "Run time"
-msgstr ""
-
-#: includes/Admin_Page.php:1160
-msgid "Post/page scan limit"
-msgstr ""
-
-#: includes/Admin_Page.php:1164
-msgid "Media scan limit"
-msgstr ""
-
-#: includes/Admin_Page.php:1168
-msgid "Save local fallback"
-msgstr ""
-
-#. translators: 1: generated time, 2: action count.
-#: includes/Admin_Page.php:1175
-#, php-format
-msgid "Latest scheduled dry-run preview: %1$s, %2$d review items."
-msgstr ""
-
-#: includes/Admin_Page.php:1182
-msgid "No cron dry-run preview has been generated yet."
 msgstr ""
 
 #: includes/Admin_Page.php:1213
@@ -1320,36 +1177,8 @@ msgstr ""
 msgid "Check Cloud Addon transport before running hosted execution."
 msgstr ""
 
-#: includes/Admin_Page.php:1248
-msgid "Low-frequency scheduled-review preview only. Daily site maintenance starts with Current check."
-msgstr ""
-
-#: includes/Admin_Page.php:1260
-msgid "Scheduled review status"
-msgstr ""
-
-#: includes/Admin_Page.php:1261
-msgid "Use this only to preview whether the scheduled review can read local content. Cloud run history and recovery open in Cloud Addon."
-msgstr ""
-
-#: includes/Admin_Page.php:1264
-msgid "Preview scheduled review"
-msgstr ""
-
-#: includes/Admin_Page.php:1266
-msgid "Open current check"
-msgstr ""
-
 #: includes/Admin_Page.php:1268
 msgid "Open Cloud run recovery"
-msgstr ""
-
-#: includes/Admin_Page.php:1275
-msgid "Advanced: optional local fallback preview"
-msgstr ""
-
-#: includes/Admin_Page.php:1276
-msgid "WP-Cron fallback settings stay here because they control local WordPress dry-run preview only."
 msgstr ""
 
 #: includes/Admin_Page.php:1286
@@ -1731,10 +1560,6 @@ msgstr ""
 msgid "Image ALT Review"
 msgstr ""
 
-#: includes/Admin_Page.php:1564
-msgid "Generate missing or weak ALT drafts by looking at the images. Review each draft before submitting it."
-msgstr ""
-
 #: includes/Admin_Page.php:1566
 msgid "Build ALT review preview"
 msgstr ""
@@ -1769,10 +1594,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:1623
 msgid "Choose a range, check the expected results, then confirm once to optimize. Restore from history when needed."
-msgstr ""
-
-#: includes/Admin_Page.php:1627
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media."
 msgstr ""
 
 #: includes/Admin_Page.php:1631
@@ -2117,10 +1938,6 @@ msgstr ""
 msgid "This review is read-only: Toolbox never deletes, trashes, detaches, or replaces media. Handle flagged images manually in WordPress; deletion belongs to a future governed path."
 msgstr ""
 
-#: includes/Admin_Page.php:2197
-msgid "Connect Cloud Addon to recognize these images. Metadata alone cannot generate ALT drafts."
-msgstr ""
-
 #: includes/Admin_Page.php:2201
 msgid "Look at images to draft ALT"
 msgstr ""
@@ -2200,14 +2017,6 @@ msgstr ""
 
 #: includes/Admin_Page.php:2247
 msgid "Problem type"
-msgstr ""
-
-#: includes/Admin_Page.php:2249
-msgid "Missing ALT only"
-msgstr ""
-
-#: includes/Admin_Page.php:2250
-msgid "Missing or weak ALT"
 msgstr ""
 
 #: includes/Admin_Page.php:2251
@@ -2590,10 +2399,6 @@ msgstr ""
 msgid "Completed batches remain recoverable for 30 days. Single-image backup files expire through daily maintenance; batch backups stay until explicitly cleaned up. The current Media Library image is never removed."
 msgstr ""
 
-#: includes/Admin_Page.php:2658
-msgid "The weekly media fingerprint scan is overdue. Check the site server cron before relying on background freshness checks."
-msgstr ""
-
 #. translators: %d: Number of changed image files.
 #: includes/Admin_Page.php:2671
 #, php-format
@@ -2614,10 +2419,6 @@ msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:74
 msgid "The Site Check preview link expired. Reload the page and try again."
-msgstr ""
-
-#: includes/Admin_Page_Site_Ops_Panel.php:104
-msgid "Connect or verify Npcink Cloud before running Cloud Site Check detail."
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:121
@@ -3397,7 +3198,7 @@ msgstr ""
 #: includes/Admin_Page_Site_Ops_Panel.php:1353
 #: includes/Admin_Page_Site_Ops_Panel.php:1470
 #: includes/Site_Ops_Insight_Builder.php:357
-msgid "Start with a media ALT/caption review set; do not update media metadata until a governed path is selected."
+msgid "Review attachment ALT and captions in the Media Library. Check image blocks separately in the article editor."
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1354
@@ -3534,7 +3335,7 @@ msgid "Group repeated comment questions without raw text"
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1441
-msgid "Sample a media ALT and caption review set"
+msgid "Review attachment details in the Media Library"
 msgstr ""
 
 #: includes/Admin_Page_Site_Ops_Panel.php:1442
@@ -4034,10 +3835,6 @@ msgstr ""
 msgid "热榜选题 %d"
 msgstr ""
 
-#: includes/Media_Fingerprint_Scan.php:36
-msgid "Once Weekly"
-msgstr ""
-
 #: includes/Provider_Agent_Feedback_Service.php:40
 msgid "Connect an updated Npcink Cloud Addon before sending Agent feedback."
 msgstr ""
@@ -4125,10 +3922,6 @@ msgstr ""
 
 #: includes/Provider_Article_Audio_Service.php:100
 msgid "The audio generation runtime payload was not valid."
-msgstr ""
-
-#: includes/Provider_Article_Audio_Service.php:129
-msgid "Connect Npcink Cloud before generating article audio."
 msgstr ""
 
 #: includes/Provider_Article_Audio_Service.php:180
@@ -4294,52 +4087,8 @@ msgstr ""
 msgid "This review set needs the Cloud hosted AI runtime. Connect Cloud in the Cloud Addon settings, then retry."
 msgstr ""
 
-#: includes/Provider_Nightly_Inspection_Service.php:39
-#: includes/Rest_Nightly_Inspection_Bridges.php:35
-msgid "Connect Npcink Cloud before submitting Pro Nightly Inspection batches."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:73
-msgid "Connect an updated Npcink Cloud Addon before reading recent Nightly Inspection runs."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:92
-#: includes/Provider_Nightly_Inspection_Service.php:127
-#: includes/Provider_Nightly_Inspection_Service.php:162
-msgid "A Cloud run_id is required."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:108
-msgid "Connect an updated Npcink Cloud Addon before reading Cloud Batch status."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:143
-msgid "Connect an updated Npcink Cloud Addon before reading Cloud Batch results."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:183
-msgid "Connect an updated Npcink Cloud Addon before retrying Pro Nightly Inspection runs."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:214
-msgid "Connect an updated Npcink Cloud Addon before reading Pro Cloud Runtime entitlement."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:236
-msgid "The Nightly Inspection snapshot did not include any content items for Cloud analysis."
-msgstr ""
-
-#: includes/Provider_Nightly_Inspection_Service.php:281
-msgid "The Nightly Inspection Cloud batch runtime payload was not valid."
-msgstr ""
-
 #: includes/Provider_Site_Knowledge_Service.php:33
 msgid "A query is required for site knowledge search."
-msgstr ""
-
-#: includes/Provider_Site_Knowledge_Service.php:121
-#: includes/Rest_Site_Knowledge_Bridges.php:117
-msgid "Toolbox only forwards public Site Knowledge refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr ""
 
 #: includes/Provider_Site_Knowledge_Service.php:334
@@ -4354,20 +4103,8 @@ msgstr ""
 msgid "Keep final approval, preflight, audit, and WordPress writes in Core."
 msgstr ""
 
-#: includes/Provider_Site_Knowledge_Service.php:425
-msgid "Cloud indexing is already running for this site."
-msgstr ""
-
-#: includes/Provider_Site_Knowledge_Service.php:432
-msgid "A Cloud run is already active for this site. Refresh status before starting another sync."
-msgstr ""
-
 #: includes/Provider_Site_Ops_Cloud_Service.php:44
 msgid "The Site Check Cloud runtime payload was not valid."
-msgstr ""
-
-#: includes/Provider_Site_Ops_Cloud_Service.php:72
-msgid "Connect Npcink Cloud before running Cloud Site Check detail."
 msgstr ""
 
 #: includes/Provider_Taxonomy_Tag_Service.php:119
@@ -4493,18 +4230,6 @@ msgstr ""
 
 #: includes/Provider_Workflow_Plans_Service.php:928
 msgid "Create a blocked Core review proposal from evidence-backed Site Knowledge suggestions; human draft input is required before execution can be considered."
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:949
-msgid "Select at least one scheduled review item before creating a Core proposal."
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:992
-msgid "Scheduled review item"
-msgstr ""
-
-#: includes/Provider_Workflow_Plans_Service.php:1083
-msgid "Scheduled review found reviewable content quality signals. Human draft title and content are required before execution can be considered."
 msgstr ""
 
 #: includes/Provider_Workflow_Plans_Service.php:1105
@@ -5508,29 +5233,8 @@ msgstr ""
 msgid "Cloud Addon is required before media optimization can run."
 msgstr ""
 
-#: includes/Admin_Page.php:1179
-msgid "Saved values shown above are the values used by the preview: %1$d posts/pages and %2$d media items. Each value is constrained to the 1–50 range."
-msgstr ""
-
 #: includes/Rest_Media_Derivative_Previews.php:746
 msgid "Media derivative local review descriptor facts are invalid."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:63
-#: includes/Rest_Nightly_Inspection_Bridges.php:107
-msgid "Connect Npcink Cloud before reading Pro Nightly Inspection batches."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:79
-msgid "Connect Npcink Cloud before reading recent Pro Nightly Inspection runs."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:95
-msgid "Connect Npcink Cloud before reading Pro Cloud Runtime entitlement."
-msgstr ""
-
-#: includes/Rest_Nightly_Inspection_Bridges.php:127
-msgid "Connect Npcink Cloud before retrying Pro Nightly Inspection runs."
 msgstr ""
 
 #: includes/Rest_Surface_Bridges.php:134
@@ -5616,7 +5320,7 @@ msgid "Exception and special-case rules are filled when needed."
 msgstr ""
 
 #: includes/Site_Knowledge_Auto_Sync.php:84
-msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery. Manual Site Knowledge sync remains available from Toolbox."
+msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
 msgstr ""
 
 #: includes/Site_Knowledge_Auto_Sync.php:142
@@ -8048,6 +7752,14 @@ msgid "Existing ALT preserved"
 msgstr ""
 
 #: assets/editor-content-support.js:5439
+msgid "Image recognition in progress"
+msgstr ""
+
+#: assets/editor-content-support.js
+msgid "Visual evidence unavailable"
+msgstr ""
+
+#: assets/editor-content-support.js
 msgid "Visual recognition needed"
 msgstr ""
 
@@ -9633,16 +9345,16 @@ msgstr ""
 msgid "Check whether the operator-maintained site context has enough fields for ordinary content suggestions."
 msgstr ""
 
+msgid "This Cloud feature has been retired. Reconnecting will not restore it."
+msgstr ""
+
 msgid "This Cloud feature is temporarily paused."
 msgstr ""
 
-msgid "Analysis is temporarily paused. This brief uses local rules only."
+msgid "Inspection analysis has been retired. This brief uses local rules only."
 msgstr ""
 
-msgid "Cloud analysis is temporarily paused. This brief uses local rules only."
-msgstr ""
-
-msgid "Preview whether the local scheduled review can read public content."
+msgid "Cloud Site Check detail has been retired. This brief uses local rules only."
 msgstr ""
 
 #: includes/Cloud_Error_Plain_Messages.php
@@ -9676,16 +9388,7 @@ msgstr ""
 msgid "Details for support"
 msgstr ""
 
-msgid "The last nightly check did not finish. You can try it again; nothing on your site was changed."
-msgstr ""
-
-msgid "Nightly check"
-msgstr ""
-
 msgid "Still checking the previous image task. Nothing is uploaded again."
-msgstr ""
-
-msgid "Some items did not finish. Check the failed items, then try them again."
 msgstr ""
 
 msgid "The AI gave no suggestions for this paragraph, so the local check is shown instead."
@@ -9694,13 +9397,7 @@ msgstr ""
 msgid "The AI did not return a usable suggestion. Try again, or use the full-article check."
 msgstr ""
 
-msgid "Nightly check details"
-msgstr ""
-
 msgid "Needs your review"
-msgstr ""
-
-msgid "Result not loaded yet"
 msgstr ""
 
 msgid "What to do"
@@ -9712,247 +9409,31 @@ msgstr ""
 msgid "This check can be tried again."
 msgstr ""
 
-msgid "Loaded the last nightly check. You can refresh it below."
-msgstr ""
-
-msgid "AI credits used up"
-msgstr ""
-
-msgid "Credits updated"
-msgstr ""
-
-msgid "No nightly checks are left this billing period. You can still view earlier results."
-msgstr ""
-
-msgid "Shows your current plan from Npcink Cloud. Nothing here changes your site."
-msgstr ""
-
-msgid "Your plan"
-msgstr ""
-
-msgid "Last nightly check"
-msgstr ""
-
-msgid "Recent nightly checks"
-msgstr ""
-
-msgid "These are the recent nightly checks for this site. They are for viewing only and do not change your site."
-msgstr ""
-
-msgid "No recent nightly checks yet."
-msgstr ""
-
 msgid "Scheduled by"
 msgstr ""
 
 msgid "Changes your site"
 msgstr ""
 
-msgid "Unfinished items"
-msgstr ""
-
 msgid "Recent checks"
-msgstr ""
-
-msgid "Loaded this nightly check. You can refresh, load the result, or try again."
-msgstr ""
-
-msgid "Items to review"
-msgstr ""
-
-msgid "These results are for viewing only. History and follow-up are handled in Npcink Cloud."
-msgstr ""
-
-msgid "Look over the matched items first."
-msgstr ""
-
-msgid "Load the result first."
-msgstr ""
-
-msgid "Nothing needs follow-up from this check."
 msgstr ""
 
 msgid "Progress"
 msgstr ""
 
-msgid "Items checked"
-msgstr ""
-
-msgid "The check is still running in Npcink Cloud. Refresh later; nothing runs on your site."
-msgstr ""
-
-msgid "Load the result first"
-msgstr ""
-
-msgid "This page only shows results; it does not change your site."
-msgstr ""
-
-msgid "More in Npcink Cloud"
-msgstr ""
-
-msgid "See full history in Npcink Cloud. Any change to your site still needs your approval."
-msgstr ""
-
-msgid "Waiting for the check to start."
-msgstr ""
-
-msgid "Load the result after the check finishes."
-msgstr ""
-
-msgid "Suggested actions"
-msgstr ""
-
-msgid "Matched items"
-msgstr ""
-
-msgid "The results were added to your review list. Nothing on your site was changed."
-msgstr ""
-
-msgid "The check is still running. This page checks back for a short while; you can also refresh it yourself."
-msgstr ""
-
-msgid "The check finished. Load the result to see it."
-msgstr ""
-
-msgid "The check ended without a result. Nothing on your site was changed; you can try again."
-msgstr ""
-
-msgid "Nightly check status"
-msgstr ""
-
-msgid "Nightly check result"
-msgstr ""
-
-msgid "The results were added to your review list automatically. Nothing on your site was changed."
-msgstr ""
-
-msgid "Turn on nightly checks in the settings and save, then try again."
-msgstr ""
-
-msgid "Nightly check started"
-msgstr ""
-
-msgid "Npcink Cloud is checking your site. Nothing on your site will be changed."
-msgstr ""
-
-msgid "The check started, but this page stopped waiting for it. Refresh later to see the result."
-msgstr ""
-
-msgid "Nightly check finished"
-msgstr ""
-
-msgid "The check ended without a result. You can try again."
-msgstr ""
-
-msgid "Nightly check still running"
-msgstr ""
-
-msgid "The check is still running in Npcink Cloud. Refresh later to see the result; nothing runs on your site."
-msgstr ""
-
-msgid "Could not update your credits. Try again later."
-msgstr ""
-
 msgid "Could not load recent checks. Try again later."
-msgstr ""
-
-msgid "Pick a nightly check first."
-msgstr ""
-
-msgid "Latest status of this nightly check."
-msgstr ""
-
-msgid "Could not refresh the status. Try again later."
-msgstr ""
-
-msgid "Here are the results to review. Nothing on your site was changed."
-msgstr ""
-
-msgid "The result is not ready yet. Refresh after the check finishes."
-msgstr ""
-
-msgid "Could not load the result. Try again later."
-msgstr ""
-
-msgid "Trying the check again"
-msgstr ""
-
-msgid "The check will run again in Npcink Cloud. Nothing on your site was changed."
-msgstr ""
-
-msgid "Could not start the check again. Try again later."
-msgstr ""
-
-#, php-format
-msgid "Checking the status automatically (%1$d of 4). The check runs in Npcink Cloud; nothing runs on your site."
-msgstr ""
-
-msgid "Advanced: download the preview file"
-msgstr ""
-
-msgid "Advanced: check on this site (optional)"
 msgstr ""
 
 msgid "Check the Npcink Cloud connection, then try again."
 msgstr ""
 
-msgid "Could not build the preview. Try again later."
-msgstr ""
-
-msgid "Download preview file"
-msgstr ""
-
-msgid "Only needed when support asks for it. Downloading it does not change your site."
-msgstr ""
-
-msgid "Also check on this site when Npcink Cloud is unavailable"
-msgstr ""
-
-#, php-format
-msgid "Found %d things to look at. This only confirms the check can read your content; for everyday upkeep use Current check."
-msgstr ""
-
 msgid "Install and connect Npcink Cloud Addon to use this."
-msgstr ""
-
-#, php-format
-msgid "Latest preview: %1$s, %2$d items to look at."
-msgstr ""
-
-msgid "Check on this site (optional)"
-msgstr ""
-
-msgid "For an occasional look only. For everyday upkeep, start with Current check."
-msgstr ""
-
-msgid "Preview only. It reads your content and lists things to look at; it does not schedule anything, contact Npcink Cloud, or change your site."
-msgstr ""
-
-msgid "No preview yet."
-msgstr ""
-
-msgid "Nothing is scheduled, sent, or changed."
-msgstr ""
-
-msgid "Nothing important was found in this preview."
 msgstr ""
 
 msgid "Open Npcink Cloud settings"
 msgstr ""
 
-msgid "See nightly check history"
-msgstr ""
-
-msgid "Optional backup that checks on this site. Use it only when Npcink Cloud is unavailable or while trying things out; it is not the nightly check."
-msgstr ""
-
-msgid "Things to look at"
-msgstr ""
-
 msgid "Preview whether the check can read your public content."
-msgstr ""
-
-msgid "Hints only; nothing is changed."
 msgstr ""
 
 msgid "Connect this site to Npcink Cloud to use this."
@@ -9961,35 +9442,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-msgid "Use this only to check that your content can be read. Nightly check history is in Npcink Cloud."
-msgstr ""
-
-msgid "These settings only affect the preview on this site."
-msgstr ""
-
-msgid "Did not finish"
-msgstr ""
-
-msgid "Runs in Npcink Cloud."
-msgstr ""
-
-msgid "Result loaded"
-msgstr ""
-
-#, c-format
-msgid "%d matched items; please look them over."
-msgstr ""
-
-msgid "Most important"
-msgstr ""
-
 msgid "Open Npcink Cloud"
-msgstr ""
-
-msgid "Retry run"
-msgstr ""
-
-msgid "Partial Success"
 msgstr ""
 
 msgid "Ended"
@@ -10161,21 +9614,6 @@ msgstr ""
 msgid "Find images in this site's Media Library, search external sources, or generate a candidate for this article."
 msgstr ""
 
-msgid "Generate ALT drafts from nearby article context. Review and confirm to apply to this draft's image blocks, then save or update in WordPress. Media Library ALT is unchanged."
-msgstr ""
-
-msgid "Ask about your site, run local checks, and review image ALT drafts. AI suggestions require human review."
-msgstr ""
-
-msgid "Preview image ALT drafts and review image settings. Media optimization is paused."
-msgstr ""
-
-msgid "Select a small Media Library sample and preview ALT drafts. This step does not update media."
-msgstr ""
-
-msgid "Inspect and edit ALT drafts locally. This stage does not submit or update media. To apply ALT to the current article, use Image ALT Review in the editor Publish preflight results."
-msgstr ""
-
 msgid "Review these suggestions in the WordPress Categories or Tags panel and select existing terms there. Creating a Core review proposal requires administrator permission."
 msgstr ""
 
@@ -10329,19 +9767,12 @@ msgstr ""
 msgid "Save cleanup mode"
 msgstr ""
 
-msgid "Review ALT drafts here; media optimization is paused."
-msgstr ""
-
 #: includes/Admin_Page.php
 msgid "Manage backup cleanup. Expand watermark settings when needed."
 msgstr ""
 
 #: includes/Admin_Page.php
 msgid "Media optimization is paused. Saved templates remain available to edit."
-msgstr ""
-
-#: includes/Admin_Page.php
-msgid "Check that public content can be read. This preview does not enable automatic inspections."
 msgstr ""
 
 #: includes/Admin_Page.php
@@ -10447,28 +9878,13 @@ msgstr ""
 msgid "Image recognition is still processing. Try again later."
 msgstr ""
 
-msgid "Image recognition is still processing. No ALT draft is available for those images yet. Try again later."
-msgstr ""
-
-msgid "Ask about your site and review image ALT drafts. AI suggestions require human review."
-msgstr ""
-
 msgid "Describe what you need help with. Suggestions do not change your site."
 msgstr ""
 
 msgid "Ask a question about your site. Relevant background is prepared automatically."
 msgstr ""
 
-msgid "Select images in the Media Library to complete ALT, or manage watermarks and backups."
-msgstr ""
-
 msgid "Media Library"
-msgstr ""
-
-msgid "Complete ALT for selected images"
-msgstr ""
-
-msgid "Draft missing ALT for the images you selected. Review each draft before submitting it for approval."
 msgstr ""
 
 msgid "Generate ALT drafts"
@@ -10477,19 +9893,10 @@ msgstr ""
 msgid "Choose images where you manage them."
 msgstr ""
 
-msgid "Review missing ALT drafts for your selection."
-msgstr ""
-
 msgid "Work with images in the Media Library"
 msgstr ""
 
-msgid "Select the images that need ALT, then choose the Npcink bulk action to draft missing descriptions."
-msgstr ""
-
 msgid "For images in an article, use the article editor so the description fits its context. Decorative images may need empty ALT."
-msgstr ""
-
-msgid "Open ALT support page"
 msgstr ""
 
 #. translators: %d: number of selected media-library images.
@@ -10500,13 +9907,7 @@ msgstr ""
 msgid "Select images in the Media Library first. Sampling and attachment IDs are available in Support details."
 msgstr ""
 
-msgid "Draft generation does not change images. Only missing ALT can be submitted for approval."
-msgstr ""
-
 msgid "Attachment IDs"
-msgstr ""
-
-msgid "Enable JavaScript to generate ALT drafts and use the sample options."
 msgstr ""
 
 #: includes/Admin_Page.php
@@ -10984,9 +10385,6 @@ msgid "Keep the question and details within 2000 characters."
 msgstr ""
 
 msgid "This site has not been checked for this response."
-msgstr ""
-
-msgid "This question has reached its limit. Start a new question to continue."
 msgstr ""
 
 msgid "Site information checked again."
@@ -11692,4 +11090,182 @@ msgstr ""
 
 #: includes/Native_Article_Search.php
 msgid "No matching posts. The current list is unchanged."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Search by keyword or description"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Keywords only"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search · Cloud may charge"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Still searching…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Loading results…"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Smart search unavailable. Showing keyword matches only."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "These results expired. Search again."
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "All posts"
+msgstr ""
+
+#: includes/Native_Article_Search.php
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Ask about images in the saved draft"
+msgstr ""
+
+#: includes/Admin_Page.php
+msgid "Reopen the saved draft to check its images."
+msgstr ""
+
+#: includes/Admin_Page.php
+#, php-format
+msgid "This conversation covers images in the saved draft “%s”. Unsaved changes are excluded."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Saved draft"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "Which images should I check? For replacement or recovery, use the relevant preview or replacement record."
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+#, php-format
+msgid "%s%% of matching image bytes"
+msgstr ""
+
+#: includes/Smart_Ask_Read_Preview.php
+msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:76
+msgid "Public article search"
+msgstr ""
+
+#: includes/Public_Article_Grants.php:77
+msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:78
+msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:80
+msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:104
+msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+msgstr ""
+
+#: includes/Public_Article_Grants.php:105
+msgid "Save search access"
+msgstr ""
+
+msgid "Editor AI service"
+msgstr ""
+
+msgid "Current service:"
+msgstr ""
+
+msgid "Not configured"
+msgstr ""
+
+msgid "Disable these three actions"
+msgstr ""
+
+msgid "Applies to everyone who can edit the post and use editor suggestions. Depending on the service, related reading, formatting and FAQ may send titles or body text, including unsaved edits. The selected account may be charged."
+msgstr ""
+
+msgid "Choose a provider"
+msgstr ""
+
+msgid "Default model"
+msgstr ""
+
+msgid "Loading text models…"
+msgstr ""
+
+msgid "No text models found."
+msgstr ""
+
+msgid "Could not load models. Check Settings → Connectors and Tools → Connector Approvals for Toolbox."
+msgstr ""
+
+msgid "Choose a text model"
+msgstr ""
+
+msgid "Save AI service"
+msgstr ""
+
+msgid "AI service unchanged. Check the connector, approval and model."
+msgstr ""
+
+msgid "Ask the administrator to check the AI service and connector approval."
+msgstr ""
+
+msgid "Related reading, formatting and FAQ use %s. Titles or body text may be sent to this service. Charges may apply."
+msgstr ""
+
+msgid "Ask the administrator to configure the editor AI service in Toolbox content preferences."
+msgstr ""
+
+msgid "This editor request is not authorized. Reload the editor."
+msgstr ""
+
+msgid "Choose editor AI service and model"
+msgstr ""
+
+msgid "No WordPress AI provider found. Activate a provider plugin such as DeepSeek, set it up under Settings → Connectors, then return here to choose a model."
+msgstr ""
+
+msgid "Choose one service for related reading, formatting and end-of-post FAQ."
+msgstr ""
+
+msgid "Use your own model"
+msgstr ""
+
+msgid "Set up a WordPress connector such as DeepSeek, then select a default model for your editors. No Cloud connection is required."
+msgstr ""
+
+msgid "Use Npcink Cloud"
+msgstr ""
+
+msgid "Cloud manages the model for you. Connect the Cloud Addon to use hosted features such as Smart Ask."
+msgstr ""
+
+msgid "Manage WordPress connectors"
+msgstr ""
+
+msgid "Manage plugins"
+msgstr ""
+
+msgid "Npcink Cloud is not connected."
+msgstr ""
+
+msgid "Only hosted features require Cloud."
 msgstr ""

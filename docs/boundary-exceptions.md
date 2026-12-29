@@ -88,45 +88,7 @@ Historical records:
 
 ## Exception 4 - Local Fallback WP-Cron Preview
 
-Status: accepted bounded fallback preview.
-
-Owner: `npcink-local-automation-runtime` module bundled in Toolbox until a
-separate extraction ADR accepts a stable cross-plugin API and graceful Toolbox
-degradation.
-
-Allowed scope:
-
-- disabled-by-default WP-Cron hook;
-- local public-content dry-run evidence collection;
-- one latest scheduled-review preview option;
-- operator-visible preview inside Site Check Scheduled Review;
-- JSON download of the dry-run preview for review/debugging.
-
-Required static contracts:
-
-- the clean disabled state does not register a schedule;
-- the class keeps `latest_preview_option_only` safety metadata;
-- the route surface does not add admin-post or Ajax execution endpoints beyond
-  read-only JSON download;
-- scheduled-review preview stays separate from Cloud run recovery;
-- Cloud runtime runs, status, result, and retry ownership remain in Cloud Addon.
-
-Hard stop:
-
-- no Cloud call from the Basic WP-Cron dry-run;
-- no Core proposal creation;
-- no WordPress content write;
-- no Action Scheduler path;
-- no custom runtime tables;
-- no lease store;
-- no retry processor;
-- no dead-letter processor;
-- no local Pro scheduler truth.
-
-Primary decision records:
-
-- [ADR-004: Bundle Local Automation Runtime As An Isolated Module](decisions/ADR-004-bundle-local-automation-runtime-as-isolated-module.md)
-- [ADR-005: Use WP-Cron Local Preview And Cloud Batch Runtime For Nightly Automation](decisions/ADR-005-wp-cron-cloud-batch-orchestration.md)
+Status: retired by [ADR-023](decisions/ADR-023-retire-internal-scheduled-inspection-surfaces.md). No scheduler exception remains.
 
 ## Exception 5 - Exact-Manifest Local Media Optimization
 

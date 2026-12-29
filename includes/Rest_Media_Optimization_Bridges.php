@@ -1,13 +1,6 @@
 <?php
 /**
- * Media Library optimization REST bridge cluster (ADR-015 exact-manifest
- * batches and the ADR-016 bounded backup cleanup), moved verbatim from
- * Rest_Controller behind one-line facade delegates.
- *
- * Transport only: every operation delegates to the Media_Optimization_Batches
- * owner class, which holds the bounded manifest, Toolkit write handoff, and
- * retention marking. No queue, scheduler, approval store, or WordPress write
- * moves into this service.
+ * Media health, historical batch reads, restore and backup cleanup transport.
  *
  * @package Npcink_Toolbox
  */
@@ -50,35 +43,11 @@ final class Rest_Media_Optimization_Bridges {
 			)
 		);
 	}
-	public function media_optimization_batch_create( WP_REST_Request $request ) {
-		$params = method_exists( $request, 'get_json_params' ) ? $request->get_json_params() : array();
-		$result = ( new Media_Optimization_Batches() )->create( is_array( $params ) ? $params : array() );
-		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-	}
-	public function media_optimization_manifest( WP_REST_Request $request ) {
-		$params = method_exists( $request, 'get_json_params' ) ? $request->get_json_params() : array();
-		$result = ( new Media_Optimization_Batches() )->build_manifest( is_array( $params ) ? $params : array() );
-		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-	}
 	public function media_optimization_batches() {
 		return rest_ensure_response( ( new Media_Optimization_Batches() )->all() );
 	}
 	public function media_optimization_batch_current() {
 		$result = ( new Media_Optimization_Batches() )->current();
-		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-	}
-	public function media_optimization_batch_confirm( WP_REST_Request $request ) {
-		$params = method_exists( $request, 'get_json_params' ) ? $request->get_json_params() : array();
-		$result = ( new Media_Optimization_Batches() )->confirm( sanitize_text_field( (string) $request->get_param( 'batch_id' ) ), is_array( $params ) ? $params : array() );
-		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-	}
-	public function media_optimization_batch_complete_item( WP_REST_Request $request ) {
-		$params = method_exists( $request, 'get_json_params' ) ? $request->get_json_params() : array();
-		$result = ( new Media_Optimization_Batches() )->complete_item(
-			sanitize_text_field( (string) $request->get_param( 'batch_id' ) ),
-			absint( $request->get_param( 'attachment_id' ) ),
-			is_array( $params ) ? $params : array()
-		);
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 	public function media_optimization_batch_restore_item( WP_REST_Request $request ) {

@@ -2,16 +2,15 @@
 
 Status: active release gate for Toolbox to Cloud Addon transport paths.
 
-Use this gate before treating the current Cloud-backed image, audio, web-search,
+Use this gate before treating the current Cloud-backed image, web-search,
 or image-source slice as release-ready. It verifies the transport contract and
 keeps quota/provider readiness separate from Toolbox code health.
 
 ## Scope
 
-This gate covers four Toolbox paths:
+This gate covers three Toolbox paths:
 
 - AI image candidates through `toolbox_image_generation`;
-- article audio candidates through `toolbox_audio_generation`;
 - Cloud-managed web search through `toolbox_web_search`;
 - Cloud-managed image-source candidates through `toolbox_image_source`.
 
@@ -34,7 +33,6 @@ provider credits:
 ```bash
 composer test:all
 composer smoke:ai-image-cloud-addon-transport
-composer smoke:audio-cloud-addon-transport
 ```
 
 Also run the matching dependency gates in the sibling repositories when they

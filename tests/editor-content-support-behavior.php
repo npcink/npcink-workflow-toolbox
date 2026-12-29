@@ -22,7 +22,7 @@ $npcink_toolbox_article_review_response = array(
 	'run_id' => 'article-review-test-run',
 	'data'   => array(
 		'result' => array(
-			'contract_version'  => 'article_review_cloud_result.v1',
+			'contract_version'  => 'article_review_cloud_result.v2',
 			'snapshot_sha256'   => '',
 			'checks'            => array(
 				'language'     => array( 'status' => 'completed', 'reason_code' => 'none' ),
@@ -78,6 +78,8 @@ if ( ! class_exists( 'WP_Error' ) ) {
 if ( ! class_exists( 'WP_REST_Response' ) ) {
 	class WP_REST_Response {
 		private $data;
+		public function header( $name, $value ) { $this->headers[ $name ] = $value; }
+		public array $headers = array();
 
 		public function __construct( $data = null ) {
 			$this->data = $data;
@@ -122,7 +124,7 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 		}
 
 		public function get_header( string $name ): string {
-			return '';
+			return 'X-WP-Nonce' === $name ? ( $GLOBALS['trial_nonce'] ?? '' ) : '';
 		}
 	}
 }
@@ -195,6 +197,7 @@ function rest_sanitize_boolean( $value ): bool {
 }
 
 function get_option( string $key, $default = false ) {
+	if ( 'npcink_toolbox_editor_model' === $key ) { return $GLOBALS['trial_saved'] ?? $default; }
 	return $default;
 }
 
@@ -265,6 +268,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 	}
 	if ( 'npcink_toolbox_site_knowledge_cloud_request' === $hook ) {
 		if ( isset( $GLOBALS['npcink_toolbox_abstention_test_result'] ) ) {
+			$GLOBALS['knowledge_fixture_calls'] = ( $GLOBALS['knowledge_fixture_calls'] ?? 0 ) + 1;
 			return array( 'status' => 'ok', 'run_id' => 'abstention-control', 'data' => array( 'result' => $GLOBALS['npcink_toolbox_abstention_test_result'] ) );
 		}
 		global $npcink_toolbox_progressive_site_knowledge_inputs;
@@ -381,8 +385,14 @@ function get_terms( array $args ): array {
 }
 
 function npcink_abilities_toolkit_get_registered(): array {
+	if ( isset( $GLOBALS['link_calls'] ) ) {
+		return array( 'npcink-abilities-toolkit/resolve-internal-link-targets' => array( 'execute_callback' => static function () {
+			++$GLOBALS['link_calls'];
+			return array( 'internal_link_candidates' => array( 'items' => array( array( 'title' => 'Local candidate', 'target_post_id' => 88 ) ) ) );
+		} ) );
+	}
 	return array(
-		'npcink-abilities-toolkit/suggest-post-taxonomy-terms' => array(
+		'npcink-abilities-toolkit/build-taxonomy-tag-review-set' => array(
 			'execute_callback' => 'npcink_toolbox_progressive_taxonomy_suggestions',
 		),
 	);
@@ -405,7 +415,10 @@ function npcink_toolbox_progressive_taxonomy_suggestion_item( string $taxonomy, 
 	);
 }
 
-function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array {
+function npcink_toolbox_progressive_taxonomy_suggestions( array $input, bool $include_candidates ): array {
+	if ( ! $include_candidates ) {
+		throw new RuntimeException( 'Expected candidates from the same review.' );
+	}
 	global $npcink_toolbox_progressive_taxonomy_inputs;
 	$npcink_toolbox_progressive_taxonomy_inputs[] = $input;
 
@@ -443,7 +456,9 @@ function npcink_toolbox_progressive_taxonomy_suggestions( array $input ): array 
 	return array(
 		'success' => true,
 		'data'    => array(
-			'artifact_type'          => 'article_taxonomy_suggestions.v1',
+			'artifact_type'          => 'taxonomy_tag_review_set',
+			'contract_version'       => 'taxonomy_tag_review_set.v1',
+			'proposal_created'       => false,
 			'write_posture'          => 'suggestion_only',
 			'final_write_path'       => 'core_proposal_required',
 			'direct_wordpress_write' => false,
@@ -519,6 +534,7 @@ require_once dirname( __DIR__ ) . '/includes/Recommendation_Metadata.php';
 require_once dirname( __DIR__ ) . '/includes/Settings.php';
 require_once dirname( __DIR__ ) . '/tests/load-provider-client.php';
 require_once dirname( __DIR__ ) . '/includes/Publish_Preflight_Service.php';
+require_once dirname( __DIR__ ) . '/includes/Editor_Site_Model.php';
 require_once dirname( __DIR__ ) . '/includes/Editor_Content_Format.php';
 require_once dirname( __DIR__ ) . '/includes/Toolbox_Asset_Paths.php';
 require_once dirname( __DIR__ ) . '/includes/Article_Credential_Rules.php';
@@ -541,7 +557,6 @@ require_once dirname( __DIR__ ) . '/includes/Rest_Flow_Plan_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Media_Derivative_Previews.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Knowledge_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Web_Search_Bridges.php';
-require_once dirname( __DIR__ ) . '/includes/Rest_Nightly_Inspection_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Insight_Pack_Answer_Guidance.php';
 require_once dirname( __DIR__ ) . '/includes/Rest_Site_Ops_Insight_Bridges.php';
 require_once dirname( __DIR__ ) . '/includes/Content_Structure_Insight_Builder.php';
@@ -793,25 +808,75 @@ npcink_toolbox_editor_flow_assert( $resolver_order_items === Npcink_Toolbox\Rest
 $duplicate_cloud_order = Npcink_Toolbox\Rest_Editor_Internal_Links::editor_internal_link_merge_cloud_relevance( $resolver_order_items, array_merge( $cloud_order_evidence, array( $cloud_order_evidence[0] ) ) );
 npcink_toolbox_editor_flow_assert( $cloud_order_items === $duplicate_cloud_order, 'Repeated Cloud identities retain their first evidence position.' );
 
+// Same user, same draft and same transient: visibility is not cached authority.
+$before_visibility = $npcink_toolbox_progressive_transients;
+$npcink_toolbox_progressive_transients = array();
+$GLOBALS['knowledge_fixture_calls'] = 0;
+$GLOBALS['npcink_toolbox_reading_posts'][88] = array( 'ID' => 88, 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => '' );
+$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array(
+	array( 'source_type' => 'post', 'post_id' => 88, 'title' => 'Cached title', 'excerpt' => 'Cached excerpt' ),
+) );
+$GLOBALS['npcink_toolbox_abstention_test_result']['agent_handoff'] = array(
+	'handoff_type' => 'proposal_input', 'evidence_count' => 2,
+	'proposal_input' => array( 'evidence_refs' => array(
+		array( 'source_type' => 'post', 'post_id' => 88, 'source_id' => 88, 'title' => 'Cached title', 'url' => 'https://example.test/withdrawn' ),
+		array( 'source_type' => 'comment', 'post_id' => 88, 'source_id' => 98, 'title' => 'Legacy comment' ),
+	) ),
+);
+$duplicate_probe = static function () use ( $controller, $npcink_toolbox_editor_flow_draft ) {
+	return npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'publish_preflight' ) + $npcink_toolbox_editor_flow_draft )['data']['sections']['duplicate_check'];
+};
+$first_duplicate = $duplicate_probe();
+npcink_toolbox_editor_flow_assert( 'miss' === $first_duplicate['cache_status'] && array( 88 ) === array_column( $first_duplicate['results'], 'post_id' ), 'Public duplicate candidate is cached.' );
+npcink_toolbox_editor_flow_assert( 1 === $first_duplicate['agent_handoff']['evidence_count'] && ! str_contains( wp_json_encode( $first_duplicate ), 'Legacy comment' ), 'Only current evidence survives in proposal inputs.' );
+foreach ( array( 'password', 'private', 'deleted' ) as $change ) {
+	$GLOBALS['npcink_toolbox_reading_posts'][88]['post_password'] = 'password' === $change ? '0' : '';
+	if ( 'private' === $change ) { $GLOBALS['npcink_toolbox_reading_posts'][88]['post_status'] = 'private'; }
+	if ( 'deleted' === $change ) { unset( $GLOBALS['npcink_toolbox_reading_posts'][88] ); }
+	$duplicate = $duplicate_probe();
+	npcink_toolbox_editor_flow_assert( ! preg_match( '/Cached title|Cached excerpt|withdrawn|Legacy comment/', wp_json_encode( $duplicate ) ), 'No stale titles or URLs in either handoff.' );
+	npcink_toolbox_editor_flow_assert( 'hit' === $duplicate['cache_status'] && array() === $duplicate['results'] && 1 === $GLOBALS['knowledge_fixture_calls'], 'Cached evidence must respect ' . $change . ' without another query.' );
+}
+$npcink_toolbox_progressive_transients = array();
+$removed = $duplicate_probe();
+npcink_toolbox_editor_flow_assert( 'miss' === $removed['cache_status'] && ! preg_match( '/Cached title|Cached excerpt|withdrawn|Legacy comment/', wp_json_encode( $removed ) ), 'Stale Cloud handoff cannot restore withdrawn references on a fresh search.' );
+$npcink_toolbox_progressive_transients = $before_visibility;
+unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'] );
+
 // A healthy explicit v2 abstention bypasses an absent Toolkit, never a Cloud failure.
 $before_abstention_transients = $npcink_toolbox_progressive_transients;
-foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty' ) as $mode ) {
+foreach ( array( 'healthy_v2', 'failed_v2', 'legacy_empty', 'scope_required', 'model_mismatch', 'malformed', 'bad_row', 'bad_map', 'registered_empty' ) as $mode ) {
+ if ( 'legacy_empty' !== $mode ) { $GLOBALS['link_calls'] = 0; } else { unset( $GLOBALS['link_calls'] ); }
  $npcink_toolbox_progressive_transients = array();
  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'failed_v2' === $mode ? 'failed' : 'ready', 'results' => array(),
   'result_grouping' => array( 'ranking_version' => 'legacy_empty' === $mode ? 'internal_links.v1' : 'internal_links.v2', 'recommendation_quality' => array( 'abstained' => true ) ) );
+ if ( in_array( $mode, array( 'scope_required', 'model_mismatch' ), true ) ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'not_ready', 'results' => array(), 'retrieval_readiness' => array( 'reason' => $mode ) );
+ } elseif ( in_array( $mode, array( 'bad_row', 'bad_map', 'registered_empty' ), true ) ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( 'bad_row' => array( null ), 'bad_map' => array( 'error' => 'bad' ), 'registered_empty' => array() )[ $mode ] );
+ } elseif ( 'malformed' === $mode ) {
+  $GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => 'invalid' );
+ }
  $empty = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'internal_links' ) + $npcink_toolbox_editor_flow_draft );
  $section = $empty['data']['sections']['internal_links'];
+ if ( 'registered_empty' === $mode ) {
+  npcink_toolbox_editor_flow_assert( 1 === $GLOBALS['link_calls'] && $section['fallback_used'], 'A healthy legacy miss may use the registered resolver once.' );
+  continue;
+ }
+ if ( isset( $GLOBALS['link_calls'] ) ) {
+  npcink_toolbox_editor_flow_assert( 0 === $GLOBALS['link_calls'] && empty( $section['items'] ), 'No resolver invocation or local items for ' . $mode );
+ }
  if ( 'healthy_v2' === $mode ) {
   npcink_toolbox_editor_flow_assert( 'internal_links.v2' === $section['ranking_version'] && 'no_evidence' === $section['retrieval_source'] && false === $section['fallback_used'] && array() === $section['recommendation_candidates'], 'Healthy v2 abstention remains versioned empty evidence without local fallback.' );
   npcink_toolbox_editor_flow_assert( 'internal_link_candidates.v1' === $section['artifact_type'] && 'current_article_multi_link_result.v1' === $section['editor_transaction']['schema'] && false === $section['direct_wordpress_write'], 'Healthy abstention preserves the editor artifact and transaction contracts.' );
   npcink_toolbox_editor_flow_assert( '' === $section['source_ability_id'] && array() === $section['toolkit_artifact'] && ! isset( $section['error_code'] ), 'Healthy abstention does not invent a Toolkit execution or an error.' );
- } elseif ( 'failed_v2' === $mode ) {
-  npcink_toolbox_editor_flow_assert( 'cloud_unavailable' === $section['retrieval_status'], 'Cloud failures cannot become healthy abstentions.' );
+ } elseif ( 'legacy_empty' !== $mode ) {
+  npcink_toolbox_editor_flow_assert( false === $section['fallback_used'] && 'cloud_unavailable' === $section['retrieval_status'], 'Cloud failures cannot become healthy abstentions.' );
  } else {
   npcink_toolbox_editor_flow_assert( true === $section['fallback_used'] && true === $section['toolkit_required'], 'Legacy empty responses retain their original Toolkit fallback contract.' );
  }
 }
-unset( $GLOBALS['npcink_toolbox_abstention_test_result'] );
+unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['link_calls'] );
 $npcink_toolbox_progressive_transients = $before_abstention_transients;
 
 // Related reading reuses full-article retrieval and verifies each local target.
@@ -828,7 +893,7 @@ $GLOBALS['npcink_toolbox_reading_posts'][94]['post_type'] = 'page';
 foreach ( array( 'ready', 'failed' ) as $reading_status ) {
 	$npcink_toolbox_progressive_transients = array();
 	$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => $reading_status, 'results' => array_map( static function ( $id ) {
-		return array( 'post_id' => $id, 'title' => 'Untrusted cloud title', 'url' => 'https://outside.test/', 'candidate_relevance' => 92 === $id ? 'weak' : 'strong' );
+		return array( 'source_type' => 94 === $id ? 'page' : 'post', 'post_id' => $id, 'title' => 'Untrusted cloud title', 'url' => 'https://outside.test/', 'candidate_relevance' => 92 === $id ? 'weak' : 'strong' );
 	}, array( 88, 89, 90, 91, 92, 93, 94, 95 ) ) );
 	$reading = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'related_content', 'post_id' => 31, 'context_scope' => 'selected_text', 'selected_text' => 'UNRELATED_SELECTION_ONLY' ) + $npcink_toolbox_editor_flow_draft );
 	$data = $reading['data'];
@@ -844,9 +909,10 @@ foreach ( array( 'ready', 'failed' ) as $reading_status ) {
 }
 // Self and duplicate ids cannot be inserted as separate recommendations.
 $npcink_toolbox_progressive_transients = array();
-$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( array( 'post_id' => 31 ), array( 'post_id' => 88 ), array( 'post_id' => 88 ) ) );
+$GLOBALS['npcink_toolbox_abstention_test_result'] = array( 'status' => 'ready', 'results' => array( array( 'source_type' => 'post', 'post_id' => 31 ), array( 'source_type' => 'post', 'post_id' => 88 ), array( 'source_type' => 'post', 'post_id' => 88 ) ) );
 $reading = npcink_toolbox_editor_flow_call( $controller, array( 'intent' => 'related_content', 'post_id' => 31 ) + $npcink_toolbox_editor_flow_draft );
 npcink_toolbox_editor_flow_assert( array( 88 ) === array_column( $reading['data']['sections']['related_content']['results'], 'post_id' ), 'Related reading excludes self and repeated target ids.' );
+require __DIR__ . '/editor-site-model-fixture.php';
 unset( $GLOBALS['npcink_toolbox_abstention_test_result'], $GLOBALS['npcink_toolbox_reading_posts'], $GLOBALS['npcink_toolbox_simulated_editable_post_ids'] );
 $npcink_toolbox_progressive_transients = $reading_transients;
 
@@ -889,9 +955,8 @@ npcink_toolbox_editor_flow_assert( 'npcink_article_credential_check_hit' === ( $
 $review_response_backup = $npcink_toolbox_article_review_response;
 $npcink_toolbox_article_review_response['data']['result']['findings'] = array(
 	array(
-		'id' => 'f1', 'check' => 'language', 'severity' => 'warning', 'uncertainty' => 'context_needed', 'kind' => 'punctuation', 'reason' => '请核对重复标点。', 'review_direction' => '请作者人工确认是否有意。',
+		'check' => 'language', 'kind' => 'punctuation', 'reason' => '请核对重复标点。', 'review_direction' => '请作者人工确认是否有意。',
 		'evidence' => array( array( 'block_ref' => 'b1', 'start' => 2, 'end' => 4, 'quote' => '，，' ) ),
-		'action_policy' => 'operator_review_only_no_insert',
 	),
 );
 $cloud_review = npcink_toolbox_editor_flow_call( $controller, array(
@@ -913,16 +978,19 @@ $valid_review = $npcink_toolbox_article_review_response;
 $run_review = static function ( array $payload ) use ( $controller ): array {
 	return npcink_toolbox_editor_flow_call( $controller, $payload )['data']['sections']['article_language_review'];
 };
+$review_payload['article_review_snapshot']['instruction'] = 'untrusted-rest-override';
 $emoji_review = $run_review( $review_payload );
+npcink_toolbox_editor_flow_assert( ! str_contains( end( $GLOBALS['npcink_toolbox_article_review_inputs'] )['instruction'], 'untrusted-rest-override' ), 'REST input cannot supply the model instruction.' );
 npcink_toolbox_editor_flow_assert( 'ready' === $emoji_review['status'] && '，，' === $emoji_review['items'][0]['evidence'], 'Emoji before evidence uses UTF-16 units even without mbstring.' );
 $sent = end( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 npcink_toolbox_editor_flow_assert( $sent['blocks'][0]['text'] === $review_payload['article_review_snapshot']['blocks'][0]['text'], 'Cloud snapshot preserves exact whitespace, line separators and visible angle brackets.' );
-$canonical = json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), array( array( 'b1', 'body', $sent['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
+$canonical = json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), $sent['instruction'], array( array( 'b1', 'body', $sent['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 npcink_toolbox_editor_flow_assert( hash( 'sha256', $canonical ) === $sent['snapshot_sha256'], 'Canonical snapshot keeps Unicode line separators literal for the Cloud identity.' );
 $before_calls = count( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 $legacy = $run_review( array( 'intent' => 'publish_preflight', 'title' => 'Only legacy title', 'content' => '正文' ) );
 npcink_toolbox_editor_flow_assert( 'unavailable' === $legacy['status'] && $before_calls === count( $GLOBALS['npcink_toolbox_article_review_inputs'] ), 'A missing exact snapshot cannot silently fall back to title-only review.' );
 $bad_results = array();
+$bad = $valid_review['data']['result']; $bad['contract_version'] = 'article_review_cloud_result.v1'; $bad_results[] = $bad;
 $base_result = $valid_review['data']['result'];
 $bad_results[] = $base_result + array( 'replacement' => 'bad' );
 $bad = $base_result; $bad['snapshot_sha256'] = str_repeat( '0', 64 ); $bad_results[] = $bad;
@@ -974,17 +1042,19 @@ $section = $run_review( $extended_payload );
 npcink_toolbox_editor_flow_assert( 1 === count( $section['items'] ) && 'logic-b' === $section['items'][0]['evidence_refs'][1]['client_id'], 'Cross-paragraph logic retains two independently verified author-only locations.' );
 $sent = end( $GLOBALS['npcink_toolbox_article_review_inputs'] );
 npcink_toolbox_editor_flow_assert( $sent['checks'] === array( 'language', 'logic', 'content_risk' ), 'Explicit checks reach the fixed Addon facade without changing old callers.' );
-foreach ( array( 'duplicate', 'single_body', 'missing_scope', 'wrong_context', 'forged' ) as $case ) {
+foreach ( array( 'duplicate', 'single_body', 'missing_scope', 'wrong_context', 'wrong_kind', 'within', 'forged' ) as $case ) {
     $bad = $logic_item;
     if ( 'duplicate' === $case ) { $bad['evidence'][1] = $bad['evidence'][0]; }
     if ( 'single_body' === $case ) { $bad['evidence'][1] = array( 'block_ref' => 'b1', 'start' => 0, 'end' => 5, 'quote' => '2025年' ); }
     if ( 'missing_scope' === $case ) { unset( $bad['scope'] ); }
+    if ( 'wrong_kind' === $case ) { $bad['kind'] = 'punctuation'; }
+    if ( 'within' === $case ) { $bad['scope'] = 'within_block'; }
     if ( 'wrong_context' === $case ) { $bad['context'] = 'unknown'; }
     if ( 'forged' === $case ) { $bad['evidence'][1]['quote'] = '伪造'; }
     $npcink_toolbox_article_review_response['data']['result'] = $extended_result;
     $npcink_toolbox_article_review_response['data']['result']['findings'] = array( $bad );
     $section = $run_review( $extended_payload );
-    npcink_toolbox_editor_flow_assert( 'partial' === $section['status'] && empty( $section['items'] ), 'Invalid semantic scope, duplicate or forged logic evidence cannot be displayed.' );
+    npcink_toolbox_editor_flow_assert( 'partial' === $section['status'] && 'partial' === $section['checks']['logic']['status'] && 'completed' === $section['checks']['language']['status'] && empty( $section['items'] ), 'Invalid semantic scope, duplicate or forged logic evidence cannot be displayed.' );
 }
 $npcink_toolbox_article_review_response['data']['result'] = $extended_result;
 $npcink_toolbox_article_review_response['data']['result']['findings'] = array();

@@ -20,7 +20,7 @@ parser.add_argument('--browser', action='store_true', help='Read synthetic brows
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(args.cloud_root.resolve()))
-from app.domain.article_review.contract import build_result, validate_request  # noqa: E402
+from app.domain.article_review.contract import build_provider_input, build_result, validate_request  # noqa: E402
 from app.domain.runtime.models import RuntimeRequest  # noqa: E402
 
 consumer_php = r'''
@@ -30,7 +30,8 @@ $npcink_toolbox_article_review_response=$input['response'];
 $r=new WP_REST_Request($input['payload']);
 $method=new ReflectionMethod($editor_service,'editor_article_cloud_language_review');
 $before=count($GLOBALS['npcink_toolbox_article_review_inputs']);
-$section=$method->invoke($editor_service,$r);
+$blocks=(new ReflectionMethod($editor_service,'editor_article_review_blocks_from_request'))->invoke($editor_service,$r);
+$section=$method->invoke($editor_service,$r,$blocks);
 $delta=count($GLOBALS['npcink_toolbox_article_review_inputs'])-$before;
 $context=(new ReflectionMethod($editor_service,'editor_post_context'))->invoke($editor_service,$r);
 $local=(new ReflectionMethod($editor_service,'editor_article_checkup_section'))->invoke($editor_service,$context);
@@ -52,7 +53,7 @@ def php(code, payload, cwd):
 
 def bridge(payload):
     # The test facade captures the actual request made by the product consumer.
-    empty = {'contract_version': 'article_review_cloud_result.v1', 'snapshot_sha256': '',
+    empty = {'contract_version': 'article_review_cloud_result.v2', 'snapshot_sha256': '',
         'checks': {'language': {'status': 'completed', 'reason_code': 'none'},
         'logic': {'status': 'not_checked', 'reason_code': 'not_supported'},
         'content_risk': {'status': 'not_checked', 'reason_code': 'not_supported'}},
@@ -66,6 +67,10 @@ def bridge(payload):
     runtime['site_id'] = 'site_synthetic_article_bridge'
     runtime['input_payload'] = runtime.pop('input')
     snapshot = validate_request(RuntimeRequest(**runtime))
+    prepared = build_provider_input(runtime['input_payload'])
+    assert prepared['messages'][0] == {'role': 'system', 'content': request['instruction']}
+    assert '搭配偏好' in request['instruction']
+    assert ('每条仅check' in request['instruction']) == (snapshot.checks != ['language'])
     findings = []
     for block in snapshot.blocks:
         if '，，' in block.text:
@@ -89,6 +94,8 @@ def bridge(payload):
                     'review_direction': '由作者判断语境和适用政策。'})
     raw = {'findings': findings[:12]}
     if snapshot.checks != ['language']:
+        for item in raw['findings']:
+            item['check'] = 'logic' if 'scope' in item else 'content_risk' if 'context' in item else 'language'
         raw['checks'] = {c: {'status': 'completed', 'reason_code': 'none'} for c in snapshot.checks}
     result = build_result({'output_text': json.dumps(raw, ensure_ascii=False)}, runtime['input_payload'])
     projected = php(consumer_php, {'payload': payload, 'response': {'status': 'ok',

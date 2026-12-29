@@ -4,8 +4,8 @@
  *
  * Owns the review-only planning artifacts: article write/batch/media-batch
  * plans, image candidate adoption, article audio adoption, Site Knowledge
- * and Nightly Inspection review plans, content metadata apply-plan
- * normalization, media ALT/caption review-plan preview, media briefs,
+ * review plans, content metadata apply-plan
+ * normalization, media briefs,
  * derivative handoffs, AI article writing packs, and the content
  * discoverability brief. Every artifact is planning output only; proposal
  * submission, approval, execution, and WordPress writes stay outside
@@ -27,6 +27,49 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 	public function __construct( Settings $settings, Provider_Client $client ) {
 		parent::__construct( $settings );
 		$this->client = $client;
+	}
+
+	/**
+	 * Select review fields without rebuilding a plan or reading site data.
+	 * The host supplies display limits and posture, never the submitted plan.
+	 *
+	 * @param array<string,mixed> $plan Validated artifact.
+	 * @param array<string,int>   $limits Host batch bounds.
+	 * @param array<string,mixed> $posture Host review-only markers.
+	 * @return array<string,mixed>|null
+	 */
+	public static function review_facts( string $section, array $plan, array $limits, array $posture ): ?array {
+		$facts = array(
+			'artifact_type' => sanitize_key( (string) ( $plan['artifact_type'] ?? ( $plan['plan_type'] ?? '' ) ) ),
+			'version'       => absint( $plan['version'] ?? 0 ),
+		) + $limits;
+		switch ( $section ) {
+			case 'article_workflow':
+				$facts += $posture;
+				foreach ( array( 'article_goal_brief', 'research_evidence_pack', 'article_outline', 'article_draft_candidate', 'discoverability_pack', 'article_risk_report' ) as $key ) {
+					$facts[ $key ] = $plan[ $key ] ?? array();
+				}
+				return $facts;
+			case 'article_batch_workflow':
+			case 'article_media_batch_workflow':
+				$articles               = is_array( $plan['articles'] ?? null ) ? array_values( $plan['articles'] ) : array();
+				$facts['article_count'] = count( $articles );
+				if ( 'article_media_batch_workflow' === $section ) {
+					$facts['media_workflow'] = is_array( $plan['media_workflow'] ?? null ) ? array_values( $plan['media_workflow'] ) : array();
+				}
+				return $facts + $posture + array( 'articles' => $articles );
+			case 'site_knowledge_review':
+				$facts['agent_id']      = sanitize_key( (string) ( $plan['agent_id'] ?? '' ) );
+				$facts['agent_version'] = sanitize_text_field( (string) ( $plan['agent_version'] ?? '' ) );
+				foreach ( array( 'workflow', 'intent', 'local_next_action', 'evidence_gate_status' ) as $key ) {
+					$facts[ $key ] = sanitize_key( (string) ( $plan[ $key ] ?? '' ) );
+				}
+				$facts['evidence_refs']   = $plan['evidence_refs'] ?? array();
+				$facts['blocked_outputs'] = $plan['blocked_outputs'] ?? array();
+				return $facts + $posture;
+			default:
+				return null;
+		}
 	}
 
 	public function build_article_write_plan( array $input ) {
@@ -947,163 +990,6 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 		);
 	}
 
-
-	public function build_nightly_inspection_review_plan( array $input ) {
-		$selected_items = is_array( $input['selected_items'] ?? null ) ? array_values( $input['selected_items'] ) : array();
-		if ( empty( $selected_items ) ) {
-			return new WP_Error(
-				'npcink_toolbox_nightly_inspection_review_items_required',
-				__( 'Select at least one scheduled review item before creating a Core proposal.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		$selected_items      = array_slice( $selected_items, 0, 5 );
-		$cloud_run_id        = sanitize_text_field( (string) ( $input['cloud_run_id'] ?? ( $input['run_id'] ?? '' ) ) );
-		$agent_version       = sanitize_text_field( (string) ( $input['agent_version'] ?? 'nightly_site_inspection_cloud_runtime.v1' ) );
-		$core_intake_package = is_array( $input['core_intake_package'] ?? null ) ? $this->sanitize_payload( $input['core_intake_package'] ) : array();
-		$core_intake_summary = array(
-			'contract_version'                 => sanitize_text_field( (string) ( $core_intake_package['contract_version'] ?? '' ) ),
-			'target_route'                     => sanitize_text_field( (string) ( $core_intake_package['target_route'] ?? '' ) ),
-			'target_plan_ability_id'           => sanitize_text_field( (string) ( $core_intake_package['target_plan_ability_id'] ?? '' ) ),
-			'target_plan_contract'             => sanitize_text_field( (string) ( $core_intake_package['target_plan_contract'] ?? '' ) ),
-			'core_review_plan_idempotency_key' => sanitize_text_field( (string) ( $core_intake_package['core_review_plan_idempotency_key'] ?? '' ) ),
-			'proposal_state_owner'             => sanitize_key( (string) ( $core_intake_package['proposal_state_owner'] ?? '' ) ),
-			'approval_truth'                   => sanitize_key( (string) ( $core_intake_package['approval_truth'] ?? '' ) ),
-			'final_write_truth'                => sanitize_key( (string) ( $core_intake_package['final_write_truth'] ?? '' ) ),
-			'receipt_expectation'              => is_array( $core_intake_package['receipt_expectation'] ?? null ) ? $this->sanitize_payload( $core_intake_package['receipt_expectation'] ) : array(),
-			'direct_wordpress_write'           => false,
-			'proposal_created'                 => false,
-		);
-		$evidence_refs       = array();
-		$issue_types         = array();
-		$max_score           = null;
-
-		foreach ( $selected_items as $index => $raw_item ) {
-			$item      = is_array( $raw_item ) ? $raw_item : array();
-			$action_id = sanitize_text_field( (string) ( $item['action_id'] ?? '' ) );
-			if ( '' === $action_id ) {
-				$action_id = 'morning_brief_review_' . ( $index + 1 );
-			}
-			$object_type  = sanitize_key( (string) ( $item['object_type'] ?? 'content' ) );
-			$object_id    = sanitize_text_field( (string) ( $item['object_id'] ?? '' ) );
-			$reason_codes = $this->sanitize_string_list( $item['reason_codes'] ?? array() );
-			$score        = is_numeric( $item['score'] ?? null ) ? (float) $item['score'] : null;
-			if ( null !== $score ) {
-				$max_score = null === $max_score ? $score : max( $max_score, $score );
-			}
-			$issue_types = array_merge( $issue_types, $reason_codes );
-
-			$evidence_refs[] = array(
-				'action_id'               => $action_id,
-				'title'                   => $this->bounded_text( sanitize_text_field( (string) ( $item['title'] ?? __( 'Scheduled review item', 'npcink-workflow-toolbox' ) ) ), 160 ),
-				'object_type'             => $object_type,
-				'object_id'               => $object_id,
-				'post_id'                 => absint( $item['post_id'] ?? ( 'post' === $object_type ? $object_id : 0 ) ),
-				'score'                   => null === $score ? null : $score,
-				'severity'                => sanitize_key( (string) ( $item['severity'] ?? '' ) ),
-				'reason_codes'            => $reason_codes,
-				'evidence_summary'        => $this->bounded_text( sanitize_textarea_field( (string) ( $item['evidence_summary'] ?? '' ) ), 500 ),
-				'recommended_next_action' => sanitize_key( (string) ( $item['recommended_next_action'] ?? 'operator_review' ) ),
-				'suggested_use'           => 'morning_brief_review_evidence',
-			);
-		}
-
-		$run_basis       = '' !== $cloud_run_id ? $cloud_run_id : wp_json_encode( $evidence_refs );
-		$idempotency_key = 'nightly-inspection-review-' . substr( md5( (string) $run_basis ), 0, 16 );
-		$issue_types     = array_values( array_unique( array_filter( $issue_types ) ) );
-		if ( empty( $issue_types ) ) {
-			$issue_types = array( 'nightly_site_inspection' );
-		}
-
-		return array(
-			'artifact_type'          => 'nightly_site_inspection_review_plan',
-			'contract_version'       => 'nightly_site_inspection_core_review_plan.v1',
-			'version'                => 1,
-			'batch_id'               => '' !== $cloud_run_id ? $cloud_run_id : $idempotency_key,
-			'cloud_run_id'           => $cloud_run_id,
-			'requires_approval'      => true,
-			'dry_run'                => true,
-			'commit_execution'       => false,
-			'proposal_mode'          => 'single',
-			'write_posture'          => 'core_proposal_handoff',
-			'direct_wordpress_write' => false,
-			'runtime_owner'          => 'npcink-local-automation-runtime',
-			'agent_id'               => 'nightly_site_inspection_cloud_runtime',
-			'agent_version'          => $agent_version,
-			'workflow'               => 'nightly_site_inspection',
-			'intent'                 => 'morning_review_preparation',
-			'cloud_output'           => 'proposal_candidate',
-			'local_next_action'      => 'operator_review',
-			'evidence_gate_status'   => 'passed',
-			'evidence_refs'          => $this->sanitize_payload( $evidence_refs ),
-			'source_context'         => array(
-				'cloud_intake_package_available' => ! empty( array_filter( $core_intake_summary ) ),
-				'cloud_core_intake_package'      => $this->sanitize_payload( $core_intake_summary ),
-				'direct_wordpress_write'         => false,
-				'proposal_created'               => false,
-				'approval_truth'                 => 'wordpress_local',
-				'final_write_truth'              => 'wordpress_local',
-			),
-			'blocked_outputs'        => array(
-				'direct_wordpress_write',
-				'article_body',
-				'article_write_plan',
-				'final_seo_copy',
-				'automatic_publish',
-			),
-			'issue_types'            => $this->sanitize_payload( $issue_types ),
-			'risk'                   => array(
-				'level'  => null !== $max_score && $max_score >= 80 ? 'high' : 'medium',
-				'reason' => 'operator_review_required',
-			),
-			'preview'                => array(
-				array(
-					'action_id'          => 'review_nightly_site_inspection',
-					'proposal_ready'     => false,
-					'evidence_ref_count' => count( $evidence_refs ),
-				),
-			),
-			'write_actions'          => array(
-				array(
-					'action_id'         => 'review_nightly_site_inspection',
-					'target_ability_id' => 'npcink-abilities-toolkit/create-draft',
-					'recipe_step'       => 'host_governed_review_draft',
-					'input'             => array(
-						'title'           => '',
-						'content'         => '',
-						'status'          => 'draft',
-						'meta'            => array(
-							'nightly_inspection_cloud_run_id' => $cloud_run_id,
-							'nightly_inspection_evidence_refs' => $this->sanitize_payload( $evidence_refs ),
-							'nightly_inspection_core_intake_package' => $this->sanitize_payload( $core_intake_summary ),
-						),
-						'dry_run'         => true,
-						'commit'          => false,
-						'idempotency_key' => $idempotency_key,
-					),
-					'risk'              => null !== $max_score && $max_score >= 80 ? 'high' : 'medium',
-					'requires_approval' => true,
-					'commit_execution'  => false,
-					'proposal_ready'    => false,
-					'requires_input'    => array( 'title', 'content' ),
-					'reason'            => __( 'Scheduled review found reviewable content quality signals. Human draft title and content are required before execution can be considered.', 'npcink-workflow-toolbox' ),
-				),
-			),
-			'handoff'                => array(
-				'plan_ability_id'        => 'npcink-toolbox/build-nightly-inspection-review-plan',
-				'recipe_id'              => 'nightly_inspection_review_v1',
-				'recipe_ref'             => 'workflow/nightly_site_inspection_review',
-				'core_route'             => '/wp-json/npcink-governance-core/v1/proposals/from-plan',
-				'core_intake_package'    => $this->sanitize_payload( $core_intake_summary ),
-				'final_write_path'       => 'core_proposal_required',
-				'direct_wordpress_write' => false,
-				'proposal_ready'         => false,
-			),
-		);
-	}
-
-
 	public function build_content_metadata_apply_plan( array $input ) {
 		if ( Settings::is_discoverability_paused() && Settings::contains_specialist_action( $input ) ) {
 			return new WP_Error( 'npcink_toolbox_feature_paused', __( 'SEO/AEO/GEO specialist assistance is paused.', 'npcink-workflow-toolbox' ), array( 'status' => 409 ) );
@@ -1152,235 +1038,6 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 		return $this->normalize_content_metadata_apply_plan_contract( $data );
 	}
 
-
-	public function build_media_alt_caption_review_plan( array $input ): array {
-		$selected_items  = is_array( $input['selected_items'] ?? null ) ? $input['selected_items'] : array();
-		$actions         = array();
-		$blocked_actions = array();
-
-		foreach ( $selected_items as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-
-			$attachment_id = absint( $item['attachment_id'] ?? 0 );
-			if ( 0 >= $attachment_id ) {
-				continue;
-			}
-
-			$alt_candidates   = is_array( $item['alt_candidates'] ?? null ) ? $item['alt_candidates'] : array();
-			$raw_alt          = array_key_exists( 'accepted_alt', $item ) ? (string) $item['accepted_alt'] : (string) ( $alt_candidates[0] ?? '' );
-			$proposed_alt     = $this->client->media_alt_caption_clean_candidate( $raw_alt );
-			$proposed_caption = $this->client->media_alt_caption_clean_candidate( (string) ( $item['accepted_caption'] ?? '' ) );
-			$alt_rejection    = '' !== $proposed_alt ? $this->client->media_alt_caption_candidate_rejection_reason( $proposed_alt, $item, 'alt' ) : '';
-			if ( '' !== $alt_rejection ) {
-				$blocked_actions[] = array(
-					'action_id'            => 'media-alt-caption:' . $attachment_id . ':alt',
-					'attachment_id'        => $attachment_id,
-					'rejected_field'       => 'alt',
-					'blocked_reason'       => $alt_rejection,
-					'operator_next_action' => 'revise_alt_before_core_handoff',
-				);
-				$proposed_alt      = '';
-			}
-			$caption_rejection = '' !== $proposed_caption ? $this->client->media_alt_caption_candidate_rejection_reason( $proposed_caption, $item, 'caption' ) : '';
-			if ( '' !== $caption_rejection ) {
-				$blocked_actions[] = array(
-					'action_id'            => 'media-alt-caption:' . $attachment_id . ':caption',
-					'attachment_id'        => $attachment_id,
-					'rejected_field'       => 'caption',
-					'blocked_reason'       => $caption_rejection,
-					'operator_next_action' => 'revise_caption_before_core_handoff',
-				);
-				$proposed_caption  = '';
-			}
-			if ( '' !== $proposed_caption ) {
-				$blocked_actions[] = array(
-					'action_id'            => 'media-alt-caption:' . $attachment_id . ':caption',
-					'attachment_id'        => $attachment_id,
-					'rejected_field'       => 'caption',
-					'blocked_reason'       => 'caption_requires_manual_review',
-					'operator_next_action' => 'submit_alt_only_or_review_caption_manually',
-				);
-				$proposed_caption  = '';
-			}
-			if ( '' === $proposed_alt ) {
-				continue;
-			}
-
-			$title                      = sanitize_text_field( (string) ( $item['title'] ?? '' ) );
-			$filename                   = sanitize_text_field( (string) ( $item['filename'] ?? '' ) );
-			$current_alt                = sanitize_text_field( (string) ( $item['current_alt'] ?? ( $item['alt'] ?? '' ) ) );
-			$current_caption            = sanitize_textarea_field( (string) ( $item['current_caption'] ?? ( $item['caption'] ?? '' ) ) );
-			$current_alt_status         = sanitize_key( (string) ( $item['current_alt_status'] ?? '' ) );
-			$candidate_basis            = $this->sanitize_string_list( $item['candidate_basis'] ?? array() );
-			$candidate_flags            = $this->sanitize_string_list( $item['candidate_quality_flags'] ?? array() );
-			$candidate_fact_types       = $this->sanitize_string_list( $item['candidate_fact_types'] ?? array() );
-			$candidate_confidence       = sanitize_key( (string) ( $item['candidate_confidence'] ?? '' ) );
-			$candidate_review_status    = sanitize_key( (string) ( $item['candidate_review_status'] ?? '' ) );
-			$needs_context_confirmation = ! empty( $item['needs_context_confirmation'] )
-				|| in_array( 'needs_context_confirmation', $candidate_flags, true )
-				|| 'needs_context_confirmation' === $candidate_review_status;
-			$context_confirmed          = $this->is_truthy( $item['context_confirmed'] ?? false );
-			if ( $needs_context_confirmation && $this->client->media_alt_caption_candidate_needs_context_confirmation( $proposed_alt ) && ! $context_confirmed ) {
-				$blocked_actions[] = array(
-					'action_id'                  => 'media-alt-caption:' . $attachment_id . ':alt',
-					'attachment_id'              => $attachment_id,
-					'rejected_field'             => 'alt',
-					'blocked_reason'             => 'context_confirmation_required',
-					'candidate_review_status'    => 'needs_context_confirmation',
-					'needs_context_confirmation' => true,
-					'operator_next_action'       => 'confirm_context_terms_or_edit_alt',
-				);
-				continue;
-			}
-			$proposal_input   = array(
-				'attachment_id'   => $attachment_id,
-				'alt'             => $proposed_alt,
-				'dry_run'         => true,
-				'commit'          => false,
-				'idempotency_key' => 'toolbox-media-alt-' . $attachment_id . '-' . substr( md5( $proposed_alt ), 0, 12 ),
-			);
-			$proposal_preview = array(
-				'artifact_type'                    => 'media_alt_caption_review_item',
-				'contract_version'                 => 'media_alt_caption_review_item.v1',
-				'review_set_contract'              => 'media_alt_caption_review_set.v1',
-				'source'                           => array(
-					'type'    => 'toolbox_media_alt_caption_review',
-					'surface' => 'npcink_toolbox_batch_alt',
-				),
-				'attachment_id'                    => $attachment_id,
-				'title'                            => $title,
-				'filename'                         => $filename,
-				'current_alt_status'               => $current_alt_status,
-				'current_alt'                      => $current_alt,
-				'proposed_alt'                     => $proposed_alt,
-				'candidate_basis'                  => $candidate_basis,
-				'candidate_quality_flags'          => $candidate_flags,
-				'candidate_fact_types'             => $candidate_fact_types,
-				'candidate_confidence'             => $candidate_confidence,
-				'candidate_review_status'          => $needs_context_confirmation && ! $context_confirmed ? 'needs_context_confirmation' : $candidate_review_status,
-				'needs_context_confirmation'       => $needs_context_confirmation,
-				'context_confirmed'                => $context_confirmed,
-				'operator_reviewed'                => true,
-				'operator_visual_review_confirmed' => true,
-				'visual_confirmation_required'     => true,
-				'direct_wordpress_write'           => false,
-			);
-
-			$actions[] = array(
-				'action_id'                    => 'media-alt-caption:' . $attachment_id,
-				'attachment_id'                => $attachment_id,
-				'title'                        => $title,
-				'filename'                     => $filename,
-				'current_alt_status'           => $current_alt_status,
-				'current_caption_status'       => sanitize_key( (string) ( $item['current_caption_status'] ?? '' ) ),
-				'current_alt'                  => $current_alt,
-				'current_caption'              => $current_caption,
-				'thumbnail_url'                => esc_url_raw( (string) ( $item['thumbnail_url'] ?? '' ) ),
-				'accepted_alt'                 => $proposed_alt,
-				'accepted_caption'             => '',
-				'needs_human_visual_check'     => true,
-				'visual_confirmation_required' => true,
-				'candidate_basis'              => $candidate_basis,
-				'candidate_quality_flags'      => $candidate_flags,
-				'candidate_fact_types'         => $candidate_fact_types,
-				'candidate_confidence'         => $candidate_confidence,
-				'candidate_review_status'      => $needs_context_confirmation && ! $context_confirmed ? 'needs_context_confirmation' : $candidate_review_status,
-				'needs_context_confirmation'   => $needs_context_confirmation,
-				'context_confirmed'            => $context_confirmed,
-				'target_ability_id'            => 'npcink-abilities-toolkit/update-media-details',
-				'target_write_path'            => 'core_proposal_required',
-				'auto_execution_supported'     => false,
-				'submission_status'            => 'preview_only_not_submitted',
-				'target_contract_status'       => 'future_or_unavailable',
-				'proposal_created'             => false,
-				'execution_created'            => false,
-				'not_submittable'              => true,
-				'future_contract_preview'      => array(
-					'ability_id'             => 'npcink-abilities-toolkit/update-media-details',
-					'submission_status'      => 'preview_only_not_submitted',
-					'target_contract_status' => 'future_or_unavailable',
-					'not_submittable'        => true,
-					'proposal_created'       => false,
-					'execution_created'      => false,
-					'direct_wordpress_write' => false,
-					'title'                  => sprintf( 'Preview ALT update for attachment #%d', $attachment_id ),
-					'summary'                => 'Preview one reviewed ALT text suggestion for a media-library image. No proposal is created from this Toolbox preview.',
-					'input'                  => $proposal_input,
-					'preview'                => $proposal_preview,
-				),
-				'direct_wordpress_write'       => false,
-			);
-		}
-
-		$review_set = is_array( $input['review_set'] ?? null ) ? $this->sanitize_payload( $input['review_set'] ) : array();
-		return array(
-			'artifact_type'             => 'media_alt_caption_core_handoff_plan',
-			'contract_version'          => 'media_alt_caption_core_handoff_plan.v1',
-			'composition_role'          => 'core_handoff_draft',
-			'write_posture'             => 'suggestion_only',
-			'final_write_path'          => 'core_proposal_required',
-			'direct_wordpress_write'    => false,
-			'proposal_created'          => false,
-			'core_submission'           => 'preview_only_not_submitted',
-			'workflow_runtime'          => false,
-			'queue_created'             => false,
-			'selected_count'            => count( $actions ),
-			'selected_actions'          => $actions,
-			'blocked_actions'           => $blocked_actions,
-			'review_set_summary'        => array(
-				'contract_version' => sanitize_text_field( (string) ( $review_set['contract_version'] ?? '' ) ),
-				'source_policy'    => sanitize_key( (string) ( $review_set['source_policy'] ?? '' ) ),
-				'media_scope'      => sanitize_key( (string) ( $review_set['media_scope'] ?? '' ) ),
-				'selected_count'   => absint( $review_set['selected_count'] ?? count( $actions ) ),
-			),
-			'core_auto_approval_policy' => array(
-				'request_supported'      => false,
-				'toolbox_direct_apply'   => false,
-				'approval_owner'         => 'npcink-governance-core',
-				'execution_owner'        => 'wordpress_abilities',
-				'safe_action_candidate'  => 'fill_missing_or_weak_alt_only',
-				'current_stage'          => 'future_policy_only',
-				'required_policy_checks' => array(
-					'operator_enabled_core_policy',
-					'missing_or_weak_alt_only',
-					'candidate_quality_gate_passed',
-					'context_terms_confirmed_or_removed',
-					'no_runtime_provenance_text',
-					'no_source_attribution_text',
-					'operator_visual_confirmation',
-					'bounded_batch_size',
-					'old_value_audit_and_rollback_evidence',
-				),
-			),
-			'handoff'                   => array(
-				'plan_route'             => '/wp-json/npcink-toolbox/v1/flows/media-alt-caption-review-plan',
-				'plan_surface'           => 'toolbox_rest_route',
-				'target_ability_id'      => 'npcink-abilities-toolkit/update-media-details',
-				'recipe_id'              => 'media_alt_caption_review_v1',
-				'core_route'             => '/wp-json/npcink-governance-core/v1/proposals/from-plan',
-				'proposal_ready'         => false,
-				'preview_available'      => 0 < count( $actions ),
-				'core_submission'        => 'preview_only_not_submitted',
-				'final_write_path'       => 'core_proposal_required',
-				'direct_wordpress_write' => false,
-			),
-			'operator_next_action'      => 0 < count( $actions )
-					? 'review_handoff_preview_before_future_core_submission'
-				: 'select_reviewed_media_alt_caption_items',
-			'guardrails'                => array(
-				'no_media_metadata_write_in_toolbox',
-				'no_toolbox_auto_approval',
-				'no_adapter_or_core_submission_from_preview',
-				'core_policy_owns_auto_approval',
-				'alt_only_auto_execution_candidate_future_only',
-				'human_visual_confirmation_required',
-				'core_approval_required_before_final_write',
-			),
-		);
-	}
-
 	/**
 	 * Normalizes delegated Toolkit content metadata plans for Core from-plan intake.
 	 *
@@ -1389,9 +1046,9 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 	 */
 	private function normalize_content_metadata_apply_plan_contract( array $data ): array {
 		$authorization  = is_array( $data['authorization'] ?? null ) ? $data['authorization'] : array();
-		$classification = sanitize_key( (string) ( $authorization['classification'] ?? Operation_Classifier::CORE_PROPOSAL_REQUIRED ) );
+		$classification = sanitize_key( (string) ( $authorization['classification'] ?? 'core_proposal_required' ) );
 		if ( '' === $classification ) {
-			$classification = Operation_Classifier::CORE_PROPOSAL_REQUIRED;
+			$classification = 'core_proposal_required';
 		}
 
 		$reasons = $this->sanitize_string_list( $authorization['reasons'] ?? array() );

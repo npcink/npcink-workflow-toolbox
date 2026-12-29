@@ -17,7 +17,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 
 	private Settings $settings;
 	private Provider_Client $client;
-	private Rest_Nightly_Inspection_Bridges $nightly_bridges;
 	private Rest_Web_Search_Bridges $web_search_bridges;
 	private Rest_Site_Knowledge_Bridges $site_knowledge_bridges;
 	private Rest_Site_Ops_Insight_Bridges $site_ops_insight_bridges;
@@ -64,27 +63,18 @@ final class Rest_Controller extends Rest_Controller_Support {
 		'intent',
 		'post_id',
 		'focus',
-		'image_context_evidence',
-		'max_items',
-		'review_set_limit',
 		'sample_size',
-		'scan_limit',
 		'comment_sample_size',
 		'internal_link_sample_size',
 		'taxonomy_sample_size',
 		'media_sample_size',
 		'quality_contract',
 		'source_policy',
-		'attachment_ids',
-		'media_snapshot',
-		'media_filter',
-		'media_scope',
 	);
 
 	public function __construct( Settings $settings, Provider_Client $client, Publish_Preflight_Service $publish_preflight ) {
 		$this->settings                        = $settings;
 		$this->client                          = $client;
-		$this->nightly_bridges                 = new Rest_Nightly_Inspection_Bridges( $settings, $client );
 		$this->web_search_bridges              = new Rest_Web_Search_Bridges( $client );
 		$this->site_knowledge_bridges          = new Rest_Site_Knowledge_Bridges( $client );
 		$this->site_ops_insight_bridges        = new Rest_Site_Ops_Insight_Bridges( $settings );
@@ -120,7 +110,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				),
 				'details'          => array(
 					'type'     => 'array',
-					'maxItems' => Smart_Ask::MAX_DETAILS,
+					'maxItems' => intdiv( 2000 - 1, 3 ), // One initial character, then two separators and at least one character per turn.
 					'items'    => array(
 						'type'      => 'string',
 						'minLength' => 1,
@@ -155,7 +145,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 				),
 			)
 		);
-		$this->post( '/site-knowledge/sync', 'site_knowledge_sync' );
 		$this->post( '/site-media/index-batch', 'site_media_index_batch' );
 		$this->post( '/agent-feedback', 'agent_feedback' );
 		$this->post( '/agent-feedback/summary', 'agent_feedback_summary' );
@@ -166,20 +155,14 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->post( '/flows/image-candidate-adoption-plan', 'image_candidate_adoption_plan' );
 		$this->post( '/flows/article-audio-adoption-plan', 'article_audio_adoption_plan' );
 		$this->post( '/local-admin-consent/featured-image', 'local_admin_consent_featured_image' );
-		$this->post( '/media-optimization-manifest', 'media_optimization_manifest' );
 		$this->get( '/media-optimization-health', 'media_optimization_health' );
-		$this->post( '/media-optimization-batches', 'media_optimization_batch_create' );
 		$this->get( '/media-optimization-batches', 'media_optimization_batches' );
 		$this->get( '/media-optimization-batches/current', 'media_optimization_batch_current' );
 		$this->get( '/media-backup-cleanup/preview', 'media_backup_cleanup_preview' );
 		$this->post( '/media-backup-cleanup/confirm', 'media_backup_cleanup_confirm' );
-		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/confirm', 'media_optimization_batch_confirm' );
-		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/complete', 'media_optimization_batch_complete_item' );
 		$this->post( '/media-optimization-batches/(?P<batch_id>media_opt_[A-Za-z0-9]+)/items/(?P<attachment_id>[0-9]+)/restore', 'media_optimization_batch_restore_item' );
 		$this->post( '/flows/site-knowledge-review-plan', 'site_knowledge_review_plan' );
-		$this->post( '/flows/nightly-inspection-review-plan', 'nightly_inspection_review_plan' );
 		$this->post( '/flows/content-metadata-apply-plan', 'content_metadata_apply_plan' );
-		$this->post( '/flows/media-alt-caption-review-plan', 'media_alt_caption_review_plan' );
 		$this->post( '/flows/media-brief', 'media_brief' );
 		$this->post( '/editor/content-support', 'editor_content_support' );
 		$this->post( '/media-derivative-handoff', 'media_derivative_handoff' );
@@ -193,13 +176,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)', 'get_media_derivative_preview' );
 		$this->get( '/media-derivative-preview/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'get_media_derivative_preview_result' );
 		$this->post( '/media-derivative-optimization-payload', 'build_media_derivative_optimization_payload' );
-		$this->post( '/nightly-inspection/cloud-batch', 'nightly_inspection_cloud_batch' );
-		$this->get( '/nightly-inspection/cloud-runtime-entitlement', 'nightly_inspection_cloud_runtime_entitlement' );
-		$this->get( '/nightly-inspection/cloud-batch/recent', 'nightly_inspection_cloud_batch_recent' );
-		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)', 'nightly_inspection_cloud_batch_status' );
-		$this->get( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
-		$this->post( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/result', 'nightly_inspection_cloud_batch_result' );
-		$this->post( '/nightly-inspection/cloud-batch/(?P<run_id>[A-Za-z0-9._:-]+)/retry', 'nightly_inspection_cloud_batch_retry' );
 		$this->post( '/review-tally/mark', 'review_tally_mark' );
 		$this->get( '/review-tally/summary', 'review_tally_summary' );
 		$this->get( '/site-ops/insight-pack', 'site_ops_insight_pack' );
@@ -267,11 +243,11 @@ final class Rest_Controller extends Rest_Controller_Support {
 			return false;
 		}
 
-		if ( in_array( $route, array( '/local-admin-consent/featured-image', '/media-optimization-manifest', '/media-optimization-batches', '/media-backup-cleanup/confirm' ), true ) ) {
+		if ( in_array( $route, array( '/local-admin-consent/featured-image', '/media-backup-cleanup/confirm' ), true ) ) {
 			return true;
 		}
 
-		return 1 === preg_match( '#^/media-optimization-batches/media_opt_[A-Za-z0-9]+(?:/confirm|/items/[0-9]+/(?:complete|restore))$#', $route );
+		return 1 === preg_match( '#^/media-optimization-batches/media_opt_[A-Za-z0-9]+/items/[0-9]+/restore$#', $route );
 	}
 
 	private function is_present_admin_ui_request( WP_REST_Request $request ): bool {
@@ -324,13 +300,10 @@ final class Rest_Controller extends Rest_Controller_Support {
 		if ( preg_match( '#^/media-derivative-preview/[A-Za-z0-9._:-]+(?:/result)?$#', $route ) ) {
 			return 'cap.toolbox.workflow_suggest';
 		}
-		if ( preg_match( '#^/nightly-inspection/cloud-batch/[A-Za-z0-9._:-]+(?:/result|/retry)?$#', $route ) ) {
-			return 'cap.toolbox.nightly_inspection';
-		}
 		if ( preg_match( '#^/media-derivative-local-review/art_[0-9a-f]{32}$#', $route ) ) {
 			return 'cap.toolbox.workflow_suggest';
 		}
-		if ( preg_match( '#^/media-optimization-batches(?:/current|/media_opt_[A-Za-z0-9]+(?:/confirm|/items/[0-9]+/(?:complete|restore))?)?$#', $route ) ) {
+		if ( preg_match( '#^/media-optimization-batches(?:/current|/media_opt_[A-Za-z0-9]+/items/[0-9]+/restore)?$#', $route ) ) {
 			return 'cap.toolbox.image_adoption';
 		}
 		if ( in_array( $route, array( '/media-backup-cleanup/preview', '/media-backup-cleanup/confirm' ), true ) ) {
@@ -351,7 +324,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/smart-ask/media-batch-preview'           => 'cap.toolbox.admin',
 			'/smart-ask/media-replacement-review'      => 'cap.toolbox.admin',
 			'/site-knowledge/search'                   => 'cap.toolbox.knowledge.search',
-			'/site-knowledge/sync'                     => 'cap.toolbox.knowledge.sync',
 			'/site-media/index-batch'                  => 'cap.toolbox.knowledge.sync',
 			'/agent-feedback'                          => 'cap.toolbox.feedback.write',
 			'/agent-feedback/summary'                  => 'cap.toolbox.feedback.read',
@@ -364,21 +336,15 @@ final class Rest_Controller extends Rest_Controller_Support {
 			'/flows/image-candidate-adoption-plan'     => 'cap.toolbox.workflow_suggest',
 			'/flows/article-audio-adoption-plan'       => 'cap.toolbox.workflow_suggest',
 			'/local-admin-consent' . '/featured-image' => 'cap.toolbox.local_admin_consent',
-			'/media-optimization-manifest'             => 'cap.toolbox.image_adoption',
 			'/media-optimization-health'               => 'cap.toolbox.image_adoption',
 			'/flows/site-knowledge-review-plan'        => 'cap.toolbox.workflow_suggest',
-			'/flows/nightly-inspection-review-plan'    => 'cap.toolbox.workflow_suggest',
 			'/flows/content-metadata-apply-plan'       => 'cap.toolbox.workflow_suggest',
-			'/flows/media-alt-caption-review-plan'     => 'cap.toolbox.workflow_suggest',
 			'/flows/media-brief'                       => 'cap.toolbox.workflow_suggest',
 			'/editor/content-support'                  => 'cap.toolbox.editor_suggest',
 			'/media-derivative-handoff'                => 'cap.toolbox.workflow_suggest',
 			'/processed-image-preview'                 => 'cap.toolbox.workflow_suggest',
 			'/media-derivative-preview'                => 'cap.toolbox.workflow_suggest',
 			'/media-derivative-optimization-payload'   => 'cap.toolbox.workflow_suggest',
-			'/nightly-inspection/cloud-runtime-entitlement' => 'cap.toolbox.nightly_inspection',
-			'/nightly-inspection/cloud-batch'          => 'cap.toolbox.nightly_inspection',
-			'/nightly-inspection/cloud-batch/recent'   => 'cap.toolbox.nightly_inspection',
 			'/content-structure/insight-pack'          => 'cap.toolbox.admin',
 			'/content-structure/insight-pack-qa'       => 'cap.toolbox.admin',
 			'/page-quality/insight-pack'               => 'cap.toolbox.admin',
@@ -451,12 +417,18 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$conversation = $input['conversation_id'] ?? null;
 			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
 		}
-		$decision = Smart_Ask::resolve( $input );
+		$decision = Smart_Ask::resolve( $input, $conversation );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}
 		if ( isset( $decision['media_preview_review'] ) && Smart_Ask_Media_Batch_Preview::requested() ) {
 			$decision['media_preview_review'] = Smart_Ask_Media_Batch_Preview::bind_review( $decision['media_preview_review'], $conversation );
+		}
+		if ( isset( $decision['selection_fields'] ) ) {
+			// A fingerprint protects the source, but only a bound review offers a preview.
+			$fields                       = $decision['selection_fields'];
+			$fields['webp_offer']         = isset( $decision['media_preview_review'] );
+			$decision['editor_selection'] = Smart_Ask_Media_Batch_Preview::selection( $input['editor_media'], $conversation, $fields );
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
@@ -482,7 +454,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'answer_basis' => $basis[ $decision['action'] ],
 				'run_id'       => $decision['run_id'],
 			);
-			foreach ( array( 'evidence', 'evidence_stop', 'evidence_incomplete', 'evidence_runs', 'evidence_context', 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'media_preview_review', 'decision_run_id', 'diagnostic_code' ) as $key ) {
+			foreach ( array( 'evidence', 'evidence_stop', 'evidence_incomplete', 'evidence_runs', 'evidence_context', 'setting_review', 'setting_picker', 'setting_url', 'media_review', 'local_report', 'editor_selection', 'media_preview_review', 'decision_run_id', 'diagnostic_code' ) as $key ) {
 				if ( isset( $decision[ $key ] ) ) {
 					$result[ $key ] = $decision[ $key ];
 				}
@@ -556,10 +528,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $this->web_search_bridges->web_search_diagnostics( $request );
 	}
 
-	public function site_knowledge_sync( WP_REST_Request $request ) {
-		return $this->site_knowledge_bridges->site_knowledge_sync( $request );
-	}
-
 	public function site_knowledge_search( WP_REST_Request $request ) {
 		return $this->site_knowledge_bridges->site_knowledge_search( $request );
 	}
@@ -592,27 +560,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 			fn( array $result ): bool => ! empty( $result['images'] )
 		);
 	}
-
-	public function nightly_inspection_cloud_batch( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch( $request );
-	}
-
-	public function nightly_inspection_cloud_batch_status( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_status( $request );
-	}
-
-	public function nightly_inspection_cloud_batch_recent( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_recent( $request );
-	}
-
-	public function nightly_inspection_cloud_runtime_entitlement() {
-		return $this->nightly_bridges->nightly_inspection_cloud_runtime_entitlement();
-	}
-
-	public function nightly_inspection_cloud_batch_result( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_result( $request );
-	}
-
 	public function review_tally_mark( WP_REST_Request $request ) {
 		$review_set = sanitize_key( (string) $request->get_param( 'review_set' ) );
 		$decision   = sanitize_key( (string) $request->get_param( 'decision' ) );
@@ -639,11 +586,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 		$days           = $requested_days ? max( 1, min( 90, $requested_days ) ) : 7;
 		return rest_ensure_response( $this->settings->review_tally_summary( $days ) );
 	}
-
-	public function nightly_inspection_cloud_batch_retry( WP_REST_Request $request ) {
-		return $this->nightly_bridges->nightly_inspection_cloud_batch_retry( $request );
-	}
-
 	public function agent_feedback( WP_REST_Request $request ) {
 		return $this->surface_bridges->agent_feedback( $request );
 	}
@@ -668,28 +610,12 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $this->local_admin_consent->local_admin_consent_featured_image( $request );
 	}
 
-	public function media_optimization_batch_create( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_create( $request );
-	}
-
-	public function media_optimization_manifest( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_manifest( $request );
-	}
-
 	public function media_optimization_batches() {
 		return $this->media_optimization_bridges->media_optimization_batches();
 	}
 
 	public function media_optimization_batch_current() {
 		return $this->media_optimization_bridges->media_optimization_batch_current();
-	}
-
-	public function media_optimization_batch_confirm( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_confirm( $request );
-	}
-
-	public function media_optimization_batch_complete_item( WP_REST_Request $request ) {
-		return $this->media_optimization_bridges->media_optimization_batch_complete_item( $request );
 	}
 
 	public function media_optimization_batch_restore_item( WP_REST_Request $request ) {
@@ -707,16 +633,8 @@ final class Rest_Controller extends Rest_Controller_Support {
 	public function site_knowledge_review_plan( WP_REST_Request $request ) {
 		return $this->site_knowledge_bridges->site_knowledge_review_plan( $request );
 	}
-	public function nightly_inspection_review_plan( WP_REST_Request $request ) {
-		return $this->flow_plan_bridges->nightly_inspection_review_plan( $request );
-	}
-
 	public function content_metadata_apply_plan( WP_REST_Request $request ) {
 		return $this->flow_plan_bridges->content_metadata_apply_plan( $request );
-	}
-
-	public function media_alt_caption_review_plan( WP_REST_Request $request ) {
-		return $this->flow_plan_bridges->media_alt_caption_review_plan( $request );
 	}
 
 	public function media_brief( WP_REST_Request $request ) {

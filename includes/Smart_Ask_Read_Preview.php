@@ -213,30 +213,159 @@ PROMPT;
 			}
 		}
 		if ( is_array( $choice ) && self::IMAGES === ( $choice['tool'] ?? null ) && self::media_enabled() ) {
-			$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
-			if ( $offer_webp ) {
-				unset( $choice['args']['preview_format'] );
-			}
-			$inventory_args = 1 === $result['total'] && $target && isset( $posts[ $target->ID ] ) && $first_run !== $run_id
-				? self::inventory_args( $choice, $reference, $target->ID, $operator_text ) : null;
-			$ability        = $inventory_args ? self::ability( self::IMAGES ) : null;
-			if ( $ability && $inventory_args && self::eligible_post( $target->ID ) ) {
-				$inventory = $ability->execute( $inventory_args );
-				$report    = self::inventory_report( $target, $inventory, $inventory_args );
-				if ( $report ) {
-					$answer = self::answer( 'local_article_images', $report, $first_run, $run_id );
-					if ( $offer_webp && is_array( $inventory ) && ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
-						$review = Smart_Ask_Media_Preview::review( $target->ID, array_column( $inventory['items'], 'attachment_id' ) );
-						if ( $review ) {
-							$answer['media_preview_review'] = $review;
-						}
-					}
+			if ( 1 === $result['total'] && $target && isset( $posts[ $target->ID ] ) && $first_run !== $run_id && self::eligible_post( $target->ID ) ) {
+				$answer = self::images( $choice, $reference, $target, $operator_text, $first_run, $run_id );
+				if ( $answer ) {
 					return $answer;
 				}
 			}
 			return self::search_report( $posts, $truncated, 'inventory_failed', $first_run, $run_id, 'npcink_toolbox_ask_media_inventory' );
 		}
 		return self::search_report( $posts, $truncated, 'partial', $first_run, $run_id, 'npcink_toolbox_ask_read_followup' );
+	}
+
+	public static function editor_instructions(): string {
+		return <<<'PROMPT'
+Help with draft images. Respond to the latest request in one JSON object.
+Explain what is known or missing: {"action":"guidance","message":"<brief plain text in the user’s language>"}. Use action "clarify" if user input is needed. Unrelated: {"action":"finish"}.
+Observation describes the previous list and whether a WebP preview was offered, not execution or results.
+List or revise images: {"action":"call","tool":"npcink-abilities-toolkit/list-post-image-references","args":{"reference":"<observation.reference>"}}
+Optional filters: mime_type, exclude_featured (boolean), minimum {"literal":"<exact user size>","comparison":"above"} (or "at_least"). preview_format:"webp" offers a preview button on request.
+For a subset of observation.list_count, use positions:[1,3] or exclude_positions:[2] (one-based, previous list). Keep preview_format when revising that offer.
+PROMPT;
+	}
+
+	/** @param list<string> $turns Sanitized operator text, oldest first. */
+	public static function editor_images( string $context, array $turns, callable $select, array $selection = array() ) {
+		$reference   = 'article_' . wp_generate_uuid4();
+		$observation = array( 'reference' => $reference );
+		if ( $selection ) {
+			$observation['list_count'] = count( $selection['ids'] );
+			$observation['webp_offer'] = ! empty( $selection['webp_offer'] );
+		}
+		$reply = $select( $observation );
+		if ( is_wp_error( $reply ) ) {
+			return $reply;
+		}
+		[ $choice, $run_id ] = $reply;
+		$post                = Smart_Ask_Media_Batch_Preview::from_editor( $context );
+		if ( ! $post || ! is_array( $choice ) ) {
+			return self::invalid( $run_id );
+		}
+		if ( array( 'action' => 'finish' ) === $choice ) {
+			return array(
+				'action'  => 'clarify',
+				'message' => __( 'Which images should I check? For replacement or recovery, use the relevant preview or replacement record.', 'npcink-workflow-toolbox' ),
+				'run_id'  => $run_id,
+			);
+		}
+		if ( in_array( $choice['action'] ?? null, array( 'guidance', 'clarify' ), true ) ) {
+			if ( 2 !== count( $choice ) || ! is_string( $choice['message'] ?? null ) ) {
+				return self::invalid( $run_id );
+			}
+			$message = $choice['message'];
+			if ( strlen( $message ) > 600 || sanitize_text_field( $message ) !== $message || Article_Credential_Rules::categories( $message ) || ! preg_match( '/^[^<>\[\]\x00-\x1f]+$/uD', $message ) || preg_match( '~https?://~i', $message ) ) {
+				return self::invalid( $run_id );
+			}
+			return $choice + array( 'run_id' => $run_id );
+		}
+		if ( self::IMAGES === ( $choice['tool'] ?? null ) ) {
+			if ( ! is_array( $choice['args'] ?? null ) ) {
+				return self::invalid( $run_id );
+			}
+			foreach ( array( 'positions', 'exclude_positions' ) as $key ) {
+				if ( ! array_key_exists( $key, $choice['args'] ) ) {
+					continue;
+				}
+				$positions = $choice['args'][ $key ];
+				if ( ! $selection || isset( $selection['subset'] ) || ! is_array( $positions ) || ! $positions || array_values( $positions ) !== $positions || count( $positions ) > self::IMAGE_LIMIT ) {
+					return self::invalid( $run_id );
+				}
+				$chosen = array();
+				foreach ( $positions as $position ) {
+					if ( ! is_int( $position ) || ! isset( $selection['ids'][ $position - 1 ] ) || isset( $chosen[ $position - 1 ] ) ) {
+						return self::invalid( $run_id );
+					}
+					$chosen[ $position - 1 ] = true;
+				}
+				$selection['subset'] = 'positions' === $key ? array_intersect_key( $selection['ids'], $chosen ) : array_diff_key( $selection['ids'], $chosen );
+				if ( ! $selection['subset'] ) {
+					return self::invalid( $run_id );
+				}
+				unset( $choice['args'][ $key ] );
+			}
+			// A later explicit size supersedes earlier sizes. Never invent or silently drop it.
+			$text = '';
+			foreach ( array_reverse( $turns ) as $turn ) {
+				if ( self::operator_sizes( $turn ) ) {
+					$text = $turn;
+					break;
+				}
+			}
+			if ( $selection && ! self::operator_sizes( $turns[ count( $turns ) - 1 ] ) && ! isset( $choice['args']['minimum'] ) ) {
+				$text = ''; // The bound inventory already carries the previous lower bound.
+			}
+			if ( '' !== $text && count( $turns ) > 1 && ! self::operator_sizes( $turns[ count( $turns ) - 1 ] )
+				&& is_array( $choice['args'] ?? null ) && ! array_key_exists( 'minimum', $choice['args'] ) ) {
+				$check = $choice;
+				if ( 'webp' === ( $check['args']['preview_format'] ?? null ) ) {
+					unset( $check['args']['preview_format'] );
+				}
+				if ( self::inventory_args( $check, $reference, $post->ID, '' ) ) {
+					return array(
+						'action'  => 'clarify',
+						'message' => __( 'The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter.', 'npcink-workflow-toolbox' ),
+						'run_id'  => $run_id,
+					);
+				}
+			}
+			$answer = self::images( $choice, $reference, $post, $text, $run_id, $run_id, $context, $selection );
+			if ( $answer ) {
+				return $answer;
+			}
+		}
+		return self::invalid( $run_id );
+	}
+
+	private static function images( array $choice, string $reference, \WP_Post $target, string $operator_text, string $first_run, string $run_id, string $editor_context = '', array $selection = array() ): ?array {
+		$offer_webp = Smart_Ask_Media_Preview::enabled() && is_array( $choice['args'] ?? null ) && 'webp' === ( $choice['args']['preview_format'] ?? null );
+		if ( $offer_webp ) {
+			unset( $choice['args']['preview_format'] );
+		}
+		$inventory_args = self::inventory_args( $choice, $reference, $target->ID, $operator_text );
+		$ability        = $inventory_args ? self::ability( self::IMAGES ) : null;
+		if ( $ability && $inventory_args ) {
+			$inventory_args += $selection['args'] ?? array();
+			$inventory       = $ability->execute( $inventory_args );
+			$ids             = array();
+			$report          = self::inventory_report( $target, $inventory, $inventory_args, $ids, $selection );
+			if ( $report ) {
+				$answer = self::answer( 'local_article_images', $report, $first_run, $run_id );
+				if ( ! $inventory['scan_truncated'] && ! $inventory['items_truncated'] && ! $inventory['unknown_size_count'] && ! $inventory['unresolved_count'] ) {
+					$hashes = array_intersect_key( $selection['hashes'] ?? array(), array_flip( $ids ) );
+					if ( $ids && $offer_webp ) {
+						$review = Smart_Ask_Media_Preview::review( $target->ID, $ids, $editor_context );
+						if ( $review ) {
+							$current = array_column( $review['items'], 'fingerprint', 'attachment_id' );
+							if ( array_diff_assoc( $hashes, $current ) ) {
+								return null;
+							}
+							$hashes                         = $current;
+							$answer['media_preview_review'] = $review;
+						}
+					}
+					if ( '' !== $editor_context ) {
+						$answer['selection_fields'] = array(
+							'ids'    => $ids,
+							'args'   => $inventory_args,
+							'hashes' => $hashes,
+						);
+					}
+				}
+				return $answer;
+			}
+		}
+		return null;
 	}
 
 	private static function inventory_args( array $choice, string $reference, int $post_id, string $operator_text ): ?array {
@@ -296,7 +425,7 @@ PROMPT;
 	}
 
 	/** Render the tool's local facts without forwarding them for another model call. */
-	private static function inventory_report( \WP_Post $post, $result, array $args ): ?array {
+	private static function inventory_report( \WP_Post $post, $result, array $args, array &$ids, array $selection ): ?array {
 		if ( ! is_array( $result ) || array( $post->ID ) !== ( $result['post_ids'] ?? null ) || ! is_array( $result['items'] ?? null )
 			|| ! is_bool( $result['scan_truncated'] ?? null ) || ! is_bool( $result['items_truncated'] ?? null ) ) {
 			return null;
@@ -326,7 +455,8 @@ PROMPT;
 			'title'   => __( 'Inventory scope', 'npcink-workflow-toolbox' ),
 			'summary' => $filter ? implode( ' · ', $filter ) : __( 'Saved image references and featured image', 'npcink-workflow-toolbox' ),
 		);
-		$seen       = array();
+		$images     = array();
+		$sizes      = array();
 		foreach ( $result['items'] as $row ) {
 			if ( ! is_array( $row ) ) {
 				return null;
@@ -336,15 +466,17 @@ PROMPT;
 			$body     = $row['body_post_ids'] ?? null;
 			$featured = $row['featured_post_ids'] ?? null;
 			$bytes    = $row['bytes'] ?? null;
-			if ( ! is_int( $id ) || $id < 1 || isset( $seen[ $id ] ) || ! Smart_Ask::can_use_image_context( $id )
+			if ( ! is_int( $id ) || $id < 1 || isset( $images[ $id ] ) || ! Smart_Ask::can_use_image_context( $id )
 				|| ! is_string( $mime ) || ! preg_match( '#\Aimage/[a-z0-9.+-]{1,64}\z#', $mime ) || ( isset( $args['mime_type'] ) && $args['mime_type'] !== $mime )
 				|| ( array_key_exists( 'bytes', $row ) && ( ! is_int( $bytes ) || $bytes < 0 ) ) || ( isset( $args['min_bytes'] ) && ( null === $bytes || $bytes < $args['min_bytes'] ) )
 				|| ( array() !== $body && array( $post->ID ) !== $body ) || ( array() !== $featured && array( $post->ID ) !== $featured )
 				|| ( ! $body && ! $featured ) || ( $featured && ! empty( $args['exclude_featured'] ) ) ) {
 				return null;
 			}
-			$seen[ $id ] = true;
-			$sections[]  = array(
+			if ( null !== $bytes ) {
+				$sizes[ $id ] = $bytes;
+			}
+			$images[ $id ] = array(
 				/* translators: %d: WordPress image attachment ID. */
 				'title'   => sprintf( __( 'Image #%d', 'npcink-workflow-toolbox' ), $id ),
 				'summary' => implode(
@@ -353,7 +485,47 @@ PROMPT;
 				),
 			);
 		}
-		$notes = array();
+		// Resolve ordinals against the previous display, never the reader's current order.
+		if ( $selection ) {
+			if ( $result['scan_truncated'] || $result['items_truncated'] || $result['unknown_size_count'] || $result['unresolved_count'] ) {
+				return null;
+			}
+			$wanted = $selection['subset'] ?? $selection['ids'];
+			$order  = array_flip( $wanted );
+			$images = array_intersect_key( $images, $order );
+			ksort( $args );
+			ksort( $selection['args'] );
+			// A new filter may match nothing. Keep that signed empty set on follow-ups.
+			if ( ( isset( $selection['subset'] ) || $args === $selection['args'] ) && count( $images ) !== count( $wanted ) ) {
+				return null;
+			}
+			uksort( $images, static fn( $a, $b ) => $order[ $a ] <=> $order[ $b ] );
+			$sizes = array_intersect_key( $sizes, $images );
+			uksort( $sizes, static fn( $a, $b ) => $order[ $a ] <=> $order[ $b ] );
+			$count                   = count( $images );
+			$result['matched_count'] = $count;
+		}
+		// Rank before issuing a new review. Existing signed manifests never change.
+		if ( 'draft' === $post->post_status && $count > 1 && count( $sizes ) === $count
+			&& ! $result['scan_truncated'] && ! $result['items_truncated'] && ! $result['unknown_size_count'] && ! $result['unresolved_count'] ) {
+			$total = array_sum( $sizes );
+			if ( $total > 0 ) {
+				arsort( $sizes, SORT_NUMERIC );
+				$images = array_replace( $sizes, $images );
+				foreach ( $sizes as $id => $size ) {
+					/* translators: %s: percentage of the combined size of all matching images. */
+					$images[ $id ]['summary'] .= ' · ' . sprintf( __( '%s%% of matching image bytes', 'npcink-workflow-toolbox' ), number_format_i18n( 100 * $size / $total, 1 ) );
+				}
+			}
+		}
+		$ids = array_keys( $images );
+		if ( 'draft' === $post->post_status ) {
+			foreach ( $ids as $index => $id ) {
+				$images[ $id ]['title'] = ( $index + 1 ) . '. ' . $images[ $id ]['title'];
+			}
+		}
+		$sections = array_merge( $sections, $images );
+		$notes    = array();
 		/* translators: %d: number of observed matching images. */
 		$notes[] = sprintf( __( 'Observed matches: %d.', 'npcink-workflow-toolbox' ), $result['matched_count'] );
 		if ( $result['scan_truncated'] ) {
@@ -480,7 +652,7 @@ PROMPT;
 	}
 
 	private static function post_section( \WP_Post $post ): array {
-		$title = sanitize_text_field( $post->post_title );
+		$title = 'draft' === $post->post_status ? __( 'Saved draft', 'npcink-workflow-toolbox' ) : sanitize_text_field( $post->post_title );
 		return array(
 			'title'   => $title ?: __( '(Untitled article)', 'npcink-workflow-toolbox' ),
 			'summary' => substr( $post->post_date, 0, 10 ),

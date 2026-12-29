@@ -54,13 +54,12 @@ $repos = array(
 		'paths'      => array( 'npcink-ai-cloud' ),
 		'gate'       => 'GitHub CI checks for the exact clean Cloud HEAD',
 		'gate_kind'  => 'cloud_github_ci',
-		'gate_notes' => 'Cloud source authority is exact-SHA GitHub CI; optional M4 acceptance is revision-bound and explicit.',
+		'gate_notes' => 'Cloud source authority is exact-SHA GitHub CI; 119 runtime acceptance is separate.',
 	),
 );
 
 $options = array(
 	'run_gates'     => false,
-	'cloud_m4'      => false,
 	'json'          => false,
 	'fail_on_dirty' => false,
 	'output'        => '',
@@ -73,11 +72,6 @@ $known_repo_names = array_fill_keys( array_column( $repos, 'name' ), true );
 foreach ( array_slice( $_SERVER['argv'] ?? array(), 1 ) as $arg ) {
 	if ( '--run-gates' === $arg ) {
 		$options['run_gates'] = true;
-		continue;
-	}
-
-	if ( '--cloud-m4' === $arg ) {
-		$options['cloud_m4'] = true;
 		continue;
 	}
 
@@ -127,7 +121,7 @@ foreach ( array_slice( $_SERVER['argv'] ?? array(), 1 ) as $arg ) {
 	}
 
 	fwrite( STDERR, "Unknown option: {$arg}\n" );
-	fwrite( STDERR, "Usage: php scripts/cross-repo-quality-matrix.php [--run-gates] [--cloud-m4] [--fail-on-dirty] [--json] [--output=PATH] [--repo=NAME] [--repo-path=NAME:/absolute/path]\n" );
+	fwrite( STDERR, "Usage: php scripts/cross-repo-quality-matrix.php [--run-gates] [--fail-on-dirty] [--json] [--output=PATH] [--repo=NAME] [--repo-path=NAME:/absolute/path]\n" );
 	exit( 2 );
 }
 
@@ -221,9 +215,6 @@ function npcink_quality_matrix_gate_status( int $exit_code ): string {
 	}
 	if ( 78 === $exit_code ) {
 		return 'needs_validation';
-	}
-	if ( 79 === $exit_code ) {
-		return 'needs_deploy';
 	}
 	return 'failed';
 }
@@ -319,11 +310,6 @@ foreach ( $repos as $repo ) {
 		'gate_exit'     => null,
 		'gate_duration' => null,
 		'gate_tail'     => '',
-		'runtime_gate_ran'      => false,
-		'runtime_gate_status'   => 'not_run',
-		'runtime_gate_exit'     => null,
-		'runtime_gate_duration' => null,
-		'runtime_gate_tail'     => '',
 	);
 
 	if ( ! $result['exists'] ) {
@@ -402,25 +388,6 @@ foreach ( $repos as $repo ) {
 		if ( 0 !== $gate['exit_code'] ) {
 			++$failures;
 		}
-
-		if ( $options['cloud_m4'] && 'cloud_github_ci' === ( $repo['gate_kind'] ?? '' ) ) {
-			if ( 0 === $gate['exit_code'] ) {
-				$result['runtime_gate_ran'] = true;
-				$runtime_command            = escapeshellarg( PHP_BINARY ) . ' '
-					. escapeshellarg( $root . '/scripts/check-cloud-m4-runtime.php' ) . ' '
-					. escapeshellarg( '--repo-path=' . $path );
-				$runtime_gate               = npcink_quality_matrix_run( $runtime_command, $path );
-				$result['runtime_gate_exit'] = $runtime_gate['exit_code'];
-				$result['runtime_gate_duration'] = $runtime_gate['duration_ms'];
-				$result['runtime_gate_tail'] = npcink_quality_matrix_tail( $runtime_gate['output'] );
-				$result['runtime_gate_status'] = npcink_quality_matrix_gate_status( $runtime_gate['exit_code'] );
-				if ( 0 !== $runtime_gate['exit_code'] ) {
-					++$failures;
-				}
-			} else {
-				$result['runtime_gate_status'] = 'blocked_source_gate';
-			}
-		}
 	}
 
 	$results[] = $result;
@@ -430,7 +397,6 @@ $report = array(
 	'generated_at' => gmdate( 'c' ),
 	'family_root'  => $family_root,
 	'run_gates'    => $options['run_gates'],
-	'cloud_m4'     => $options['cloud_m4'],
 	'results'      => $results,
 	'failures'     => $failures,
 );
@@ -448,7 +414,6 @@ if ( $options['json'] ) {
 	$lines[] = '- Generated: `' . $report['generated_at'] . '`';
 	$lines[] = '- Family root: `' . $family_root . '`';
 	$lines[] = '- Gates: `' . ( $options['run_gates'] ? 'run' : 'not_run' ) . '`';
-	$lines[] = '- M4 runtime acceptance: `' . ( $options['cloud_m4'] ? 'requested' : 'not_requested' ) . '`';
 	$lines[] = '';
 	$lines[] = '| Repo | Path source | Branch | Dirty | Ahead | Behind | Gate | Result |';
 	$lines[] = '| --- | --- | --- | ---: | ---: | ---: | --- | --- |';
@@ -491,16 +456,6 @@ if ( $options['json'] ) {
 			$lines[] = '```text';
 			$lines[] = $result['gate_tail'];
 			$lines[] = '```';
-		}
-		if ( 'not_run' !== $result['runtime_gate_status'] ) {
-			$lines[] = '- M4 runtime result: `' . $result['runtime_gate_status'] . '`';
-			if ( $result['runtime_gate_ran'] ) {
-				$lines[] = '- M4 runtime duration: `' . (string) $result['runtime_gate_duration'] . 'ms`';
-				$lines[] = '- M4 runtime tail:';
-				$lines[] = '```text';
-				$lines[] = $result['runtime_gate_tail'];
-				$lines[] = '```';
-			}
 		}
 	}
 

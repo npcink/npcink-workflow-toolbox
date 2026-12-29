@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const source = readFileSync(new URL('../assets/admin.js', import.meta.url), 'utf8');
 const start = source.indexOf('\tfunction renderSmartAskSetting(');
-const end = source.indexOf('\n\tfunction initSiteCheckTabs(', start);
+const end = source.indexOf('\n\tfunction setContextField(', start);
 const urlStart = source.indexOf('\tfunction updateToolboxUrl(');
 const urlEnd = source.indexOf('\n\tfunction initSettingsFormReturnUrls(', urlStart);
 const elStart = source.indexOf('\tfunction el(');
 const elEnd = source.indexOf('\n\tfunction appendMeta(', elStart);
+assert.ok(start >= 0 && end > start, "Smart Ask fixture boundaries must exist");
 const code = source.slice(elStart, elEnd) + '\n' + source.slice(urlStart, urlEnd) + '\n' + source.slice(start, end);
 class Node {
  constructor(tag = 'div') { this.tag = tag; this.textContent = ''; this.children = []; this.attrs = {}; this.handlers = {}; this.style = {}; this.hidden = true; this.classList = {add(){},remove(){},toggle(){}}; }
@@ -229,9 +230,9 @@ assert.equal(node('answer').textContent, reply.answer);
 assert.match(node('basis').textContent, /not an environment summary/);
 assert.equal(node('previous').hidden, true);
 assert.equal(node('continue').hidden, true);
-assert.equal(recheckButton().hidden, true);
-assert.equal(node('new-after-limit').hidden, false);
-node('new-after-limit').handlers.click();
+assert.equal(recheckButton().hidden, false);
+assert.equal(node('question').hidden, false);
+node('new').handlers.click();
 assert.equal(node('new-after-limit').hidden, true);
 node('question').value = 'How many published articles?';
 assert.equal(node('result').hidden, true);
@@ -265,7 +266,7 @@ boot();
 openFirst();
 await recheckButton().handlers.click();
 assert.deepEqual(lastPayload, {question:'Why does my upload fail?', source_hint:'', details:['18 MB in Media Library'], recheck:true});
-assert.equal(recheckButton().hidden, true, 'Reload does not reset the three-round budget.');
+assert.equal(recheckButton().hidden, false, 'Reload allows another deliberate recheck.');
 root.attrs['data-history-scope'] = 'site-account-2';
 boot();
 assert.equal(node('history-list').children.length, 0);
@@ -367,6 +368,15 @@ await node('submit').handlers.click();
 assert.equal(lastPayload.image_context_id, 281073);
 assert.equal(Object.hasOwn(lastPayload, 'attachment_context'), false);
 assert.equal(node('remove-image').hidden, true, 'Switching after an image answer requires a new conversation.');
+for (let i = 2; i <= 6; i++) {
+ node('question').value = `Continue ${i}`;
+ await node('submit').handlers.click();
+ assert.equal(node('question').hidden, false);
+ assert.equal(lastPayload.previous_answer, undefined);
+ assert.equal(lastPayload.details.at(-1), `Continue ${i}`);
+ assert.equal(lastPayload.image_context_id, 281073);
+}
+
 
 bootWithImage();
 node('remove-image').handlers.click();
@@ -386,6 +396,16 @@ await node('submit').handlers.click();
 assert.match(lastPayload.attachment_context[0].text, /blue background/);
 assert.equal(Object.hasOwn(lastPayload, 'image_context_id'), false);
 assert.doesNotMatch(JSON.stringify(lastPayload), /fixture\.txt/);
+for (let i = 2; i <= 6; i++) {
+ node('question').value = `Continue ${i}`;
+ await node('submit').handlers.click();
+ assert.equal(node('question').hidden, false);
+ assert.equal(lastPayload.previous_answer, undefined);
+ assert.equal(lastPayload.details.at(-1), `Continue ${i}`);
+ assert.match(lastPayload.attachment_context[0].text, /blue background/);
+ assert.equal(node('attach').hidden, false);
+}
+
 
 bootWithImage();
 openFirst();
@@ -527,7 +547,7 @@ assert.equal(continuedSettings.request.rounds, 2);
 assert.deepEqual(continuedSettings.messages.filter(entry => entry.text).map(entry => entry.text), [firstSetting, secondSetting]);
 await answerAction('Retry answer').handlers.click();
 assert.deepEqual(lastPayload, { question: secondSetting, source_hint: '', recheck: true }, 'A retry uses the latest independent question.');
-assert.equal(node('question').hidden, true, 'Independent settings questions still share the three-round limit.');
+assert.equal(node('question').hidden, false, 'Settings stay open for a new independent question.');
 
 // A model-selected local fact has a selector run_id, but no delegated decision_run_id.
 for (const reading of ['PHP 8.5.12', 'Load 3.77', 'OPcache is disabled']) {
@@ -547,9 +567,7 @@ reply = {ok:true, answer:'1. ALT\n2. Internal links', answer_basis:'site_summary
 await node('submit').handlers.click();
 for (let turn = 2; turn <= 10; turn++) {
  if (turn === 4) {
-  assert.equal(node('attach').hidden, true, 'Extended text conversations do not extend the attachment budget.');
-  await selectFile();
-  assert.equal(node('file-list').children.length, 0);
+  assert.equal(node('attach').hidden, false, 'A long text conversation still accepts attachments.');
  }
  assert.equal(node('question').hidden, false);
  node('question').value = `Explain the second point ${turn}`;
@@ -583,3 +601,11 @@ await realPostJson('/wp-json/', 'site-ops/insight-pack-qa', {question:'Test'}, c
 assert.equal(fetchOptions.signal, controller.signal, 'The real transport forwards cancellation to fetch.');
 assert.equal(fetchOptions.headers['X-WP-Nonce'], 'test');
 console.log('Smart Ask UI: history, independent settings questions, draft protection, keyboard, answer actions, attachments, cancellation and retry passed.');
+
+root.nodes['[data-editor-media]'] = {hidden:false,dataset:{editorMedia:'8.testdraft1'}};
+browser.location.href = 'https://site.test/wp-admin/admin.php?page=npcink-toolbox&ask_draft=8.testdraft1#ask';
+node('question').value = '';
+boot();
+node('new').handlers.click();
+assert.equal(root.nodes['[data-editor-media]'].hidden, true);
+assert.equal(browser.location.href, 'https://site.test/wp-admin/admin.php?page=npcink-toolbox#ask');

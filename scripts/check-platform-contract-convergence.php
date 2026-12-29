@@ -116,7 +116,7 @@ foreach ( array( 'assets', 'includes' ) as $source_dir ) {
 			}
 			if ( 'approve-and-execute' === $marker && 'assets/admin.js' === $relative && 2 === substr_count( $content, $marker ) ) {
 				$single = preg_match( '~if \(receipt && !replacing\) \{\s*const execution = await postJson\(config\.adapterRestUrl, \'proposals/\' \+ encodeURIComponent\(id\) \+ \'/approve-and-execute\', \{\}\);~', $content );
-				$batch = preg_match( '~approve\.dataset\.smartAskMediaReplacementApply = \'\';\s*approve\.addEventListener\(\'click\', async \(\) => \{\s*if \(busy\) return;\s*busy = true;\s*approve\.disabled = true;[^}]*await postJson\(config\.adapterRestUrl, proposalPath\(\) \+ \(proposal\.status === \'pending\' \? \'/approve-and-execute\' : \'/execute\'\), \{\}\);~', $content );
+				$batch = preg_match( '~approve\.dataset\.smartAskMediaReplacementApply = \'\';\s*approve\.addEventListener\(\'click\', async \(\) => \{\s*if \(busy \|\| inFlight \|\| !section\.isConnected \|\| task\.superseded\) return;\s*busy = true;\s*approve\.disabled = true;[^}]*await postJson\(config\.adapterRestUrl, proposalPath\(\) \+ \(proposal\.status === \'pending\' \? \'/approve-and-execute\' : \'/execute\'\), \{\}\);~', $content );
 				if ( 1 === $single && 1 === $batch ) {
 					continue; // Exact administrator click handlers only; never an editor save or a status read.
 				}

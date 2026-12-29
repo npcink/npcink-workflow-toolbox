@@ -70,6 +70,7 @@ require dirname( __DIR__ ) . '/uninstall.php';
 $required_options = array(
 	'npcink_toolbox_settings',
 	'npcink_toolbox_content_context',
+	'npcink_toolbox_editor_model',
 	'npcink_toolbox_media_optimization_settings',
 	'npcink_toolbox_watermark_templates',
 	'npcink_toolbox_zhihu_hot_topic_pool_backup_v1',
@@ -84,8 +85,8 @@ $required_options = array(
 );
 $required_hooks   = array(
 	'npcink_local_automation_runtime_nightly_inspection_dry_run',
-	'npcink_toolbox_continue_media_recognition',
 	'npcink_toolbox_weekly_media_fingerprint_scan',
+	'npcink_toolbox_continue_media_recognition',
 	'npcink_toolbox_process_site_knowledge_auto_sync',
 	'npcink_toolbox_reconcile_site_knowledge_auto_sync',
 );

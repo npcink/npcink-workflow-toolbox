@@ -34,7 +34,7 @@ final class Smart_Ask {
 	 * @param mixed $input JSON request body.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public static function resolve( $input ) {
+	public static function resolve( $input, $conversation = null ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
@@ -45,6 +45,22 @@ final class Smart_Ask {
 			}
 			return Smart_Ask_Settings::preview( $preview['setting'], $preview['value'] );
 		}
+		$editor    = '';
+		$selection = array();
+		if ( is_array( $input ) && array_key_exists( 'editor_media', $input ) ) {
+			$editor = $input['editor_media'];
+			if ( ! is_string( $editor ) || array_diff( array_keys( $input ), array( 'question', 'source_hint', 'editor_media', 'details', 'editor_selection' ) ) || ! Smart_Ask_Media_Batch_Preview::from_editor( $editor ) ) {
+				return self::invalid_context();
+			}
+			if ( array_key_exists( 'editor_selection', $input ) ) {
+				$selection = Smart_Ask_Media_Batch_Preview::read_selection( $editor, $conversation, $input['editor_selection'] );
+				// A full-budget current request can displace all earlier text, not its signed scope.
+				if ( ! $selection ) {
+					return self::invalid_context();
+				}
+			}
+			unset( $input['editor_media'], $input['editor_selection'] );
+		}
 		$allowed_keys = array( 'question', 'source_hint', 'details', 'recheck', 'image_context_id', 'attachment_context', 'local_only', 'previous_answer', 'evidence_context' );
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ), $allowed_keys ) || ! is_string( $input['question'] ?? null ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_input', __( 'Enter a question in the question field.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
@@ -54,7 +70,7 @@ final class Smart_Ask {
 		$recheck    = array_key_exists( 'recheck', $input ) ? $input['recheck'] : false;
 		$details    = array_key_exists( 'details', $input ) ? $input['details'] : array();
 		$local_only = array_key_exists( 'local_only', $input ) ? $input['local_only'] : false;
-		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || count( $details ) > self::MAX_DETAILS || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
+		if ( ! is_string( $hint ) || ( '' !== $hint && ! in_array( $hint, self::SOURCES, true ) ) || ! is_bool( $recheck ) || ! is_bool( $local_only ) || ! is_array( $details ) || array_values( $details ) !== $details || ( '' === $editor && count( $details ) > self::MAX_DETAILS ) || ( $local_only && ( $details || array_key_exists( 'image_context_id', $input ) || array_key_exists( 'attachment_context', $input ) ) ) ) {
 			return self::invalid_context();
 		}
 		if ( array_key_exists( 'evidence_context', $input ) && ( ! $details || ! is_string( $input['evidence_context'] ) || strlen( $input['evidence_context'] ) > 4160 || isset( $input['image_context_id'] ) || isset( $input['attachment_context'] ) || ! class_exists( Smart_Ask_Evidence::class ) || ! Smart_Ask_Evidence::enabled() ) ) {
@@ -91,14 +107,14 @@ final class Smart_Ask {
 		if ( '' === $question || strlen( $answer_question ) > 8000 || false === $length || $length > 2000 ) {
 			return new WP_Error( 'npcink_toolbox_ask_question', __( 'Enter a question of up to 2000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
-		if ( ! $local_only && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input )
+		if ( '' === $editor && ! $local_only && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input )
 			&& class_exists( Smart_Ask_Evidence::class ) && Smart_Ask_Evidence::enabled() && ( $details || Smart_Ask_Settings::shortcut() !== $question ) ) {
 			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) ) {
 				return self::attachment_credential_error();
 			}
 			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '' );
 		}
-		if ( ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
+		if ( '' === $editor && ! $details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
 			return Smart_Ask_Diagnostics::answer();
 		}
 		if ( $local_only ) {
@@ -129,11 +145,11 @@ final class Smart_Ask {
 		$development    = ( $upload_opt_in || $article_opt_in ) && ! $attachments && ! $image_id && in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		$upload_pilot   = $development && $upload_opt_in;
 		$article_pilot  = $development && $article_opt_in;
-		$upload         = $attachments || $upload_pilot ? null : self::image_upload_decision( $question, $answer_question );
+		$upload         = '' !== $editor || $attachments || $upload_pilot ? null : self::image_upload_decision( $question, $answer_question );
 		if ( null !== $upload ) {
 			return $upload;
 		}
-		if ( ! $details && ! $attachments ) {
+		if ( '' === $editor && ! $details && ! $attachments ) {
 			$timezone = $recheck ? '' : self::requested_timezone( $question );
 			if ( '' !== $timezone ) {
 				return self::timezone_review( $timezone );
@@ -148,9 +164,10 @@ final class Smart_Ask {
 			}
 		}
 		$can_use_media       = ! $attachments && ! $recheck && current_user_can( 'upload_files' );
-		$image_pilot_enabled = Smart_Ask_Image_Pilot::enabled();
+		$image_pilot_enabled = '' === $editor && Smart_Ask_Image_Pilot::enabled();
 		$image_context       = null;
-		if ( ! $attachments && $image_pilot_enabled ) {
+		// Draft turns share the locator guard, never the single-image routing decision.
+		if ( ! $attachments && ( '' !== $editor || $image_pilot_enabled ) ) {
 			if ( strlen( implode( "\n\n", $raw_parts ) ) > 8000 ) {
 				return self::invalid_context();
 			}
@@ -171,7 +188,7 @@ final class Smart_Ask {
 				);
 			}
 		}
-		$pilot           = $can_use_media && ! empty( $image_context['can_offer'] );
+		$pilot           = $image_pilot_enabled && $can_use_media && ! empty( $image_context['can_offer'] );
 		$media_inventory = ! $attachments && ! $image_id && ! $recheck && ! $pilot && Smart_Ask_Read_Preview::media_enabled();
 		$media           = $can_use_media && ! $image_pilot_enabled && ! $media_inventory ? self::requested_image_processing( (string) end( $parts ), $image_id > 0 ) : null;
 		if ( null !== $media ) {
@@ -200,7 +217,6 @@ final class Smart_Ask {
 		if ( $recheck ) {
 			$prompt_input['recheck'] = true;
 		}
-		$instructions = $attachments ? self::attachment_instructions() : self::instructions( $upload_pilot, $article_pilot );
 		if ( $image_context ) {
 			$clean = array_map( array( self::class, 'redact_attachment_text' ), $image_context['parts'] );
 			if ( Article_Credential_Rules::categories( implode( "\n\n", $clean ) ) ) {
@@ -213,7 +229,6 @@ final class Smart_Ask {
 			$answer_question = implode( "\n\n", $clean );
 			if ( $pilot ) {
 				$prompt_input['selected_image'] = $image_id > 0;
-				$instructions                  .= "\n\n" . Smart_Ask_Image_Pilot::instructions();
 			}
 		}
 		$article_ids  = array();
@@ -244,8 +259,59 @@ final class Smart_Ask {
 			}
 		}
 		// Reference resolution only. Do not append model text to a delegated question or tool arguments.
-		$ordinary = ! $attachments && ! $image_id && ! $image_context && ! $upload_pilot && ! $article_pilot && ! $read_preview && ! $media_inventory;
-		if ( '' !== $previous && $ordinary ) {
+		$ordinary     = ! $attachments && ! $image_id && ! $image_context && ! $upload_pilot && ! $article_pilot && ! $read_preview && ! $media_inventory;
+		$has_previous = '' !== $previous && $ordinary;
+		$client       = class_exists( '\Npcink_Cloud_Runtime_Client_Factory' ) ? \Npcink_Cloud_Runtime_Client_Factory::configured() : null;
+		if ( ! $client ) {
+			return new WP_Error( 'npcink_toolbox_ask_addon', __( 'Connect and verify Npcink Cloud before asking.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+		}
+		$payload = array(
+			'ability_name'        => 'npcink-toolbox/ai-content-support',
+			'contract_version'    => 'hosted_ai_content_support.v1',
+			'profile_id'          => 'text.ai',
+			'execution_kind'      => 'text',
+			'execution_pattern'   => 'inline',
+			'input'               => array(
+				'messages' => array(),
+				'params'   => array(
+					'temperature' => 0,
+					'max_tokens'  => $attachments ? 1500 : ( '' !== $editor || $has_previous ? 1200 : 600 ),
+				),
+			),
+			'data_classification' => 'pii',
+			'storage_mode'        => 'no_store',
+			'retention_ttl'       => 0,
+			'timeout_seconds'     => ( $attachments || $pilot ) ? 30 : 15,
+			'retry_max'           => 0,
+			'policy'              => array( 'allow_fallback' => false ),
+		);
+		if ( '' !== $editor ) {
+			if ( ! $media_inventory || ! $read_preview ) {
+				return self::invalid_context();
+			}
+			// Preserve chronological filters locally; only project already redacted operator text.
+			$turns = array_merge( array( $prompt_input['question'] ), $prompt_input['details'] ?? array() );
+			if ( count( $turns ) > 1 ) {
+				$prompt_input = array(
+					'history'     => array_slice( $turns, 0, -1 ),
+					'question'    => end( $turns ),
+					'source_hint' => $hint,
+				);
+			}
+			return Smart_Ask_Read_Preview::editor_images(
+				$editor,
+				$turns,
+				static function ( array $observation ) use ( $client, $payload, $prompt_input ) {
+					return self::read_preview_followup( $client, $payload, $prompt_input, $observation, Smart_Ask_Read_Preview::editor_instructions() );
+				},
+				$selection
+			);
+		}
+		$instructions = $attachments ? self::attachment_instructions() : self::instructions( $upload_pilot, $article_pilot );
+		if ( $pilot ) {
+			$instructions .= "\n\n" . Smart_Ask_Image_Pilot::instructions();
+		}
+		if ( $has_previous ) {
 			$prompt_input  = array( 'previous_answer' => $previous ) + $prompt_input;
 			$instructions .= <<<'FOLLOWUP'
 
@@ -263,52 +329,20 @@ PHP 版本 / PHP version: {"action":"fact","source":"php_version","message":""}
 OPcache 开关 / OPcache status: {"action":"fact","source":"opcache_enabled","message":""}
 FACT;
 		}
-		$client = class_exists( '\Npcink_Cloud_Runtime_Client_Factory' ) ? \Npcink_Cloud_Runtime_Client_Factory::configured() : null;
-		if ( ! $client ) {
-			return new WP_Error( 'npcink_toolbox_ask_addon', __( 'Connect and verify Npcink Cloud before asking.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+		if ( $read_preview ) {
+			$instructions .= Smart_Ask_Read_Preview::instructions();
+			if ( $media_inventory ) {
+				$instructions .= Smart_Ask_Read_Preview::media_search_instructions();
+			}
 		}
-		$payload = array(
-			'ability_name'        => 'npcink-toolbox/ai-content-support',
-			'contract_version'    => 'hosted_ai_content_support.v1',
-			'profile_id'          => 'text.ai',
-			'execution_kind'      => 'text',
-			'execution_pattern'   => 'inline',
-			'input'               => array(
-				'messages' => array(
-					array(
-						'role'    => 'system',
-						'content' => $instructions,
-					),
-					array(
-						'role'    => 'user',
-						'content' => (string) wp_json_encode( $prompt_input, JSON_UNESCAPED_UNICODE ),
-					),
-				),
-				'params'   => array(
-					'temperature' => 0,
-					'max_tokens'  => $attachments ? 1500 : ( isset( $prompt_input['previous_answer'] ) ? 1200 : 600 ),
-				),
-			),
-			'data_classification' => 'pii',
-			'storage_mode'        => 'no_store',
-			'retention_ttl'       => 0,
-			'timeout_seconds'     => ( $attachments || $pilot ) ? 30 : 15,
-			'retry_max'           => 0,
-			'policy'              => array( 'allow_fallback' => false ),
-		);
+		$payload['input']['messages'] = self::messages( $instructions, $prompt_input );
 		if ( $attachments ) {
 			$payload = self::fit_attachments( $payload, $prompt_input, $attachments );
 			if ( is_wp_error( $payload ) ) {
 				return $payload;
 			}
 		}
-		if ( $read_preview ) {
-			$payload['input']['messages'][0]['content'] .= Smart_Ask_Read_Preview::instructions();
-			if ( $media_inventory ) {
-				$payload['input']['messages'][0]['content'] .= Smart_Ask_Read_Preview::media_search_instructions();
-			}
-		}
-		if ( isset( $prompt_input['previous_answer'] ) && strlen( (string) wp_json_encode( $payload ) ) > 32768 ) {
+		if ( $has_previous && strlen( (string) wp_json_encode( $payload ) ) > 32768 ) {
 			return self::invalid_context();
 		}
 		$response = $client->execute_runtime(
@@ -319,16 +353,13 @@ FACT;
 		if ( is_wp_error( $response ) ) {
 			return self::failure( $response );
 		}
-		$data   = is_array( $response ) && is_array( $response['data'] ?? null ) ? $response['data'] : array();
-		$run_id = is_string( $data['run_id'] ?? null ) ? sanitize_text_field( $data['run_id'] ) : '';
-		$result = is_array( $data['result'] ?? null ) ? $data['result'] : array();
-		$text   = $result['output_text'] ?? $result['output']['output_text'] ?? '';
+		list( $run_id, $text ) = self::runtime_output( $response );
 		// Strip only a single outer JSON fence. Never repair fields, extract prose or retry a call.
-		if ( is_string( $text ) && strlen( $text ) <= 12000 && preg_match( '/\A\s*```(?:json)?\s*(\{.*\})\s*```\s*\z/is', $text, $fence ) ) {
+		if ( null !== $text && preg_match( '/\A\s*```(?:json)?\s*(\{.*\})\s*```\s*\z/is', $text, $fence ) ) {
 			$text = $fence[1];
 		}
-		$value = is_string( $text ) && strlen( $text ) <= 12000 ? json_decode( $text, true ) : null;
-		if ( $read_preview && '' !== $run_id && in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) && 'call' === ( $value['action'] ?? null ) ) {
+		$value = null !== $text ? json_decode( $text, true ) : null;
+		if ( $read_preview && 'call' === ( $value['action'] ?? null ) ) {
 			$followup = Smart_Ask_Read_Preview::article_followup_instructions();
 			if ( $media_inventory ) {
 				$followup .= Smart_Ask_Read_Preview::media_followup_instructions();
@@ -343,7 +374,7 @@ FACT;
 			);
 		}
 		$is_comparison = $pilot && Smart_Ask_Image_Pilot::valid_decision( $value );
-		if ( '' === $run_id || ! in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) || ( ! $is_comparison && ! self::valid_decision( $value, $upload_pilot, $article_pilot, $allow_fact ) ) ) {
+		if ( ! $is_comparison && ! self::valid_decision( $value, $upload_pilot, $article_pilot, $allow_fact ) ) {
 			return new WP_Error(
 				'npcink_toolbox_ask_decision',
 				__( 'The question could not be understood reliably. Rephrase it and try again.', 'npcink-workflow-toolbox' ),
@@ -393,27 +424,40 @@ FACT;
 		return self::redact_attachment_text( $text );
 	}
 
-	/** Transport one projected read observation through the existing signed selector contract. */
-	private static function read_preview_followup( $client, array $payload, array $question, array $observation, string $system ) {
-		$payload['input']['messages'] = array(
+	/** @return array{string, ?string} Run ID and bounded output from a completed run. */
+	private static function runtime_output( $response ): array {
+		$data   = is_array( $response ) && is_array( $response['data'] ?? null ) ? $response['data'] : array();
+		$run_id = is_string( $data['run_id'] ?? null ) ? sanitize_text_field( $data['run_id'] ) : '';
+		$result = is_array( $data['result'] ?? null ) ? $data['result'] : array();
+		$text   = $result['output_text'] ?? $result['output']['output_text'] ?? null;
+		if ( '' === $run_id || ! in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) || ! is_string( $text ) || strlen( $text ) > 12000 ) {
+			return array( $run_id, null );
+		}
+		return array( $run_id, $text );
+	}
+
+	private static function messages( string $system, array $input ): array {
+		return array(
 			array(
 				'role'    => 'system',
 				'content' => $system,
 			),
 			array(
 				'role'    => 'user',
-				'content' => (string) wp_json_encode( $question + array( 'observation' => $observation ), JSON_UNESCAPED_UNICODE ),
+				'content' => (string) wp_json_encode( $input, JSON_UNESCAPED_UNICODE ),
 			),
 		);
+	}
+
+	/** Transport one projected read observation through the existing signed selector contract. */
+	private static function read_preview_followup( $client, array $payload, array $question, array $observation, string $system ) {
+		$payload['input']['messages'] = self::messages( $system, $question + array( 'observation' => $observation ) );
 		$response                     = $client->execute_runtime( $payload, 'smart_ask_' . wp_generate_uuid4(), 'smart_ask_read_followup_' . wp_generate_uuid4() );
 		if ( is_wp_error( $response ) ) {
 			return self::failure( $response );
 		}
-		$data   = is_array( $response ) && is_array( $response['data'] ?? null ) ? $response['data'] : array();
-		$run_id = is_string( $data['run_id'] ?? null ) ? sanitize_text_field( $data['run_id'] ) : '';
-		$result = is_array( $data['result'] ?? null ) ? $data['result'] : array();
-		$text   = $result['output_text'] ?? $result['output']['output_text'] ?? null;
-		if ( '' === $run_id || ! in_array( $data['status'] ?? '', array( 'completed', 'succeeded' ), true ) || ! is_string( $text ) || strlen( $text ) > 12000 ) {
+		list( $run_id, $text ) = self::runtime_output( $response );
+		if ( null === $text ) {
 			return new WP_Error( 'npcink_toolbox_ask_read_followup', '', array( 'run_id' => $run_id ) );
 		}
 		return array( json_decode( $text, true ), $run_id );

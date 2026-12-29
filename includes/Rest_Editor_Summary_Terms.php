@@ -261,7 +261,7 @@ final class Rest_Editor_Summary_Terms {
 		$ability_id = 'npcink-abilities-toolkit/build-taxonomy-tag-review-set';
 		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {
 			return new WP_Error(
-				'npcink_toolbox_taxonomy_review_set_toolkit_unavailable',
+				'npcink_toolbox_taxonomy_toolkit_unavailable',
 				self::toolkit_taxonomy_dependency_message( false ),
 				array( 'status' => 503 )
 			);
@@ -272,13 +272,13 @@ final class Rest_Editor_Summary_Terms {
 		$callback   = $definition['execute_callback'] ?? null;
 		if ( ! is_callable( $callback ) ) {
 			return new WP_Error(
-				'npcink_toolbox_taxonomy_review_set_toolkit_unavailable',
+				'npcink_toolbox_taxonomy_toolkit_unavailable',
 				self::toolkit_taxonomy_dependency_message( true ),
 				array( 'status' => 503 )
 			);
 		}
 
-		$result = call_user_func( $callback, $input );
+		$result = call_user_func( $callback, $input, true );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -293,42 +293,6 @@ final class Rest_Editor_Summary_Terms {
 		return $result;
 	}
 
-
-	public static function editor_toolkit_taxonomy_suggestions( array $input ) {
-		$ability_id = 'npcink-abilities-toolkit/suggest-post-taxonomy-terms';
-		if ( ! function_exists( 'npcink_abilities_toolkit_get_registered' ) ) {
-			return new WP_Error(
-				'npcink_toolbox_taxonomy_toolkit_unavailable',
-				self::toolkit_taxonomy_dependency_message( false ),
-				array( 'status' => 503 )
-			);
-		}
-
-		$registered = npcink_abilities_toolkit_get_registered();
-		$definition = is_array( $registered[ $ability_id ] ?? null ) ? $registered[ $ability_id ] : array();
-		$callback   = $definition['execute_callback'] ?? null;
-		if ( ! is_callable( $callback ) ) {
-			return new WP_Error(
-				'npcink_toolbox_taxonomy_toolkit_unavailable',
-				self::toolkit_taxonomy_dependency_message( true ),
-				array( 'status' => 503 )
-			);
-		}
-
-		$result = call_user_func( $callback, $input );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-		if ( ! is_array( $result ) ) {
-			return new WP_Error(
-				'npcink_toolbox_taxonomy_toolkit_invalid_response',
-				__( 'The Toolkit taxonomy suggestion ability returned an invalid response.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 500 )
-			);
-		}
-
-		return $result;
-	}
 
 	private static function toolkit_taxonomy_dependency_message( bool $ability_registered ): string {
 		if ( ! $ability_registered ) {

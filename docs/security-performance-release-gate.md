@@ -108,18 +108,11 @@ widget must make zero Cloud calls. Its capability- and nonce-protected refresh
 action may make one synchronous Cloud request after an explicit administrator
 click; failure must preserve the last local backup.
 
-## 6. Nightly Cloud E2E Gate
+## 6. Nightly Cloud submission retired
 
-When Cloud API, Redis/Postgres, Cloud runtime worker, Cloud Addon, and local
-WordPress are all available, run:
-
-```bash
-composer smoke:nightly-inspection-cloud-e2e
-```
-
-The smoke must still prove that Cloud returns runtime/detail only: no local
-Toolbox scheduler truth, no automatic Core proposal creation, and no direct
-WordPress write authority.
+The Addon no longer submits or retries inspection batches. Keep local preview
+and permission checks. For authorized historical IDs, Cloud returns runtime/detail only;
+no local scheduler, automatic Core proposal or direct WordPress write is implied.
 
 ## 7. Scoped Permission Design Gate
 

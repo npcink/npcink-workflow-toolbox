@@ -133,7 +133,6 @@ require_once $root . '/includes/Rest_Flow_Plan_Bridges.php';
 require_once $root . '/includes/Rest_Media_Derivative_Previews.php';
 require_once $root . '/includes/Rest_Site_Knowledge_Bridges.php';
 require_once $root . '/includes/Rest_Web_Search_Bridges.php';
-require_once $root . '/includes/Rest_Nightly_Inspection_Bridges.php';
 require_once $root . '/includes/Insight_Pack_Answer_Guidance.php';
 require_once $root . '/includes/Rest_Site_Ops_Insight_Bridges.php';
 require_once $root . '/includes/Content_Structure_Insight_Builder.php';
@@ -170,7 +169,7 @@ $present_admin_ui = new ReflectionMethod( \Npcink_Toolbox\Rest_Controller::class
 $present_admin_ui->setAccessible( true );
 
 $assert( 'cap.toolbox.knowledge.search' === $route_scope->invoke( $rest_controller, '/site-knowledge/search' ), 'Site Knowledge search maps to the knowledge search scope.' );
-$assert( 'cap.toolbox.nightly_inspection' === $route_scope->invoke( $rest_controller, '/nightly-inspection/cloud-batch/run_abc/result' ), 'Nightly dynamic result route maps to the nightly scope.' );
+$assert( 'cap.toolbox.admin' === $route_scope->invoke( $rest_controller, '/nightly-inspection/cloud-batch/run_abc/result' ) && ! method_exists( $rest_controller, 'nightly_inspection_cloud_batch_result' ), 'Retired inspection result has no handler or delegated scope.' );
 $assert( 'cap.toolbox.admin' === $route_scope->invoke( $rest_controller, '/strong-local-confirmation/media-derivative-backups/42' ), 'Retired media backup route falls back to the admin scope and is not registered.' );
 $assert( 'cap.toolbox.admin' === $route_scope->invoke( $rest_controller, '/unexpected-route' ), 'Unknown REST route falls back to the admin scope.' );
 
@@ -179,7 +178,10 @@ $denied  = $permission->invoke( $rest_controller, new WP_REST_Request( '/npcink-
 $assert( true === $allowed, 'REST host filter can grant the matching scoped route.' );
 $assert( false === $denied, 'REST host filter does not grant a mismatched scoped route.' );
 
-$local_request = static fn( array $headers ): WP_REST_Request => new WP_REST_Request( '/npcink-toolbox/v1/media-optimization-batches/media_opt_abc/confirm', 'POST', $headers );
+foreach ( array( '/media-optimization-batches', '/media-optimization-batches/current', '/media-optimization-batches/media_opt_abc/items/41/restore', '/media-backup-cleanup/preview', '/media-backup-cleanup/confirm' ) as $history_route ) {
+	$assert( 'cap.toolbox.image_adoption' === $route_scope->invoke( $rest_controller, $history_route ), 'Historical media routes retain image adoption scope: ' . $history_route );
+}
+$local_request = static fn( array $headers ): WP_REST_Request => new WP_REST_Request( '/npcink-toolbox/v1/media-optimization-batches/media_opt_abc/items/41/restore', 'POST', $headers );
 $_COOKIE[ LOGGED_IN_COOKIE ] = 'logged-in-session';
 $assert( true === $present_admin_ui->invoke( $rest_controller, $local_request( array( 'X-WP-Nonce' => 'valid-rest-nonce', 'Origin' => 'https://example.test' ) ) ), 'Present-admin gate accepts a same-origin cookie-authenticated REST request with a valid nonce.' );
 $assert( false === $present_admin_ui->invoke( $rest_controller, $local_request( array( 'Origin' => 'https://example.test' ) ) ), 'Present-admin gate rejects an application-password-style request without a REST nonce.' );
@@ -311,7 +313,7 @@ $provider_source       = '';
 foreach ( $provider_source_files as $provider_source_file ) {
 	$provider_source .= "\n" . (string) file_get_contents( $provider_source_file );
 }
-$rest_controller_files = array( 'Rest_Controller.php', 'Rest_Nightly_Inspection_Bridges.php', 'Rest_Controller_Support.php', 'Rest_Web_Search_Bridges.php', 'Rest_Site_Knowledge_Bridges.php', 'Rest_Site_Ops_Insight_Bridges.php', 'Rest_Media_Derivative_Previews.php', 'Rest_Flow_Plan_Bridges.php', 'Rest_Media_Optimization_Bridges.php', 'Rest_Surface_Bridges.php', 'Rest_Local_Admin_Consent.php', 'Rest_Editor_Flow_Cache.php', 'Rest_Editor_Content_Support.php', 'Rest_Editor_Taxonomy_Shaping.php', 'Rest_Editor_Summary_Terms.php', 'Rest_Editor_Writing_Pack_Shaping.php', 'Rest_Editor_Progressive_Recommendations.php', 'Rest_Editor_Media_Alt.php', 'Rest_Editor_Paragraph_Check.php', 'Rest_Editor_Audio_Text.php' );
+$rest_controller_files = array( 'Rest_Controller.php', 'Rest_Controller_Support.php', 'Rest_Web_Search_Bridges.php', 'Rest_Site_Knowledge_Bridges.php', 'Rest_Site_Ops_Insight_Bridges.php', 'Rest_Media_Derivative_Previews.php', 'Rest_Flow_Plan_Bridges.php', 'Rest_Media_Optimization_Bridges.php', 'Rest_Surface_Bridges.php', 'Rest_Local_Admin_Consent.php', 'Rest_Editor_Flow_Cache.php', 'Rest_Editor_Content_Support.php', 'Rest_Editor_Taxonomy_Shaping.php', 'Rest_Editor_Summary_Terms.php', 'Rest_Editor_Writing_Pack_Shaping.php', 'Rest_Editor_Progressive_Recommendations.php', 'Rest_Editor_Media_Alt.php', 'Rest_Editor_Paragraph_Check.php', 'Rest_Editor_Audio_Text.php' );
 $rest_source     = '';
 foreach ( $rest_controller_files as $rest_controller_file_index => $rest_controller_file ) {
 	$rest_source .= ( 0 === $rest_controller_file_index ? '' : "\n" ) . (string) file_get_contents( $root . '/includes/' . $rest_controller_file );

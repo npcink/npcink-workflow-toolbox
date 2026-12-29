@@ -368,7 +368,6 @@ try {
 			assert(await overview.locator('a[href$="page=npcink-toolbox"]').isVisible(), `Overview keeps the Toolbox link at ${width}px.`);
 			for (const [query, action] of [
 				['toolbox_support=site-check', '.npcink-toolbox__ops-status-actions .button-primary'],
-				['site_check_tab=scheduled-review', '[data-toolbox-site-check-panel="scheduled-review"] .button-primary'],
 			['toolbox_support=content-preferences', '[data-toolbox-tab-panel="site-and-ask"] > .npcink-toolbox__panel-header h2'],
 			]) {
 				await page.goto(`${baseUrl}/wp-admin/admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&${query}`, { waitUntil: 'domcontentloaded' });
@@ -399,17 +398,13 @@ try {
 		} finally {
 			await noJsContext.close();
 		}
-		for (const query of ['site_check_tab=current-check', 'site_check_tab=scheduled-review']) {
-			await page.goto(`${baseUrl}/wp-admin/admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask&${query}`, { waitUntil: 'domcontentloaded' });
-			assert(await page.locator('[data-toolbox-site-check-fold]').isVisible(), `Explicit compatibility query remains available: ${query}.`);
-		}
-		await Promise.all([
-			page.waitForURL(url => url.searchParams.get('site_check_tab') === 'current-check'),
-			page.locator('[data-toolbox-site-check-target="current-check"]').click(),
-		]);
-		pass('Scheduled-to-current navigation preserves an explicit check URL.');
+		const compatibilityBaseUrl = `${baseUrl}/wp-admin/admin.php?page=npcink-toolbox&toolbox_tab=site-and-ask`;
+		await page.goto(`${compatibilityBaseUrl}&site_check_tab=scheduled-review&nightly_inspection_preview=1`, { waitUntil: 'domcontentloaded' });
+		assert(await page.locator('[data-toolbox-smart-ask]').isVisible() && await page.locator('[data-toolbox-site-check-fold], [data-toolbox-morning-brief]').count() === 0, 'Retired preview bookmarks cannot start a scan or render a report.');
+		await page.goto(`${compatibilityBaseUrl}&site_check_tab=current-check`, { waitUntil: 'domcontentloaded' });
+		assert(await page.locator('[data-toolbox-site-check-fold]').isVisible(), 'Explicit manual check remains available.');
 		await page.reload({ waitUntil: 'domcontentloaded' });
-		assert(await page.locator('[data-toolbox-site-check-panel="current-check"]').isVisible(), 'Current check remains available after tab navigation and reload.');
+		assert(await page.locator('[data-toolbox-site-check-panel="current-check"]').isVisible(), 'Current check remains available after reload.');
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await openToolboxPage(page, baseUrl);
 		await page.waitForSelector('[data-toolbox-site-ops-insights]', { state: 'attached', timeout: 30000 });

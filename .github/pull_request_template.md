@@ -14,6 +14,8 @@
 
 ## Verification
 
+<!-- For additions or migrations, cite the applicable evidence from principles 3 and 12 in docs/development-workflow.md: owner/reuse, old consumers and exit, side-effect counts on success/failure, authorization, in-flight receipts and unverified cases. -->
+
 - [ ] `composer validate --no-check-publish`
 - [ ] `composer test:all`
 - [ ] `composer check:wporg`

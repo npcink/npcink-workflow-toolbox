@@ -28,13 +28,17 @@ abstract class Rest_Editor_Flow_Cache extends Rest_Controller_Support {
 
 
 	protected function editor_cached_site_knowledge( array $input ) {
-		return $this->editor_cached_client_result(
+		$result = $this->editor_cached_client_result(
 			'site_knowledge',
 			$input,
 			function () use ( $input ) {
 				return $this->client->search_site_knowledge( $input );
 			}
 		);
+		if ( is_array( $result ) && 'hit' === ( $result['cache_status'] ?? '' ) ) {
+			return $this->client->revalidate_cached_knowledge( $result );
+		}
+		return $result;
 	}
 
 

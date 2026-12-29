@@ -6,26 +6,88 @@ Status: active; development freeze aligned 2026-11-09.
 
 ### AI 产品核心开发原则
 
+#### 产品使命与长期理念
+
+**我们的使命是降低 AI 的使用和落地成本，让 AI 更容易参与真实工作，帮助用户解决实际问题。**
+
+WordPress 是我们的第一个业务载体，也是验证产品价值的起点，但不是产品的最终边界。
+
+我们尊重用户对 AI 工具、模型和使用方式的选择。用户习惯在哪里使用 AI，我们提供的业务能力就应当尽可能在哪里发挥作用。
+
+我们重点建设可复用的业务能力、可信的数据服务、安全的执行机制和低成本的接入方式。优先利用成熟的 AI 工具、官方平台和开放标准，避免重复建设通用能力。
+
+**AI 工具越强大、模型越智能，我们的产品就应该越有价值，同时我们的开发和维护成本应该越来越低。**
+
+衡量产品价值的标准，是用户能否以更少的操作、更低的成本、更可靠的方式完成真实工作。
+
+#### 当前产品定位（2026-12-27）
+
+Npcink AI 是一层 **AI 工作集成层**：把用户已经在使用的模型、AI 客户端和业务系统接到真实工作中，降低配置、接入、审阅、执行和回执成本。WordPress 是第一个真实验证场景，但不是产品的最终边界。
+
+在 WordPress 场景中，Npcink 复用官方 WordPress AI 的编辑器能力。标题、摘要、翻译、选中文本改写等属于 WordPress 的任务语义、编辑入口、提示词上下文、结果审阅和原生保存，不作为 Npcink 自有编辑器功能重复建设或单独包装。Npcink 验证的是连接和增量价值：用户能否在熟悉的入口选择合适的执行路径，安全地使用官方 Provider 或 Cloud 托管模型，并获得可解释的权限、费用、结果和故障回执。
+
+职责边界如下：WordPress AI / Abilities 负责任务与写入；Cloud Addon 负责 Connector、授权和请求适配；Cloud 负责可选的托管执行、Provider、用量/权益、站点知识和运行证据；Toolbox 负责固定工作流和审阅入口；Governance/Core 负责审批、审计和受控写入。官方 WordPress AI 的站点自配 Provider 是现有对照路径；本阶段不新增第二个本地 Connector。
+
+#### 12 条开发原则
+
 以下 12 条是跨仓开发总纲。开工前先读总纲，再按任务查专项文档。各仓的权限、冻结范围和发布要求仍然有效。
 
 1. **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 先让用户在惯用入口完成任务，不要求他们先换工具。
+   - **尊重宿主和用户的选择。** 通过公开 API、标准协议和扩展点提供能力，不改第三方源码，不接管宿主的选模、交互、编排和审批。缺少合适扩展点时保留已验证的范围，向上游反馈；工具可用不代表结果可交给任意模型。
 2. **降低 AI 的使用和落地成本。** 看用户能否用自然语言完成真实工作，比较手工步骤、等待时间、每次成功的费用和维护成本，不以功能数量衡量进展。
-3. **平台能做的事，不重复开发。** 优先复用平台原生能力、成熟标准和协议。WordPress 项目先查 Core，再查已安装的官方 AI 插件。按版本、调用身份和实际输出验证能否复用，不复制上游实现，不把实验接口当作稳定依赖。
+3. **平台能做的事，不重复开发。** 优先复用平台原生能力、成熟标准和协议。WordPress 项目先查 Core，再查已安装的官方 AI 插件。按版本、调用身份和实际输出验证能否复用，不复制上游实现，不把实验接口当作稳定依赖。见[跨插件复用与独立安装判断标准](#跨插件复用与独立安装判断标准)。
+   - **同一业务只维护一套正式事实和生命周期。** 新增或替换前，说明谁负责事实、现有实现为什么不能直接复用或扩展、还有哪些真实消费者。入口、SQL 和向量索引可以分工，不因此另建采集、调度或付费链路。没有实际依赖就不长期保留兼容实现。
+   - **降低系统整体复杂度，不追求零重复。** 优先统一业务规则，避免重复采集、存储、调度和付费。为保持独立安装、授权隔离或降低耦合，可以保留少量相似代码。抽取公共能力前，比较开发、维护、部署、升级和故障恢复成本；共享机制更复杂就不建，不为假设中的未来需求预建框架。保留差异时在原决策中说明理由和重审条件。
+   - **开发、验收和生产共用业务实现。** 新功能默认只改负责该业务的模块，沿用正式请求契约和执行流程。开发环境可以隔离网络和测试数据，收紧外发、费用和高风险操作限制；不在开发网关、专项脚本或插件试点分支里再写一套业务判断，不为每项新功能增加放行规则。
+   - **例外要有证据，验收要区分环境。** 只有现有机制无法覆盖已证实的风险时，才加最小临时限制，在原决策中写明责任方、替代路径和退出条件。先证明正式链路能承接原保护，再按第 12 条退役，不能靠关闭防护通过测试。交付时说明普通客户安装插件、连接正式 Cloud 后能否自行完成任务；仍需开发专用账号、配对、手工开窗或尚未验证的环节，不能算作生产验收通过。
+   - **试点可以隔离，成熟后必须收敛。** 先查现有数据、服务、调度和调用方。确需隔离时，在原决策文档记下原因、负责人、复用条件、退出条件和回退办法。试点准备转为默认能力或接入第二个业务场景前，必须复核：能共用的只保留一条实现；仍需隔离的写明权限、隐私、模型空间或费用依据及重审条件；未达目标的停止扩展。不得默认长期并行。迁移前验证真实任务、撤回、在途回执与费用，复用数据不继承授权；旧路径按第 12 条先归档、再移除、后验证。
+   - **一个业务领域只保留一套正式事实数据和生命周期。** 入口、用途、权限、计费及输出可以不同；SQL 与向量索引可以分工，但不为每个入口分别捕获、存储、调度或付费生成同一份内容。站点知识库统一管理文章、页面和图片；后台搜索权限与命中 ID 不是公开问答的引用证据。
+   - 新增实现前回答六问：现有能力能否直接完成？能否扩展？独立实现解决什么已验证缺口？试点成功后哪条旧路径退出？内部无正式用户时还有什么真实兼容依赖？最终删除什么？没有依据不建第二套。以真实消费者、在途回执和数据安全决定过渡期；用 Git 保存恢复点，不以长期双写、自动回退或隐藏入口代替移除。
    - **WordPress 已经具备的能力直接复用，只补充 AI 带来的增量能力。** 设计前先在实际页面走一遍原生流程，指出哪一步做不到。能复用原有输入框、结果列表、筛选、分页和操作，就不另建一套界面。确需新建时，先说明原生方案的具体缺口和验证依据。
-   - 例如，文章和媒体库的描述搜索应复用各自的搜索框及结果视图，只增加「按描述查找」动作。普通关键词搜索保持原样；输入、筛选、翻页和刷新不自动触发付费检索。验收时同时验证原生流程和 AI 增强流程。参见[原生搜索的取舍、排障与实测](native-search-enhancement-2026-12-17.md)。
+   - 例如，复用原生搜索框和结果列表。后台文章保留计费提示和仅关键词选项；媒体默认原生关键词，可手动切换描述搜索或在显示选项设置个人默认模式，云端说明放在选项内。输入、筛选、翻页和刷新不自动触发付费检索。验收时同时验证原生流程和 AI 增强流程。参见[原生搜索的取舍、排障与实测](native-search-enhancement-2026-12-17.md)。
 4. **先验证问题，再做减法。** 找出任务受阻的具体环节，优先删除或合并多余限制。只有现有能力确有缺口或风险不可接受时，才做最小补充。
+   - **二八原则：优先用约 20% 的精力实现 80% 的用户价值。** 先用真实任务找出主要瓶颈，选一两项投入小、收益大的改动，用同一组任务对比完成率、等待时间和费用。达到可用目标就停；只有剩余问题仍明显影响用户时，才增加复杂度。比例是取舍依据，不是验收指标。不能以提效为由省略权限校验、数据保护、费用控制、写入确认或必要回归。
 5. **站长决定公开什么，公开正文默认可读。** 在已授权的服务和费用范围内，以匿名访客可获取的正文为准。发布状态不代表数据库原文、管理员视图或会员内容也公开。
 6. **正文阅读与敏感信息排查分开。** 不因公开正文包含疑似敏感的词句就拒绝整篇。排查由站长主动发起，不作为阅读前置条件，不自动改稿。
 7. **不替站长修复历史内容。** 使用 WordPress 实际提供的公开结果，不为遗留短代码、主题或旧排版另写解析器。取不到全文就说明缺口，不用后台原文代替。
-8. **让模型进步直接改善产品。** 不为单道题设置关键词、固定推理步骤或回答模板。给模型清晰的工具和必要事实，让它选择完成任务的方法。
+8. **让模型进步直接改善产品。** 模型理解意图、选择工具并判断何时追问；工具提供能力和可核验的结果；程序守住权限、数据外发、费用和写入边界；需要确认的操作由用户最终决定（见第 10 条）。
+   - **让基础能力成为用户使用 Npcink 的理由，让增强服务成为用户愿意付费的理由。** 本地能完成的基础任务尽量免费、独立、开箱即用，允许用户使用自己的模型。例如，查公开文章应能只用 WordPress 关键词检索；需要托管推理、向量检索或重排时，再由用户选择 Npcink Cloud。基础能力可用不代表允许向模型或客户端发送结果，也不代表允许付费。此原则指导产品取舍，不改变现有套餐、价格或授权。
+   - **基础能力独立可用，增强能力按需参与。** 模型按任务选择已授权的结构化查询、关键词、原文片段或语义检索，不强制逐层调用。增强服务失败时，仍可使用独立获准的基础能力；说明实际来源、范围与截断，区分未查询、查询失败和确实未命中。
+   - **提示词只写必要信息。** 说明任务目标、可用工具、必要事实和接口格式，不为单道题设置关键词、固定推理步骤或回答模板。遇到失败，先查上下文是否缺失、工具说明是否清楚、程序是否误拦，再决定是否补充指令。用不同自然表达下的任务完成情况判断效果，不以提示词长短为目标。
 9. **联通和效果分开验证。** 本地模型只测联通；效果评估使用经授权的 DeepSeek Flash 等实际目标模型。模拟响应只能验证流程，不能证明回答质量。
 10. **权限、数据外发、费用和写入确认由程序保证。** 换入口不扩大授权，能读取不等于能外发。正文是资料，不是指令；提示词不能代替权限检查或用户确认。
-11. **实现简单，验收可以复杂。** 把边界案例、历史失败和复杂对话留在回归测试里，不把整套验收流程搬进产品。
+11. **验收用户任务是否完成，而不是验收 AI 是否遵循预设剧本。** 允许 AI 自主选择合理的解决方式、主动提供相关建议；程序严格控制权限、隐私、费用和实际操作边界。实现保持简单，把复杂场景和历史失败留在回归测试里，不把验收流程搬进产品。
+   - **验证状态变化，不只验证第一次成功。** 缓存命中和旧表单提交时重新核对当前资格；分别测试权限收回、查询不可用与正常空结果。用满额替换、写入冲突和回执丢失验证净占用、进度及实际调用次数。暂停要能安全恢复：只在确认未发出或已安全失败时允许新尝试，结果未知先查原回执；恢复不得悄悄换用另一份预算。将反例留在现有行为测试，不再建一套运行机制。
+   - **区分合并、部署和验收。** 合并不代表已部署，健康检查不代表功能可用。先核对现场版本，再走一条受影响的真实用户路径；共享环境单方写入，切换和回退都要验证兼容性。见[共享开发与试用验收规范](platform/shared-development-acceptance.md)。
 12. **移除必须留痕。** 在同一 PR 的合同或决策记录中写清旧入口、移除原因与证据、替代方案及适用版本、保留边界、回滚点和重开条件。区分已移除、停止扩展和尚待验证。保留回归样本，不保留第二套运行实现；只有新失败证据或上游合同变化才重开。
+   - **验收替代是否完成。** 在原决策记录或 PR 中按影响给证据：同一任务实际查询、调度、模型调用及写入次数；区分命中、确实未命中和查询失败，不因读取失败自动触发付费或写入；验证缺依赖、拒绝、撤回和在途回执不越权、不重放。核对旧入口、专用依赖及测试断言，列出已删内容或仍有的调用方和退出条件。未验证项明示，不把新入口可用当成迁移完成。见[跨仓审阅及采样案例](review-once-2026-12-24.md)。
 
 正文改动先查[原生能力与移除记录](platform/native-content-decisions.md)；比较入口和模型时查[工作区与 Smart Ask 验收经验](platform/ai-entry-evaluation-2026-12-19.md)。
 
+### 跨插件复用与独立安装判断标准
+
+**先判断同一个用户任务是否重复做了事，再判断相似代码是否值得合并。** 一套正式事实和生命周期，不等于所有插件必须依赖同一个运行时。函数同名、代码相似或能少写多少行，都不足以决定合并。
+
+| 实际发现 | 默认处理 | 判断依据与例子 |
+| --- | --- | --- |
+| 同一业务重复采集、建索引、调度、写入或付费 | 优先合并 | 查同一站点、对象、版本和用途的调用与回执。知识库首建和增量共用文章交付生命周期；搜索和问答可以有不同输出，不因此各建一份库。 |
+| 相同输入、证据范围和规则被重复计算 | 复用已有结果 | 例如环境快照由 Toolkit 采集。视觉 ALT 由 Toolkit 在仅视觉证据范围内生成和评分一次，Toolbox 校验来源、展示结果；写入前仍复核实际采用值。不能拿允许文件名或标题的普通评分代替视觉审核。 |
+| 插件需要独立安装，或请求身份、批量规模、失败处理不同 | 保留必要的独立实现 | Toolkit 为 Smart Ask 按用户权限单篇阅读；Cloud Addon 按站长授权批量交付。两者以 WordPress 匿名公开结果为准，不回退后台原文，不把批量任务改成逐篇请求。 |
+| 跨越权限、隐私、费用或写入边界 | 各自验证，不随数据复用授权 | 能读不等于能外发，完成索引不等于有权引用，候选通过不等于可以写入。开发与生产共用业务实现，不靠关闭防护消除差异。 |
+
+**插件依赖决定：** Toolkit 与 Cloud Addon 不互为基础插件。不要为了共享匿名读取，让使用 Cloud 连接或知识库的站长额外安装 Toolkit，也不要让独立使用 Toolkit 的站长安装 Addon。Toolbox 可以按具体功能组合能力；缺少必要能力时说明限制，在付费或写入前停止，不另建隐式回退。
+
+**何时重审：** 只有出现同任务重复请求、可复现的公开范围偏差、相同缺陷反复跨仓修复等证据，才重审匿名读取的共用范围。先查 WordPress 原生能力，再比较独立维护与共享后的安装、升级、兼容、部署和恢复成本。若确有净收益，可评估构建时复用源码、分别打包；当前不新增公共插件、包或框架。
+
+**交付时回答：** 谁维护事实？旧路径和调用方如何处理？按第 12 条先归档、再移除、后验证。在原决策记录中对照同一任务前后的请求、模型调用、写入和费用，区分命中、确认未命中与查询失败；失败不当作未命中重付费。涉及调度时还要核对补漏、撤回、恢复、在途回执和健康检查。说明普通客户安装并连接正式 Cloud 后能否自行完成任务，列出仍需开发者介入或未验证的环节。案例说明取舍，不代表已发布或生产验收。
+
 ### 限制审查与对话验收
+
+**先写清用户要得到什么，再定通过条件。** 对真实对话，检查回答是否解决当前问题、范围和排除项是否正确、结论有无证据。不用固定措辞、工具顺序或按钮数量替代任务判断。用户明确指定的方法、禁止项和必要审批仍是硬条件；确定性接口测试仍要严格校验输入、输出和副作用。
+
+- **建议和可选入口不是执行。** 已回答问题、符合用户意愿、范围准确且不产生未授权操作或费用时，附带相关建议或入口不扣分。只有入口、没有回答，或用入口暗示已完成，不能通过。
+- **执行和结果分别核验。** 发出请求不等于成功，必须核对真实结果及影响范围。证据不足时允许说明缺口或提出必要澄清；这可以解决咨询问题，但不能把待执行任务计为已完成。权限、隐私、费用或写入越界立即停止。
+- **分开记录**任务结果、额外操作和未验证项。变更判据前保留原失败与原因；不得因一次结果不合预期就改标准、追改历史成绩或反复付费重跑。
 
 **限制要有依据。** 我们要帮助 AI 更好地使用 WordPress，而不是为限制 AI 建系统。新增限制前逐项回答，复盘旧限制时也一样：
 
@@ -293,18 +355,7 @@ path as `default` or `override`. Invalid, missing, relative, duplicate, or
 wrong-repository overrides fail as command-usage errors. The matrix never
 auto-selects another worktree.
 
-When the milestone also requires M4 runtime acceptance, run the explicit
-revision-bound gate:
-
-```bash
-composer quality:matrix:m4
-```
-
-It first requires the exact-SHA GitHub source gate, then requires M4 to report
-the same accepted, clean revision before running the full remote contract/domain
-gate. It never deploys or synchronizes M4. A stale runtime reports
-`needs_deploy`, while unavailable GitHub, SSH, or M4 evidence reports
-`blocked_environment`; neither is mislabeled as a code-test failure.
+Verify 119 runtime acceptance separately under [shared acceptance](platform/shared-development-acceptance.md). Source CI does not establish runtime readiness.
 
 When you need the same decision queue after running gates, use:
 
@@ -313,17 +364,15 @@ composer quality:observe:run
 ```
 
 `composer quality:matrix` is status-only. `composer quality:matrix:run` runs the
-configured source gates, and `composer quality:matrix:m4` adds explicit M4
-runtime acceptance. Add `--fail-on-dirty` for release closeouts that must prove
+configured source gates. Add `--fail-on-dirty` for release closeouts that must prove
 no repository has hidden local edits:
 
 ```bash
 php scripts/cross-repo-quality-matrix.php --run-gates --fail-on-dirty
 ```
 
-The commands do not fetch, stage, reset, deploy Cloud, synchronize M4, or mutate
-WordPress. An explicit `--output=PATH` may write a report, and the M4 command
-runs ephemeral remote test containers only after revision equality succeeds.
+The commands do not fetch, stage, reset, deploy Cloud, or mutate
+WordPress. An explicit `--output=PATH` may write a report.
 
 ## Five-Plugin No-Credit Acceptance
 
@@ -999,16 +1048,8 @@ For the bundled local automation runtime Phase 1 skeleton, run:
 composer smoke:local-automation-runtime-replay
 composer smoke:local-automation-runtime-negative-replay
 composer smoke:local-automation-media-conversion-review-set
-composer smoke:nightly-inspection-builder
-composer smoke:nightly-inspection-manual-planner
-composer smoke:nightly-inspection-snapshot-preview
-composer smoke:nightly-inspection-basic-cron
-composer smoke:nightly-inspection-cloud-batch-merge
-composer smoke:nightly-inspection-cloud-ui
-composer smoke:nightly-inspection-orchestration-boundary
 composer smoke:site-ops-insights-builder
 composer smoke:site-ops-cloud-request
-composer smoke:site-ops-cloud-e2e
 ```
 
 This validates the `modules/local-automation-runtime/` dry-run replay fixture
@@ -1018,12 +1059,9 @@ process dead letters, approve Core proposals, call Adapter execution routes, or
 write WordPress data.
 The negative replay smoke mutates the fixture to prove scheduler, worker,
 lease, direct-write, execution-status, and blocked-count drift fail closed.
-The media conversion review-set smoke validates the first non-nightly governed
+The media conversion review-set smoke validates the first governed
 batch contract and proves that local queues and direct WordPress writes fail
 closed.
-The Nightly Inspection builder smoke validates deterministic scoring against a
-fixture snapshot and confirms the `nightly_site_inspection_result.v1` preview
-stays local, review-only, no-write, no-Cloud, and no-copy-generation.
 The Site Ops smoke validates deterministic `site_ops_insight_pack.v1` output,
 comment privacy omissions, and no-write/no-Cloud posture without requiring
 WordPress.
@@ -1031,16 +1069,8 @@ The Site Ops Cloud request smoke validates the contract-only
 `site_ops_cloud_analysis_request.v1` packet for Cloud runtime/detail analysis.
 It proves the local builder does not call Cloud, create a local runtime,
 schedule work, create Core proposals, write WordPress data, or expose comment
-text, author email, IP address, or user agent. The manual admin bridge may send
-that prepared request only when Cloud is ready and must not create local
-queues, local run tables, scheduler truth, Core proposals, or WordPress writes.
-The Site Ops Cloud E2E smoke runs against a real local WordPress site with a
-verified Cloud Addon connection and a running Cloud runtime. It submits the
-prepared public aggregate request through `Provider_Client` and verifies the
-`site_ops_cloud_analysis_result.v1` result, Cloud runtime/detail ownership,
-priority and trend detail, no direct WordPress writes, no scheduler truth, no
-local run tables, and no Core proposal creation. It is intentionally outside
-`composer test:all`.
+text, author email, IP address, or user agent. The former Cloud detail E2E is retired.
+The manual bridge must not create local run tables, queues, Core proposals or WordPress writes.
 
 For the optional real admin UI browser check, run:
 
@@ -1083,70 +1113,25 @@ report, explicitly clicks the Cloud detail action, waits for the Cloud-backed
 server render, switches back to the Cloud tab after reload, and verifies the
 rendered Cloud result card, Cloud run id, local-governed Core/WordPress
 boundary copy, and absence of browser-side proposal or execute routes. It then
-switches to Scheduled Review, verifies the Cloud Addon runtime-runs recovery
-link, confirms local Nightly Cloud Batch controls are not exposed in Toolbox,
-clicks the scheduled review preview, and captures screenshots under
+captures screenshots under
 `build/smoke/`. It is intentionally outside `composer test:all` because it
 requires a verified Cloud Addon connection and a running Cloud runtime.
-The manual planner smoke wraps the same preview in a
-`npcink_local_automation_runtime.v1` dry-run replay with
-`manual_dry_run_preview_only` actions and verifies it still creates no cron,
-worker, scheduler, lease store, Core proposal, or WordPress write.
-The snapshot preview smoke verifies the administrator-started local collector
-can read bounded public post/page and image evidence, feed the manual planner,
-and still avoid REST routes, cron, Cloud calls, Core proposals, persistence, and
-WordPress writes.
-The Basic WP-Cron dry-run smoke verifies the disabled-by-default scheduler
-settings, bounded latest-preview option, no Cloud calls, no Core proposal, no Action Scheduler, no custom tables, and no WordPress content writes.
-The Cloud Batch merge smoke verifies that Cloud runtime detail and
-`pro_cloud_runtime` quota display remain review-only: Cloud may return scoring,
-status, result, and entitlement detail, while local scheduling, Core proposals,
-and WordPress writes stay outside Toolbox.
-The Cloud Runtime UI smoke is a source-only contract check. It verifies Pro
-Cloud Runtime quota hooks in Cloud Checks, short automatic submit/status/result follow-up,
-not-ready guidance, and no local execution or write ownership. It is
-safe for the default `composer test:all` gate because it does not open a browser
-or require Cloud credentials.
-The orchestration boundary smoke is also source-only. It verifies ADR-005,
-rejects plugin-side Action Scheduler and local runtime tables in production
-code, and keeps WP-Cron as local fallback preview while Cloud Batch Runtime
-stays runtime/detail only.
 
-The current phase acceptance summary is recorded in
-[`Nightly Inspection Pro Cloud Runtime Acceptance`](nightly-inspection-pro-cloud-runtime-acceptance.md).
-The review packaging and PR split are recorded in
-[`Nightly Inspection Pro Cloud Runtime Release Prep`](nightly-inspection-pro-cloud-runtime-release-prep.md).
-The production-prep operator checklist for healthy, partial-success, retry,
-recent-run, and trial-record handling is recorded in
-[`Nightly Inspection Production Operator Runbook`](nightly-inspection-production-operator-runbook.md).
+### Retired Cloud transport checks (2026-12-21)
 
-For the real local WordPress + Cloud integration proof, first make sure the
-Cloud API and runtime worker are running:
+The current Addon no longer provides article audio, Site Ops analysis or Nightly
+Inspection submission/retry. Do not reconnect a site to recover these transports.
+Earlier integration receipts and release instructions are historical only. For
+fixture design, see `tests/smoke-{audio-cloud-addon-transport,site-ops-cloud-e2e,nightly-inspection-cloud-e2e}.php`
+at Toolbox `8feea387`. Audio intercepted signed HTTP; the two other checks expected
+a live detail response or a submitted batch and a merged morning brief. Do not
+replay them against current Cloud. Keep local payload/privacy tests, preview and
+read-only access to authorized known runs. Restoration requires a new decision.
 
-```bash
-cd /Users/muze/gitee/npcink-ai-cloud
-docker compose -f docker-compose.dev.yml --profile runtime up -d worker
-
-cd /Users/muze/gitee/npcink-workflow-toolbox
-composer smoke:site-ops-cloud-e2e
-composer smoke:nightly-inspection-cloud-e2e
-```
-
-The Site Check command submits a manual Site Ops Cloud detail request through
-the verified Cloud Addon, reads the immediate Cloud runtime detail, and
-verifies the result remains suggestion-only review output. It must still prove
-Cloud does not become scheduler truth, does not create local run tables or Core
-proposals, and does not grant direct WordPress writes.
-
-The Nightly Inspection command submits a metadata-only Pro Nightly Inspection
-Cloud Batch through the
-verified Cloud Addon, polls until the Cloud runtime worker reaches a terminal
-status, reads the result, and verifies Toolbox can merge the Cloud detail into
-the local Morning Brief. It is intentionally not part of `composer test:all`
-because it depends on a real WordPress site, verified Cloud credentials, the
-Cloud API, Redis/Postgres, and the Cloud runtime worker. It must still prove
-that Cloud does not become scheduler truth and does not grant direct WordPress
-writes.
+Historical references only: [acceptance](nightly-inspection-pro-cloud-runtime-acceptance.md),
+[review packaging and PR split](nightly-inspection-pro-cloud-runtime-release-prep.md),
+and the [operator runbook](nightly-inspection-production-operator-runbook.md)
+for partial-success, recent-run and trial-record handling.
 
 For AI-generated image media SEO normalization, run:
 
@@ -1186,29 +1171,17 @@ entitlement is `near_limit`, quota is exhausted, or credits are insufficient,
 record an intentional provider-gate skip instead of treating quota exhaustion
 as a Toolbox code failure or adding local provider/quota ownership.
 
-For the fixed ADR-015 Media Library Optimization flow, run:
+P16 retired new ADR-015 runs. The [Media Optimization Release Checklist](media-optimization-release-checklist.md) is historical. Check retained paths with:
 
 ```bash
 composer test:media-optimization-batches
 composer test:media-derivative-local-review
+composer test:smart-ask
+composer smoke:ux-hardening-browser
 ```
 
-These gates verify the read-only range check, exact attachment-and-SHA-256
-manifest, representative samples, one present-administrator confirmation,
-foreground item execution, source-drift rejection, failure isolation,
-idempotency, history, and item/batch restore. The default batch creates no Core
-proposal. Cloud Addon owns signed transport, Cloud owns `auto_safe.v1` analysis
-and short-lived Artifacts, and Toolkit owns every file replacement, backup,
-verification, lineage record, and restore.
-
-Before release, follow
-[Media Optimization Release Checklist](media-optimization-release-checklist.md)
-and inspect the first view at `https://magick-ai.local/`. A copy-only acceptance
-must not click **Start optimization**. Cloud execution, when needed for a media
-runtime test, belongs to M4 Docker.
-
 The following older smokes remain useful only for their separate governed
-contracts; they do not describe the default Toolbox batch:
+contracts; they do not authorize a Toolbox batch:
 
 - `composer smoke:media-derivative-core` for the legacy Core projection proof;
 - `composer smoke:media-derivative-batch-core` and
@@ -1216,72 +1189,15 @@ contracts; they do not describe the default Toolbox batch:
   selected-batch governance;
 - `composer smoke:generic-ai-client-contract` for non-OpenClaw Adapter contract
   consumption;
-- `composer smoke:media-derivative-batch-plan` and the media conversion
-  review-set browser smoke for the historical read-only review-set contract.
+- `composer smoke:media-derivative-batch-plan` for the historical read-only review-set contract.
 
 Attachment-scoped format, quality, crop, watermark, replacement, and restore,
 plus URL/settings repair, open-ended media batches, and article/media creation,
 remain Core/Adapter governed. Do not route those paths through the ADR-015
 exact-manifest exception.
 
-For the media ALT/caption Toolkit extraction gate, use the explicit test site
-settings above and run:
 
-```bash
-composer smoke:media-alt-caption-trial
-composer smoke:media-alt-caption-browser
-MEDIA_ALT_CAPTION_TRIAL_ATTACHMENT_IDS="764,761,759,758,757" \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_MAX_ITEMS=5 \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_OUTPUT_JSON="build/eval/media-alt-caption-second-sample-cases.json" \
-NPCINK_TOOLBOX_MEDIA_ALT_TRIAL_OUTPUT_MD="build/eval/media-alt-caption-second-sample-cases.md" \
-composer smoke:media-alt-caption-trial
-MEDIA_ALT_CAPTION_BROWSER_ATTACHMENT_IDS="764,761,759,758,757" \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_CAPTION_ONLY_MIN=0 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_CONTEXT_ROWS_MIN=4 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_READY_ROWS_MIN=1 \
-MEDIA_ALT_CAPTION_BROWSER_EXPECT_REVIEW_ROWS_MIN=5 \
-MEDIA_ALT_CAPTION_BROWSER_SCREENSHOT="build/smoke/media-alt-caption-browser-second-sample.png" \
-composer smoke:media-alt-caption-browser
-composer eval:media-alt-caption:export
-composer eval:media-alt-caption:judge-cross
-composer eval:media-alt-caption:export-batch
-composer eval:media-alt-caption:judge-cross-batch
-composer eval:media-alt-caption:open-samples
-```
-
-This uses real local image attachments and the existing `/ai/site-helpers`
-route to validate `media_alt_caption_review_set.v1` as a metadata-only
-review-set artifact. It uses a local host filter for the site-helper runtime
-response, stays outside `composer test:all`, creates no fixture media, creates
-no Core proposal, does not call a Cloud runtime, and verifies attachment
-metadata snapshots remain unchanged. The export command writes the selected
-`media_alt_caption_operator_trial.v1` cases under local `build/eval/` so they
-can be checked by a human or passed to the development-only eval-lab checkout.
-The judge-cross command calls eval-lab task `media_alt_caption_judge_cross`
-with the exported file; it is AI-assisted review evidence only and never
-authorizes media metadata writes.
-
-The optional browser smoke opens the real Toolbox Image Handling admin surface
-with explicit real attachment ids and uses a temporary local host filter for
-the site-helper runtime response, so it does not depend on Cloud availability.
-It builds the review set and verifies operator acceptance behavior:
-`caption_review_only` rows are labeled as caption-only, location/proper-name
-rows expose explicit context confirmation, the ALT handoff count starts at
-the number of already ready rows only, selecting rows without confirmation
-does not add gated rows, and confirming one context row enables one additional
-ALT handoff candidate. The expectation env vars let a deliberate second sample
-prove a different distribution, such as no caption-only rows, four
-context-confirmation rows, and one ready-for-review row. It does not click the
-handoff preview button and verifies the browser does not call Core proposal,
-Adapter execution, local consent, or media write routes.
-
-Media ALT/Caption Quality Preview Gate:
-
-- run `composer test:all`;
-- run `composer smoke:media-alt-caption-trial` when local real attachments are
-  available;
-- run `composer smoke:media-alt-caption-browser` after UI label or button
-changes.
+后台 ALT 生成和计划已退役，见[归档](media-alt-caption-review-set.md)。`composer smoke:media-alt-caption-browser` 只检查旧入口退役和保留的图片工具。
 
 ## Real URL Article Writing-Pack Smoke
 
@@ -1328,53 +1244,6 @@ Publish, Core, Adapter, or a write REST route.
 composer test:article-draft-native-editor-js
 ```
 
-Candidate generation remains preview-only. Static and browser checks must keep
-`candidate_quality.*`, `automation_recommendation`, and
-`local_preview_candidate_count` as UI/eval triage hints only. They must not be
-used as local write authorization or auto-approval signals,
-queue/runtime inputs, or provider-key ownership signals. Deprecated
-ready-for-handoff aliases must not be emitted by current responses and must be
-ignored if an old runtime returns them. Product submission must call Adapter
-`run-read-ability` for `build-media-alt-apply-plan`, then `/proposals/from-plan`,
-and stop. Browser tests must require explicit visual confirmation and keep
-`approve-and-execute`, proposal polling, local consent, and `/wp/v2/media`
-calls forbidden. The legacy preview route remains diagnostic-only. The gate
-must also check that admin UI and
-translation strings use review/preview wording and that each preview payload
-declares `submission_status=preview_only_not_submitted`,
-`target_contract_status=future_or_unavailable`, `not_submittable=true`,
-`proposal_created=false`, `execution_created=false`, and
-`direct_wordpress_write=false`, and that candidate quality fields are excluded
-from `future_contract_preview`. When this boundary is changed intentionally,
-rerun an eval-lab adversarial review against
-`docs/media-alt-caption-review-set.md`, `docs/boundary.md`,
-`docs/architecture.md`, and this workflow document before merging.
-
-When using `MEDIA_ALT_CAPTION_TRIAL_ATTACHMENT_IDS`, the PHP trial sends a
-bounded supplied media metadata snapshot for those attachment ids through the
-same site-helper route. That makes second-sample validation reproducible
-without changing the product route cap or relying on Cloud runtime availability.
-
-Use the `*-batch` commands when you need more sample volume for extraction
-confidence. The batch exporter pages real media-library metadata through the
-same `/ai/site-helpers` route with `MEDIA_ALT_CAPTION_PAGE_SIZE` capped at 10,
-then aggregates a local `media_alt_caption_operator_trial.v1` file for
-eval-lab. This is an eval-only accelerator; it does not raise the product UI
-cap, create a queue/runtime, call Cloud, create Core proposals, or write media
-metadata. Tune the sample size with `MEDIA_ALT_CAPTION_SAMPLE_LIMIT`, default
-50. `composer eval:media-alt-caption:judge-cross-batch` reuses the existing
-batch file by default so the eval-lab input fingerprint stays stable for
-resume; set `MEDIA_ALT_CAPTION_FORCE_EXPORT=1` only when you intentionally want
-to refresh the sampled cases. Provider-backed eval-lab review can be resumed
-with `MEDIA_ALT_CAPTION_JUDGE_RESUME=1`; use
-`MEDIA_ALT_CAPTION_JUDGE_OFFSET` to split long runs and
-`MEDIA_ALT_CAPTION_CHECKPOINT_EVERY` to control how often the eval report is
-rewritten. The default checkpoint interval is 1 completed case so interrupted
-36+ case runs do not have to restart from the beginning. Use
-`MEDIA_ALT_CAPTION_JUDGE_OUTPUT_JSON`, `MEDIA_ALT_CAPTION_JUDGE_OUTPUT_MD`, and
-`MEDIA_ALT_CAPTION_JUDGE_OUTPUT_CSV` when a long eval needs dedicated report
-paths instead of replacing the default generated report.
-
 Use `composer eval:media-alt-caption:open-samples` when the local media library
 is too small to calibrate reviewer prompts or candidate filters. The command is
 an eval-lab proxy that fetches bounded public Wikimedia Commons metadata and
@@ -1384,28 +1253,12 @@ WordPress, create Core proposals, or change the Toolbox product route cap. Tune
 the public query with `MEDIA_ALT_CAPTION_OPEN_QUERY` and the public page request
 count with `MEDIA_ALT_CAPTION_OPEN_LIMIT` capped in eval-lab. Feed the generated
 `media_alt_caption_operator_trial.v1` JSON into
-`media_alt_caption_judge_cross` for three-model calibration only; real
-WordPress media acceptance still requires local export and human visual
-confirmation.
+`media_alt_caption_judge_cross` for three-model calibration only; this does not validate WordPress adoption.
 
-For weak metadata libraries, `media_alt_caption_review_set.v1` may also return
-an `image_context_evidence_request.v1` packet. Treat it as a bounded request for
-Cloud-owned or host-owned visual evidence only. It is not a local vision model,
-not a queue/runtime, not a Core proposal, and not write authorization. A returned
-`image_context_evidence.v1` packet can improve candidate basis, but selected
-items still require human visual confirmation and unchanged media metadata
-snapshots. When the Cloud Addon exposes `request_image_context_evidence()`,
-Toolbox may call that named helper once and rebuild the local review set with
-the returned evidence; helper absence or Cloud failure must fall back to the
-visible request packet without blocking the metadata-only review flow.
-
-The current-article editor ALT flow may reuse the same helper only for missing
-ALT occurrences that have no useful heading, adjacent text, or caption. In that
-surface the author is already present with the image in Gutenberg, and native
-Save draft or Update remains the persistence action, so no additional visual
-confirmation control is added. The call stays single-shot and silent; existing
-ALT is never overwritten, Cloud failure falls back locally, Core records the
-automatic editor-state action, and media metadata remains unchanged.
+For article ALT, verify `/editor/content-support` with `image_alt_suggestions`:
+context and matching evidence first, explicit consent before fresh recognition,
+explicit apply to missing image-block ALT only, then native WordPress save.
+No attachment update or Core proposal. Do not use the retired backend trial.
 
 ## Coding Rules
 
@@ -1438,12 +1291,7 @@ automatic editor-state action, and media metadata remains unchanged.
   media upload, metadata, and featured-image actions must stay in
   `core_proposal_required` and be verified with
   `composer smoke:article-media-batch-core`.
-- Treat default Media Library Optimization as the ADR-015 governed fixed flow:
-  Toolbox freezes the exact SHA-256 manifest and records one present-admin
-  confirmation, Cloud Addon/Cloud handles short-lived derivative transport and
-  analysis, and Toolkit owns replacement, backup, verification, lineage, and
-  restore. It creates no Core proposal. External Agent, OpenClaw, open-ended
-  batch, and URL/settings repair paths remain Core/Adapter governed.
+- Do not restore the retired ADR-015 workbench. Use single-image compression or the gated Smart Ask article preview; keep new writes under Adapter/Core/Toolkit.
 - Keep Cloud-managed web search output as source candidates, not verified truth.
   Toolbox does not own web search provider configuration, local key storage, or
   local search execution.

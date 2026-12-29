@@ -1,12 +1,5 @@
 # Local Automation Runtime Module
 
-Status: Phase 1 bundled skeleton plus Phase 2 Basic WP-Cron local fallback preview.
-
-`module.php` retains the `phase_1_contract_only` module marker and
-`RUNTIME_ENABLED=false`. These describe the bundled contract and the lack of
-workflow execution, not the absence of the disabled-by-default Phase 2 Basic
-dry-run hook listed below. No behavior, contract identifiers or constants are
-changed by this clarification.
 
 This module carries the future `npcink-local-automation-runtime` contract inside
 the Toolbox release package without making Toolbox a runtime owner.
@@ -14,19 +7,11 @@ the Toolbox release package without making Toolbox a runtime owner.
 Release packaging rule: keep this module bundled with Toolbox until a future
 ADR proves that a separate plugin is required. A separate plugin is not justified
 while the module only provides contracts, validators, fixtures, dry-run replay,
-local fallback previews, and review-set projections.
+and review-set projections.
 
 Current scope:
 
 - validate `npcink_local_automation_runtime.v1` dry-run replay fixtures;
-- validate deterministic Nightly Site Inspection scoring against fixture
-  snapshots;
-- collect a bounded read-only WordPress snapshot for administrator-started
-  previews;
-- build a manual Nightly Site Inspection dry-run replay from a caller-provided
-  snapshot;
-- optionally register the disabled-by-default Phase 2 Basic WP-Cron dry-run
-  preview hook;
 - define the first governed local batch operation review-set contract for media
   format conversion;
 - keep runtime execution disabled;
@@ -35,10 +20,10 @@ Current scope:
 
 Current non-scope:
 
-- no WordPress hooks outside the named Basic WP-Cron dry-run hook;
+- no WordPress hooks;
 - no REST routes;
 - no admin execution buttons;
-- no scheduler outside the named Basic WP-Cron dry-run hook;
+- no scheduler;
 - no worker;
 - no job table;
 - no lease store;
@@ -46,7 +31,7 @@ Current non-scope:
 - no unattended approval;
 - no final WordPress writes.
 
-The first non-nightly local batch target is
+The first local batch target is
 `npcink_local_automation_media_conversion_review_set.v1`. It is a bounded
 operator review-set contract for image format conversion candidates. It may
 reference the existing media derivative preview and Core proposal handoff, but
@@ -64,32 +49,4 @@ explicit schema/migration/uninstall ownership, Toolbox degradation when the plug
 is inactive, and no ownership of Core approval truth, Adapter execution policy, or
 WordPress final writes.
 
-Nightly Site Inspection Phase 1A is a read-only collector, builder, and
-manual-planner preview. It is not a runtime execution phase. The administrator
-preview collects a bounded snapshot of local public content on demand, returns a
-`nightly_site_inspection_result.v1` preview, and can wrap that preview in a
-`npcink_local_automation_runtime.v1` dry-run replay for operator review. It does
-not call Cloud, register cron, enqueue Action Scheduler jobs, persist results,
-create Core proposals, write WordPress data, or generate article/SEO copy.
-Scheduled or supervised execution belongs to the future
-`npcink-local-automation-runtime` runtime implementation boundary, not Toolbox
-fixed buttons.
-
-Phase 2 Basic WP-Cron Dry-Run is the first scheduled WordPress-side fallback
-preview step. It remains disabled by default, lets the operator configure
-enable/disable, local run time, and scan limits, and may only overwrite the
-single latest-preview option
-`npcink_local_automation_runtime_nightly_inspection_latest_preview`. It must not
-call Cloud, create Core proposals, use Action Scheduler, create custom tables,
-acquire leases, retry actions, process dead letters, or write WordPress content.
-
-Product positioning is Cloud-first, not cloud-only. Pro Cloud Batch Runtime is
-the commercial execution path for reliable scoring, entitlement, usage metering,
-queue-backed execution, retry, observability, and result retention. This module
-keeps the local WP-Cron path as fallback preview and onboarding support, not a
-parallel Pro scheduler.
-Toolbox may read Cloud `pro_cloud_runtime` entitlement as a display snapshot
-for the Pro controls and may disable new Cloud submissions when Cloud reports
-exhausted Nightly Site Inspection quota. That does not make this module a
-local entitlement ledger, billing owner, queue, retry processor, or scheduler
-truth.
+ADR-023 supersedes the former WP-Cron exception. Contract validation only; no scheduled preview or Cloud batch.

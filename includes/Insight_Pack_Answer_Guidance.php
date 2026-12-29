@@ -3,7 +3,7 @@
  * Shared plain-language answer guidance for de-identified pack Ask (four packs).
  *
  * Builds the system instruction and user message sent to Hosted AI so answers
- * read well for a non-technical Chinese site owner. Prompt text only: no
+ * read well for a non-technical Chinese site owner. Text processing only: no
  * Cloud calls, no WordPress writes, no local fallback answers.
  *
  * @package Npcink_Toolbox
@@ -243,5 +243,48 @@ final class Insight_Pack_Answer_Guidance {
 		}
 
 		return $total;
+	}
+
+	/** @param array<string,mixed> $response Runtime response. */
+	public static function extract_hosted_ai_answer_text( array $response ): string {
+		$data   = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
+		$result = is_array( $data['result'] ?? null ) ? $data['result'] : array();
+
+		if ( is_string( $result['output_text'] ?? null ) && '' !== trim( (string) $result['output_text'] ) ) {
+			return trim( (string) $result['output_text'] );
+		}
+
+		$messages = is_array( $result['messages'] ?? null ) ? $result['messages'] : array();
+		foreach ( $messages as $message ) {
+			if ( ! is_array( $message ) ) {
+				continue;
+			}
+			if ( 'assistant' !== (string) ( $message['role'] ?? '' ) ) {
+				continue;
+			}
+			$content = $message['content'] ?? '';
+			if ( is_string( $content ) && '' !== trim( $content ) ) {
+				return trim( $content );
+			}
+		}
+
+		$output = is_array( $result['output'] ?? null ) ? $result['output'] : array();
+		foreach ( $output as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$content = is_array( $item['content'] ?? null ) ? $item['content'] : array();
+			foreach ( $content as $part ) {
+				if ( is_array( $part ) && is_string( $part['text'] ?? null ) && '' !== trim( (string) $part['text'] ) ) {
+					return trim( (string) $part['text'] );
+				}
+			}
+		}
+
+		if ( is_string( $data['message'] ?? null ) && '' !== trim( (string) $data['message'] ) ) {
+			return trim( (string) $data['message'] );
+		}
+
+		return '';
 	}
 }

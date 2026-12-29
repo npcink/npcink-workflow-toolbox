@@ -66,20 +66,6 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 					'posture'                 => 'suggestion_only_core_approval_required',
 				),
 				'content_operations'             => $this->content_operations_projection( $cloud_ready ),
-				'pro_nightly_inspection'         => array(
-					'registered'             => true,
-					'available'              => $cloud_ready && ! Settings::cloud_feature_paused( 'cloud_inspection' ),
-					'availability_state'     => Settings::cloud_feature_paused( 'cloud_inspection' ) ? 'paused' : 'available',
-					'entry_surface'          => 'nightly_inspection_cloud_batch',
-					'runtime_owner'          => 'npcink-local-automation-runtime',
-					'cloud_role'             => 'runtime_detail',
-					'posture'                => 'review_only_core_proposal_required',
-					'direct_wordpress_write' => false,
-					'polling_registered'     => true,
-					'entitlement_route'      => '/nightly-inspection/cloud-runtime-entitlement',
-					'recent_route'           => '/nightly-inspection/cloud-batch/recent',
-					'retry_registered'       => ! Settings::cloud_feature_paused( 'cloud_inspection' ),
-				),
 				'boundary'                       => 'Toolbox returns Cloud-managed image-source and Cloud-managed site-knowledge suggestions only. Cloud owns web search execution and provider configuration. WordPress writes should be handed to Abilities/Core governance.',
 			)
 		);
@@ -214,23 +200,11 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 					'intents'        => array( 'progressive_recommendations', 'writing_support', 'zhihu_research', 'zhihu_hot_topics', 'article_checkup', 'title_suggestions', 'article_outline', 'polish_notes', 'summary_suggestions', 'category_suggestions', 'tag_suggestions', 'summary_terms_optimization', 'taxonomy_tags', 'internal_links', 'image_candidates', 'image_alt_suggestions', 'comment_reply_suggestion', 'publish_preflight', 'discoverability' ),
 					'feedback_scope' => 'editor_content_support',
 				),
-				'nightly_inspection'     => array(
-					'route'          => '/nightly-inspection/cloud-batch',
-					'contracts'      => array( 'nightly_site_inspection_morning_brief.v2', 'nightly_site_inspection_core_intake_package.v1' ),
-					'source_layers'  => array( 'local_site_snapshot', 'cloud_batch_runtime' ),
-					'feedback_scope' => 'nightly_site_inspection',
-				),
 				'site_knowledge'         => array(
 					'route'          => '/site-knowledge/search',
 					'intents'        => array( 'site_search', 'related_content', 'writing_context', 'internal_links', 'refresh_suggestions', 'image_context', 'faq_candidates', 'content_gap_analysis', 'duplicate_check', 'writing_support_plan' ),
 					'source_layers'  => array( 'cloud_site_knowledge' ),
 					'feedback_scope' => 'site_knowledge',
-				),
-				'media_site_helpers'     => array(
-					'route'          => '/ai/site-helpers',
-					'contracts'      => array( 'media_alt_caption_review_set.v1', 'current_article_image_alt_suggestions.v1' ),
-					'source_layers'  => array( 'media_library_metadata_only_no_pixel_vision', 'hosted_ai' ),
-					'feedback_scope' => 'media_alt_caption',
 				),
 			),
 			'gap_contracts'          => array(
@@ -245,9 +219,9 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 				),
 				'media_alt_caption_suggestion.v1' => array(
 					'state'                  => 'covered_by_existing_projection',
-					'current_artifacts'      => array( 'media_alt_caption_review_set.v1', 'current_article_image_alt_suggestions.v1' ),
-					'route'                  => '/ai/site-helpers',
-					'evidence_policy'        => 'media_library_metadata_only_no_pixel_vision',
+					'current_artifacts'      => array( 'current_article_image_alt_suggestions.v1' ),
+					'route'                  => '/editor/content-support',
+					'evidence_policy'        => 'article_context_first_optional_visual_evidence',
 					'direct_wordpress_write' => false,
 					'feedback_scope'         => 'media_alt_caption',
 				),
@@ -258,7 +232,7 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 				'contract_version'       => 'cloud_agent_feedback.v1',
 				'quality_owner'          => 'cloud_eval_only',
 				'mutation_scope'         => 'none',
-				'source_runtimes'        => array( 'editor_content_support', 'image_candidates', 'nightly_site_inspection', 'site_knowledge', 'seo_metadata', 'media_alt_caption', 'comment_reply' ),
+				'source_runtimes'        => array( 'editor_content_support', 'image_candidates', 'site_knowledge', 'seo_metadata', 'media_alt_caption', 'comment_reply' ),
 				'direct_wordpress_write' => false,
 			),
 		);
@@ -268,10 +242,6 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 			$projection['gap_contracts']['seo_metadata_suggestion.v1']['available']         = false;
 			$projection['gap_contracts']['seo_metadata_suggestion.v1']['current_artifacts'] = array();
 			unset( $projection['gap_contracts']['seo_metadata_suggestion.v1']['target_ability_id'] );
-		}
-		if ( Settings::cloud_feature_paused( 'cloud_inspection' ) ) {
-			$projection['surfaces']['nightly_inspection']['available']          = false;
-			$projection['surfaces']['nightly_inspection']['availability_state'] = 'paused';
 		}
 		return $projection;
 	}

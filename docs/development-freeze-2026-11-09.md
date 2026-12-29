@@ -437,3 +437,5 @@ Record later scope changes here and synchronize active startup/product pages.
 Runtime restoration needs a reviewed source change and fresh consumer
 verification; a saved option or retained implementation is insufficient.
 Preserve historical evidence and unfinished debt throughout the freeze.
+
+2026-12-23 operator amendment: [P18](smart-ask-media-dialog-proof-2026-12-14.md) supersedes fixed conversation turn limits across Smart Ask. Per-request budgets, authority and pilot gates remain in force.

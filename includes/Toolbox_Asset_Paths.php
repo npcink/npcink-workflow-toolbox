@@ -4,8 +4,7 @@
  *
  * Release packages ship .min siblings next to the readable sources (see
  * scripts/minify-assets.sh); enqueues prefer the .min sibling unless
- * SCRIPT_DEBUG is on, and fall back to the readable source when the .min
- * file is absent (development checkouts).
+ * SCRIPT_DEBUG is on or a local/development install has readable sources.
  *
  * @package Npcink_Toolbox
  */
@@ -23,8 +22,10 @@ trait Toolbox_Asset_Paths {
 			return self::$resolved_asset_paths[ $relative_path ];
 		}
 
-		$min_path = (string) preg_replace( '/\.(js|css)$/i', '.min.$1', $relative_path );
-		if ( ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) || ! file_exists( NPCINK_TOOLBOX_DIR . $min_path ) ) {
+		$min_path    = (string) preg_replace( '/\.(js|css)$/i', '.min.$1', $relative_path );
+		$development = in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
+		if ( ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) || ! file_exists( NPCINK_TOOLBOX_DIR . $min_path )
+			|| ( $development && is_readable( NPCINK_TOOLBOX_DIR . $relative_path ) ) ) {
 			$min_path = $relative_path;
 		}
 

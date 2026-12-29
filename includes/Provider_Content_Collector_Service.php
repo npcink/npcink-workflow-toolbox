@@ -3,7 +3,7 @@
  * Bounded content collector service for the provider client.
  *
  * Owns the read-only local snapshot collectors: hosted AI post and site
- * snapshots, current-article and media-library ALT metadata snapshots, and
+ * snapshots, flagged media metadata samples, and
  * the bounded public Site Knowledge sync manifest documents and comments.
  * Collection is read-only with byte budgets; no indexing lifecycle, queue,
  * or WordPress write lives here.
@@ -238,68 +238,7 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 	}
 
 
-	public function collect_hosted_ai_current_article_media_alt_snapshot( int $post_id, int $limit ): array {
-		$items = array();
-		$seen  = array();
-		$post  = $post_id > 0 && function_exists( 'get_post' ) ? get_post( $post_id ) : null;
-
-		if ( $post && function_exists( 'get_post_thumbnail_id' ) ) {
-			$thumbnail_id = absint( get_post_thumbnail_id( $post_id ) );
-			if ( $thumbnail_id > 0 ) {
-				$item = $this->client->hosted_ai_media_alt_snapshot_item( $thumbnail_id, 'featured_media' );
-				if ( ! empty( $item ) ) {
-					$items[] = $item;
-					$seen[]  = $thumbnail_id;
-				}
-			}
-		}
-
-		$content = $post ? (string) ( self::object_property( $post, 'post_content', '' ) ) : '';
-		foreach ( $this->client->hosted_ai_content_image_attachment_ids( $content ) as $attachment_id ) {
-			if ( in_array( $attachment_id, $seen, true ) ) {
-				continue;
-			}
-			$item = $this->client->hosted_ai_media_alt_snapshot_item( $attachment_id, 'content_image' );
-			if ( empty( $item ) ) {
-				continue;
-			}
-			$items[] = $item;
-			$seen[]  = $attachment_id;
-			if ( count( $items ) >= max( 1, $limit ) ) {
-				break;
-			}
-		}
-
-		$items       = array_slice( $items, 0, max( 1, $limit ) );
-		$missing_alt = count(
-			array_filter(
-				$items,
-				static function ( array $item ): bool {
-					return ! empty( $item['missing_alt'] );
-				}
-			)
-		);
-
-		return array(
-			'sample_size'       => count( $items ),
-			'missing_alt_count' => $missing_alt,
-			'items'             => $items,
-			'snapshot_policy'   => 'current_article_media_metadata_only',
-			'media_scope'       => 'current_article_used_images',
-			'media_filter'      => 'missing_or_weak_alt',
-			'post_context'      => array(
-				'post_id' => $post_id,
-				'title'   => $post ? sanitize_text_field( (string) ( self::object_property( $post, 'post_title', '' ) ) ) : '',
-				'status'  => $post ? sanitize_key( (string) ( self::object_property( $post, 'post_status', '' ) ) ) : '',
-			),
-		);
-	}
-
-
-	public function collect_hosted_ai_media_alt_snapshot( int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		if ( ! in_array( $filter, array( 'missing_or_weak_alt', 'missing_alt', 'all_recent' ), true ) ) {
-			$filter = 'missing_or_weak_alt';
-		}
+	public function collect_hosted_ai_media_alt_snapshot( int $limit ): array {
 		$attachments = function_exists( 'get_posts' ) ? get_posts(
 			array(
 				'post_type'      => 'attachment',
@@ -330,16 +269,10 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 				++$missing_alt;
 			}
 			$is_weak_alt = ! empty( $item['missing_alt'] )
-				|| $this->client->media_alt_caption_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
-				|| $this->client->media_alt_caption_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
+				|| $this->media_alt_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
+				|| $this->media_alt_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
 			if ( $is_weak_alt ) {
 				++$weak_alt;
-			}
-			if ( 'missing_alt' === $filter && empty( $item['missing_alt'] ) ) {
-				continue;
-			}
-			if ( 'missing_or_weak_alt' === $filter && ! $is_weak_alt ) {
-				continue;
 			}
 			$items[] = $item;
 			if ( count( $items ) >= $limit ) {
@@ -354,138 +287,65 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 			'items'             => array_slice( $items, 0, $limit ),
 			'snapshot_policy'   => 'media_library_metadata_sample_only',
 			'media_scope'       => 'media_library_sample',
-			'media_filter'      => $filter,
+			'media_filter'      => 'all_recent',
 		);
 	}
 
 
-	public function collect_hosted_ai_selected_media_alt_snapshot( array $attachment_ids, int $limit, string $filter = 'missing_or_weak_alt' ): array {
-		if ( ! in_array( $filter, array( 'missing_or_weak_alt', 'missing_alt', 'all_recent' ), true ) ) {
-			$filter = 'missing_or_weak_alt';
-		}
+	private function media_alt_clean_candidate( string $value ): string {
+		$value = trim( sanitize_textarea_field( wp_strip_all_tags( $value ) ) );
+		$value = preg_replace( '/\s+/u', ' ', $value ) ?? $value;
 
-		$items       = array();
-		$missing_alt = 0;
-		$weak_alt    = 0;
-		foreach ( array_slice( $attachment_ids, 0, max( 1, min( 50, $limit * 4 ) ) ) as $attachment_id ) {
-			$item = $this->client->hosted_ai_media_alt_snapshot_item( absint( $attachment_id ), 'selected_media_library_image' );
-			if ( empty( $item ) ) {
-				continue;
-			}
-			if ( ! empty( $item['missing_alt'] ) ) {
-				++$missing_alt;
-			}
-			$is_weak_alt = ! empty( $item['missing_alt'] )
-				|| $this->client->media_alt_caption_candidate_is_too_short( (string) ( $item['alt'] ?? '' ) )
-				|| $this->client->media_alt_caption_is_filename_like( (string) ( $item['alt'] ?? '' ), $item );
-			if ( $is_weak_alt ) {
-				++$weak_alt;
-			}
-			if ( 'missing_alt' === $filter && empty( $item['missing_alt'] ) ) {
-				continue;
-			}
-			if ( 'missing_or_weak_alt' === $filter && ! $is_weak_alt ) {
-				continue;
-			}
-			$items[] = $item;
-			if ( count( $items ) >= $limit ) {
-				break;
-			}
-		}
-
-		return array(
-			'sample_size'       => count( $items ),
-			'missing_alt_count' => $missing_alt,
-			'weak_alt_count'    => $weak_alt,
-			'items'             => array_slice( $items, 0, $limit ),
-			'snapshot_policy'   => 'selected_media_library_metadata_only',
-			'media_scope'       => 'selected_media_library_images',
-			'media_filter'      => $filter,
-			'attachment_ids'    => array_values( array_slice( $attachment_ids, 0, 50 ) ),
-		);
+		return trim( $value );
 	}
 
 
-	public function collect_site_knowledge_documents( array $post_ids, int $max_posts ): array {
-		if ( ! function_exists( 'get_posts' ) ) {
-			return array();
-		}
+	private function media_alt_normalized_candidate( string $value ): string {
+		$value = strtolower( $this->media_alt_clean_candidate( $value ) );
+		$value = preg_replace( '/https?:\/\/\S+/i', '', $value ) ?? $value;
+		$value = preg_replace( '/\.[a-z0-9]{2,5}\b/i', '', $value ) ?? $value;
+		$value = preg_replace( '/[^a-z0-9\x{4e00}-\x{9fff}]+/u', ' ', $value ) ?? $value;
+		$value = preg_replace( '/\s+/u', ' ', $value ) ?? $value;
 
-		$args = array(
-			'post_type'      => $this->site_knowledge_post_types(),
-			'post_status'    => 'publish',
-			'posts_per_page' => max( 1, min( 50, $max_posts ) ),
-			'orderby'        => 'modified',
-			'order'          => 'DESC',
-		);
-
-		if ( array() !== $post_ids ) {
-			$args['post__in'] = $post_ids;
-			$args['orderby']  = 'post__in';
-		}
-
-		$posts = get_posts( $args );
-		if ( ! is_array( $posts ) ) {
-			return array();
-		}
-
-		$documents        = array();
-		$indexed_post_ids = array();
-		$remaining_bytes  = self::SITE_KNOWLEDGE_SYNC_MAX_BYTES;
-		foreach ( $posts as $post ) {
-			if ( ! is_object( $post ) ) {
-				continue;
-			}
-
-			$post_id = absint( self::object_property( $post, 'ID', 0 ) );
-			if ( 0 >= $post_id ) {
-				continue;
-			}
-
-			$indexed_post_ids[] = $post_id;
-			$content            = wp_strip_all_tags( (string) ( self::object_property( $post, 'post_content', '' ) ) );
-			$excerpt            = function_exists( 'get_the_excerpt' ) ? wp_strip_all_tags( get_the_excerpt( $post ) ) : '';
-			$document           = array(
-				'post_id'         => $post_id,
-				'post_type'       => function_exists( 'get_post_type' ) ? sanitize_key( (string) get_post_type( $post ) ) : '',
-				'post_status'     => function_exists( 'get_post_status' ) ? sanitize_key( (string) get_post_status( $post ) ) : 'publish',
-				'title'           => function_exists( 'get_the_title' ) ? sanitize_text_field( (string) get_the_title( $post ) ) : '',
-				'url'             => function_exists( 'get_permalink' ) ? esc_url_raw( (string) get_permalink( $post ) ) : '',
-				'modified_gmt'    => sanitize_text_field( (string) ( self::object_property( $post, 'post_modified_gmt', '' ) ) ),
-				'excerpt'         => sanitize_textarea_field( (string) $excerpt ),
-				'content_excerpt' => $this->trim_site_knowledge_content( $content ),
-				'content_hash'    => md5( $content ),
-			);
-			if ( ! $this->append_site_knowledge_document( $documents, $document, $remaining_bytes ) ) {
-				break;
-			}
-		}
-
-		if ( array() !== $indexed_post_ids && $remaining_bytes > 0 ) {
-			$documents = array_merge(
-				$documents,
-				$this->collect_site_knowledge_comments(
-					array_values( array_unique( $indexed_post_ids ) ),
-					max( 1, min( 100, max( 1, $max_posts ) * 3 ) ),
-					$remaining_bytes
-				)
-			);
-		}
-
-		return $documents;
+		return trim( $value );
 	}
 
 
-	private function append_site_knowledge_document( array &$documents, array $document, int &$remaining_bytes ): bool {
-		$encoded = wp_json_encode( $document );
-		$bytes   = is_string( $encoded ) ? strlen( $encoded ) : 0;
-		if ( $bytes <= 0 || $bytes > $remaining_bytes ) {
+	private function media_alt_candidate_is_too_short( string $value ): bool {
+		$normalized = $this->media_alt_normalized_candidate( $value );
+		if ( '' === $normalized ) {
+			return true;
+		}
+		if ( preg_match( '/\p{Han}/u', $normalized ) ) {
+			return $this->hosted_ai_text_length( $normalized ) < 4;
+		}
+
+		return $this->hosted_ai_text_length( $normalized ) < 18;
+	}
+
+
+	private function media_alt_filename_descriptor( string $filename ): string {
+		$value = preg_replace( '/\.[a-z0-9]{2,5}$/i', '', $filename );
+		$value = preg_replace( '/[-_]+/', ' ', is_string( $value ) ? $value : '' );
+		$value = preg_replace( '/\b\d{2,5}x\d{2,5}\b/i', '', is_string( $value ) ? $value : '' );
+		$value = preg_replace( '/\s+/', ' ', is_string( $value ) ? $value : '' );
+
+		return sanitize_text_field( trim( (string) $value ) );
+	}
+
+
+	private function media_alt_is_filename_like( string $value, array $item ): bool {
+		$value = strtolower( trim( $value ) );
+		if ( '' === $value ) {
 			return false;
 		}
 
-		$documents[]      = $document;
-		$remaining_bytes -= $bytes;
-		return true;
+		$filename = strtolower( $this->media_alt_filename_descriptor( (string) ( $item['filename'] ?? '' ) ) );
+		if ( '' !== $filename && $value === $filename ) {
+			return true;
+		}
+
+		return (bool) preg_match( '/^(img|dsc|image|photo|screenshot|screen-shot)[-_ ]?\d+$/i', $value );
 	}
 
 
@@ -507,79 +367,6 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 		return array() === $post_types ? array( 'post', 'page' ) : $post_types;
 	}
 
-
-	private function trim_site_knowledge_content( string $content ): string {
-		$content = trim( preg_replace( '/\s+/', ' ', $content ) ?? $content );
-		if ( '' === $content ) {
-			return '';
-		}
-
-		if ( function_exists( 'mb_strlen' ) && function_exists( 'mb_substr' ) ) {
-			if ( self::SITE_KNOWLEDGE_CONTENT_CHARS >= mb_strlen( $content ) ) {
-				return sanitize_textarea_field( $content );
-			}
-			return sanitize_textarea_field( mb_substr( $content, 0, self::SITE_KNOWLEDGE_CONTENT_CHARS ) );
-		}
-
-		if ( self::SITE_KNOWLEDGE_CONTENT_CHARS >= strlen( $content ) ) {
-			return sanitize_textarea_field( $content );
-		}
-		return sanitize_textarea_field( substr( $content, 0, self::SITE_KNOWLEDGE_CONTENT_CHARS ) );
-	}
-
-
-	private function collect_site_knowledge_comments( array $post_ids, int $max_comments, int &$remaining_bytes ): array {
-		if ( array() === $post_ids || ! function_exists( 'get_comments' ) ) {
-			return array();
-		}
-
-		$comments = get_comments(
-			array(
-				'post__in' => array_values( array_unique( array_map( 'absint', $post_ids ) ) ),
-				'status'   => 'approve',
-				'type'     => 'comment',
-				'number'   => max( 1, min( 100, $max_comments ) ),
-				'orderby'  => 'comment_date_gmt',
-				'order'    => 'DESC',
-			)
-		);
-		if ( ! is_array( $comments ) ) {
-			return array();
-		}
-
-		$documents = array();
-		foreach ( $comments as $comment ) {
-			if ( ! is_object( $comment ) ) {
-				continue;
-			}
-
-			$comment_id = absint( self::object_property( $comment, 'comment_ID', 0 ) );
-			$post_id    = absint( self::object_property( $comment, 'comment_post_ID', 0 ) );
-			if ( 0 >= $comment_id || 0 >= $post_id || ! in_array( $post_id, $post_ids, true ) ) {
-				continue;
-			}
-
-			$content = wp_strip_all_tags( (string) ( self::object_property( $comment, 'comment_content', '' ) ) );
-			if ( '' === trim( $content ) ) {
-				continue;
-			}
-
-			$document = array(
-				'comment_id'      => $comment_id,
-				'post_id'         => $post_id,
-				'comment_status'  => 'approve',
-				'created_gmt'     => sanitize_text_field( (string) ( self::object_property( $comment, 'comment_date_gmt', '' ) ) ),
-				'url'             => function_exists( 'get_comment_link' ) ? esc_url_raw( (string) get_comment_link( $comment ) ) : '',
-				'content_excerpt' => wp_trim_words( $content, 280, '' ),
-				'content_hash'    => md5( $content ),
-			);
-			if ( ! $this->append_site_knowledge_document( $documents, $document, $remaining_bytes ) ) {
-				break;
-			}
-		}
-
-		return $documents;
-	}
 
 	/**
 	 * Bounded pending-comment sample for the Cloud comment moderation review.
