@@ -328,6 +328,6 @@ final class Rest_Editor_Summary_Terms {
 			}
 		}
 
-		return array_values( $terms );
+		return $terms;
 	}
 }
