@@ -242,3 +242,20 @@ Addon 搜索声明和 MCP 混合工具说明明确候选不等于全集。Worksp
 **整合次序**：先与托管智能体负责人协调写入窗口。Toolbox 与 `managed-agent-toolbox` 同基线试合并：`includes/Admin_Page.php`、`tests/run.php` 干净且语法通过；POT、中文 PO 有冲突，MO 为二进制。合并源码后保留双方译文并统一重建，不能选一侧覆盖。Addon 与 `managed-agent-addon` 未见同文件改动。Cloud `docs/engineering/runtime-simplification.md` 与 `managed-agent-cloud` 同处追加冲突，要保留双方条目；与 `knowledge-account-drift`、`cloud-native-vector-evidence` 分别试合并无文本冲突，不代表多方整合完成。Cloud #1673 未触及本组三文件。独立试合并未改对方工作树。
 
 先在更新基线核对 Cloud 的结构标识契约，再组合 Toolkit、Addon、Toolbox，确认各自开关和授权；未具备 Cloud 契约时保持结构标识关闭。回退先撤试点授权和批量声明，再撤消费端与源端，不清空已存数据。提交前重验版本、翻译、全组联合回归和独立权限审查。未做 PR、CI、合并、常驻或生产切换。P3 的 119 记录不覆盖 P5–6；普通安装连接正式 Cloud 后的官方 Workspace、目标模型选择、真实计费和人工验收未证实。
+
+### MCP 默认入口：本地检索结果说明与读取盘点（2026-12-30，候选）
+
+Toolkit `a66114f` 的 `scripts/check-mcp-exposure.php` 注册样本按 `risk_level=read` 筛选，先看 `meta.mcp.public`，再看 `Smart_Ask_Projection::policy($name,true,true,true)` 是否有受限定义（仅静态盘点，三个可选参数不是授权）。125 项按「默认 MCP / 未开放但有单项投影 / 其余」分组：data 3/9/81，diagnostics 0/2/1，workflows 2/0/0，pages 0/0/17，comments 0/0/10。其余 109 项不等于缺 109 个工具，包含规划、组合、批量底层来源等。默认 5 项见 Toolkit ADR 0004；不把 REST、只读标记或投影存在视为 MCP 授权。
+
+未开放的 11 项中，优先验证 list-posts、count-posts、get-post、list-taxonomy-terms、get-article-publish-preflight-context 的受限输出；媒体、图片引用、评论、SEO 就绪度、两项环境诊断暂不扩大。批量依赖开发环境管理员、当轮引用及来源校验，不能直接把原始批量能力公开，也不能假定两个独立 MCP 请求共享 PHP 对象。先验证官方默认服务器实际发现、详情和执行；不建新服务器。
+
+Toolbox `a88f5ca3` 原 `search-public-articles` 普通站与 Workspace `find-public-text` 共享本地读取，但输出只声明 object。[官方详情工具](https://github.com/WordPress/mcp-adapter/blob/trunk/includes/Abilities/GetAbilityInfoAbility.php) 能返回 output_schema，因此两入口共用现有结果的字段说明，区分候选、片段缺失与查询失败。119 混合模式不套用本地结构。无新增字段、查询、授权或付费回退。离线样本走执行钩子，正常、空、片段不全、查询失败、对象不可编辑、途中撤权共六次本地查询，下一次限流，模拟语义调用增量 0；不涉及写入回执。daily-article-search、原生 AJAX 95 例、Smart Ask、改动类 PHPStan/PHPCS 通过。未验证实际客户端、119、CI、生产。回退本节对应变更至上述 Toolbox 基线即可，无数据迁移。
+
+#### 官方 MCP 现场复核：最近三篇已发布文章（2026-12-30）
+
+此项取代上节为这道任务优先接入五项读取的计划，不取代普通站输出声明候选的现场验收。本机 Codex 旧读写配置指向 `.local` 自定义路由，不调用、不迁移。119 常驻 WordPress 7.2、AI 1.6.0、MCP Adapter 0.7.4、Toolkit 0.8.1、Toolbox 0.6.0；临时编辑浏览器内 HTTP 客户端走 `/wp-json/mcp/mcp-adapter-default-server`，协议 2025-06-18，三元工具齐全。发现一次，查两份详情，执行两次：
+
+1. `ai/search-content` 指定 post_type=[post]、status=[publish]、orderby=date、per_page=3，withheld=0。三篇都有展示摘要、各一个分类，最新两篇没有特色图。展示摘要可自动生成，不能证明已填写。分类存在也不证明选择合适。
+2. `core/content-query` 限 type=post、status=[publish] 和上一步三个 ids，一次只取 id、excerpt.raw、excerpt.protected，按 ID 对齐。三篇均未保护、原始摘要为空。权限不足导致 raw 缺省应记未知。另用 WP-CLI 独立读取最近三篇核对，三组状态一致。未重放查询异常、同日排序冲突或两个调用间内容变化。
+
+本次不调用 Toolbox 搜索、Cloud 或付费模型，不写文章；HTTP 会话 DELETE 200，临时编辑已清理。未调整共享配置。当前常驻无可调用的 prepare_batch，不能将之前隔离样本当作同站三入口对照；未验证 Codex 自动选工具、常驻 Smart Ask/Workspace 或普通站候选。仅在真实任务仍缺字段、权限隔离或调用成本有证据时重开能力扩展。参见 [官方搜索](https://github.com/WordPress/ai/blob/develop/docs/experiments/ai-workspace.md) 与 [Core 读取权限](https://developer.wordpress.org/reference/classes/wp_abilities_content/)。
