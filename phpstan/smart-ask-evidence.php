@@ -11,7 +11,12 @@ final class Smart_Ask_Projection {
 	public function location( string $reference ): ?array {}
 	public static function with_public_text( \Closure $guard ): self {}
 	public function public_link( string $reference ): ?array {}
-	public static function policy( string $name, bool $public_text = false, bool $queries = false ): ?array {}
+	public function set_public_profile( \Closure $project ): void {}
+	public static function public_identifier_sources(): array {}
+	public static function batch_policy( object $single, array $policy, ?\Closure $owns = null ): array {}
+	public function prepare_batch( object $single, array $args, ?\Closure $owns = null ): ?array {}
+	public static function project_batch( array $call, $raw ): ?array {}
+	public static function policy( string $name, bool $public_text = false, bool $queries = false, bool $profile = false ): ?array {}
 	public function effective_scope( string $name, array $args ): array {}
 	public function prepare( string $name, array $args, string &$issue = '', bool &$post_window = false, bool &$unavailable = false ): ?array {}
 	public function read_post_window( array $input ): array|\WP_Error {}

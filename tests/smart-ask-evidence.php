@@ -12,6 +12,7 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 		public static function with_queries( $guard ) { return self::with_public_text( $guard ); }
 		public function location( $ref ) { return array( 'number' => (int) substr( $ref, strlen( 'ephemeral_' ) ), 'title' => 'LOCAL_TITLE', 'url' => 'https://fixture.invalid/wp-admin/post.php?post=99&action=edit' ); }
 		public static function policy( $name, $text = false, $queries = false ) {
+			if ( 'core/get-site-info' === $name ) return array( 'description' => 'Site language', 'parameters' => array( 'properties' => array() ) );
 			if ( $queries && 'npcink-abilities-toolkit/list-media' === $name ) return array( 'description' => 'Images', 'parameters' => array( 'properties' => array( 'mode' => array( 'type' => 'string' ) ) ) );
 			if ( $text && 'npcink-abilities-toolkit/get-post' === $name ) return array( 'description' => 'Text', 'parameters' => array( 'properties' => array() ) );
 			return in_array( $name, array( 'npcink-abilities-toolkit/count-posts', 'npcink-abilities-toolkit/list-posts', 'npcink-abilities-toolkit/list-media', 'npcink-abilities-toolkit/list-taxonomy-terms' ), true ) ? array( 'description' => 'Count', 'parameters' => array( 'required' => array( 'post_type' ), 'properties' => array( 'post_type' => array( 'type' => 'string', 'enum' => array( 'post', 'page' ) ) ) ) ) : null;
@@ -52,6 +53,7 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 			}
 			if ( 'npcink-abilities-toolkit/list-posts' === $name ) {
 				if ( ! empty( $GLOBALS['fixture_rejected_projection'] ) && 'year' === ( $args['group_by'] ?? '' ) ) return array();
+				if ( isset( $GLOBALS['fixture_pair'] ) ) return array( 'total' => 2, 'truncated' => false, 'items' => $GLOBALS['fixture_pair'] );
 				return array( 'total' => 4, 'truncated' => true, 'items' => array( array( 'title' => 'First', 'reference' => 'opaque_1' ), array( 'title' => 'Second', 'reference' => 'post_876543219' ), array( 'title' => 'Unmentioned', 'reference' => 'post_876543218' ) ) );
 			}
 			return array_intersect_key( $raw, array( 'total' => true ) ); }
@@ -381,6 +383,29 @@ namespace {
 		check( ( $resolved ? 5 : 4 ) === count( $GLOBALS['calls'] ) && $before + ( $resolved ? 2 : 1 ) === $ability->executions && 'budget' === $body['evidence_stop'] && ! str_contains( json_encode( $body ), 'DO_NOT_SEND' ) && ( $resolved === ( '0,0' === $body['answer'] ) ) && ( $resolved !== isset( $body['evidence_incomplete'] ) ), 'Only a covered comparison may reach forced final synthesis' );
 	}
 	reset_case();
+	// A failed public list is not a verified zero. Two identical calls must execute only once.
+	$failed_list = new class( 'npcink-abilities-toolkit/list-posts' ) extends EvidenceRead {
+		public function execute( $input ) {
+			++$this->executions;
+			return new WP_Error( 'npcink_abilities_toolkit_post_query_failed', 'DO_NOT_SEND', array( 'status' => 503 ) );
+		}
+	};
+	$GLOBALS['registered'] = array( $failed_list );
+	$request->input = array( 'question' => 'List public pages.' );
+	$GLOBALS['runtime'] = static function ( $payload ) use ( $page ) {
+		if ( 1 === count( $GLOBALS['calls'] ) ) {
+			$reply = evidence_reply( array( $page, $page ) );
+			foreach ( $reply['data']['result']['messages'][0]['tool_calls'] as &$call ) $call['function']['name'] = 'list_posts';
+			return $reply;
+		}
+		$messages = $payload['input']['messages'];
+		$failed = json_decode( $messages[3]['content'], true );
+		check( 'error' === $failed['status'] && ! isset( $failed['data'] ) && ! str_contains( json_encode( $messages ), 'DO_NOT_SEND' ), 'No failed list becomes evidence or exposes errors to the model' );
+		return evidence_reply( array(), 'Cannot verify.' );
+	};
+	$failed_rows = $controller->smart_ask( $request )->get_data()['evidence'];
+	check( array( 'error', 'unavailable' ) === array_column( $failed_rows, 'status' ) && 1 === $failed_list->executions && 2 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'Failed list is not retried or routed elsewhere' );
+	reset_case();
 	$lists = new EvidenceRead( 'npcink-abilities-toolkit/list-posts' );
 	$GLOBALS['registered'] = array( $lists );
 	$total = $page + array( 'group_by' => 'all' );
@@ -518,6 +543,8 @@ namespace {
 		$names = array_column( array_column( $payload['input']['tools'], 'function' ), 'name' );
 		if ( 1 === count( $GLOBALS['calls'] ) ) {
 			check( array( 'count_posts', 'discover_tools' ) === $names, 'Only advertised tools can run' );
+			$hint = $payload['input']['tools'][1]['function']['description'];
+			check( str_contains( $hint, 'list media' ) && ! preg_match( '/site:|comments|SEO/i', $hint ), 'Media-only discovery must not advertise absent tools' );
 			$reply = evidence_reply( array( array( 'domain' => 'content' ) ) );
 			$reply['data']['result']['messages'][0]['tool_calls'][0]['function']['name'] = 'discover_tools';
 			return $reply;
@@ -527,6 +554,27 @@ namespace {
 	};
 	$body = $controller->smart_ask( $request )->get_data();
 	check( 'discovered' === $body['evidence'][0]['status'] && ! $media->executions, 'Schema discovery does not claim a site observation' );
+
+	reset_case();
+	$site = new EvidenceRead( 'core/get-site-info' );
+	$GLOBALS['registered'] = array( $site, $media );
+	$request->input = array( 'question' => '网站用什么语言，媒体库里有什么？' );
+	$GLOBALS['runtime'] = static function ( $payload ) {
+		$turn = count( $GLOBALS['calls'] );
+		$tools = array_column( array_column( $payload['input']['tools'], 'function' ), null, 'name' );
+		if ( 3 === $turn ) {
+			check( ! isset( $tools['discover_tools'] ) && isset( $tools['core_get_site_info'], $tools['list_media'] ), 'Both groups expanded; no discovery left' );
+			return evidence_reply( array(), 'No observation yet' );
+		}
+		$discovery = $tools['discover_tools'];
+		check( ( 1 === $turn ? 'content or site' : 'content' ) === $discovery['parameters']['properties']['domain']['description'], 'Offer only remaining domains' );
+		check( str_contains( $discovery['description'], 'list media' ) && ( 1 === $turn ) === str_contains( $discovery['description'], 'Site language' ), 'Keep discovery hints in sync with available schemas' );
+		$reply = evidence_reply( array( array( 'domain' => 1 === $turn ? 'site' : 'content' ) ) );
+		$reply['data']['result']['messages'][0]['tool_calls'][0]['function']['name'] = 'discover_tools';
+		return $reply;
+	};
+	$body = $controller->smart_ask( $request )->get_data();
+	check( array( 'discovered', 'discovered' ) === array_column( $body['evidence'], 'status' ) && ! $site->executions && ! $media->executions, 'Discovery alone never reads site data' );
 
 	reset_case();
 	define( 'NPCINK_TOOLBOX_SMART_ASK_PUBLIC_TEXT_PILOT', true );
@@ -688,6 +736,75 @@ namespace {
 	check( 'complete' === $public['evidence_stop'] && ! str_contains( json_encode( $public ), $pk_marker ), 'Public prose travels to model only, not diagnostics' );
 	unset( $GLOBALS['fixture_body'] );
 	$GLOBALS['fixture_kind'] = 'anonymous_public_content';
+	// Compare the actual tool messages, not a scripted verdict. A previous selection is not a grant.
+	$pair_request = clone $request;
+	$pair_request->input = array( 'question' => '这两篇是否重复？请举原文依据。' );
+	foreach ( array( 'same_title', 'same_body', 'missing_tail', 'revoked', 'prior_selection' ) as $case ) {
+		reset_case();
+		$GLOBALS['fixture_pair'] = array(
+			array( 'title' => '交接记录', 'reference' => 'post_876543219' ),
+			array( 'title' => 'same_title' === $case ? '交接记录' : '值班日志', 'reference' => 'post_876543218' ),
+		);
+		$first = '周日清箱。';
+		$second = '周一盘点。';
+		if ( 'same_body' === $case ) $second = $first;
+		if ( 'missing_tail' === $case ) {
+			$first .= str_repeat( '甲', 16000 );
+			$second .= str_repeat( '乙', 39000 ) . '未交付末段';
+		}
+		$GLOBALS['fixture_body'] = array( 'post_876543219' => $first, 'post_876543218' => $second );
+		$list = new EvidenceRead( 'npcink-abilities-toolkit/list-posts' );
+		$detail = new class( 'npcink-abilities-toolkit/get-post' ) extends EvidenceRead {
+			public array $ids = array();
+			public bool $revoked = false;
+			public function check_permissions( $input ) { return ! $this->revoked || 3 !== $input['post_id']; }
+			public function execute( $input ) {
+				$this->ids[] = $input['post_id'];
+				return parent::execute( $input );
+			}
+		};
+		$GLOBALS['registered'] = array( $list, $detail );
+		$prior = 'prior_selection' === $case;
+		$GLOBALS['runtime'] = static function ( $payload ) use ( $prior, $case, $detail ) {
+			$turn = count( $GLOBALS['calls'] );
+			if ( $turn === ( $prior ? 2 : 3 ) ) return evidence_reply( array(), '仅依据可见材料。' );
+			$listing = 1 === $turn && ! $prior;
+			$items = $GLOBALS['fixture_pair'];
+			if ( 2 === $turn ) {
+				$messages = $payload['input']['messages'];
+				$items = json_decode( end( $messages )['content'], true )['data']['items'];
+				check( $GLOBALS['fixture_pair'] === $items, 'Both candidates reach the model before selection' );
+				$detail->revoked = 'revoked' === $case;
+			}
+			$args = $listing ? array( array( 'post_type' => 'post' ) ) : array_map( static fn( $item ) => array( 'reference' => $item['reference'], 'fields' => 'body' ), $items );
+			$reply = evidence_reply( $args );
+			foreach ( $reply['data']['result']['messages'][0]['tool_calls'] as &$call ) $call['function']['name'] = $listing ? 'list_posts' : 'get_post';
+			return $reply;
+		};
+		$result = $controller->smart_ask( $pair_request )->get_data();
+		$expected_ids = match ( $case ) {
+			'prior_selection' => array(),
+			'revoked' => array( 2 ),
+			default => array( 2, 3 ),
+		};
+		check( ( $prior ? 0 : 1 ) === $list->executions && $expected_ids === $detail->ids && ( $prior ? 2 : 3 ) === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'No repeated reads or fallback: ' . $case );
+		check( '仅依据可见材料。' === $result['answer'] && ! $result['direct_wordpress_write'], 'The bounded answer returns without writing' );
+		$messages = end( $GLOBALS['calls'] )[0]['input']['messages'];
+		[ $a, $b ] = array_map( static fn( $m ) => json_decode( $m['content'], true ), array_slice( $messages, -2 ) );
+		foreach ( $result['evidence'] as $row ) check( ! isset( $row['data']['body'] ) && ! isset( $row['scope']['reference'] ), 'REST observations omit prose and transient references' );
+		if ( ! $prior ) check( 'exact' === $a['coverage'] && $first === $a['data']['body'], 'First body stays bound to its call' );
+		if ( $prior ) {
+			check( 'invalid_arguments' === $a['status'] && 'invalid_arguments' === $b['status'], 'Neither previous reference authorizes a new read' );
+		} elseif ( 'revoked' === $case ) {
+			check( 'denied' === $b['status'] && 'denied' === $result['evidence'][2]['status'] && ! str_contains( json_encode( $messages, JSON_UNESCAPED_UNICODE ), $second ), 'Denial is not an empty article and sends no revoked text' );
+		} elseif ( 'missing_tail' === $case ) {
+			$prefix = $b['data']['body'];
+			check( 'partial' === $b['coverage'] && 'partial' === $result['evidence'][2]['coverage'] && 0 < strlen( $prefix ) && strlen( $prefix ) === $b['data']['next_offset'] && str_starts_with( $second, $prefix ) && ! str_contains( $prefix, '未交付末段' ), 'Second body has only a prefix and a byte cursor' );
+		} else {
+			check( 'exact' === $b['coverage'] && $second === $b['data']['body'], 'Titles and identical prose do not collapse distinct objects' );
+		}
+		unset( $GLOBALS['fixture_pair'], $GLOBALS['fixture_body'] );
+	}
 	// Exercise the actual controller/payload loop. Toolkit separately verifies the real projection and UTF-8 slicing.
 	$references = array( 'opaque_1', 'post_876543219', 'post_876543218' );
 	foreach ( array( array( 10000 ), array( 5000, 5000, 5000 ), array( 39985 ), array( 16800, 18000, 23000 ), array( 22000, 22000, 22000 ) ) as $lengths ) {

@@ -11744,3 +11744,75 @@ msgstr "尚未连接 Npcink Cloud。"
 
 msgid "Only hosted features require Cloud."
 msgstr "仅托管功能需要连接 Cloud。"
+
+#: includes/Public_Site_Info.php
+msgid "Could not enable sharing. Review the current details and connection, then try again."
+msgstr "无法开启共享。请核对当前站点资料和连接后重试。"
+
+#: includes/Public_Site_Info.php
+msgid "Public site details"
+msgstr "公开站点资料"
+
+#: includes/Public_Site_Info.php
+msgid "Workspace site details"
+msgstr "Workspace 站点资料"
+
+#: includes/Public_Site_Info.php
+msgid "Smart Ask site details"
+msgstr "智能提问站点资料"
+
+#: includes/Public_Site_Info.php
+msgid "Workspace category and tag assignments"
+msgstr "Workspace 分类与标签归属"
+
+#: includes/Public_Site_Info.php
+msgid "Workspace content type and taxonomy identifiers"
+msgstr "Workspace 内容类型与分类法标识符"
+
+#: includes/Public_Site_Info.php
+msgid "Paused permissions:"
+msgstr "已暂停的授权："
+
+#: includes/Public_Site_Info.php
+msgid "Other permissions still apply. Paused permissions resume automatically if the approved details, scope and connection match again. To revoke them permanently, leave them unchecked and save."
+msgstr "其他授权仍然有效。资料、授权范围和连接恢复到已确认的状态时，暂停的授权会自动恢复。如需永久撤回，请保持相应选项未勾选并保存。"
+
+#: includes/Public_Site_Info.php
+msgid "Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Leave a permission unchecked and save to revoke it."
+msgstr "仅当本站和上述资料均已公开时勾选。管理员提问时，所选工具可按需将这些资料发送给 Npcink Cloud 和模型服务商。取消勾选并保存即可撤回相应授权。"
+
+#: includes/Public_Site_Info.php
+msgid "Sharing is unavailable. Save to clear previous permissions."
+msgstr "当前无法共享。保存可清除原有授权。"
+
+#: includes/Public_Site_Info.php
+msgid "Save sharing permissions"
+msgstr "保存共享权限"
+
+#: includes/Public_Site_Info.php
+msgid "Site Title"
+msgstr "站点标题"
+
+#: includes/Public_Site_Info.php
+msgid "Tagline"
+msgstr "站点副标题"
+
+#: includes/Public_Site_Info.php
+msgid "Site Language"
+msgstr "站点语言"
+
+#: includes/Public_Site_Info.php
+msgid "Date Format"
+msgstr "日期格式"
+
+#: includes/Public_Site_Info.php
+msgid "Time Format"
+msgstr "时间格式"
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send category and tag assignments and counts for current and future public, password-free posts to Npcink Cloud and its models on administrator requests. This does not grant body access."
+msgstr "允许 WordPress AI Workspace 在管理员提问时，将现在和今后公开且无密码文章的分类、标签归属及统计发送给 Npcink Cloud 和模型。此项不授权读取正文。"
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
+msgstr "允许 WordPress AI Workspace 在管理员提问时，将公开内容类型的标识，以及文章和页面所用的公开分类体系标识发送给 Npcink Cloud 和模型。不含文章的分类归属或正文。"

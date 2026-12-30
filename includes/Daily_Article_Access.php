@@ -334,6 +334,14 @@ final class Daily_Article_Access {
 			|| 1 !== ( $args['page'] ?? 1 ) || ! is_array( $args['post_type'] ?? null ) || ! in_array( 'post', $args['post_type'] ?? array(), true ) ) {
 			return $rows;
 		}
+		// Keep the native page intact: displaced keyword hits cannot be recovered on page two.
+		$limit = $args['per_page'] ?? 5;
+		if ( ! is_int( $limit ) || $limit < 1 ) {
+			return array();
+		}
+		if ( count( $rows ) >= $limit ) {
+			return array_slice( $rows, 0, $limit );
+		}
 		// Do not dispatch another paid search after a failed attempt in this turn.
 		if ( 'unavailable' === $this->status && ! isset( $this->memo[ 'workspace:' . trim( $args['search'] ) ] ) ) {
 			return $rows;
@@ -346,8 +354,17 @@ final class Daily_Article_Access {
 		if ( 'unavailable' !== $this->status && ( $found['degraded'] || '' === $this->status ) ) {
 			$this->status = $found['degraded'] ? 'degraded' : 'available';
 		}
-		$merged = array_merge( array_slice( $found['results'], 0, 3 ), $rows, $found['results'] );
-		return array_slice( array_values( array_column( $merged, null, 'id' ) ), 0, min( 5, $args['per_page'] ?? 5 ) );
+		$ids = array_column( $rows, 'id' );
+		foreach ( $found['results'] as $candidate ) {
+			if ( ! in_array( $candidate['id'], $ids, true ) ) {
+				$rows[] = $candidate;
+				$ids[]  = $candidate['id'];
+				if ( count( $rows ) >= $limit ) {
+					break;
+				}
+			}
+		}
+		return $rows;
 	}
 
 	private function fragment( int $id, string $query, callable $grant ): ?string {
@@ -573,7 +590,7 @@ final class Daily_Article_Access {
 			array(
 				'category'            => 'npcink-toolbox',
 				'label'               => '搜索公开文章',
-				'description'         => $this->site_grants ? '必须指定 mode=keyword。仅在本站按连续短语查找最多五篇公开文章，返回标题、链接和匿名正文片段。partial 表示结果不全。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条，match 仅为匿名正文片段，partial 表示候选截断或正文读取不全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+				'description'         => $this->site_grants ? '必须指定 mode=keyword。仅在本站按连续短语查找最多五篇公开文章，返回标题、链接和匿名正文片段。partial 表示结果不全。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条候选，空结果不证明全站没有。match 仅为匿名正文片段，partial 表示已知截断或读取不全，不保证查全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => $this->site_grants ? array( 'query', 'mode' ) : array( 'query' ),

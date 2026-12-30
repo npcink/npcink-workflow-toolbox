@@ -47,7 +47,11 @@ final class Smart_Ask_Evidence {
 	private string $asked_at;
 	private Smart_Ask_Projection $projection;
 	private bool $public_text       = false;
+	private string $site_revision   = '';
+	private bool $profile_used      = false;
 	private bool $byte_budget_final = false;
+	private array $batch_receipts   = array();
+	private ?array $batch_scope     = null;
 	private bool $queries           = false;
 
 	public static function enabled(): bool {
@@ -74,6 +78,12 @@ final class Smart_Ask_Evidence {
 		$session->queries     = $session->public_text && defined( 'NPCINK_TOOLBOX_SMART_ASK_QUERY_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_QUERY_PILOT && is_callable( array( Smart_Ask_Projection::class, 'with_queries' ) );
 		$guard                = static fn( string $text ): bool => self::safe( $text );
 		$session->projection  = $session->queries ? Smart_Ask_Projection::with_queries( $guard ) : ( $session->public_text ? Smart_Ask_Projection::with_public_text( $guard ) : new Smart_Ask_Projection() );
+		if ( is_callable( array( $session->projection, 'set_public_profile' ) ) && class_exists( Public_Site_Info::class ) ) {
+			$session->site_revision = Public_Site_Info::smart_revision();
+			if ( '' !== $session->site_revision ) {
+				$session->projection->set_public_profile( static fn( array $raw ) => Public_Site_Info::smart_profile( $raw ) );
+			}
+		}
 		try {
 			$session->questions = $parts;
 			$session->prior     = self::restore( $parts, $context );
@@ -215,9 +225,15 @@ final class Smart_Ask_Evidence {
 		$tools = array();
 		foreach ( wp_get_abilities() as $ability ) {
 			$name   = $ability->get_name();
-			$policy = Smart_Ask_Projection::policy( $name, $this->public_text, $this->queries );
+			$policy = Smart_Ask_Projection::policy( $name, $this->public_text, $this->queries, '' !== $this->site_revision );
 			if ( ! $policy || ! self::trusted( $ability ) ) {
 				continue;
+			}
+			if ( $this->queries && 'npcink-abilities-toolkit/get-article-publish-preflight-context' === $name && is_callable( array( Smart_Ask_Projection::class, 'batch_policy' ) ) ) {
+				$policy = Smart_Ask_Projection::batch_policy( $ability, $policy );
+				if ( isset( $policy['parameters']['properties']['references'] ) ) {
+					$this->batch_scope = array( get_current_blog_id(), get_current_user_id() );
+				}
 			}
 			$alias = str_replace( array( 'npcink-abilities-toolkit/', '/', '-' ), array( '', '_', '_' ), $name );
 			foreach ( $policy['parameters']['properties'] as $key => $rule ) {
@@ -242,9 +258,15 @@ final class Smart_Ask_Evidence {
 			);
 		}
 		if ( defined( 'NPCINK_TOOLBOX_SMART_ASK_DISCOVERY_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_DISCOVERY_PILOT ) {
+			// Older Toolkit releases lack the shared identifier family. Keep their existing discovery grouping.
+			$identifiers = array( 'list_post_types', 'list_taxonomies' );
+			if ( is_callable( array( Smart_Ask_Projection::class, 'public_identifier_sources' ) ) ) {
+				$sources     = Smart_Ask_Projection::public_identifier_sources();
+				$identifiers = array_keys( array_filter( $this->catalog, static fn( $ability ) => in_array( $ability->get_name(), $sources, true ) ) );
+			}
 			$domains = array(
 				'content' => array( 'list_comments', 'list_media', 'list_post_image_references', 'get_post_seo_geo_readiness', 'get_article_publish_preflight_context' ),
-				'site'    => array( 'site_info', 'core_get_site_info', 'core_get_environment_info', 'wp_ops_diagnostics_detail', 'list_post_types', 'list_taxonomies' ),
+				'site'    => array_merge( array( 'site_info', 'core_get_site_info', 'core_get_environment_info', 'wp_ops_diagnostics_detail' ), $identifiers ),
 			);
 			foreach ( $domains as $key => $names ) {
 				$deferred = array_intersect_key( $tools, array_flip( $names ) );
@@ -253,28 +275,45 @@ final class Smart_Ask_Evidence {
 					$tools                  = array_diff_key( $tools, $deferred );
 				}
 			}
-			if ( $this->deferred ) {
-				$tools['discover_tools'] = array(
-					'type'     => 'function',
-					'function' => array(
-						'name'        => 'discover_tools',
-						'description' => 'Enable more reads next turn. content: comments, media, article SEO and preflight; site: language, timezone, types, taxonomies, plugins, database, cron, OPcache.',
-						'parameters'  => array(
-							'type'                 => 'object',
-							'properties'           => array(
-								'domain' => array(
-									'type'        => 'string',
-									'description' => implode( ' or ', array_keys( $this->deferred ) ),
-								),
-							),
-							'required'             => array( 'domain' ),
-							'additionalProperties' => false,
-						),
-					),
-				);
-			}
+			$this->refresh_discovery( $tools );
 		}
 		return $tools;
+	}
+
+	private function refresh_discovery( array &$tools ): void {
+		if ( ! $this->deferred ) {
+			unset( $tools['discover_tools'] );
+			return;
+		}
+		$groups = array();
+		foreach ( $this->deferred as $domain => $reads ) {
+			// Site aliases obscure the permitted fields; content descriptions can be several hundred bytes.
+			$hints = 'site' === $domain
+				? array_column( array_column( $reads, 'function' ), 'description' )
+				: str_replace( '_', ' ', array_keys( $reads ) );
+			if ( $this->batch_scope && isset( $reads['get_article_publish_preflight_context'] ) ) {
+				$hints[] = 'check manual excerpt, featured image and categories together for up to 5 listed posts';
+			}
+			$groups[] = $domain . ': ' . implode( '; ', $hints );
+		}
+		$tools['discover_tools'] = array(
+			'type'     => 'function',
+			'function' => array(
+				'name'        => 'discover_tools',
+				'description' => 'Load read schemas for the next turn, not site data. ' . implode( '; ', $groups ),
+				'parameters'  => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'domain' => array(
+							'type'        => 'string',
+							'description' => implode( ' or ', array_keys( $this->deferred ) ),
+						),
+					),
+					'required'             => array( 'domain' ),
+					'additionalProperties' => false,
+				),
+			),
+		);
 	}
 
 	/** @return array|WP_Error */
@@ -326,6 +365,14 @@ final class Smart_Ask_Evidence {
 				if ( ! self::fits( $sizes ) ) {
 					return $this->partial( 'budget' );
 				}
+			}
+			foreach ( $this->batch_receipts as [ $ability, $args, $receipt ] ) {
+				if ( $receipt !== $this->batch_call( $ability, $args ) ) {
+					return self::unavailable();
+				}
+			}
+			if ( $this->profile_used && ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) ) {
+				return self::unavailable();
 			}
 			$response = $client->execute_runtime( $payload, 'smart_ask_' . wp_generate_uuid4(), 'smart_ask_evidence_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) {
@@ -773,7 +820,7 @@ final class Smart_Ask_Evidence {
 
 	/** Explain a rejection from the public schema without echoing untrusted keys or values. */
 	private function argument_hint( string $name, ?array $args ): string {
-		$schema = Smart_Ask_Projection::policy( $name, $this->public_text, $this->queries )['parameters'];
+		$schema = Smart_Ask_Projection::policy( $name, $this->public_text, $this->queries, '' !== $this->site_revision )['parameters'];
 		$rules  = $schema['properties'];
 		if ( null === $args ) {
 			return 'Send a JSON object matching the tool schema.';
@@ -809,9 +856,7 @@ final class Smart_Ask_Evidence {
 		$added  = $this->deferred[ $domain ];
 		$tools += $added;
 		unset( $this->deferred[ $domain ] );
-		if ( ! $this->deferred ) {
-			unset( $tools['discover_tools'] );
-		}
+		$this->refresh_discovery( $tools );
 		return $base + array(
 			'status' => 'discovered',
 			'scope'  => $args,
@@ -823,6 +868,51 @@ final class Smart_Ask_Evidence {
 	private static function population_key( array $input ): string {
 		unset( $input['page'], $input['per_page'], $input['orderby'], $input['order'] );
 		return self::encode( $input );
+	}
+
+	private function batch_call( object $ability, array $args ): ?array {
+		if ( $this->batch_scope !== array( get_current_blog_id(), get_current_user_id() ) || ! self::trusted( $ability ) ) {
+			return null;
+		}
+		$call = $this->projection->prepare_batch( $ability, $args );
+		return $call && self::trusted( $call['bulk'] ) && ! array_diff( $call['refs'], array_keys( $this->issued_articles() ) ) ? $call : null;
+	}
+
+	private function read_batch( object $ability, array $args, array $base ): array {
+		$call = $this->batch_call( $ability, $args );
+		if ( ! $call ) {
+			return $base + array(
+				'status' => 'unavailable',
+				'hint'   => 'Use only 1-5 distinct references from this list_posts turn and supported batch fields.',
+			);
+		}
+		[ 'bulk' => $bulk, 'input' => $input, 'refs' => $refs, 'fields' => $fields ] = $call;
+		$base['scope'] = $args;
+		sort( $fields );
+		$key = 'batch:' . self::encode( array( $refs, $fields ) );
+		if ( isset( $this->seen[ $key ] ) ) {
+			return $base + ( $this->seen[ $key ] ? array(
+				'status'   => 'duplicate',
+				'see_read' => $this->seen[ $key ],
+			) : array( 'status' => 'unavailable' ) );
+		}
+		$this->seen[ $key ] = 0;
+		$raw                = $bulk->execute( $input );
+		if ( ! is_array( $raw ) || true !== rest_validate_value_from_schema( $raw, $bulk->get_output_schema(), 'result' ) ) {
+			return $base + array( 'status' => 'error' );
+		}
+		$data = Smart_Ask_Projection::project_batch( $call, $raw );
+		if ( ! $data || ! self::safe_values( $data ) || $call !== $this->batch_call( $ability, $args ) ) {
+			return $base + array( 'status' => 'unavailable' );
+		}
+		$this->batch_receipts[] = array( $ability, $args, $call );
+		$this->seen[ $key ]     = $this->reads;
+		return $base + array(
+			'status'   => 'ok',
+			'meaning'  => Smart_Ask_Projection::meaning( $base['source'], $args, $data ),
+			'coverage' => array_column( $data['items'], 'unavailable_fields' ) ? 'partial' : 'exact',
+			'data'     => $data,
+		);
 	}
 
 	private function read( string $alias, ?array $args, string $scope_error ): array {
@@ -847,6 +937,9 @@ final class Smart_Ask_Evidence {
 			);
 		}
 		try {
+			if ( $this->batch_scope && 'get_article_publish_preflight_context' === $alias && isset( $args['references'] ) ) {
+				return $this->read_batch( $ability, $args, $base );
+			}
 			$issue       = '';
 			$post_window = false;
 			$unavailable = false;
@@ -917,6 +1010,21 @@ final class Smart_Ask_Evidence {
 			if ( null !== $population && 'all' === ( $args['group_by'] ?? '' ) && array( 'count' ) === $metrics ) {
 				$prior = $this->totals[ $population ] ?? $prior;
 			}
+			// A single check can add severity, but cannot resolve the same unavailable
+			// fields from the same checklist. Only cite results actually delivered.
+			if ( $this->batch_receipts && 'get_article_publish_preflight_context' === $alias && isset( $args['fields'] ) ) {
+				foreach ( $this->evidence as $index => $row ) {
+					if ( $name !== $row['source'] || 'ok' !== $row['status'] || ! isset( $row['scope']['references'] ) ) {
+						continue;
+					}
+					foreach ( $row['data']['items'] ?? array() as $item ) {
+						if ( $item['reference'] === $args['reference'] && ! array_diff( $fields, $item['unavailable_fields'] ?? array() ) ) {
+							$prior = $index + 1;
+							break 2;
+						}
+					}
+				}
+			}
 			if ( 0 === $prior ) {
 				return $base + array( 'status' => 'unavailable' );
 			}
@@ -928,6 +1036,13 @@ final class Smart_Ask_Evidence {
 			}
 			// Reserve the attempt without citing it. Only a validated result gets a one-based read number.
 			$this->seen[ $key ] = 0;
+			if ( 'npcink-abilities-toolkit/site-info' === $name && 'profile' === ( $args['field'] ?? null ) ) {
+				$this->profile_used = true;
+				if ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) {
+					$this->site_revision = '';
+					return $base + array( 'status' => 'unavailable' );
+				}
+			}
 			if ( isset( $this->cache[ $raw_key ] ) ) {
 				$base['observed_at'] = $this->cache[ $raw_key ]['time'];
 				$raw                 = $this->cache[ $raw_key ]['result'];
@@ -1257,7 +1372,7 @@ final class Smart_Ask_Evidence {
 			foreach ( $row['data']['items'] ?? array() as $i => $item ) {
 				unset( $rows[ $index ]['data']['items'][ $i ]['reference'] );
 			}
-			unset( $rows[ $index ]['scope']['reference'], $rows[ $index ]['scope']['term'], $rows[ $index ]['data']['item']['reference'], $rows[ $index ]['data']['reference'] );
+			unset( $rows[ $index ]['scope']['references'], $rows[ $index ]['scope']['reference'], $rows[ $index ]['scope']['term'], $rows[ $index ]['data']['item']['reference'], $rows[ $index ]['data']['reference'] );
 		}
 		return array(
 			'action'           => 'evidence',

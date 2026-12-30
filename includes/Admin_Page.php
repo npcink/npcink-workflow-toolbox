@@ -498,6 +498,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<?php $this->render_editor_service(); ?>
 				<?php elseif ( $preferences_requested ) : ?>
 					<?php
+					Public_Site_Info::render();
 					if ( ! Daily_Article_Access::pilot() ) {
 						Public_Article_Grants::render();
 					}

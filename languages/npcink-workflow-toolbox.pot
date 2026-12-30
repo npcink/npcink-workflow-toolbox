@@ -11269,3 +11269,75 @@ msgstr ""
 
 msgid "Only hosted features require Cloud."
 msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Could not enable sharing. Review the current details and connection, then try again."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Public site details"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Workspace site details"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Smart Ask site details"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Workspace category and tag assignments"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Workspace content type and taxonomy identifiers"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Paused permissions:"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Other permissions still apply. Paused permissions resume automatically if the approved details, scope and connection match again. To revoke them permanently, leave them unchecked and save."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Leave a permission unchecked and save to revoke it."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Sharing is unavailable. Save to clear previous permissions."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Save sharing permissions"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Site Title"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Tagline"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Site Language"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Date Format"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Time Format"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send category and tag assignments and counts for current and future public, password-free posts to Npcink Cloud and its models on administrator requests. This does not grant body access."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
+msgstr ""

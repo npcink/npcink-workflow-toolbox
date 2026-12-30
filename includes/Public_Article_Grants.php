@@ -39,15 +39,20 @@ final class Public_Article_Grants {
 
 	/** Bypass per-request option caches so long-running clients see revocations. */
 	public static function allows( string $entry ): bool {
-		global $wpdb;
 		$id = get_current_user_id();
 		if ( ! $id || ! self::ready() || ! current_user_can( 'edit_others_posts' ) || ! current_user_can( 'edit_posts' ) || ! is_user_member_of_blog( $id ) ) {
 			return false;
 		}
+		return $id === ( self::current_grants( self::OPTION )[ $entry ] ?? null );
+	}
+
+	/** Read current-site storage without inheriting another entry's authorization. */
+	public static function current_grants( string $option ): array {
+		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- in-flight revocation.
-		$raw   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", self::OPTION ) );
-		$grant = is_string( $raw ) ? maybe_unserialize( $raw ) : null;
-		return is_array( $grant ) && $id === ( $grant[ $entry ] ?? null );
+		$raw   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", $option ) );
+		$grant = empty( $wpdb->last_error ) && is_string( $raw ) ? maybe_unserialize( $raw ) : null;
+		return is_array( $grant ) ? $grant : array();
 	}
 
 	/** One non-autoloaded counter shared by all workers and both destinations. */
