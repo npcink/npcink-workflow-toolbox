@@ -482,6 +482,46 @@ final class Daily_Article_Access {
 		return $this->local_grant() && Turn_Context::is_active();
 	}
 
+	/** Shared by local-only clients. The pilot's semantic results have a different shape. */
+	private static function local_search_schema(): array {
+		return array(
+			'type'       => 'object',
+			'required'   => array( 'results', 'partial', 'semantic', 'degraded' ),
+			'properties' => array(
+				'results'  => array(
+					'type'        => 'array',
+					'description' => '仅为当前授权范围内的候选。没有匹配不代表全站没有。',
+					'maxItems'    => 5,
+					'items'       => array(
+						'type'       => 'object',
+						'required'   => array( 'id', 'title', 'link' ),
+						'properties' => array(
+							'id'    => array( 'type' => 'integer' ),
+							'title' => array( 'type' => 'string' ),
+							'link'  => array( 'type' => 'string' ),
+							'match' => array(
+								'type'        => 'string',
+								'description' => '匿名访问可见的正文片段，不是全文。仅标题命中时可能没有此字段。',
+							),
+						),
+					),
+				),
+				'partial'  => array(
+					'type'        => 'boolean',
+					'description' => 'true 表示已知截断或片段读取不全，即使候选为空也不能判断为未命中。',
+				),
+				'semantic' => array(
+					'type' => 'string',
+					'enum' => array( 'not_requested' ),
+				),
+				'degraded' => array(
+					'type' => 'boolean',
+					'enum' => array( false ),
+				),
+			),
+		);
+	}
+
 	/** The MCP ability is open-world. Never offer its paid modes as a closed read. */
 	public function register_workspace_search(): void {
 		$enabled = $this->site_grants ? ! empty( get_option( Public_Article_Grants::OPTION )['workspace'] ) && Public_Article_Grants::ready()
@@ -507,7 +547,7 @@ final class Daily_Article_Access {
 						),
 					),
 				),
-				'output_schema'       => array( 'type' => 'object' ),
+				'output_schema'       => self::local_search_schema(),
 				'meta'                => array(
 					'show_in_rest' => false,
 					'mcp'          => array( 'public' => false ),
@@ -590,7 +630,7 @@ final class Daily_Article_Access {
 			array(
 				'category'            => 'npcink-toolbox',
 				'label'               => '搜索公开文章',
-				'description'         => $this->site_grants ? '必须指定 mode=keyword。仅在本站按连续短语查找最多五篇公开文章，返回标题、链接和匿名正文片段。partial 表示结果不全。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条候选，空结果不证明全站没有。match 仅为匿名正文片段，partial 表示已知截断或读取不全，不保证查全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+				'description'         => $this->site_grants ? '指定 mode=keyword，按连续短语查本站当前用户可编辑的公开文章，不调用 Cloud。最多五篇候选，match 是可选原文片段，不是全文。空结果不代表全站没有。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条候选，空结果不证明全站没有。match 仅为匿名正文片段，partial 表示已知截断或读取不全，不保证查全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => $this->site_grants ? array( 'query', 'mode' ) : array( 'query' ),
@@ -607,7 +647,7 @@ final class Daily_Article_Access {
 						),
 					),
 				),
-				'output_schema'       => array( 'type' => 'object' ),
+				'output_schema'       => $this->site_grants ? self::local_search_schema() : array( 'type' => 'object' ),
 				'meta'                => array(
 					'show_in_rest' => false,
 					'mcp'          => array( 'public' => true ),

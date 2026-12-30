@@ -173,11 +173,11 @@ namespace {
 	$wpdb = new class {
 		public $options = 'wp_options';
 		public $last_error = '';
-		public $slots = 3;
+		public $slots = 6;
 		public function prepare( $sql, ...$args ) { return $sql; }
 		public function get_var( $sql ) { return json_encode( $GLOBALS['db_grant'] ); }
 		public function query( $sql ) {
-			// All workers saw the same stale miss. The row now exists with three slots left.
+			// All workers saw the same stale miss. The row now exists with six slots left.
 			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
 			if ( ! str_starts_with( $sql, 'UPDATE' ) ) { throw new RuntimeException( 'Unexpected counter write' ); }
 			return $this->slots-- > 0 ? 1 : 0;
@@ -191,6 +191,11 @@ namespace {
 	verify_search( ! isset( $hooks['http_request_args'], $hooks['rest_dispatch_request'] ) );
 	$local = $specs[ Access::LOCAL_SEARCH ];
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];
+	$schema = $specs[ Access::ABILITY ]['output_schema'];
+	verify_search( $schema === $local['output_schema'] && 5 === $schema['properties']['results']['maxItems'] );
+	verify_search( array( 'keyword' ) === $specs[ Access::ABILITY ]['input_schema']['properties']['mode']['enum'] );
+	verify_search( array( 'not_requested' ) === $schema['properties']['semantic']['enum'] );
+	verify_search( ! in_array( 'match', $schema['properties']['results']['items']['required'], true ) );
 	$check = $specs[ Access::ABILITY ]['permission_callback'];
 	verify_search( $local['permission_callback']() && ! $check( array( 'mode' => 'keyword' ) ) );
 	$user = 2;
@@ -207,6 +212,12 @@ namespace {
 		return $execute( $args );
 	};
 	verify_search( 'Public test' === $site_search( 'test' )['results'][0]['match'] );
+	$empty = $site_search( 'none' );
+	verify_search( array() === $empty['results'] && false === $empty['partial'] );
+	$incomplete = $site_search( 'offline' );
+	verify_search( array() === $incomplete['results'] && true === $incomplete['partial'] );
+	verify_search( 'keyword_unavailable' === $site_search( 'error' )->code );
+	$wpdb->last_error = '';
 	$deny_cap = 'edit_post';
 	verify_search( array() === $site_search( 'Resources' )['results'] );
 	$deny_cap = '';
