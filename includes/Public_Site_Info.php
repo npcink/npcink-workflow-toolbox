@@ -1,0 +1,211 @@
+<?php
+/** Site administrator approval for the current WordPress profile, not a copy of it. */
+namespace Npcink_Toolbox;
+
+use Npcink_Cloud_Public_Site_Info as Profile;
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Public_Site_Info {
+	public const OPTION   = 'npcink_toolbox_public_site_info';
+	private const ENTRIES = array(
+		'workspace' => 'WordPress AI Workspace',
+		'smart_ask' => 'Smart Ask',
+	);
+
+	private const SCOPES = array(
+		'workspace_relations'   => 'npcink_workspace_post_relations_allowed',
+		'workspace_identifiers' => 'npcink_workspace_identifiers_allowed',
+	);
+
+	public static function register(): void {
+		add_action(
+			'admin_init',
+			static function () {
+				register_setting(
+					self::OPTION,
+					self::OPTION,
+					array(
+						'type'              => 'array',
+						'sanitize_callback' => array( self::class, 'sanitize' ),
+					)
+				);
+			}
+		);
+		foreach ( self::SCOPES as $entry => $hook ) {
+			add_filter(
+				$hook,
+				static function ( $allowed, $reading = true ) use ( $entry ) {
+					if ( 'workspace_relations' === $entry && true === $allowed ) {
+						return true;
+					}
+					if ( empty( get_option( self::OPTION, array() )[ $entry ] )
+						|| ( $reading && ( ! is_callable( array( 'Npcink_Cloud_WordPress_AI_Connector', 'using_workspace_model' ) )
+							|| ! \Npcink_Cloud_WordPress_AI_Connector::using_workspace_model()
+							|| ! \Npcink_Cloud_WordPress_AI_Connector::is_model_available( 'npcink-cloud-workspace-readonly' ) ) ) ) {
+						return false;
+					}
+					$revision = self::scope_revision( $entry );
+					return '' !== $revision && self::approved( $entry, $revision );
+				},
+				10,
+				2
+			);
+		}
+		foreach ( self::ENTRIES as $entry => $label ) {
+			add_filter(
+				'npcink_' . $entry . '_public_site_info_allowed',
+				static function ( $allowed, $home, $fields, $revision = '' ) use ( $entry ) {
+					return true === $allowed || ( '' !== $revision && self::approved( $entry, $revision ) );
+				},
+				10,
+				4
+			);
+		}
+	}
+
+	private static function scope_revision( string $entry ): string {
+		if ( ! self::active( 'workspace' ) || ! class_exists( Smart_Ask_Projection::class ) || ! Profile::current() ) {
+			return '';
+		}
+		if ( 'workspace_relations' === $entry && is_callable( array( 'Npcink_Cloud_Workspace_Batch', 'relations_allowed' ) )
+			&& in_array( 'for_workspace', get_class_methods( Smart_Ask_Projection::class ), true ) ) {
+			return Profile::revision( array( $entry => 'public_post_categories_tags_v1' ) );
+		}
+		if ( 'workspace_identifiers' !== $entry || ! is_callable( array( 'Npcink_Cloud_Workspace_Batch', 'identifier_tool' ) )
+			|| ! is_callable( array( Smart_Ask_Projection::class, 'public_identifier_sources' ) )
+			|| ! is_callable( array( 'Npcink_Cloud_WordPress_AI_Connector', 'is_model_available' ) ) ) {
+			return '';
+		}
+		// A newly reviewed source or a wider query must not inherit a previous grant.
+		$scope = array();
+		foreach ( Smart_Ask_Projection::public_identifier_sources() as $source ) {
+			$scope[ $source ] = Smart_Ask_Projection::policy( $source );
+		}
+		return $scope ? Profile::revision( array( $entry => $scope ) ) : '';
+	}
+
+	private static function active( string $entry ): bool {
+		if ( 'development' !== wp_get_environment_type() || ! current_user_can( 'manage_options' ) || ! class_exists( Profile::class ) ) {
+			return false;
+		}
+		if ( 'workspace' === $entry || isset( self::SCOPES[ $entry ] ) ) {
+			return defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) && true === NPCINK_WORKSPACE_READONLY_PILOT;
+		}
+		return 'smart_ask' === $entry && Smart_Ask_Evidence::enabled() && class_exists( Smart_Ask_Projection::class ) && in_array( 'set_public_profile', get_class_methods( Smart_Ask_Projection::class ), true );
+	}
+
+	public static function sanitize( $input ): array {
+		$approved = array();
+		foreach ( self::ENTRIES as $entry => $label ) {
+			if ( isset( $input[ $entry ] ) ) {
+				$facts = self::active( $entry ) ? Profile::current() : array();
+				if ( $facts && Profile::revision( $facts ) === $input[ $entry ] ) {
+					$approved[ $entry ] = $input[ $entry ];
+				} else {
+					add_settings_error( self::OPTION, 'site_info_changed', __( 'Could not enable sharing. Review the current details and connection, then try again.', 'npcink-workflow-toolbox' ) );
+					return array();
+				}
+			}
+		}
+		foreach ( self::SCOPES as $entry => $hook ) {
+			if ( ! isset( $input[ $entry ] ) ) {
+				continue;
+			}
+			$revision = self::scope_revision( $entry );
+			if ( '' === $revision || $revision !== $input[ $entry ] ) {
+				add_settings_error( self::OPTION, 'site_info_changed', __( 'Could not enable sharing. Review the current details and connection, then try again.', 'npcink-workflow-toolbox' ) );
+				return array();
+			}
+			$approved[ $entry ] = $revision;
+		}
+		return $approved;
+	}
+
+	private static function approved( string $entry, string $revision ): bool {
+		return self::active( $entry ) && $revision === ( get_option( self::OPTION, array() )[ $entry ] ?? null );
+	}
+
+	public static function smart_revision(): string {
+		if ( ! self::active( 'smart_ask' ) || empty( get_option( self::OPTION, array() )['smart_ask'] ) ) {
+			return '';
+		}
+		$facts    = Profile::current();
+		$revision = Profile::revision( $facts );
+		return $facts && self::approved( 'smart_ask', $revision ) ? $revision : '';
+	}
+
+	public static function smart_profile( array $raw ): array {
+		if ( ! is_string( $raw['home_url'] ?? null ) || '' === self::smart_revision() ) {
+			return array();
+		}
+		$data = array(
+			'home_url' => trailingslashit( $raw['home_url'] ),
+			'language' => $raw['language'] ?? null,
+		);
+		foreach ( array(
+			'name'        => 'name',
+			'description' => 'tagline',
+		) as $source => $key ) {
+			if ( is_string( $raw[ $source ] ?? null ) ) {
+				$data[ $key ] = wp_specialchars_decode( $raw[ $source ], ENT_QUOTES );
+			}
+		}
+		// Toolkit v1 omits date/time formats; do not expand the underlying MCP response.
+		$data += array_intersect_key( Profile::current(), array_flip( array( 'date_format', 'time_format' ) ) );
+		return Profile::project( 'smart_ask', $data );
+	}
+
+	public static function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$entries = array_filter( self::ENTRIES, array( self::class, 'active' ), ARRAY_FILTER_USE_KEY );
+		$saved   = get_option( self::OPTION, array() );
+		$facts   = $entries ? Profile::current() : array();
+		if ( ! $facts && ! $saved ) {
+			return;
+		}
+		$revision    = $facts ? Profile::revision( $facts ) : '';
+		$relations   = self::scope_revision( 'workspace_relations' );
+		$identifiers = self::scope_revision( 'workspace_identifiers' );
+		$labels      = array(
+			'name'        => __( 'Site Title', 'npcink-workflow-toolbox' ),
+			'tagline'     => __( 'Tagline', 'npcink-workflow-toolbox' ),
+			'language'    => __( 'Site Language', 'npcink-workflow-toolbox' ),
+			'date_format' => __( 'Date Format', 'npcink-workflow-toolbox' ),
+			'time_format' => __( 'Time Format', 'npcink-workflow-toolbox' ),
+		);
+		?>
+		<form method="post" action="options.php" id="npcink-public-site-info">
+			<?php settings_fields( self::OPTION ); ?>
+			<h2><?php esc_html_e( 'Public site details', 'npcink-workflow-toolbox' ); ?></h2>
+			<input type="hidden" name="<?php echo esc_attr( self::OPTION ); ?>[save]" value="1" />
+			<?php if ( $facts ) : ?>
+				<ul>
+					<?php foreach ( $facts as $field => $value ) : ?>
+						<li><?php echo esc_html( $labels[ $field ] . ': ' . ( '' === $value ? '—' : $value ) ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+				<?php if ( array_diff( array_intersect_key( (array) $saved, self::ENTRIES ), array( $revision ) ) || ( isset( $saved['workspace_relations'] ) && $saved['workspace_relations'] !== $relations ) || ( isset( $saved['workspace_identifiers'] ) && $saved['workspace_identifiers'] !== $identifiers ) ) : ?>
+					<p><?php esc_html_e( 'The details or connection changed. Sharing is paused until you confirm again.', 'npcink-workflow-toolbox' ); ?></p>
+				<?php endif; ?>
+				<p><?php esc_html_e( 'Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Changes require review. Uncheck and save to revoke.', 'npcink-workflow-toolbox' ); ?></p>
+				<?php foreach ( $entries as $entry => $label ) : ?>
+					<label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $entry . ']' ); ?>" value="<?php echo esc_attr( $revision ); ?>" <?php checked( $revision, $saved[ $entry ] ?? '' ); ?> /> <?php echo esc_html( $label ); ?></label>
+				<?php endforeach; ?>
+				<?php if ( '' !== $relations ) : ?>
+					<p><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[workspace_relations]' ); ?>" value="<?php echo esc_attr( $relations ); ?>" <?php checked( $relations, $saved['workspace_relations'] ?? '' ); ?> /> <?php esc_html_e( 'Allow WordPress AI Workspace to send category and tag assignments and counts for current and future public, password-free posts to Npcink Cloud and its models on administrator requests. This does not grant body access.', 'npcink-workflow-toolbox' ); ?></label></p>
+				<?php endif; ?>
+				<?php if ( '' !== $identifiers ) : ?>
+					<p><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[workspace_identifiers]' ); ?>" value="<?php echo esc_attr( $identifiers ); ?>" <?php checked( $identifiers, $saved['workspace_identifiers'] ?? '' ); ?> /> <?php esc_html_e( 'Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content.', 'npcink-workflow-toolbox' ); ?></label></p>
+				<?php endif; ?>
+			<?php else : ?>
+				<p><?php esc_html_e( 'Sharing is unavailable. Save to clear previous permissions.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
+			<?php submit_button( __( 'Save sharing permissions', 'npcink-workflow-toolbox' ), 'secondary' ); ?>
+		</form>
+		<?php
+	}
+}

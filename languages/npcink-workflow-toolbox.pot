@@ -11269,3 +11269,55 @@ msgstr ""
 
 msgid "Only hosted features require Cloud."
 msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Could not enable sharing. Review the current details and connection, then try again."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Public site details"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "The details or connection changed. Sharing is paused until you confirm again."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Changes require review. Uncheck and save to revoke."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Sharing is unavailable. Save to clear previous permissions."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Save sharing permissions"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Site Title"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Tagline"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Site Language"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Date Format"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Time Format"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send category and tag assignments and counts for current and future public, password-free posts to Npcink Cloud and its models on administrator requests. This does not grant body access."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
+msgstr ""

@@ -8,5 +8,6 @@ function npcink_cloud_addon_dispatch_site_knowledge_runtime( array $runtime_payl
 
 class Npcink_Cloud_WordPress_AI_Connector {
 	public static function is_model_available( string $id ): bool {}
+	public static function using_workspace_model(): bool {}
 	public static function in_workspace_turn(): bool {}
 }

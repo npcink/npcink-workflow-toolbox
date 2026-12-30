@@ -17,7 +17,8 @@ namespace Npcink_Toolbox {
 	class Native_Article_Search {
 		public function public_matches( $query ) {
 			++$GLOBALS['calls'];
-			return 'down' === $query ? null : array( 'ids' => array( 1, 2 ), 'degraded' => false );
+			if ( 'empty' === $query ) { return array( 'ids' => array(), 'degraded' => false ); }
+			return 'down' === $query ? null : array( 'ids' => array( 1, 2 ), 'degraded' => 'rank' === $query );
 		}
 	}
 }
@@ -100,10 +101,23 @@ namespace {
 		verify_search( array() === $wp( array(), array( 'search' => 'blocked', 'post_type' => array( 'post' ) ) ) && 3 === $calls && $counter === file_get_contents( $dir . '/npcink119-daily-rate' ) );
 		$GLOBALS[ $flag ] = false;
 	}
+	$page = array_map( static fn( $id ) => array( 'id' => $id ), range( 3, 12 ) );
+	$args = array( 'post_type' => array( 'post' ), 'per_page' => 10 );
+	$status = $hooks['npcink_workspace_search_status'];
+	verify_search( $page === $wp( $page, array( 'search' => 'full' ) + $args ) && 3 === $calls && '' === $status( '' ) );
+	verify_search( array_slice( $page, 0, 5 ) === $wp( $page, array( 'search' => 'default', 'post_type' => array( 'post' ) ) ) && 3 === $calls );
+	$short = array_slice( $page, 0, 8 );
+	foreach ( array( 'empty', 'empty' ) as $q ) {
+		verify_search( $short === $wp( $short, array( 'search' => $q ) + $args ) && 4 === $calls && 'available' === $status( '' ) );
+	}
+	$short[] = array( 'id' => 1, 'title' => 'Native' );
+	$merged = $wp( $short, array( 'search' => 'rank' ) + $args );
+	verify_search( $short === array_slice( $merged, 0, 9 ) && 10 === count( $merged ) && 2 === $merged[9]['id'] && 'degraded' === $status( '' ) && 5 === $calls );
+	verify_search( array( 1 ) === array_column( $wp( array(), array( 'search' => 'rank', 'per_page' => 1 ) + $args ), 'id' ) && 5 === $calls );
 	foreach ( array( 'down', 'other' ) as $q ) {
 		verify_search( array( 1 ) === $wp( array( 1 ), array( 'search' => $q, 'post_type' => array( 'post' ) ) ) );
 	}
-	verify_search( 4 === $calls );
+	verify_search( 6 === $calls && 'unavailable' === $status( '' ) );
 	$fragment = $hooks['npcink_workspace_public_match'];
 	verify_search( 'Public test' === $fragment( null, 1, 'test' ) );
 	$many = $search( 'many', 'hybrid' );
@@ -111,7 +125,7 @@ namespace {
 	$posts[1]->post_password = 'protected';
 	verify_search( null === $fragment( null, 1, 'test' ) );
 	$user = 2;
-	verify_search( $search( 'test', 'keyword' ) instanceof WP_Error && 5 === $calls );
+	verify_search( $search( 'test', 'keyword' ) instanceof WP_Error && 7 === $calls );
 	// A separate minute for the independent Workspace permission matrix.
 	unlink( $dir . '/npcink119-daily-rate' );
 	$user = 1;
@@ -134,12 +148,12 @@ namespace {
 	$grant['mcp'] = true;
 	verify_search( 'knowledge_denied' === $tool( array( 'query' => 'revoke' ) )->code );
 	verify_search( $before === $reads );
-	verify_search( ! $local['permission_callback']() && ! $discover( array() ) && 5 === $calls );
+	verify_search( ! $local['permission_callback']() && ! $discover( array() ) && 7 === $calls );
 	// No paid entry granted. Local consent belongs to each destination separately.
 	$grant = array( 'user' => 1, 'local_article_read' => true, 'mcp_public_results' => true );
 	verify_search( ! $discover( array() ) && 'Public test' === $search( 'test', 'keyword' )['results'][0]['match'] );
 	foreach ( array( 'semantic', 'hybrid' ) as $paid ) {
-		verify_search( $search( 'test', $paid ) instanceof WP_Error && 5 === $calls );
+		verify_search( $search( 'test', $paid ) instanceof WP_Error && 7 === $calls );
 	}
 	$grant['workspace_public_results'] = true;
 	$grant['mcp_public_results'] = false;
@@ -151,7 +165,7 @@ namespace {
 	verify_search( 'knowledge_denied' === $search( 'local-revoke', 'keyword' )->code && $before === $reads );
 	$grant['local_article_read'] = false;
 	verify_search( ! $local['permission_callback']() && $search( 'test', 'keyword' ) instanceof WP_Error );
-	verify_search( $search( 'test', 'hybrid' ) instanceof WP_Error && 5 === $calls );
+	verify_search( $search( 'test', 'hybrid' ) instanceof WP_Error && 7 === $calls );
 	// A normal site never consumes a development grant, even with an available Cloud connector.
 	require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
 	$env = 'production';
@@ -200,6 +214,6 @@ namespace {
 	verify_search( 'knowledge_denied' === $site_search( 'site-revoke' )->code && $before === $reads );
 	verify_search( ! $check( array( 'mode' => 'keyword' ) ) );
 	$db_grant = $grant;
-	verify_search( 'knowledge_limited' === $site_search( 'test' )->code && 5 === $calls );
+	verify_search( 'knowledge_limited' === $site_search( 'test' )->code && 7 === $calls );
 	echo "Public search modes and authorization passed\n";
 }

@@ -13,6 +13,7 @@ function npcink_toolbox_uninstall_current_site(): void {
 		array(
 			'npcink_toolbox_settings',
 			'npcink_toolbox_content_context',
+			'npcink_toolbox_public_site_info',
 			'npcink_toolbox_public_articles',
 			'npcink_toolbox_public_article_rate',
 			'npcink_toolbox_editor_model',

@@ -64,6 +64,8 @@ final class Plugin {
 			require_once __DIR__ . '/Native_Article_Search.php';
 			( new Native_Article_Search() )->register_hooks();
 		}
+		require_once __DIR__ . '/Public_Site_Info.php';
+		Public_Site_Info::register();
 		require_once __DIR__ . '/Public_Article_Grants.php';
 		require_once __DIR__ . '/Daily_Article_Access.php';
 		Daily_Article_Access::register();

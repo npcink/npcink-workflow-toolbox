@@ -99,3 +99,11 @@ if ( ! class_exists( 'Npcink_Cloud_Native_Media_Transport' ) ) {
 		}
 	}
 }
+
+if ( ! class_exists( 'Npcink_Cloud_Public_Site_Info' ) ) {
+	final class Npcink_Cloud_Public_Site_Info {
+		public static function current(): array { return array(); }
+		public static function revision( array $facts ): string { return ''; }
+		public static function project( string $entry, array $data ): array { return array(); }
+	}
+}

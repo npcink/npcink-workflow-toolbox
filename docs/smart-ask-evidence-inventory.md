@@ -25,7 +25,7 @@
 | `list-comments` | 全站或本轮文章引用，强制 approve | total，无评论、邮箱、昵称或 IP |
 | `list-media` | 媒体类型、空替代文本/说明筛选 | total，无文件名、地址或二进制 |
 | `list-post-image-references` | 文章引用、最小大小、是否排除特色图 | 匹配数、大小未知数、未解析数、扫描是否截断 |
-| `get-article-publish-preflight-context` | 文章引用、检查项 | 选定项目的存在、分配或长度阈值布尔值，严重度单列，无正文 |
+| `get-article-publish-preflight-context` | 单篇 `reference`；development 查询试点也可传本轮 `references`（1–5 个不同文章引用，CSV） | 单篇仍返回所选检查与严重度。批量只返回引用、手动摘要/特色图片/分类的所选布尔值和未知字段，无正文；下表原始批能力仍不开放 |
 | `get-post-seo-geo-readiness` | 文章引用、检查项 | 六项检查中所选的元数据、分配状态或启发式条件布尔值，不含关键词值或建议文本 |
 | `get-environment-snapshot` | runtime / plugins / volume / cache_and_debug / load 单选，区内选字段 | 版本、限额及布尔状态；插件数；内容规模；缓存调试开关；可见主机负载。无路径、插件行或日志 |
 | `wp-ops-diagnostics-detail` | plugins / database / cron_events / opcache 单选，区内选字段 | `Smart_Ask_Read_Metadata::operations_diagnostics()` 的 summary_fields，排除明细、任务参数和日志 |
