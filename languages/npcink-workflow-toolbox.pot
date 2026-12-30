@@ -11279,11 +11279,31 @@ msgid "Public site details"
 msgstr ""
 
 #: includes/Public_Site_Info.php
-msgid "The details or connection changed. Sharing is paused until you confirm again."
+msgid "Workspace site details"
 msgstr ""
 
 #: includes/Public_Site_Info.php
-msgid "Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Changes require review. Uncheck and save to revoke."
+msgid "Smart Ask site details"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Workspace category and tag assignments"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Workspace content type and taxonomy identifiers"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Paused permissions:"
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Other permissions still apply. Paused permissions resume automatically if the approved details, scope and connection match again. To revoke them permanently, leave them unchecked and save."
+msgstr ""
+
+#: includes/Public_Site_Info.php
+msgid "Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Leave a permission unchecked and save to revoke it."
 msgstr ""
 
 #: includes/Public_Site_Info.php

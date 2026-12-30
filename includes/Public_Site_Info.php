@@ -124,7 +124,9 @@ final class Public_Site_Info {
 	}
 
 	private static function approved( string $entry, string $revision ): bool {
-		return self::active( $entry ) && $revision === ( get_option( self::OPTION, array() )[ $entry ] ?? null );
+		return self::active( $entry )
+			&& $revision === ( get_option( self::OPTION, array() )[ $entry ] ?? null )
+			&& $revision === ( Public_Article_Grants::current_grants( self::OPTION )[ $entry ] ?? null );
 	}
 
 	public static function smart_revision(): string {
@@ -162,7 +164,7 @@ final class Public_Site_Info {
 			return;
 		}
 		$entries = array_filter( self::ENTRIES, array( self::class, 'active' ), ARRAY_FILTER_USE_KEY );
-		$saved   = get_option( self::OPTION, array() );
+		$saved   = Public_Article_Grants::current_grants( self::OPTION );
 		$facts   = $entries ? Profile::current() : array();
 		if ( ! $facts && ! $saved ) {
 			return;
@@ -170,7 +172,22 @@ final class Public_Site_Info {
 		$revision    = $facts ? Profile::revision( $facts ) : '';
 		$relations   = self::scope_revision( 'workspace_relations' );
 		$identifiers = self::scope_revision( 'workspace_identifiers' );
-		$labels      = array(
+		$current     = array_fill_keys( array_keys( $entries ), $revision ) + array(
+			'workspace_relations'   => $relations,
+			'workspace_identifiers' => $identifiers,
+		);
+		$paused      = array();
+		foreach ( array(
+			'workspace'             => __( 'Workspace site details', 'npcink-workflow-toolbox' ),
+			'smart_ask'             => __( 'Smart Ask site details', 'npcink-workflow-toolbox' ),
+			'workspace_relations'   => __( 'Workspace category and tag assignments', 'npcink-workflow-toolbox' ),
+			'workspace_identifiers' => __( 'Workspace content type and taxonomy identifiers', 'npcink-workflow-toolbox' ),
+		) as $entry => $label ) {
+			if ( isset( $saved[ $entry ] ) && ( empty( $current[ $entry ] ) || $saved[ $entry ] !== $current[ $entry ] ) ) {
+				$paused[] = $label;
+			}
+		}
+		$labels = array(
 			'name'        => __( 'Site Title', 'npcink-workflow-toolbox' ),
 			'tagline'     => __( 'Tagline', 'npcink-workflow-toolbox' ),
 			'language'    => __( 'Site Language', 'npcink-workflow-toolbox' ),
@@ -182,16 +199,17 @@ final class Public_Site_Info {
 			<?php settings_fields( self::OPTION ); ?>
 			<h2><?php esc_html_e( 'Public site details', 'npcink-workflow-toolbox' ); ?></h2>
 			<input type="hidden" name="<?php echo esc_attr( self::OPTION ); ?>[save]" value="1" />
+			<?php if ( $paused ) : ?>
+				<p><?php esc_html_e( 'Paused permissions:', 'npcink-workflow-toolbox' ); ?> <?php echo esc_html( implode( ', ', $paused ) ); ?></p>
+				<p><?php esc_html_e( 'Other permissions still apply. Paused permissions resume automatically if the approved details, scope and connection match again. To revoke them permanently, leave them unchecked and save.', 'npcink-workflow-toolbox' ); ?></p>
+			<?php endif; ?>
 			<?php if ( $facts ) : ?>
 				<ul>
 					<?php foreach ( $facts as $field => $value ) : ?>
 						<li><?php echo esc_html( $labels[ $field ] . ': ' . ( '' === $value ? '—' : $value ) ); ?></li>
 					<?php endforeach; ?>
 				</ul>
-				<?php if ( array_diff( array_intersect_key( (array) $saved, self::ENTRIES ), array( $revision ) ) || ( isset( $saved['workspace_relations'] ) && $saved['workspace_relations'] !== $relations ) || ( isset( $saved['workspace_identifiers'] ) && $saved['workspace_identifiers'] !== $identifiers ) ) : ?>
-					<p><?php esc_html_e( 'The details or connection changed. Sharing is paused until you confirm again.', 'npcink-workflow-toolbox' ); ?></p>
-				<?php endif; ?>
-				<p><?php esc_html_e( 'Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Changes require review. Uncheck and save to revoke.', 'npcink-workflow-toolbox' ); ?></p>
+				<p><?php esc_html_e( 'Select only if this site and these details are public. Selected tools may send them to Npcink Cloud and its models on administrator requests. Leave a permission unchecked and save to revoke it.', 'npcink-workflow-toolbox' ); ?></p>
 				<?php foreach ( $entries as $entry => $label ) : ?>
 					<label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $entry . ']' ); ?>" value="<?php echo esc_attr( $revision ); ?>" <?php checked( $revision, $saved[ $entry ] ?? '' ); ?> /> <?php echo esc_html( $label ); ?></label>
 				<?php endforeach; ?>

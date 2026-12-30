@@ -366,13 +366,13 @@ final class Smart_Ask_Evidence {
 					return $this->partial( 'budget' );
 				}
 			}
-			if ( $this->profile_used && $this->site_revision !== Public_Site_Info::smart_revision() ) {
-				return self::unavailable();
-			}
 			foreach ( $this->batch_receipts as [ $ability, $args, $receipt ] ) {
 				if ( $receipt !== $this->batch_call( $ability, $args ) ) {
 					return self::unavailable();
 				}
+			}
+			if ( $this->profile_used && ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) ) {
+				return self::unavailable();
 			}
 			$response = $client->execute_runtime( $payload, 'smart_ask_' . wp_generate_uuid4(), 'smart_ask_evidence_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) {
@@ -1036,6 +1036,13 @@ final class Smart_Ask_Evidence {
 			}
 			// Reserve the attempt without citing it. Only a validated result gets a one-based read number.
 			$this->seen[ $key ] = 0;
+			if ( 'npcink-abilities-toolkit/site-info' === $name && 'profile' === ( $args['field'] ?? null ) ) {
+				$this->profile_used = true;
+				if ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) {
+					$this->site_revision = '';
+					return $base + array( 'status' => 'unavailable' );
+				}
+			}
 			if ( isset( $this->cache[ $raw_key ] ) ) {
 				$base['observed_at'] = $this->cache[ $raw_key ]['time'];
 				$raw                 = $this->cache[ $raw_key ]['result'];
@@ -1121,9 +1128,6 @@ final class Smart_Ask_Evidence {
 			}
 			if ( null !== $population && 'exact_for_filter' === ( $meaning['total'] ?? '' ) && is_int( $data['total'] ?? null ) ) {
 				$this->totals[ $population ] ??= $this->reads;
-			}
-			if ( 'npcink-abilities-toolkit/site-info' === $name && 'profile' === ( $args['field'] ?? null ) ) {
-				$this->profile_used = true;
 			}
 			$this->seen[ $key ] = $this->reads;
 			$partial            = ! empty( $data['truncated'] ) || ! empty( $data['scan_truncated'] ) || ! empty( $data['unresolved_count'] ) || ! empty( $data['unavailable_fields'] );

@@ -10,12 +10,26 @@ define( 'NPCINK_WORKSPACE_READONLY_PILOT', true );
 require $argv[1] . '/includes/class-cloud-wordpress-ai-workspace-model.php';
 require $argv[2] . '/includes/Packages/Read_Definitions/Public_Static_Text.php';
 require $argv[2] . '/includes/Packages/Read_Definitions/Smart_Ask_Projection.php';
-foreach ( array( 'Article_Credential_Rules', 'Public_Site_Info', 'Smart_Ask_Evidence' ) as $file ) { require dirname( __DIR__ ) . '/includes/' . $file . '.php'; }
+foreach ( array( 'Article_Credential_Rules', 'Public_Article_Grants', 'Public_Site_Info', 'Smart_Ask_Evidence' ) as $file ) { require dirname( __DIR__ ) . '/includes/' . $file . '.php'; }
 function verify( $ok, $why ) { if ( ! $ok ) { throw new RuntimeException( $why ); } }
 function wp_get_environment_type() { return 'development'; }
 function current_user_can( $cap ) { return $GLOBALS['admin']; }
 function wp_specialchars_decode( $text, $flags ) { return htmlspecialchars_decode( $text, $flags ); }
 function get_option( $key, $default = false ) { return $GLOBALS['options'][ $key ] ?? $default; }
+function maybe_unserialize( $raw ) { return @unserialize( $raw, array( 'allowed_classes' => false ) ); }
+// Normal writes populate both views. A second worker changes storage only.
+$wpdb = new class {
+	public $options = 'wp_7_options';
+	public $last_error = '';
+	public function prepare( $sql, $key ) {
+		verify( str_contains( $sql, 'FROM wp_7_options WHERE option_name = %s' ) && Grants::OPTION === $key, 'Current site and grant option only' );
+		return $sql;
+	}
+	public function get_var( $sql ) {
+		$this->last_error = $GLOBALS['storage']['error'] ?? '';
+		return isset( $GLOBALS['storage'] ) ? $GLOBALS['storage']['raw'] : serialize( get_option( Grants::OPTION ) );
+	}
+};
 function home_url( $path = '' ) { return 'https://library.example' . $path; }
 function trailingslashit( $str ) { return rtrim( $str, '/' ) . '/'; }
 function get_locale() { return 'zh_CN'; }
@@ -25,7 +39,7 @@ function add_filter( $key, $callback, ...$args ) { $GLOBALS['hooks'][ $key ] = $
 function has_filter( $key ) { return isset( $GLOBALS['hooks'][ $key ] ); }
 function apply_filters( $key, $default, ...$args ) {
 	$result = $GLOBALS['hooks'][ $key ]( $default, ...$args );
-	if ( ! empty( $GLOBALS['revoke'] ) ) { unset( $GLOBALS['options'][ Grants::OPTION ]['smart_ask'] ); }
+	if ( isset( $GLOBALS['during_projection'] ) ) { $GLOBALS['storage'] = $GLOBALS['during_projection']; }
 	return $result;
 }
 function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
@@ -56,6 +70,7 @@ class Npcink_Cloud_Runtime_Client_Factory {
 	public static function configured() { return new self(); }
 	public function execute_runtime( $payload ) {
 		$GLOBALS['sent'][] = $payload['input'];
+		if ( isset( $GLOBALS['before_read'] ) ) { $GLOBALS['storage'] = $GLOBALS['before_read']; }
 		if ( isset( $GLOBALS['replay'] ) ) {
 			$message = ( $GLOBALS['replay'] )( count( $GLOBALS['sent'] ), $payload['input'] );
 			return array( 'data' => array( 'run_id' => 'run_1', 'status' => 'completed', 'result' => array( 'messages' => array( $message ) ) ) );
@@ -103,13 +118,26 @@ verify( ! str_contains( json_encode( $sent[0] ), 'Libraries' ) && str_contains( 
 verify( 'Libraries' === ( $answer['message'] ?? '' ) && str_contains( $sent[1]['messages'][4]['content'], 'duplicate' ), 'Follow-up answer and duplicate receipt' );
 $read = json_decode( $sent[1]['messages'][3]['content'], true );
 verify( $read['data'] == $workspace() && 5 === count( $read['data'] ) && ! str_contains( json_encode( $sent ), 'PRIVATE' ), 'Both tools see same five facts' );
-$revoke = true;
-$sent = array();
-verify( is_wp_error( Evidence::answer( array( 'Who is this site for?' ) ) ) && 1 === count( $sent ), 'No follow-up after revocation during projection' );
-$revoke = false;
-$options[ Grants::OPTION ] = Grants::sanitize( array( 'workspace' => $revision, 'smart_ask' => $revision ) );
+$denials = array(
+	array( 'raw' => serialize( array() ) ),
+	array( 'raw' => null ),
+	array( 'raw' => 'not serialized' ),
+	array( 'raw' => serialize( array( 'smart_ask' => 'other', 'workspace' => 'other' ) ) ),
+	array( 'raw' => serialize( $options[ Grants::OPTION ] ), 'error' => 'failed' ),
+);
+foreach ( $denials as $denial ) {
+	foreach ( array( 'during_projection' => 1, 'before_read' => 0 ) as $stage => $expected_reads ) {
+		$GLOBALS[ $stage ] = $denial;
+		$sent = array();
+		$before = $ability->reads;
+		$result = Evidence::answer( array( 'Who is this site for?' ) );
+		verify( is_wp_error( $result ) && 1 === count( $sent ) && ! str_contains( json_encode( $sent ), 'Libraries' ) && $before + $expected_reads === $ability->reads, 'No protected delivery or retry: ' . $stage );
+		verify( ! $workspace() && ! Grants::smart_revision() && $revision === get_option( Grants::OPTION )['smart_ask'], 'Storage overrides stale request cache on both hosts' );
+		unset( $GLOBALS[ $stage ], $storage );
+	}
+}
 $options['blogdescription'] = 'New';
-verify( str_contains( render_grants(), 'Sharing is paused' ), 'Stale review shown' );
+verify( str_contains( render_grants(), 'Paused permissions:' ), 'Stale review shown' );
 verify( ! $workspace() && ! Grants::smart_revision() && ! Grants::sanitize( array( 'workspace' => $revision ) ), 'Changed values and stale form rejected' );
 $options['blogdescription'] = 'Libraries';
 $key = 'other';
@@ -139,6 +167,18 @@ verify( $allowed() && ! $workspace() && ! Grants::smart_revision(), 'Relations a
 $identifiers = static fn( $reading = true ) => apply_filters( 'npcink_workspace_identifiers_allowed', false, $reading );
 verify( ! $identifiers( false ) && preg_match( '/\[workspace_identifiers\]" value="([a-f0-9]{64})"/', render_grants(), $ids ), 'Relations do not authorize structure' );
 verify( ! Grants::sanitize( array( 'workspace_identifiers' => $matches[1] ) ) && ! Grants::sanitize( array( 'workspace_identifiers' => $revision ) ), 'No reused grant' );
+$relations_only = $options[ Grants::OPTION ];
+$options[ Grants::OPTION ] += Grants::sanitize( array( 'workspace' => $revision, 'smart_ask' => $revision, 'workspace_identifiers' => $ids[1] ) );
+$options['blogdescription'] = 'New';
+$html = render_grants();
+verify( str_contains( $html, 'Paused permissions: Workspace site details, Smart Ask site details' ) && str_contains( $html, 'resume automatically' ) && str_contains( $html, 'unchecked and save' ) && 2 === substr_count( $html, ' checked' ), 'Mixed grants identify only paused profiles and explain restoration and revocation' );
+verify( ! $workspace() && ! Grants::smart_revision() && $allowed() && $identifiers(), 'Relations and identifiers stay authorized' );
+$options['blogdescription'] = 'Libraries';
+verify( $workspace() && Grants::smart_revision() && ! str_contains( render_grants(), 'Paused permissions:' ), 'Exact restoration resumes unchanged grants without saving' );
+$options['blogdescription'] = 'New';
+$options[ Grants::OPTION ] = Grants::sanitize( $relations_only );
+$options['blogdescription'] = 'Libraries';
+verify( ! $workspace() && ! Grants::smart_revision() && ! $identifiers() && $allowed(), 'Saving only the checked grant prevents automatic restoration of unchecked grants' );
 $key = 'other';
 verify( ! $allowed(), 'No approval transfer to another connection' );
 $key = 'current';
@@ -188,7 +228,8 @@ $registry['npcink-abilities-toolkit/list-posts'] = new class {
 	public function check_permissions( $args ) { return true; }
 	public function execute( $args ) { ++$this->reads; return $GLOBALS['list_fixture'] ?? array( 'total' => 1, 'items' => array( array( 'id' => 1, 'author' => 'PRIVATE' ) ) ); }
 };
-$pilot = new \Npcink_Abilities_Toolkit\Integration\Workspace_Readonly();
+$list_source = $registry['npcink-abilities-toolkit/list-posts'];
+$pilot = new \Npcink_Abilities_Toolkit\Integration\Workspace_Readonly( static fn( $name, $ability ) => $ability === $list_source );
 $pilot->boot();
 $pilot->register();
 $name = 'npcink-workspace/list-posts';
@@ -197,6 +238,11 @@ $data = wp_get_ability( $name )->execute( $args );
 $project = static fn() => Npcink_Cloud_Workspace_Batch::project( $name, array( 'wp_tool_result' => array( 'ability' => $name, 'status' => 'success', 'data' => $data ) ), $args );
 $row = $project()['wp_tool_result']['data']['items'][0];
 verify( array( 'History' ) === $row['categories'] && array( 'Maps' ) === $row['tags'] && ! isset( $row['author'] ), 'Toolbox consent, Toolkit result and real Addon projection agree' );
+foreach ( $denials as $storage ) {
+	if ( isset( $storage['error'] ) ) { $storage['raw'] = serialize( $options[ Grants::OPTION ] ); }
+	verify( null === $project() && 1 === $registry['npcink-abilities-toolkit/list-posts']->reads, 'Stale Workspace grant cannot deliver or retry' );
+}
+unset( $storage );
 $options[ Grants::OPTION ] = Grants::sanitize( array( 'save' => '1' ) );
 verify( null === $project() && 1 === $registry['npcink-abilities-toolkit/list-posts']->reads, 'Withdrawal blocks the same result without rereading' );
 // Body permission is independent of relation consent. Two same-title rows cannot be joined by title.
@@ -243,7 +289,7 @@ $grant = array( 'workspace_identifiers' => $ids[1] );
 $options[ Grants::OPTION ] = Grants::sanitize( $grant );
 verify( $identifiers() && ! $allowed() && ! $workspace() && ! Grants::smart_revision(), 'Identifiers alone grant no other permission' );
 $key = 'changed';
-verify( ! $identifiers( false ) && ! Grants::sanitize( $grant ) && str_contains( render_grants(), 'Sharing is paused' ), 'Destination change invalidates the saved and pending grant' );
+verify( ! $identifiers( false ) && ! Grants::sanitize( $grant ) && str_contains( render_grants(), 'Paused permissions: Workspace content type and taxonomy identifiers' ), 'Destination change invalidates the saved and pending grant' );
 $key = 'current';
 foreach ( array( 'connected', 'admin' ) as $flag ) {
 	$GLOBALS[ $flag ] = false;
@@ -274,6 +320,11 @@ $turn = true;
 $data = Npcink_Cloud_Workspace_Batch::identifier_tool()->execute( $args );
 $send = static fn() => Npcink_Cloud_Workspace_Batch::project( $name, array( 'wp_tool_result' => array( 'ability' => $name, 'status' => 'success', 'data' => $data ) ), $args );
 verify( array( 'book' ) === $send()['wp_tool_result']['data']['names'] && 1 === $source->reads, 'One selected read, no repeated query' );
+foreach ( $denials as $storage ) {
+	if ( isset( $storage['error'] ) ) { $storage['raw'] = serialize( $options[ Grants::OPTION ] ); }
+	verify( null === $send() && 1 === $source->reads, 'Stale Workspace grant cannot deliver or retry' );
+}
+unset( $storage );
 $options[ Grants::OPTION ] = Grants::sanitize( array( 'save' => '1' ) );
 verify( null === $send() && ! isset( apply_filters( 'wpai_workspace_tool_candidates', array() )[ $name ] ) && 1 === $source->reads, 'Withdrawal stops pending delivery and new discovery' );
 // Same three selected posts through both hosts. Registry callbacks stand in for WordPress.
