@@ -109,13 +109,24 @@ final class Native_Media_Search {
 		wp_send_json_success( $rows );
 	}
 
+	private function managed_search(): bool {
+		return is_callable( array( Transport::class, 'managed_list_ids' ) )
+			&& is_callable( array( Transport::class, 'managed' ) ) && Transport::managed();
+	}
+
+	/** The URL is untrusted. Intersect once per list, preserving search order. */
+	private function permitted_list_ids( array $ids ): array {
+		return $this->managed_search() ? array_intersect( $ids, Transport::managed_list_ids( $ids ) ) : $ids;
+	}
+
 	private function visible( int $id ): bool {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status || '' !== $post->post_password
 			|| ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) || ! wp_attachment_is_image( $id ) ) {
 			return false;
 		}
-		if ( $post->post_parent ) {
+		// Managed search already verified actual public use, not just the upload parent.
+		if ( $post->post_parent && ! $this->managed_search() ) {
 			$parent = get_post( $post->post_parent );
 			if ( ! $parent || '' !== $parent->post_password || ! current_user_can( 'read_post', $parent->ID ) ) {
 				return false;

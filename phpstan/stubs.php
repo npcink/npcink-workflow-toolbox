@@ -89,6 +89,14 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Batch_Transport' ) ) {
 // Optional Cloud Addon: signatures only, never loaded by WordPress.
 if ( ! class_exists( 'Npcink_Cloud_Native_Media_Transport' ) ) {
 	final class Npcink_Cloud_Native_Media_Transport {
+		public static function managed(): bool {
+			return false;
+		}
+
+		public static function managed_list_ids( array $ids ): array {
+			return array();
+		}
+
 		public static function available(): bool {
 			return false;
 		}

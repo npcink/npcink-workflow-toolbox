@@ -5,6 +5,10 @@ namespace Npcink_Toolbox;
 defined( 'ABSPATH' ) || exit;
 
 trait Native_Search_List {
+	private function permitted_list_ids( array $ids ): array {
+		return $ids;
+	}
+
 	/** A bookmarked result is not proof of permission, even on a development site. */
 	public function filter_list( \WP_Query $query ): void {
 		if ( ! is_admin() || ! $query->is_main_query()
@@ -32,6 +36,9 @@ trait Native_Search_List {
 			$ids = array_intersect( $ids, wp_parse_id_list( $include ) );
 		}
 		$ids = array_diff( $ids, wp_parse_id_list( $query->get( 'post__not_in' ) ) );
+		if ( $ids ) {
+			$ids = $this->permitted_list_ids( array_values( $ids ) );
+		}
 		// An empty post__in would display the entire library.
 		$query->set( 'post__in', $ids ? array_values( $ids ) : array( 0 ) );
 	}
