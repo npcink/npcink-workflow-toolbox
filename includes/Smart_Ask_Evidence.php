@@ -51,15 +51,20 @@ final class Smart_Ask_Evidence {
 	private bool $profile_used      = false;
 	private bool $byte_budget_final = false;
 	private array $batch_receipts   = array();
-	private ?array $batch_scope     = null;
-	private bool $queries           = false;
+	private bool $batch_enabled     = false;
+	private array $identity;
+	private ?\Closure $grant;
+	private array $read_receipts = array();
+	private array $posts_by_type = array();
+	private bool $queries        = false;
 
 	public static function enabled(): bool {
 		return defined( 'NPCINK_TOOLBOX_SMART_ASK_EVIDENCE_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_EVIDENCE_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 	}
 
 	/** @return array|WP_Error */
-	public static function answer( array $parts, string $context = '' ) {
+	public static function answer( array $parts, string $context = '', ?\Closure $grant = null ) {
+		$identity = array( get_current_blog_id(), get_current_user_id() );
 		if ( ! self::enabled() || ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
@@ -73,6 +78,8 @@ final class Smart_Ask_Evidence {
 			return self::unavailable();
 		}
 		$session              = new self();
+		$session->identity    = $identity;
+		$session->grant       = $grant;
 		$session->deadline    = microtime( true ) + 78;
 		$session->public_text = defined( 'NPCINK_TOOLBOX_SMART_ASK_PUBLIC_TEXT_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_PUBLIC_TEXT_PILOT && is_callable( array( Smart_Ask_Projection::class, 'with_public_text' ) ) && is_callable( array( Smart_Ask_Projection::class, 'limit_body' ) );
 		$session->queries     = $session->public_text && defined( 'NPCINK_TOOLBOX_SMART_ASK_QUERY_PILOT' ) && true === NPCINK_TOOLBOX_SMART_ASK_QUERY_PILOT && is_callable( array( Smart_Ask_Projection::class, 'with_queries' ) );
@@ -87,9 +94,65 @@ final class Smart_Ask_Evidence {
 		try {
 			$session->questions = $parts;
 			$session->prior     = self::restore( $parts, $context );
-			return $session->ask( $client, $parts );
+			$result             = $session->ask( $client, $parts );
 		} catch ( \Throwable $error ) {
-			return $session->partial( 'failed' );
+			$result = $session->partial( 'failed' );
+		}
+		return is_wp_error( $result ) || $session->can_deliver() ? $result : $session->denied();
+	}
+
+	private function denied(): WP_Error {
+		return new WP_Error(
+			'npcink_toolbox_ask_forbidden',
+			__( 'Administrator permission required.', 'npcink-workflow-toolbox' ),
+			array(
+				'status' => 403,
+				'run_id' => end( $this->runs ) ?: '',
+			)
+		);
+	}
+
+	private function same_host(): bool {
+		try {
+			return self::enabled() && current_user_can( 'manage_options' ) && ( ! $this->grant || true === ( $this->grant )() )
+				&& $this->identity === array( get_current_blog_id(), get_current_user_id() );
+		} catch ( \Throwable $error ) {
+			return false;
+		}
+	}
+
+	/** Each follow-up replays earlier results. Recheck access, never execute a read again. */
+	private function can_deliver(): bool {
+		try {
+			if ( ! $this->same_host() ) {
+				return false;
+			}
+			if ( $this->read_receipts ) {
+				$registered = wp_get_abilities();
+				foreach ( $this->read_receipts as [ $ability, $input, $comments ] ) {
+					if ( ! in_array( $ability, $registered, true ) || ! self::trusted( $ability ) || true !== $ability->check_permissions( $input ) || ( $comments && ! current_user_can( 'moderate_comments' ) ) ) {
+						return false;
+					}
+				}
+			}
+			foreach ( $this->posts_by_type as $type => $ids ) {
+				foreach ( array_keys( $ids ) as $id ) {
+					if ( ! is_int( $id ) || ! Smart_Ask_Projection::visible( $id ) || get_post_type( $id ) !== $type ) {
+						return false;
+					}
+				}
+			}
+			foreach ( $this->batch_receipts as [ $ability, $args, $receipt ] ) {
+				if ( $receipt !== $this->batch_call( $ability, $args ) ) {
+					return false;
+				}
+			}
+			if ( $this->profile_used && ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) ) {
+				return false;
+			}
+			return $this->identity === array( get_current_blog_id(), get_current_user_id() ) && current_user_can( 'manage_options' );
+		} catch ( \Throwable $error ) {
+			return false;
 		}
 	}
 
@@ -232,7 +295,7 @@ final class Smart_Ask_Evidence {
 			if ( $this->queries && 'npcink-abilities-toolkit/get-article-publish-preflight-context' === $name && is_callable( array( Smart_Ask_Projection::class, 'batch_policy' ) ) ) {
 				$policy = Smart_Ask_Projection::batch_policy( $ability, $policy );
 				if ( isset( $policy['parameters']['properties']['references'] ) ) {
-					$this->batch_scope = array( get_current_blog_id(), get_current_user_id() );
+					$this->batch_enabled = true;
 				}
 			}
 			$alias = str_replace( array( 'npcink-abilities-toolkit/', '/', '-' ), array( '', '_', '_' ), $name );
@@ -291,7 +354,7 @@ final class Smart_Ask_Evidence {
 			$hints = 'site' === $domain
 				? array_column( array_column( $reads, 'function' ), 'description' )
 				: str_replace( '_', ' ', array_keys( $reads ) );
-			if ( $this->batch_scope && isset( $reads['get_article_publish_preflight_context'] ) ) {
+			if ( $this->batch_enabled && isset( $reads['get_article_publish_preflight_context'] ) ) {
 				$hints[] = 'check manual excerpt, featured image and categories together for up to 5 listed posts';
 			}
 			$groups[] = $domain . ': ' . implode( '; ', $hints );
@@ -366,13 +429,8 @@ final class Smart_Ask_Evidence {
 					return $this->partial( 'budget' );
 				}
 			}
-			foreach ( $this->batch_receipts as [ $ability, $args, $receipt ] ) {
-				if ( $receipt !== $this->batch_call( $ability, $args ) ) {
-					return self::unavailable();
-				}
-			}
-			if ( $this->profile_used && ( '' === $this->site_revision || $this->site_revision !== Public_Site_Info::smart_revision() ) ) {
-				return self::unavailable();
+			if ( ! $this->can_deliver() ) {
+				return $this->denied();
 			}
 			$response = $client->execute_runtime( $payload, 'smart_ask_' . wp_generate_uuid4(), 'smart_ask_evidence_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) {
@@ -478,7 +536,10 @@ final class Smart_Ask_Evidence {
 				if ( isset( $this->axes[ $alias ] ) ) {
 					unset( $args['scope_quote'] );
 				}
-				$scope               = $scopes[ $id ] ?? null;
+				$scope = $scopes[ $id ] ?? null;
+				if ( ! $this->same_host() ) {
+					return $this->denied();
+				}
 				$observation         = 'discover_tools' === $alias ? $this->discover( $args, $tools ) : $this->read( $alias, $args, is_string( $scope ) ? $scope : '' );
 				$accepted[]          = array(
 					'id'       => $id,
@@ -871,7 +932,7 @@ final class Smart_Ask_Evidence {
 	}
 
 	private function batch_call( object $ability, array $args ): ?array {
-		if ( $this->batch_scope !== array( get_current_blog_id(), get_current_user_id() ) || ! self::trusted( $ability ) ) {
+		if ( $this->identity !== array( get_current_blog_id(), get_current_user_id() ) || ! self::trusted( $ability ) ) {
 			return null;
 		}
 		$call = $this->projection->prepare_batch( $ability, $args );
@@ -937,7 +998,7 @@ final class Smart_Ask_Evidence {
 			);
 		}
 		try {
-			if ( $this->batch_scope && 'get_article_publish_preflight_context' === $alias && isset( $args['references'] ) ) {
+			if ( $this->batch_enabled && 'get_article_publish_preflight_context' === $alias && isset( $args['references'] ) ) {
 				return $this->read_batch( $ability, $args, $base );
 			}
 			$issue       = '';
@@ -1128,6 +1189,15 @@ final class Smart_Ask_Evidence {
 			}
 			if ( null !== $population && 'exact_for_filter' === ( $meaning['total'] ?? '' ) && is_int( $data['total'] ?? null ) ) {
 				$this->totals[ $population ] ??= $this->reads;
+			}
+			$comments              = 'list_posts' === $alias && ( in_array( 'comment_count', $fields, true ) || array( 'count' ) !== $metrics );
+			$this->read_receipts[] = array( $ability, $input, $comments );
+			if ( 'list_posts' === $alias ) {
+				// The same bounded raw window also contributes to group and body search totals.
+				$ids = $post_window ? array_column( $raw['items'] ?? array(), 'id' ) : $this->projection->listed_posts( $data['items'] ?? array() );
+				foreach ( $ids as $id ) {
+					$this->posts_by_type[ $args['post_type'] ][ $id ] = true;
+				}
 			}
 			$this->seen[ $key ] = $this->reads;
 			$partial            = ! empty( $data['truncated'] ) || ! empty( $data['scan_truncated'] ) || ! empty( $data['unresolved_count'] ) || ! empty( $data['unavailable_fields'] );

@@ -2,6 +2,8 @@
 /** Offline endpoint tests. Stub the optional Toolkit policy, not the Smart Ask dispatcher. */
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	final class Smart_Ask_Projection {
+		public function listed_posts( $rows ) { return isset( $GLOBALS['probe_post'] ) ? array( 17 ) : array(); }
+		public static function visible( $id ) { return 17 === $id && $GLOBALS['probe_post']; }
 		public static function meaning( $name, $args, $data ) { return array( 'kind' => $GLOBALS['fixture_kind'] ?? 'legacy', 'history' => 'not_observed', 'total' => 'exact_for_filter' ); }
 		public static function with_public_text( $guard ) {
 			if ( $guard( 'person@example.invalid' ) || $guard( 'See /wp-admin/ to continue.' ) || ! $guard( 'public text' ) ) throw new \RuntimeException( 'Missing outbound guard' );
@@ -76,6 +78,7 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 }
 namespace {
 	use Npcink_Toolbox\Smart_Ask_Evidence;
+	function get_post_type( $id ) { return 'post'; }
 	function wp_salt( $scheme ) { return 'fixture'; }
 	function get_current_user_id() { return $GLOBALS['fixture_user'] ?? 10; }
 	function get_current_blog_id() { return $GLOBALS['fixture_blog'] ?? 1; }
@@ -408,6 +411,7 @@ namespace {
 	reset_case();
 	$lists = new EvidenceRead( 'npcink-abilities-toolkit/list-posts' );
 	$GLOBALS['registered'] = array( $lists );
+	$GLOBALS['fixture_moderate'] = true;
 	$total = $page + array( 'group_by' => 'all' );
 	$window = $page + array( 'group_by' => 'year' );
 	$request->input = array( 'question' => 'Summarize pages.' );
@@ -433,6 +437,7 @@ namespace {
 		check( $statuses === array_column( $rows, 'status' ) && $expected_reads === $lists->executions - $before + count( $GLOBALS['fixture_post_windows'] ), 'The local sample has a distinct raw cache key; only exact prior populations and equivalent metric sets can satisfy a read' );
 		if ( 'duplicate' === $statuses[1] ) check( 1 === $rows[1]['see_read'] && ! isset( $rows[1]['data'] ), 'Duplicate links to first checked read without repeating evidence' );
 	}
+	unset( $GLOBALS['fixture_moderate'] );
 	// Toolkit verifies contradictions itself; exercise the consumer contract with an empty projection.
 	reset_case();
 	$before = $lists->executions;
@@ -736,6 +741,46 @@ namespace {
 	check( 'complete' === $public['evidence_stop'] && ! str_contains( json_encode( $public ), $pk_marker ), 'Public prose travels to model only, not diagnostics' );
 	unset( $GLOBALS['fixture_body'] );
 	$GLOBALS['fixture_kind'] = 'anonymous_public_content';
+	// Lose access after one successful read, before the next model request or local delivery.
+	foreach ( array( 'normal', 'route', 'user', 'blog', 'admin', 'object', 'ability', 'unregistered', 'exception', 'final', 'replay' ) as $loss ) {
+		reset_case();
+		$GLOBALS['probe_post'] = true;
+		$probe = new class( 'npcink-abilities-toolkit/list-posts' ) extends EvidenceRead {
+			public function execute( $input ) {
+				$raw = parent::execute( $input );
+				switch ( $GLOBALS['loss'] ) {
+					case 'user': $GLOBALS['fixture_user'] = 88; break;
+					case 'blog': $GLOBALS['fixture_blog'] = 88; break;
+					case 'admin': $GLOBALS['admin'] = false; break;
+					case 'object': $GLOBALS['probe_post'] = false; break;
+					case 'ability': $this->allow = false; break;
+					case 'unregistered': $GLOBALS['registered'] = array(); break;
+				}
+				return $raw;
+			}
+		};
+		$GLOBALS['registered'] = array( $probe );
+		$GLOBALS['fixture_grant'] = static function ( $ok, $original, $scope, $route ) use ( $request, $probe, $loss ) {
+			check( $original === $request && 'cap.toolbox.admin' === $scope && '/smart-ask' === $route, 'Recheck original REST scope' );
+			if ( $probe->executions && 'exception' === $loss ) throw new RuntimeException( 'PRIVATE' );
+			return $ok && ( ! $probe->executions || 'route' !== $loss );
+		};
+		$request->input = array( 'question' => 'Show recent posts.' );
+		$GLOBALS['runtime'] = static function () use ( $probe, $loss ) {
+			if ( 2 === count( $GLOBALS['calls'] ) ) {
+				if ( in_array( $loss, array( 'final', 'replay' ), true ) ) $probe->allow = false;
+				if ( 'replay' !== $loss ) return evidence_reply( array(), 'Done.' );
+			}
+			$reply = evidence_reply( array( array( 'post_type' => 'post' ) ) );
+			$reply['data']['result']['messages'][0]['tool_calls'][0]['function']['name'] = 'list_posts';
+			return $reply;
+		};
+		$response = $controller->smart_ask( $request );
+		$count = in_array( $loss, array( 'normal', 'final', 'replay' ), true ) ? 2 : 1;
+		check( $count === count( $GLOBALS['calls'] ) && 1 === $probe->executions && ! $GLOBALS['dispatch'], 'No second read or unauthorized send: ' . $loss );
+		check( 'normal' === $loss ? 'Done.' === $response->get_data()['answer'] : is_wp_error( $response ) && array( 'status' => 403, 'run_id' => 'run_' . $count ) === $response->get_error_data(), 'Only authorized delivery or safe correlation: ' . $loss );
+		unset( $GLOBALS['fixture_grant'], $GLOBALS['fixture_user'], $GLOBALS['fixture_blog'], $GLOBALS['probe_post'] );
+	}
 	// Compare the actual tool messages, not a scripted verdict. A previous selection is not a grant.
 	$pair_request = clone $request;
 	$pair_request->input = array( 'question' => '这两篇是否重复？请举原文依据。' );
@@ -949,9 +994,14 @@ namespace {
 			if ( 'length' === $case ) $reply['data']['result']['finish_reason'] = 'length';
 			return $reply;
 		};
-		$partial = $controller->smart_ask( $request )->get_data();
+		$response = $controller->smart_ask( $request );
+		if ( 'permission' === $case ) {
+			check( is_wp_error( $response ) && 403 === $response->get_error_data()['status'] && 2 === count( $GLOBALS['calls'] ) && 1 === $counter->executions, 'Revoked prior evidence cannot become a partial local answer or another model request' );
+			continue;
+		}
+		$partial = $response->get_data();
 		check( true === $partial['evidence_incomplete'] && ! str_contains( json_encode( $partial ), 'public_link' ) && ! str_contains( json_encode( $partial ), 'secret123' ), 'Incomplete results never leak links or unsafe text' );
-		check( ( in_array( $case, array( 'permission', 'unavailable', 'unsafe_argument', 'no_evidence' ), true ) ? 2 : 3 ) === count( $GLOBALS['calls'] ), 'No model synthesis after permission or privacy failure or with no evidence' );
+		check( ( in_array( $case, array( 'unavailable', 'unsafe_argument', 'no_evidence' ), true ) ? 2 : 3 ) === count( $GLOBALS['calls'] ), 'No model synthesis after permission or privacy failure or with no evidence' );
 		check( in_array( $case, array( 'safe', 'mixed' ), true ) === str_contains( $partial['answer'], '其它范围未能核实' ), 'Only a valid, untruncated partial final is delivered' );
 		if ( 'unavailable' === $case ) check( 'unavailable' === $partial['evidence'][1]['status'] && ! isset( $partial['evidence'][1]['data'] ), 'Toolkit visibility failure is unavailable, never zero or a retry hint' );
 		if ( 'safe' === $case ) check( 'budget' === $partial['evidence_stop'] && str_contains( $partial['evidence_context'], 'incomplete' ), 'Partial final remains incomplete, not an answered continuation' );
