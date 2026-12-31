@@ -1029,3 +1029,7 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 归档点 `2cc527ae` 后，三个报告使用 Toolkit `Public_Post_Inventory`，本站管理员仍须具备编辑权限；没有匹配的 Toolkit 时报告不可用，不依赖 Governance Core，也不回退旧查询。REST 和智能提问在读取和交付前检查原请求范围，站点 CLI 每次尝试前复核，另两个 CLI 直接用 QA 的实际 `pack_run_id`，不再预构一次报告。仅状态汇总仍可描述空总体，不把读取失败算成零。抽样总体是经筛选的候选 ID，实际样本再逐篇检查；端点年份单独核验。
 
 `tests/{content-structure,page-quality,site-ops}-insight-pack-rest-behavior.php` 指定 `NPCINK_TEST_TOOLKIT_ROOT` 的离线联测中，每个单篇正常问答一次数据库版本核验、一次模拟交付；两包含公开标题，站点运营不含该标题。合成密码标记未交付；读取失败、撤权、换站、换用户、版本失效均零交付。未写文章、未调模型或改变异步回执。CLI 仅语法和路径检查，未实测后台、满窗口耗时或正式环境。
+
+#### 站点运营 CLI 复审补充（移除前）
+
+`03e38143` 的 `scripts/insight-pack-cloud-qa.php` 经同名 shell 包装器执行，单独压缩时多带 `site_id`，并在并发拒绝或响应无法解析时等待 40/60/80 秒、换幂等键重试。后者不证明未执行，长驻 CLI 的用户权限也可能过期。`Insight_Pack_Answer_Guidance::published_total()` 另查状态并把异常当零，只有此脚本和同包 REST 在用。计划复用 REST 摘要与 Toolkit 状态计数；停止该循环，每次启动至多一次派发，保留 OUT 回执、原请求关联和失败码。确认未受理才可重新授权再执行；未知先查账，不自动补发。验并发拒绝、无效回执、撤权、错误计数与正常零值。回退时停止 CLI，不重放在途；只有能证明未执行、重新授权和幂等安全才重开重试。
