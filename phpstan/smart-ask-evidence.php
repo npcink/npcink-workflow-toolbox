@@ -2,6 +2,10 @@
 /** Analysis-only declarations for the optional Toolkit read projection. */
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions;
 
+final class Media_Inventory_Cursor {
+	public static function read( int $after, int $size, callable $inventory ): array|\WP_Error {}
+}
+
 final class Public_Article_Search {
 	public function search( string $query, callable $grant ): array|\WP_Error {}
 	public function fragment( int $id, string $query, callable $grant ): ?string {}

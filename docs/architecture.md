@@ -979,3 +979,17 @@ Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md
 ### 本地图片清单续读（迁移前记录）
 
 `e0239b3c` 的 `Media_Recognition_Continuation` 调用 `Provider_Client::refresh_site_media_index_batch()`，仅未指定附件的 `after_id` 路径在 Toolbox 自查 ID，再用 Toolkit `010e06b` 清单查询组装。离线复现数据库失败仍返回 `empty / has_more=false`。计划将候选读取交给 Toolkit，查询或依赖失败走已有错误处理，不推进游标。保留指定 ID、页码、任务锁、在途回执和重试，不改变外发或费用授权。先升级 Toolkit，验证空集、失败、撤权、续页与旧版组合；异常时暂停任务并核清在途回执，按上述版本先回退 Toolbox 再回退 Toolkit，不重建索引或盲重试。
+
+**本地候选。** Toolbox 已删除该 SQL，使用 Toolkit `dc505e2` 的 `Media_Inventory_Cursor::read()`。缺新版时该路径返回依赖错误，不回退页码。`NPCINK_TEST_TOOLKIT_ROOT=/path/to/toolkit php tests/media-inventory-cursor.php` 以真实两仓分派和游标、模拟数据库与清单验证：失败和空集各一次候选查询、零清单调用；三取二一次查询、一次清单回调，即使逐项筛选后无可见行，仍保留 `has_more` 和第二项 ID。三例均未进入 Cloud 或写入。原续跑测试独立通过，未验真实数据库、Cloud 在途回执、119 或生产。
+
+### 其他本地读取的归属（源码核对，不是迁移完成清单）
+
+按[独立安装标准](development-workflow.md#跨插件复用与独立安装判断标准)，下沉规则和事实，不把每次 WordPress 调用都包装成 AI 工具。
+
+| 入口 | 处置及重开条件 |
+| --- | --- |
+| `Rest_Site_Knowledge_Bridges::public_site_knowledge_post_ids` | 优先核对 Addon 已有覆盖读取，不新增 Toolkit 索引工具。Toolbox 取最近修改的 1000 篇无密码文章和页面，未区分读失败与空集；Addon `29dfb92` 的 `local_public_post_ids` 多取一条判截断，查询未显式排除密码。先验证同站同身份、密码、1001 条、失败及回执，不能直接互换或断言存在重复收费。 |
+| `Provider_Taxonomy_Tag_Service`、`Provider_Internal_Link_Review_Service` | 两者都按日期取最多目标数三倍的已发布文章。优先对照 Toolkit `list-posts` 的范围、分页、权限与字段；分类稀疏度、内链阈值和审阅留在流程。已发布不等于允许外发。 |
+| `Public_Insight_Sampling`、`Site_Ops_Snapshot_Collector`、`Provider_Content_Collector_Service` | 文章计数、媒体和评论优先复用 `get-post-stats`、`list-media`、`list-comments`。先核实统计口径、草稿与待审范围和真实调用方。分层抽样、脱敏和报告保留，不拿样本替代全量。 |
+| `Native_Article_Search::hybrid`、`Rest_Editor_Content_Support` | 后台分词 ID、相关阅读按分类排除当前文章、最近 12 张图片都不是匿名短语片段。核实本地查错是否误报空集，再按相同范围复用 Toolkit；保留界面排序、短期快照与人工选择。 |
+| `Public_Site_Info`、`Article_Credential_Check`、设置页选择器 | 简介投影复用 Toolkit，入口范围和撤权不合并。管理员敏感内容扫描、下拉框取值不作为普通 AI 读取公开。无独立需求不抽象。 |
