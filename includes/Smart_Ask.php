@@ -34,7 +34,7 @@ final class Smart_Ask {
 	 * @param mixed $input JSON request body.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public static function resolve( $input, $conversation = null ) {
+	public static function resolve( $input, $conversation = null, ?\Closure $grant = null ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
@@ -113,7 +113,7 @@ final class Smart_Ask {
 			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) ) {
 				return self::attachment_credential_error();
 			}
-			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '' );
+			return Smart_Ask_Evidence::answer( $parts, $input['evidence_context'] ?? '', $grant );
 		}
 		if ( '' === $editor && ! $has_details && ! array_key_exists( 'image_context_id', $input ) && ! array_key_exists( 'attachment_context', $input ) && Smart_Ask_Diagnostics::matches( $question ) ) {
 			return Smart_Ask_Diagnostics::answer();

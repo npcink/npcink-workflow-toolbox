@@ -417,7 +417,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$conversation = $input['conversation_id'] ?? null;
 			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
 		}
-		$decision = Smart_Ask::resolve( $input, $conversation );
+		$decision = Smart_Ask::resolve( $input, $conversation, fn() => $this->permission( $request ) );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}
