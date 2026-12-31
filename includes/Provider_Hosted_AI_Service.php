@@ -13,6 +13,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -504,6 +505,12 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$taxonomy_tag_sample     = 'taxonomy_tag_suggestions' === $intent
 			? $this->client->sample_sparse_taxonomy_posts( $taxonomy_sample_limit )
 			: array();
+		if ( is_wp_error( $taxonomy_tag_sample ) ) {
+			return $taxonomy_tag_sample;
+		}
+		if ( 'taxonomy_tag_suggestions' === $intent && ! $taxonomy_tag_sample ) {
+			return array( 'intent' => $intent, 'cloud_status' => 'not_requested', 'taxonomy_tag_review_set' => $this->client->build_taxonomy_tag_review_set( array(), array(), 'not_requested' ) );
+		}
 		$taxonomy_tag_review_set = 'taxonomy_tag_suggestions' === $intent
 			? $this->client->build_taxonomy_tag_review_set( $taxonomy_tag_sample )
 			: array();
@@ -516,6 +523,12 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$internal_link_sample       = 'internal_link_suggestions' === $intent
 			? $this->client->sample_sparse_internal_link_posts( $internal_link_sample_limit )
 			: array();
+		if ( is_wp_error( $internal_link_sample ) ) {
+			return $internal_link_sample;
+		}
+		if ( 'internal_link_suggestions' === $intent && ! $internal_link_sample ) {
+			return array( 'intent' => $intent, 'cloud_status' => 'not_requested', 'internal_link_review_set' => $this->client->build_internal_link_review_set( array(), array(), 'not_requested' ) );
+		}
 		$internal_link_review_set   = 'internal_link_suggestions' === $intent
 			? $this->client->build_internal_link_review_set( $internal_link_sample )
 			: array();
@@ -578,6 +591,10 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		}
 		$runtime_payload = $this->runtime_payload_with_data_classification( $runtime_payload, $data_classification, $classification_input );
 
+		$review_ids = array_column( array_merge( $taxonomy_tag_sample, $internal_link_sample ), 'post_id' );
+		if ( $review_ids && ! Smart_Ask_Projection::visible_posts( $review_ids ) ) {
+			return new WP_Error( 'knowledge_denied', 'Access revoked.', array( 'status' => 403 ) );
+		}
 		$handled = apply_filters( 'npcink_toolbox_hosted_ai_site_helper_cloud_request', null, $runtime_payload, $input );
 		if ( is_wp_error( $handled ) ) {
 			if ( 'comment_moderation_suggestions' === $intent ) {
@@ -608,6 +625,9 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 
 		$trace_id        = $this->trace_id( 'hosted_ai_site_helper' );
 		$idempotency_key = $this->trace_id( 'hosted_ai_site_helper_' . $intent );
+		if ( $review_ids && ! Smart_Ask_Projection::visible_posts( $review_ids ) ) {
+			return new WP_Error( 'knowledge_denied', 'Access revoked.', array( 'status' => 403 ) );
+		}
 		$response        = npcink_cloud_addon_execute_toolbox_site_helper_runtime( $runtime_payload, $trace_id, $idempotency_key );
 		if ( is_wp_error( $response ) ) {
 			return $response;

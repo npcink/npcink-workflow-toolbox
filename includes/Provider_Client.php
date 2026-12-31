@@ -758,7 +758,7 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the taxonomy tag review set service.
 	 */
-	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array {
+	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array|\WP_Error {
 		return $this->taxonomy_tag->sample_sparse_taxonomy_posts( $limit );
 	}
 
@@ -770,7 +770,7 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->taxonomy_tag->local_taxonomy_tag_review_response( $sample );
 	}
 
-	public function sample_sparse_internal_link_posts( int $limit = 50 ): array {
+	public function sample_sparse_internal_link_posts( int $limit = 50 ): array|\WP_Error {
 		return $this->internal_link_review->sample_sparse_internal_link_posts( $limit );
 	}
 

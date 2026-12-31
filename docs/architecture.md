@@ -1003,3 +1003,7 @@ Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md
 ### 最近文章审阅样本（迁移前）
 
 Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Link_Review_Service` 各自查询最近发布的文章，未排除密码，可能在 `run_hosted_ai_site_helper` 中使用其标题或摘录。查询错误也可能按空样本继续。Toolkit `dc505e2` 的 `list-posts` 每页最多 50 条，不能等价替换一次最多 150 条的审阅窗口；500 条统计窗用途不同。计划由 Toolkit 在 PHP 内复用原可见性检查和一次原生查询，Toolbox 保留稀疏判定、预览、外发授权与回执。无新公开工具、不恢复隐藏入口。先升级 Toolkit；缺依赖、查错或撤权不交付。验证密码、权限、空集、失败及两种传输次数。发生范围漂移时停用相关审阅，先核实在途再回退消费者和提供方，不重投旧请求。
+
+本地候选：两项审阅移除各自的 WP_Query。新版 Toolkit `Public_Article_Search::recent_ids` 返回有界 ID，逐篇 `visible_posts`；Toolbox 在交付前复核。缺新版时明确报错，先升级 Toolkit。`NPCINK_TEST_TOOLKIT_ROOT=/path/to/toolkit php tests/provider-services-behavior.php` 加载真实读取器和投影，模拟 WordPress、过滤器和 Addon。两种任务 × 两种传输各一次候选查询、一次模拟交付，查错、有效空集、密码、权限不足和发送前撤权均未交付；空集标 `not_requested`。保留隐藏状态和只审阅回执。未验真实 SQL 总次数、实际模型、在途撤权、计费或部署。
+
+**修正上表的统计候选。** `get-post-stats` 需要单个 `post_id`，不能代替全站计数。两处站点统计已使用原生 `wp_count_posts`，不同状态字段只做裁剪。`Site_Ops_Snapshot_Collector` 的已批准和待审评论总数与 Toolkit 公开父文可见窗口不同；`Provider_Content_Collector_Service` 的 ALT 取样也不是有界治理清单的总数。不为这些差异新增能力或跨范围复用授权，待真实任务要求同口径再处理。

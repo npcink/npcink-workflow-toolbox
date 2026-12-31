@@ -12,11 +12,20 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Article_Search;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
 abstract class Provider_Client_Support {
+
+	protected function review_candidate_ids( int $limit ): array|WP_Error {
+		if ( ! is_callable( array( Public_Article_Search::class, 'recent_ids' ) ) ) {
+			return new WP_Error( 'npcink_toolbox_review_reader_unavailable', 'Update Npcink Abilities Toolkit to read recent articles.', array( 'status' => 503 ) );
+		}
+		return Public_Article_Search::recent_ids( $limit * 3 );
+	}
+
 	protected const PAYLOAD_MAX_DEPTH                  = 8;
 	protected const PAYLOAD_MAX_ITEMS                  = 80;
 	protected const PAYLOAD_MAX_STRING_CHARS           = 4000;

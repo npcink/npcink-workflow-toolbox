@@ -29,34 +29,20 @@ final class Provider_Internal_Link_Review_Service extends Provider_Client_Suppor
 	 * Samples published posts with sparse internal linking.
 	 *
 	 * @param int $limit Maximum posts to sample.
-	 * @return array<int,array<string,mixed>> Bounded post sample.
+	 * @return array<int,array<string,mixed>>|\WP_Error Bounded post sample.
 	 */
-	public function sample_sparse_internal_link_posts( int $limit = 50 ): array {
+	public function sample_sparse_internal_link_posts( int $limit = 50 ): array|\WP_Error {
 		$limit = max( 1, min( self::MAX_POSTS_PER_REQUEST, $limit ) );
 
-		$query = new \WP_Query(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'posts_per_page' => $limit * 3,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				'no_found_rows'  => true,
-			)
-		);
-
-		if ( ! is_array( $query->posts ) ) {
-			return array();
+		$ids = $this->review_candidate_ids( $limit );
+		if ( is_wp_error( $ids ) ) {
+			return $ids;
 		}
 
 		$sparse = array();
-		foreach ( $query->posts as $post ) {
+		foreach ( $ids as $post_id ) {
 			if ( count( $sparse ) >= $limit ) {
 				break;
-			}
-			$post_id = is_int( $post ) ? $post : (int) $post->ID;
-			if ( 0 === $post_id ) {
-				continue;
 			}
 			$post_object = get_post( $post_id );
 			if ( ! $post_object instanceof \WP_Post ) {

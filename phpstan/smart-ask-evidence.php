@@ -7,11 +7,13 @@ final class Media_Inventory_Cursor {
 }
 
 final class Public_Article_Search {
+	public static function recent_ids( int $limit ): array|\WP_Error {}
 	public function search( string $query, callable $grant ): array|\WP_Error {}
 	public function fragment( int $id, string $query, callable $grant ): ?string {}
 }
 
 final class Smart_Ask_Projection {
+	public static function visible_posts( array $ids ): bool {}
 	public static function public_article_text( int $id ): ?string {}
 	public static function public_match( int $id, string $query ): ?string {}
 	public static function limit_body( array $data, int $budget ): array {}

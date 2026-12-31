@@ -31,34 +31,20 @@ final class Provider_Taxonomy_Tag_Service extends Provider_Client_Support {
 	 * Samples published posts with sparse taxonomy assignments.
 	 *
 	 * @param int $limit Maximum posts to sample (bounded by self::MAX_POSTS_PER_REQUEST).
-	 * @return array<int,array<string,mixed>> Bounded post sample.
+	 * @return array<int,array<string,mixed>>|\WP_Error Bounded post sample.
 	 */
-	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array {
+	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array|\WP_Error {
 		$limit = max( 1, min( self::MAX_POSTS_PER_REQUEST, $limit ) );
 
-		$query = new \WP_Query(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'posts_per_page' => $limit * 3,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				'no_found_rows'  => true,
-			)
-		);
-
-		if ( ! is_array( $query->posts ) ) {
-			return array();
+		$ids = $this->review_candidate_ids( $limit );
+		if ( is_wp_error( $ids ) ) {
+			return $ids;
 		}
 
 		$sparse = array();
-		foreach ( $query->posts as $post ) {
+		foreach ( $ids as $post_id ) {
 			if ( count( $sparse ) >= $limit ) {
 				break;
-			}
-			$post_id = is_int( $post ) ? $post : (int) $post->ID;
-			if ( 0 === $post_id ) {
-				continue;
 			}
 			$category_slugs = $this->bounded_term_slugs( $post_id, 'category' );
 			$tag_slugs      = $this->bounded_term_slugs( $post_id, 'post_tag' );
