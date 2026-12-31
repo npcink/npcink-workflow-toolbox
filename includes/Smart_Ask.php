@@ -214,7 +214,11 @@ final class Smart_Ask {
 			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) || Article_Credential_Rules::categories( $answer_question ) ) {
 				return self::attachment_credential_error();
 			}
-			return array( 'action' => 'managed', 'question' => self::redact_pilot_prompt( $answer_question ), 'original' => $answer_question );
+			return array(
+				'action'   => 'managed',
+				'question' => self::redact_pilot_prompt( $answer_question ),
+				'original' => $answer_question,
+			);
 		}
 		$prompt_input = array(
 			'question'    => $question,
