@@ -351,8 +351,6 @@ content_structure_rest_assert( str_contains( $sys_prompt, '用用户的语言' )
 content_structure_rest_assert( false !== strpos( $sys_prompt, '不含流量' ) && false !== strpos( $sys_prompt, '高流量页面' ) && false !== strpos( $sys_prompt, '不得推定' ), 'Ask prompt forbids citing metrics absent from the pack (traffic).' );
 content_structure_rest_assert( str_contains( $sys_prompt, '证据不足时说明缺口' ) && str_contains( $sys_prompt, '事实、假设和验证方法' ), 'Separate hypotheses from site facts and acknowledge gaps.' );
 content_structure_rest_assert( false !== strpos( $sys_prompt, '只给建议' ), 'Ask prompt keeps suggestion-only posture.' );
-content_structure_rest_assert( '只抽查了 24 篇（本次范围内已发布 180 篇），结论仅供参考。' === $guidance_cls::sample_note( 24, 180 ), 'Small sample yields a top-of-answer caveat.' );
-content_structure_rest_assert( '' === $guidance_cls::sample_note( 24, 24 ), 'Full-coverage sample adds no caveat.' );
 
 // Stratified sampling (publish-date thirds, systematic picks).
 $builder_cls = '\\Npcink_Toolbox\\Content_Structure_Insight_Builder';

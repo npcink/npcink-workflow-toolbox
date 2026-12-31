@@ -67,3 +67,8 @@ for error in cloud_runtime_response_invalid cloud_commercial_concurrency_exceede
 	grep -Fq '"idempotency_key": "insight_pack_qa_' "$tmp/result"
 done
 printf '%s\n' 'Single dispatch and correlation retained after invalid or busy receipt.'
+
+php "$root/tests/site-ops-insight-pack-rest-behavior.php" scope_success > "$tmp/sent"
+test "$(grep -cx CLI_DISPATCH "$tmp/sent")" = 1
+grep -Fq '已发布 4 篇文章、1 个页面' "$tmp/sent"
+grep -Fxq 'CLI fixture' "$tmp/sent"

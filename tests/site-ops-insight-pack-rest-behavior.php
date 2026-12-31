@@ -184,7 +184,7 @@ function get_comments_number() { return 0; }
 function wp_get_post_terms() { return array(); }
 if ( ! function_exists( 'get_posts' ) ) {
 	function get_posts( array $args = array() ): array {
-		if ( 'attachment' === $args['post_type'] ) { return array(); }
+		if ( ! empty( $GLOBALS['empty_window'] ) || 'attachment' === $args['post_type'] ) { return array(); }
 		$post = new WP_Post();
 		$post->ID = 11;
 		$post->post_title = 'Sample Public Title';
@@ -217,7 +217,7 @@ if ( ! function_exists( 'get_terms' ) ) {
 if ( ! function_exists( 'wp_count_posts' ) ) {
 	function wp_count_posts( $type = 'post' ) {
 		if ( isset( $GLOBALS['count_override'] ) ) { return $GLOBALS['count_override']; }
-		return (object) array( 'publish' => 0 );
+		return (object) array( 'publish' => 'post' === $type ? 4 : 1 );
 	}
 }
 if ( ! function_exists( 'wp_count_attachments' ) ) {
@@ -283,20 +283,23 @@ $missing = Npcink_Toolbox\Insight_Pack_Read::open( null );
 site_ops_rest_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code(), 'No local fallback without Toolkit.' );
 require_once __DIR__ . '/fixtures/insight-inventory.php';
 // Exercise the real CLI script with an isolated, single-use error transport.
-if ( in_array( $argv[1] ?? '', array( 'cloud_runtime_response_invalid', 'cloud_commercial_concurrency_exceeded' ), true ) ) {
+if ( in_array( $argv[1] ?? '', array( 'scope_success', 'cloud_runtime_response_invalid', 'cloud_commercial_concurrency_exceeded' ), true ) ) {
 	class Npcink_Cloud_Runtime_Client_Factory {
 		public static function configured(): self { return new self(); }
 		public function execute_runtime( $payload, $trace, $key ) {
 			$message = $payload['input']['messages'][1]['content'];
 			if ( str_contains( $message, 'site_id' ) || str_contains( $message, 'PASSWORD_MARKER' ) ) { exit( 3 ); }
 			fwrite( STDOUT, "CLI_DISPATCH\n" );
+			if ( 'scope_success' === $GLOBALS['argv'][1] ) {
+				return array( 'run_id' => 'fixture', 'status' => 'succeeded', 'result' => array( 'output_text' => 'CLI fixture' ) );
+			}
 			return new WP_Error( $GLOBALS['argv'][1], 'Fixture failure' );
 		}
 	}
 	putenv( 'NPCINK_INSIGHT_QA_OUT' );
 	$args = array( '检查本站' );
 	require dirname( __DIR__ ) . '/scripts/insight-pack-cloud-qa.php';
-	exit( 4 );
+	exit( 'scope_success' === $argv[1] ? 0 : 4 );
 }
 $settings = new Npcink_Toolbox\Settings();
 $bridge   = new Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( $settings );
@@ -411,8 +414,6 @@ site_ops_rest_assert( str_contains( $sys_prompt, '用用户的语言' ) && str_c
 site_ops_rest_assert( false !== strpos( $sys_prompt, '不含流量' ) && false !== strpos( $sys_prompt, '高流量页面' ) && false !== strpos( $sys_prompt, '不得推定' ), 'Ask prompt forbids citing metrics absent from the pack (traffic).' );
 site_ops_rest_assert( str_contains( $sys_prompt, '证据不足时说明缺口' ) && str_contains( $sys_prompt, '事实、假设和验证方法' ), 'Separate hypotheses from site facts and acknowledge gaps.' );
 site_ops_rest_assert( false !== strpos( $sys_prompt, '只给建议' ), 'Ask prompt keeps suggestion-only posture.' );
-site_ops_rest_assert( '只抽查了 24 篇（本次范围内已发布 180 篇），结论仅供参考。' === $guidance_cls::sample_note( 24, 180 ), 'Small sample yields a top-of-answer caveat.' );
-site_ops_rest_assert( '' === $guidance_cls::sample_note( 24, 24 ), 'Full-coverage sample adds no caveat.' );
 site_ops_rest_assert( 0 === strpos( $guidance_cls::user_message( 'Q', 'x', '{}', '只抽查了 1 篇' ), '站长的问题：Q' ) && false !== strpos( $guidance_cls::user_message( 'Q', 'x', '{}', '只抽查了 1 篇' ), '第一行要写的话' ) && false === strpos( $guidance_cls::user_message( 'Q', 'x', '{}', '只抽查了 1 篇' ), '抽样提示' ), 'User message carries the sample caveat ahead of the pack JSON without an echo-able label.' );
 site_ops_rest_assert( false !== strpos( $guidance_cls::user_message( 'Q', 'x', '{}', '只抽查了 1 篇。' ), "：\n只抽查了 1 篇。" ) && false === strpos( $guidance_cls::user_message( 'Q', 'x', '{}', '只抽查了 1 篇。' ), '「只抽查' ), 'Caveat is a plain standalone line, not wrapped in quotes.' );
 site_ops_rest_assert( false !== strpos( $guidance_cls::system_prompt( 'x' ), '不带任何前缀、标签、引号或说明' ), 'System rule forbids quotes on the first line.' );
@@ -427,4 +428,22 @@ require_once __DIR__ . '/fixtures/insight-question-budget.php';
 assert_insight_question_budget( array( $bridge, 'site_ops_insight_pack_qa' ), 'site_ops_rest_assert' );
 
 check_inventory_delivery( array( $bridge, 'site_ops_insight_pack_qa' ), 'site_ops_rest_assert', true );
+
+
+if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+	$request = new WP_REST_Request();
+	$request->set_param( 'question', '本站最值得优化什么？' );
+	foreach ( array( '共检查 1 条', '没有可用的公开内容样本' ) as $empty => $expected ) {
+		$GLOBALS['empty_window'] = $empty;
+		Npcink_Cloud_Runtime_Client_Factory::$requests = array();
+		$data = $bridge->site_ops_insight_pack_qa( $request )->get_data();
+		$sent = Npcink_Cloud_Runtime_Client_Factory::$requests;
+		$messages = $sent[0]['input']['messages'];
+		site_ops_rest_assert( 1 === count( $sent ) && str_contains( $messages[0]['content'], $expected ) && ! str_contains( $messages[1]['content'], '第一行要写的话' ), 'One request with accurate scope, no forced echo.' );
+		site_ops_rest_assert( str_contains( $data['answer'], '已发布 4 篇文章、1 个页面' ) && str_contains( $data['answer'], $expected ) && str_ends_with( $data['answer'], 'Fixture answer' ), 'Local scope distinguishes the publication counts from the window.' );
+	}
+	$GLOBALS['fixture_answer'] = '';
+	$data = $bridge->site_ops_insight_pack_qa( $request )->get_data();
+	site_ops_rest_assert( ! $data['ok'] && '' === $data['answer'], 'A scope note cannot turn an empty answer into success.' );
+}
 echo "All Site Ops insight pack REST behavior checks passed.\n";

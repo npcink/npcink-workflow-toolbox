@@ -111,7 +111,7 @@ WORKTREE distribution. The focused source repair is
 Host filters may narrow a population, for example to a language or visible
 subset. `sampling.total_published` describes that eligible queried population;
 `post_counts` remains the separate site-wide aggregate. Sample notes therefore
-say **本次范围内已发布**, not **全站已发布**. No new field, scope selector,
+distinguish published totals from the filtered sample. Site Check has no eligible population count. No new field, scope selector,
 provider, pack or REST permission is introduced. Custom filters can change the
 selected population; the plugin does not bypass them to claim a full-site census.
 

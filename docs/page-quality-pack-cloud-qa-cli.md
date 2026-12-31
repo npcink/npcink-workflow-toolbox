@@ -25,7 +25,7 @@
 
 **可出站（有界）：**
 
-- `post_counts`：按类型/状态的聚合计数（含 draft 等数量，**不含**草稿标题/正文）
+- `summary` 仅含发布统计与公开分析指标；完整 `post_counts`、草稿数和标题样本对象 ID 留在本地，不放进模型消息。
 - `taxonomies`：category / post_tag 总量、空项、低频项、`top_terms`（名称 + count）
 - `structure_signals`：抽样公开篇的 excerpt / meta / featured / 字数桶 / 新鲜度桶；最多若干**公开标题**样本（比率为原始样本率）
 - `sampling`：按发布时间把已发布文章+页面分成最早/中间/最新三批，每批等间隔抽取（默认共 60 条内容，filter `npcink_toolbox_page_quality_sample_limit` 可调，范围 6–120）；给出每批的年份范围、总体数 vs 抽样数、每批样本率，以及按总体加权的 `weighted_rates`。只用 ID 查询总体，正文只在本地数字数，不外发。Toolbox 在回答上方区分 WordPress 发布总数（文章、页面分别计数）与实际抽查范围；覆盖整个筛选范围不等于覆盖整个站点。

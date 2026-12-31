@@ -3144,7 +3144,7 @@ foreach ( array( 'Content_Structure', 'Page_Quality' ) as $pack_query_prefix ) {
 }
 $pack_answer_guidance = (string) file_get_contents( $root . '/includes/Insight_Pack_Answer_Guidance.php' );
 toolbox_assert( str_contains( $pack_answer_guidance, '本站事实只能来自' ) && ! str_contains( $pack_answer_guidance, '不超过 300 字' ) && ! str_contains( $pack_answer_guidance, '不超过 40 字' ), 'Smart Ask grounds site claims without mechanical length limits.' );
-toolbox_assert( false !== strpos( $pack_answer_guidance, '本次范围内已发布' ) && false === strpos( $pack_answer_guidance, '全站已发布' ), 'Sampling caveats describe the actual filtered scope without claiming an unfiltered census.' );
+toolbox_assert( false === strpos( $pack_answer_guidance, '本次范围内已发布' ) && false === strpos( $pack_answer_guidance, '全站已发布' ), 'Sampling caveats describe the actual filtered scope without claiming an unfiltered census.' );
 
 // Operator-first admin decision, 2026-11-10: hidden preferences, one question.
 $smart_ask_source = (string) file_get_contents( $root . '/includes/Smart_Ask.php' );
