@@ -1013,3 +1013,7 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 基线 Toolbox `51f3626c`、Toolkit `58adce8`。REST `/ai/site-helpers` 的 `content_snapshot_suggestions` 经 `Provider_Hosted_AI_Service`、`Provider_Client` 到 `Provider_Content_Collector_Service::collect_hosted_ai_site_snapshot`，按更新正逆序和缺图筛选，直接使用已发布对象的正文、摘要。离线合成密码文章在无特色图函数的夹具中两次查询后进入一次模拟过滤器请求；未连接真实供应商。现有最近文章读取不含页面，公开检索不支持抽样。计划以 Toolkit 的公开更新窗口、匿名正文和交付前复核取代这条直接读取，不再使用存储摘要；保留三组各六条、按 ID 去重、分类和计数、原路由和宿主权限、费用及两种传输。站点运营、编辑器、分层洞察、异步回执不迁移。
 
 先验两种传输的调用次数、错误与正常空集、缺依赖、密码、私密及派发前撤权；不以空集请求付费建议。故障时停止该意图，确认无在途再回退消费者和 Toolkit，不允许恢复含受限正文的交付。只有新任务或真实失败才调整窗口或恢复字段来源。
+
+本地实现以 `081a061` 为归档点。Toolbox 仅组合 Toolkit `Public_Content_Sample` 的两个修改时间窗口（最近 18 条兼供缺图选择，较早 6 条），各组最多 6 条，最多 18 个不同对象。`tests/provider-services-behavior.php` 指定 `NPCINK_TEST_TOOLKIT_ROOT` 联测：一篇文章入三组，两次窗口查询、一次匿名正文、过滤器路线一次交付前核对，Addon 路线在过滤器未接管后再核对一次；每条路线各一次模拟交付。空集返回 `not_requested`，读失败、分类失败、加密、不可见、旧缓存、撤权与缺依赖均未交付。没有文章写入、模型或索引调用。匿名不可回访不发请求，未验真实供应商、生产及满窗口时延。
+
+归属复核：`Site_Ops_Snapshot_Collector::collect_posts` 的 50 条本地信号和 `Public_Insight_Sampling` 的按日期分层统计不是正文抽样；二者查询未明确排除密码，需沿报告投影核实允许范围，不能以本次修复代替。编辑器相关阅读仍按分类、排除当前文章取 12 条，查询和对象层都排除密码，保留工作流筛选，不以修改时间窗口替代。

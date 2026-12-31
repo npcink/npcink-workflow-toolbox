@@ -7,6 +7,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Content_Sample;
 use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Media_Inventory_Cursor;
 use WP_Error;
 
@@ -223,8 +224,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the content collector service.
 	 */
-	public function collect_hosted_ai_site_snapshot(): array {
-		return $this->collectors->collect_hosted_ai_site_snapshot();
+	public function collect_hosted_ai_site_snapshot( Public_Content_Sample $sample ): array|WP_Error {
+		return $this->collectors->collect_hosted_ai_site_snapshot( $sample );
 	}
 
 	/**

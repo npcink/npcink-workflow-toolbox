@@ -211,6 +211,10 @@ function apply_filters( string $hook, $value, ...$args ) {
 	if ( 'npcink_toolbox_hosted_ai_site_helper_runtime_payload' === $hook && 'revoke' === ( $GLOBALS['review_case'] ?? '' ) ) {
 		$GLOBALS['review_case'] = 'denied';
 	}
+	if ( 'npcink_toolbox_hosted_ai_site_helper_cloud_request' === $hook && isset( $GLOBALS['sample_http'] ) ) {
+		$GLOBALS['sample_payload'] = $args[0];
+		if ( 'between' === $GLOBALS['review_case'] ) { $GLOBALS['review_case'] = 'denied'; }
+	}
 	if ( 'npcink_toolbox_hosted_ai_site_helper_cloud_request' === $hook && 'filter' === ( $GLOBALS['npcink_toolbox_site_helper_transport'] ?? '' ) ) {
 		++$GLOBALS['review_dispatches'];
 		return array( 'run_id' => 'site-helper-filter-run', 'result' => array( 'output_text' => 'Review only.' ) );
@@ -392,7 +396,8 @@ function get_object_taxonomies( string $post_type ): array {
 	return 'post' === $post_type ? array( 'category', 'post_tag' ) : array();
 }
 
-function get_terms( array $args ): array {
+function get_terms( array $args ): array|WP_Error {
+	if ( is_array( $args['taxonomy'] ?? null ) ) { return 'terms' === ( $GLOBALS['review_case'] ?? '' ) ? new WP_Error( 'terms_failed' ) : array(); }
 	$taxonomy = (string) ( $args['taxonomy'] ?? '' );
 	if ( 'category' === $taxonomy ) {
 		return array(
@@ -527,7 +532,22 @@ function get_posts( array $args ): array {
 }
 
 function is_post_publicly_viewable( $post ) { return true; }
+function get_current_blog_id() { return 1; }
+function has_post_thumbnail( $id ) { return false; }
+function get_permalink( $id ) { return home_url( '/post/' . $id ); }
+function home_url( $path = '' ) { return 'https://example.test' . $path; }
+function rest_url( $path ) { return home_url( '/' . $path ); }
+function add_query_arg( $args, $url ) { return $url; }
+function wp_safe_remote_get( $url, $options ) {
+	++$GLOBALS['sample_http'];
+	if ( 'offline' === $GLOBALS['review_case'] ) { return new WP_Error( 'offline' ); }
+	return array( 'id' => 902, 'content' => array( 'protected' => false, 'rendered' => 'Anonymous evidence' ) );
+}
+function wp_remote_retrieve_response_code( $response ) { return 200; }
+function wp_remote_retrieve_body( $response ) { return json_encode( $response ); }
 class WP_Post {
+	public string $post_date_gmt = 'then';
+	public string $post_modified_gmt = 'now';
 	public string $post_type = 'post';
 	public string $post_status = 'publish';
 	public string $post_password = '';
@@ -543,6 +563,12 @@ class WP_Query {
 	public function __construct( array $args ) {
 		if ( isset( $GLOBALS['review_case'] ) ) {
 			++$GLOBALS['review_reads'];
+			if ( is_array( $args['post_type'] ) ) {
+				$case = $GLOBALS['review_case'];
+				$GLOBALS['wpdb']->last_error = 'error' === $case || ( 'second' === $case && 'ASC' === $args['order'] ) ? 'failed' : '';
+				$this->posts = 'empty' === $case ? array() : array( 902 );
+				return;
+			}
 			npcink_toolbox_provider_services_assert( false === $args['has_password'] && 60 === $args['posts_per_page'], 'Bounded password-free review window.' );
 			$GLOBALS['wpdb']->last_error = 'error' === $GLOBALS['review_case'] ? 'failed' : '';
 			$this->posts = in_array( $GLOBALS['review_case'], array( 'empty', 'error' ), true ) ? array() : array( 902 );
@@ -575,6 +601,7 @@ function get_post( int $post_id ) {
 	}
 	if ( 902 === $post_id ) {
 		$post = new WP_Post();
+		if ( 'private' === ( $GLOBALS['review_case'] ?? '' ) ) { $post->post_status = 'private'; }
 		if ( 'password' === ( $GLOBALS['review_case'] ?? '' ) ) { $post->post_password = '0'; }
 		return $post;
 	}
@@ -897,10 +924,14 @@ npcink_toolbox_provider_services_assert( $bad_intent instanceof WP_Error && 'npc
 $GLOBALS['review_dispatches'] = 0;
 $missing = $client->run_hosted_ai_site_helper( array( 'intent' => 'taxonomy_tag_suggestions' ) );
 npcink_toolbox_provider_services_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code() && 0 === $GLOBALS['review_dispatches'], 'Absent reader stops delivery.' );
+$snapshot_input = array( 'intent' => 'content_snapshot_suggestions' );
+$missing = $client->run_hosted_ai_site_helper( $snapshot_input );
+npcink_toolbox_provider_services_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code() && ! $GLOBALS['review_dispatches'], 'No raw fallback without sample reader.' );
 if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
 	$definitions = getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) . '/includes/Packages/Read_Definitions/';
 	require $definitions . 'Smart_Ask_Projection.php';
 	require $definitions . 'Public_Article_Search.php';
+	if ( is_file( $definitions . 'Public_Content_Sample.php' ) ) { require $definitions . 'Public_Static_Text.php'; require $definitions . 'Public_Content_Sample.php'; }
 } else {
 	class ReviewReaderFixture {
 		public static function recent_ids( $limit ) { return array( 902 ); }
@@ -956,6 +987,36 @@ try {
 }
 
 // 6. Site-helper quality contracts expose a fail-closed review contract.
+if ( class_exists( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Content_Sample' ) ) {
+	$GLOBALS['wpdb'] = new class {
+		public $posts = 'wp_posts', $last_error = '', $checks = 0;
+		public function prepare( $sql, ...$ids ) { return $sql; }
+		public function get_results( $sql ) {
+			++$this->checks;
+			if ( 'db' === $GLOBALS['review_case'] ) { $this->last_error = 'failed'; return array(); }
+			return 'stale' === $GLOBALS['review_case'] ? array() : array( get_post( 902 ) );
+		}
+	};
+	foreach ( array( 'filter', 'addon' ) as $transport ) {
+		$GLOBALS['npcink_toolbox_site_helper_transport'] = $transport;
+		$cases = array( 'empty' => '', 'error' => 'knowledge_unavailable', 'second' => 'knowledge_unavailable', 'offline' => 'knowledge_unavailable', 'db' => 'knowledge_unavailable', 'password' => 'knowledge_denied', 'private' => 'knowledge_denied', 'terms' => 'terms_failed', 'revoke' => 'knowledge_denied', 'stale' => 'knowledge_denied' );
+		if ( 'addon' === $transport ) { $cases['between'] = 'knowledge_denied'; }
+		foreach ( $cases as $case => $code ) {
+			$GLOBALS['review_case'] = $case;
+			$GLOBALS['sample_http'] = $GLOBALS['review_reads'] = $GLOBALS['review_dispatches'] = 0;
+			$out = $client->run_hosted_ai_site_helper( $snapshot_input );
+			$expected = $code ? is_wp_error( $out ) && $code === $out->get_error_code() : 'not_requested' === $out['cloud_status'];
+			npcink_toolbox_provider_services_assert( $expected && 0 === $GLOBALS['review_dispatches'] && $GLOBALS['review_reads'] <= 2 && $GLOBALS['sample_http'] <= 1, "Sample {$transport} {$case}: no dispatch." );
+		}
+		$GLOBALS['review_case'] = 'ok';
+		$GLOBALS['sample_http'] = $GLOBALS['review_reads'] = $GLOBALS['wpdb']->checks = 0;
+		$out = $client->run_hosted_ai_site_helper( $snapshot_input );
+		$payload = json_encode( $GLOBALS['sample_payload'] );
+		npcink_toolbox_provider_services_assert( ! is_wp_error( $out ) && 1 === $GLOBALS['review_dispatches'] && 2 === $GLOBALS['review_reads'] && 1 === $GLOBALS['sample_http'] && ( 'filter' === $transport ? 1 : 2 ) === $GLOBALS['wpdb']->checks && str_contains( $payload, 'Anonymous evidence' ) && ! str_contains( $payload, 'Public article without links' ) && ! str_contains( $payload, 'Bounded public excerpt' ), "Sample {$transport}: three groups, one anonymous read and one dispatch." );
+	}
+	unset( $GLOBALS['sample_http'], $GLOBALS['review_case'], $GLOBALS['npcink_toolbox_site_helper_transport'] );
+}
+
 $quality = $hosted_ai->hosted_ai_site_helper_quality_contract( 'content_snapshot_suggestions' );
 npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $quality, 'The content snapshot site-helper quality contract is present.' );
 $quality_json = wp_json_encode( $quality );
