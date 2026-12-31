@@ -993,3 +993,7 @@ Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md
 | `Public_Insight_Sampling`、`Site_Ops_Snapshot_Collector`、`Provider_Content_Collector_Service` | 文章计数、媒体和评论优先复用 `get-post-stats`、`list-media`、`list-comments`。先核实统计口径、草稿与待审范围和真实调用方。分层抽样、脱敏和报告保留，不拿样本替代全量。 |
 | `Native_Article_Search::hybrid`、`Rest_Editor_Content_Support` | 后台分词 ID、相关阅读按分类排除当前文章、最近 12 张图片都不是匿名短语片段。核实本地查错是否误报空集，再按相同范围复用 Toolkit；保留界面排序、短期快照与人工选择。 |
 | `Public_Site_Info`、`Article_Credential_Check`、设置页选择器 | 简介投影复用 Toolkit，入口范围和撤权不合并。管理员敏感内容扫描、下拉框取值不作为普通 AI 读取公开。无独立需求不抽象。 |
+
+### 覆盖清单迁移前记录
+
+上表 `c098701c` 的状态路由供已授权客户端使用，独立管理页已退出。拟优先复用 Addon `caa1736` 的 `local_public_post_ids` 修订版，移除组合安装时的重复选取逻辑，不复用会写缓存和解析投递许可的 `refresh_status_summary`。无 Addon 的宿主过滤器仍是受支持契约，保留 WordPress 原生选择。失败不能再次选取或发送，空集正常，1001 条只送 1000 条并标明截断。保留路由授权、回执数量校验和既有缓存。核对两种安装、请求次数、密码、失败、空集及截断；异常先停刷新，核清在途，再按上述版本先回退 Toolbox 后回退 Addon。
