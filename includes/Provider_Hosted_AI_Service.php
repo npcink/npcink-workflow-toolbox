@@ -459,7 +459,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 	}
 
 
-	public function run_hosted_ai_site_helper( array $input ) {
+	public function run_hosted_ai_site_helper( array $input, ?callable $authorize_sample = null ) {
 		$taxonomy_tag_sample      = array();
 		$taxonomy_tag_review_set  = array();
 		$internal_link_sample     = array();
@@ -548,6 +548,9 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			if ( ! class_exists( Public_Content_Sample::class ) ) {
 				return new WP_Error( 'npcink_toolbox_review_reader_unavailable', 'Update Npcink Abilities Toolkit to read public samples.', array( 'status' => 503 ) );
 			}
+			if ( ! $authorize_sample || true !== $authorize_sample() ) {
+				return new WP_Error( 'knowledge_denied', 'Access denied.', array( 'status' => 403 ) );
+			}
 			$sample   = new Public_Content_Sample();
 			$snapshot = $this->client->collect_hosted_ai_site_snapshot( $sample );
 			if ( is_wp_error( $snapshot ) ) {
@@ -623,6 +626,9 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 
 		$review_ids = array_column( array_merge( $taxonomy_tag_sample, $internal_link_sample ), 'post_id' );
 		if ( $sample ) {
+			if ( ! $authorize_sample || true !== $authorize_sample() ) {
+				return new WP_Error( 'knowledge_denied', 'Access revoked.', array( 'status' => 403 ) );
+			}
 			$check = $sample->verify();
 			if ( is_wp_error( $check ) ) {
 				return $check;
@@ -662,6 +668,9 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$trace_id        = $this->trace_id( 'hosted_ai_site_helper' );
 		$idempotency_key = $this->trace_id( 'hosted_ai_site_helper_' . $intent );
 		if ( $sample ) {
+			if ( ! $authorize_sample || true !== $authorize_sample() ) {
+				return new WP_Error( 'knowledge_denied', 'Access revoked.', array( 'status' => 403 ) );
+			}
 			$check = $sample->verify();
 			if ( is_wp_error( $check ) ) {
 				return $check;

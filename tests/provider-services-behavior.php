@@ -208,11 +208,18 @@ function apply_filters( string $hook, $value, ...$args ) {
 	if ( 'npcink_toolbox_image_source_cloud_request' === $hook && isset( $GLOBALS['npcink_toolbox_image_source_error'] ) ) {
 		return $GLOBALS['npcink_toolbox_image_source_error'];
 	}
+	if ( 'npcink_toolbox_rest_permission' === $hook && isset( $GLOBALS['sample_http'] ) ) {
+		return $value && 'cap.toolbox.workflow_suggest' === $args[1] && 'scope_lost' !== $GLOBALS['review_case'];
+	}
+	if ( 'npcink_toolbox_hosted_ai_site_helper_runtime_payload' === $hook && 'scope' === ( $GLOBALS['review_case'] ?? '' ) ) {
+		$GLOBALS['review_case'] = 'scope_lost';
+	}
 	if ( 'npcink_toolbox_hosted_ai_site_helper_runtime_payload' === $hook && 'revoke' === ( $GLOBALS['review_case'] ?? '' ) ) {
 		$GLOBALS['review_case'] = 'denied';
 	}
 	if ( 'npcink_toolbox_hosted_ai_site_helper_cloud_request' === $hook && isset( $GLOBALS['sample_http'] ) ) {
-		$GLOBALS['sample_payload'] = $args[0];
+		$GLOBALS['sample_payload']['filter'] = $args[0];
+		if ( 'host_between' === $GLOBALS['review_case'] ) { $GLOBALS['review_case'] = 'admin_lost'; }
 		if ( 'between' === $GLOBALS['review_case'] ) { $GLOBALS['review_case'] = 'denied'; }
 	}
 	if ( 'npcink_toolbox_hosted_ai_site_helper_cloud_request' === $hook && 'filter' === ( $GLOBALS['npcink_toolbox_site_helper_transport'] ?? '' ) ) {
@@ -541,7 +548,7 @@ function add_query_arg( $args, $url ) { return $url; }
 function wp_safe_remote_get( $url, $options ) {
 	++$GLOBALS['sample_http'];
 	if ( 'offline' === $GLOBALS['review_case'] ) { return new WP_Error( 'offline' ); }
-	return array( 'id' => 902, 'content' => array( 'protected' => false, 'rendered' => 'Anonymous evidence' ) );
+	return array( 'id' => 902, 'content' => array( 'protected' => false, 'rendered' => 'Anonymous evidence' . str_repeat( '文', 50000 ) . 'SENTINEL_TAIL' ) );
 }
 function wp_remote_retrieve_response_code( $response ) { return 200; }
 function wp_remote_retrieve_body( $response ) { return json_encode( $response ); }
@@ -584,11 +591,13 @@ function wp_get_post_terms( int $post_id, string $taxonomy, array $args ): array
 }
 
 function npcink_cloud_addon_execute_toolbox_site_helper_runtime( array $payload, string $trace_id, string $idempotency_key ): array {
+	if ( isset( $GLOBALS['sample_http'] ) ) { $GLOBALS['sample_payload']['addon'] = $payload; }
 	++$GLOBALS['review_dispatches'];
 	return array( 'run_id' => 'site-helper-addon-run', 'result' => array( 'output_text' => 'Review only.' ) );
 }
 
 function current_user_can( $capability, $post_id = 0 ): bool {
+	if ( 'manage_options' === $capability && isset( $GLOBALS['sample_http'] ) ) { return 'admin_lost' !== $GLOBALS['review_case']; }
 	if ( isset( $GLOBALS['review_case'] ) && ( 'edit_posts' === $capability || 902 === $post_id ) ) { return 'denied' !== $GLOBALS['review_case']; }
 	if ( 'upload_files' === $capability ) { return ! empty( $GLOBALS['can_review_alt'] ); }
 	return 'edit_post' === $capability && in_array( $post_id, array( 31, 88 ), true ) && ( $GLOBALS['can_edit_fixture'] ?? true );
@@ -997,21 +1006,34 @@ if ( class_exists( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Co
 			return 'stale' === $GLOBALS['review_case'] ? array() : array( get_post( 902 ) );
 		}
 	};
+	$send_sample = static function () use ( $controller, $snapshot_input ) {
+		$GLOBALS['sample_payload'] = array();
+		$response = $controller->hosted_ai_site_helper( new WP_REST_Request( $snapshot_input, '/npcink-toolbox/v1/ai/site-helpers' ) );
+		return is_wp_error( $response ) ? $response : $response->get_data();
+	};
 	foreach ( array( 'filter', 'addon' ) as $transport ) {
 		$GLOBALS['npcink_toolbox_site_helper_transport'] = $transport;
-		$cases = array( 'empty' => '', 'error' => 'knowledge_unavailable', 'second' => 'knowledge_unavailable', 'offline' => 'knowledge_unavailable', 'db' => 'knowledge_unavailable', 'password' => 'knowledge_denied', 'private' => 'knowledge_denied', 'terms' => 'terms_failed', 'revoke' => 'knowledge_denied', 'stale' => 'knowledge_denied' );
-		if ( 'addon' === $transport ) { $cases['between'] = 'knowledge_denied'; }
+		$cases = array( 'scope' => 'knowledge_denied', 'empty' => '', 'error' => 'knowledge_unavailable', 'second' => 'knowledge_unavailable', 'offline' => 'knowledge_unavailable', 'db' => 'knowledge_unavailable', 'password' => 'knowledge_denied', 'private' => 'knowledge_denied', 'terms' => 'terms_failed', 'revoke' => 'knowledge_denied', 'stale' => 'knowledge_denied' );
+		if ( 'addon' === $transport ) { $cases['between'] = $cases['host_between'] = 'knowledge_denied'; }
 		foreach ( $cases as $case => $code ) {
 			$GLOBALS['review_case'] = $case;
 			$GLOBALS['sample_http'] = $GLOBALS['review_reads'] = $GLOBALS['review_dispatches'] = 0;
-			$out = $client->run_hosted_ai_site_helper( $snapshot_input );
+			$out = $send_sample();
 			$expected = $code ? is_wp_error( $out ) && $code === $out->get_error_code() : 'not_requested' === $out['cloud_status'];
-			npcink_toolbox_provider_services_assert( $expected && 0 === $GLOBALS['review_dispatches'] && $GLOBALS['review_reads'] <= 2 && $GLOBALS['sample_http'] <= 1, "Sample {$transport} {$case}: no dispatch." );
+			npcink_toolbox_provider_services_assert( $expected && ( str_ends_with( $case, 'between' ) ? array( 'filter' ) : array() ) === array_keys( $GLOBALS['sample_payload'] ) && 0 === $GLOBALS['review_dispatches'] && $GLOBALS['review_reads'] <= 2 && $GLOBALS['sample_http'] <= 1, "Sample {$transport} {$case}: no dispatch." );
 		}
 		$GLOBALS['review_case'] = 'ok';
 		$GLOBALS['sample_http'] = $GLOBALS['review_reads'] = $GLOBALS['wpdb']->checks = 0;
-		$out = $client->run_hosted_ai_site_helper( $snapshot_input );
-		$payload = json_encode( $GLOBALS['sample_payload'] );
+		$out = $send_sample();
+		$received = $GLOBALS['sample_payload'][ $transport ];
+		$payload = $received['input']['messages'][1]['content'];
+		$snapshot = json_decode( $payload, true )['source']['site_snapshot'];
+		$groups = array( 'recently_updated', 'older_content', 'missing_featured_image' );
+		$row = $snapshot['content_samples'][0];
+		npcink_toolbox_provider_services_assert( array( 902 ) === array_column( $snapshot['content_samples'], 'post_id' ) && $groups === $row['sample_groups'] && mb_strlen( $row['excerpt'], 'UTF-8' ) === 320 && mb_strlen( $row['content_excerpt'], 'UTF-8' ) === 540 && ! str_contains( $payload, 'SENTINEL_TAIL' ), "Sample {$transport}: bounded anonymous excerpts and exact groups." );
+		foreach ( array( 'recent_content', 'older_content', 'missing_featured_image_content' ) as $key ) {
+			npcink_toolbox_provider_services_assert( array( $row ) === $snapshot[ $key ], "Sample {$transport}: exact {$key} membership." );
+		}
 		npcink_toolbox_provider_services_assert( ! is_wp_error( $out ) && 1 === $GLOBALS['review_dispatches'] && 2 === $GLOBALS['review_reads'] && 1 === $GLOBALS['sample_http'] && ( 'filter' === $transport ? 1 : 2 ) === $GLOBALS['wpdb']->checks && str_contains( $payload, 'Anonymous evidence' ) && ! str_contains( $payload, 'Public article without links' ) && ! str_contains( $payload, 'Bounded public excerpt' ), "Sample {$transport}: three groups, one anonymous read and one dispatch." );
 	}
 	unset( $GLOBALS['sample_http'], $GLOBALS['review_case'], $GLOBALS['npcink_toolbox_site_helper_transport'] );

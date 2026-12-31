@@ -185,8 +185,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the hosted AI service.
 	 */
-	public function run_hosted_ai_site_helper( array $input ) {
-		return $this->hosted_ai->run_hosted_ai_site_helper( $input );
+	public function run_hosted_ai_site_helper( array $input, ?callable $authorize_sample = null ) {
+		return $this->hosted_ai->run_hosted_ai_site_helper( $input, $authorize_sample );
 	}
 
 	/**

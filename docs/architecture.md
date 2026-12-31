@@ -1017,3 +1017,5 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 本地实现以 `081a061` 为归档点。Toolbox 仅组合 Toolkit `Public_Content_Sample` 的两个修改时间窗口（最近 18 条兼供缺图选择，较早 6 条），各组最多 6 条，最多 18 个不同对象。`tests/provider-services-behavior.php` 指定 `NPCINK_TEST_TOOLKIT_ROOT` 联测：一篇文章入三组，两次窗口查询、一次匿名正文、过滤器路线一次交付前核对，Addon 路线在过滤器未接管后再核对一次；每条路线各一次模拟交付。空集返回 `not_requested`，读失败、分类失败、加密、不可见、旧缓存、撤权与缺依赖均未交付。没有文章写入、模型或索引调用。匿名不可回访不发请求，未验真实供应商、生产及满窗口时延。
 
 归属复核：`Site_Ops_Snapshot_Collector::collect_posts` 的 50 条本地信号和 `Public_Insight_Sampling` 的按日期分层统计不是正文抽样；二者查询未明确排除密码，需沿报告投影核实允许范围，不能以本次修复代替。编辑器相关阅读仍按分类、排除当前文章取 12 条，查询和对象层都排除密码，保留工作流筛选，不以修改时间窗口替代。
+
+复审补验：入口将同一 REST 请求的 `permission()` 检查传给抽样服务，抽样前及两次可能交付前各复核宿主 scope 和过滤器，独立于 Toolkit 的站点、用户及对象权限。仅撤 scope 时未进传输过滤器；过滤器退出时仅撤管理权限也未进 Addon。两个接收端分别解码真实参数，核对三组成员、匿名摘要上限和超长中文尾标记未交付。仅模拟请求，不代表真实供应商验收。
