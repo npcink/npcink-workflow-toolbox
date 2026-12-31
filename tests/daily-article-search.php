@@ -12,6 +12,8 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	// Single-repo CI supplies fixed reader outcomes. Cross-repo checks load the actual reader instead.
 	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) && ! in_array( '--legacy', $argv, true ) ) {
 		class Public_Article_Search {
+			public static function reserve() { return $GLOBALS['wpdb']->slots-- > 0; }
+			public static function local_search_schema() { return array( 'type' => 'object' ); }
 			public function fragment( $id, $query, $grant ) {
 				return $grant() && ! get_post( $id )->post_password ? Smart_Ask_Projection::public_match( $id, $query ) : null;
 			}
@@ -64,7 +66,8 @@ namespace {
 	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return empty( $GLOBALS['offline'] ); } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
-	function get_option( $key ) { return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
+	function __( $text ) { return $text; }
+	function get_option( $key ) { if ( 'npcink_abilities_toolkit_article_mcp' === $key ) { return 2; } return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
 	function wp_cache_delete( ...$args ) {}
 	class WP_Ability {}
 	function wp_has_ability( $name ) { return isset( $GLOBALS['abilities'][ $name ] ); }
@@ -116,6 +119,9 @@ namespace {
 		return;
 	}
 	$grant = array( 'mcp' => true, 'workspace' => true, 'user' => 1 );
+	if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		verify_search( ! Npcink_Abilities_Toolkit\Admin\Article_Search_Access::independent() );
+	}
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! wp_has_ability( Access::LOCAL_SEARCH ) );
@@ -214,23 +220,32 @@ namespace {
 	$wpdb = new class {
 		public $options = 'wp_options';
 		public $last_error = '';
-		public $slots = 6;
-		public function prepare( $sql, ...$args ) { return $sql; }
-		public function get_var( $sql ) { return json_encode( $GLOBALS['db_grant'] ); }
+		public $slots = 7;
+		public function prepare( $sql, ...$args ) { return $sql . $args[0]; }
+		public function get_var( $sql ) { if ( str_contains( $sql, 'npcink_abilities_toolkit_article_mcp' ) ) { return (string) $GLOBALS['db_grant']['mcp']; } return json_encode( $GLOBALS['db_grant'] ); }
 		public function query( $sql ) {
-			// All workers saw the same stale miss. The row now exists with six slots left.
+			// All workers saw the same stale miss. The row now exists with seven slots left.
 			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
 			if ( ! str_starts_with( $sql, 'UPDATE' ) ) { throw new RuntimeException( 'Unexpected counter write' ); }
 			return $this->slots-- > 0 ? 1 : 0;
 		}
 	};
 	$grant = $db_grant = Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1', 'mcp' => '2' ) );
-	verify_search( array( 'workspace' => 1, 'mcp' => 2 ) === $grant );
-	verify_search( array( 'workspace' => 0, 'mcp' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
+	verify_search( array( 'workspace' => 1 ) === $grant );
+	verify_search( array( 'workspace' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! isset( $hooks['http_request_args'], $hooks['rest_dispatch_request'] ) );
 	$local = $specs[ Access::LOCAL_SEARCH ];
+	verify_search( ! isset( $specs[ Access::ABILITY ] ) && $local['permission_callback']() );
+	verify_search( 'Public test' === $local['execute_callback']( array( 'query' => 'test' ) )['results'][0]['match'] );
+	verify_search( 6 === $wpdb->slots );
+	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		echo "Workspace and paired search passed; normal MCP belongs to Toolkit.\n";
+		return;
+	}
+	$db_grant['mcp'] = 2;
+	Npcink_Abilities_Toolkit\Integration\Article_Search_Mcp::register();
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];
 	$schema = $specs[ Access::ABILITY ]['output_schema'];
 	verify_search( $schema === $local['output_schema'] && 5 === $schema['properties']['results']['maxItems'] );
@@ -265,7 +280,7 @@ namespace {
 	$before = $reads;
 	verify_search( 'knowledge_denied' === $site_search( 'site-revoke' )->code && $before === $reads );
 	verify_search( ! $check( array( 'mode' => 'keyword' ) ) );
-	$db_grant = $grant;
+	$db_grant['mcp'] = 2;
 	verify_search( 'knowledge_limited' === $site_search( 'test' )->code && 7 === $calls );
 	echo "Public search modes and authorization passed\n";
 }

@@ -69,6 +69,7 @@ require dirname( __DIR__ ) . '/uninstall.php';
 
 $required_options = array(
 	'npcink_toolbox_settings',
+	'npcink_toolbox_public_articles',
 	'npcink_toolbox_content_context',
 	'npcink_toolbox_editor_model',
 	'npcink_toolbox_media_optimization_settings',
@@ -91,6 +92,9 @@ $required_hooks   = array(
 	'npcink_toolbox_reconcile_site_knowledge_auto_sync',
 );
 
+if ( array_intersect( array( 'npcink_abilities_toolkit_article_mcp', 'npcink_toolbox_public_article_rate' ), $GLOBALS['npcink_uninstall_options'] ) ) {
+	throw new RuntimeException( 'Uninstall removed Toolkit search state.' );
+}
 $missing_options = array_diff( $required_options, $GLOBALS['npcink_uninstall_options'] );
 $missing_hooks   = array_diff( $required_hooks, $GLOBALS['npcink_uninstall_hooks'] );
 if ( array() !== $missing_options || array() !== $missing_hooks || array( 'npcink_toolbox_zhihu_hot_topic_pool_v2' ) !== $GLOBALS['npcink_uninstall_transients'] ) {

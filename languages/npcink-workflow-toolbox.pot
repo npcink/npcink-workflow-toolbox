@@ -11178,8 +11178,8 @@ msgstr ""
 msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
 msgstr ""
 
-#: includes/Public_Article_Grants.php:104
-msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+#: includes/Public_Article_Grants.php:79
+msgid "Manage MCP search separately in Npcink Abilities Toolkit. Saving here clears any legacy Toolbox MCP grant."
 msgstr ""
 
 #: includes/Public_Article_Grants.php:105

@@ -7,6 +7,8 @@ final class Media_Inventory_Cursor {
 }
 
 final class Public_Article_Search {
+	public static function reserve(): bool {}
+	public static function local_search_schema(): array {}
 	public static function recent_ids( int $limit ): array|\WP_Error {}
 	public function search( string $query, callable $grant ): array|\WP_Error {}
 	public function fragment( int $id, string $query, callable $grant ): ?string {}

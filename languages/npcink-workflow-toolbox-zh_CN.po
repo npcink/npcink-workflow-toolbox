@@ -11653,9 +11653,9 @@ msgstr "搜索在本站完成，无需连接 Npcink Cloud。标题、链接和�
 msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
 msgstr "请启用兼容的 Npcink Abilities Toolkit，才能使用搜索。"
 
-#: includes/Public_Article_Grants.php:104
-msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
-msgstr "各工具还需要各自的使用权限。更改后请重新连接 MCP。本地搜索请指定 keyword 模式。"
+#: includes/Public_Article_Grants.php:79
+msgid "Manage MCP search separately in Npcink Abilities Toolkit. Saving here clears any legacy Toolbox MCP grant."
+msgstr "请在 Npcink Abilities Toolkit 中单独管理 MCP 搜索。在此保存将清除 Toolbox 旧版 MCP 授权。"
 
 #: includes/Public_Article_Grants.php:105
 msgid "Save search access"

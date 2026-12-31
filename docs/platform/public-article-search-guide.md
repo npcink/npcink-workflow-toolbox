@@ -1,13 +1,13 @@
 # 用 AI 查找本站公开文章
 
-适用于包含下方“公开文章搜索”设置的 Toolbox 版本。普通站点可以只查本地文章，不必连接 Npcink Cloud。119 已配对开发站仍沿用原有许可，不显示这组设置。
+以下适用于独立 MCP 搜索候选版本（未发布）。普通站点无需连接 Npcink Cloud。已配对的开发站仍沿用原许可。
 
 ## 站长开通与撤销
 
-1. 启用 Workflow Toolbox 和支持公开片段的 Abilities Toolkit。按需选装官方 AI 插件及支持工具的模型，或 MCP Adapter 和 TRAE。两个宿主无需互装。
-2. 在 Toolbox → 开始 → 支持详情 → 已保存的内容偏好中找到“公开文章搜索”。两个入口默认关闭。每个入口各选一个能编辑他人文章的账号，保存搜索授权。请核对登录名；这不会授予官方工作区访问权、创建 MCP 凭据或开通付费搜索。
-3. 用选定账号打开工作区，或重新连接 MCP 并刷新工具。官方工作区仍需满足它自己的准入条件。若缺少工具，先检查插件、账号和入口权限；共享搜索额度为每站每分钟 10 次。
-4. 选择“关闭”并保存可单独撤销。已交给客户端、模型或历史记录的内容不会被收回。停用 Toolkit 只会暂时阻止检索，需要永久关闭请撤销授权。
+1. **只用本地 Agent**：启用 Abilities Toolkit 和官方 MCP Adapter。在“AI 能力集”中找到“通过 MCP Adapter 搜索公开文章”，选择本站能编辑他人文章的账号并保存。用该账号连接 MCP 并刷新工具。无需 Toolbox、Governance Core 或 Cloud Addon。
+2. **用 WordPress 工作区**：启用同版配套 Toolkit、Workflow Toolbox 和官方 AI 工作区。在 Toolbox → 开始 → 支持详情 → 已保存的内容偏好 → 公开文章搜索中单独选择账号并保存。仍需工作区使用权和支持工具的模型。
+3. 两个入口默认关闭，各选一个账号，不代建登录凭据或开通付费搜索。普通站点每分钟共享 10 次本地搜索。选择“关闭”并保存可分别撤销；已交付的内容不会从客户端、模型或历史记录中收回。停用不是撤销。
+4. **旧版升级**：先撤销旧 Toolbox MCP 授权、断开长连接，升级 Toolkit 再升级 Toolbox。确认 Workspace 账号并保存以清除旧 MCP 字段，最后在 Toolkit 重新授权。新版不导入旧许可；回退前也要清除旧字段，以免旧版重新识别。不要用旧版卸载脚本清理共享计数。
 
 ## 查某个名称或短语
 
@@ -106,3 +106,9 @@ Toolbox 整合基线 `0773509`。`Daily_Article_Access::allowed()` 将管理员�
 Toolkit `f3e374b` 提供本地查询，Toolbox `1019365f` 的 `Daily_Article_Access` 同时负责普通 MCP、Workspace 和配对试点，`Public_Article_Grants` 提供两个选择器和一个原子计数器。仅使用官方 MCP Adapter 也得安装工作流界面。用户批准将本地读取资源保护交给 Toolkit，商业配额、传输和审批不迁移。
 
 计划保持 `npcink-toolbox/search-public-articles` 与显式 `mode=keyword`，在 Toolkit 现有设置页单独授权，默认关闭，不导入旧 MCP 账号。旧 Toolbox 运行时保留旧宿主；新版只保留 Workspace 账号与开发配对，旧 MCP 授权须先撤销。沿用原计数键 `npcink_toolbox_public_article_rate`（每站每分钟十次），移交卸载责任。旧版卸载脚本仍可能删除共享键，升级前停用相关调用并撤销旧 MCP 授权，避免混用卸载程序。验证独立、新旧组合、空集、失败、撤权、计数和卸载。异常先撤销并断开连接，核实在途后先回退 Toolbox 再回退 Toolkit；不恢复旧许可，不回退语义检索或重复请求。
+
+### 独立 MCP 读取：本地候选（取代此前普通站点的双入口设置说明）
+
+Toolkit 管理普通 MCP 授权、注册、本地结果结构与共享计数。Toolbox 不再注册普通 MCP，也不维护第二份计数。仍保留工作区当前回合校验、配对开发站的原搜索与限速、站点简介的实时许可检查。旧 Toolbox `1019365f` 配新 Toolkit 的离线测试保持原入口；新 Toolbox 缺新版 Toolkit 时关闭普通搜索，仍可撤销 Workspace。新版 Toolbox 卸载只清理自己的搜索授权，不删除 Toolkit 许可和计数。切换或停用任何宿主前先撤销其许可；Toolkit 卸载不会清理 Workspace 的选择。
+
+`tests/daily-article-search.php` 加载本地 Toolkit 候选，模拟剩余七次，Workspace 一次、MCP 六次，下一次被拒。验证账号隔离、未命中、片段不全、查询失败、查询中撤销后不取片段。普通路径没有增加 Cloud 调用、写文章或待重投回执；配对模式仅用替身。`tests/uninstall-cleanup.php` 验证保留共享状态。Toolkit 另以官方 Adapter 0.7.4 的发现与执行类通过离线测试。未实测 WordPress 安装、页面保存、长连接更新、并发数据库或真实客户端。
