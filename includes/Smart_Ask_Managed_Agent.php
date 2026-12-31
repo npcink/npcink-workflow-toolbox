@@ -50,7 +50,14 @@ final class Smart_Ask_Managed_Agent {
 			$code = $result->get_error_code();
 			if ( is_string( $code ) && preg_match( '/^managed_agent_[a-z_]{1,48}$/D', $code ) ) {
 				$not_started = $start && 'managed_agent_denied' === $code && true === ( $result->get_error_data()['not_started'] ?? false );
-				return new WP_Error( $code, 'Task status unavailable.', array( 'status' => 502, 'not_started' => $not_started ) );
+				return new WP_Error(
+					$code,
+					'Task status unavailable.',
+					array(
+						'status'      => 502,
+						'not_started' => $not_started,
+					)
+				);
 			}
 			return $unknown;
 		}
@@ -58,7 +65,10 @@ final class Smart_Ask_Managed_Agent {
 			|| ! in_array( $result['status'] ?? null, array( 'running', 'waiting', 'succeeded', 'failed' ), true ) ) {
 			return $unknown;
 		}
-		$data = array( 'task_id' => $id, 'status' => $result['status'] );
+		$data = array(
+			'task_id' => $id,
+			'status'  => $result['status'],
+		);
 		if ( 'succeeded' === $result['status'] && is_string( $result['answer'] ?? null ) ) {
 			$data['answer'] = $result['answer'];
 		}
@@ -93,8 +103,8 @@ final class Smart_Ask_Managed_Agent {
 		}
 		$pending = new WP_Error( 'agent_pending', __( 'No confirmed answer yet. Send the same question again within 15 minutes to check the existing task.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		// Only a receipt pointer, never prompt text, answer or a second task record.
-		$scope = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $original );
-		$key   = 'npcink_ask_' . get_current_user_id();
+		$scope  = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $original );
+		$key    = 'npcink_ask_' . get_current_user_id();
 		$digest = hash_hmac( 'sha256', (string) wp_json_encode( $scope ), wp_salt() );
 		// Serialize receipt creation only; Addon locks each step independently.
 		$lock = $key . '_lock';
@@ -117,7 +127,7 @@ final class Smart_Ask_Managed_Agent {
 					return $pending;
 				}
 			}
-			$start   = false === $receipt;
+			$start = false === $receipt;
 			if ( $start ) {
 				$id      = bin2hex( random_bytes( 16 ) );
 				$receipt = array( $id, wp_create_nonce( self::nonce_action( $id ) ), $digest, time() + 900 );
@@ -132,8 +142,14 @@ final class Smart_Ask_Managed_Agent {
 			return $unavailable;
 		}
 		list( $id, $ticket ) = $receipt;
-		$poll = array( 'task_id' => $id, 'action' => 'poll' );
-		$next = $start ? array( 'action' => 'start', 'task' => $question ) + $poll : $poll;
+		$poll                = array(
+			'task_id' => $id,
+			'action'  => 'poll',
+		);
+		$next                = $start ? array(
+			'action' => 'start',
+			'task'   => $question,
+		) + $poll : $poll;
 		for ( $i = 0; $i < 5; ++$i ) {
 			$result = self::step( $next, $ticket );
 			if ( is_wp_error( $result ) ) {
@@ -141,7 +157,14 @@ final class Smart_Ask_Managed_Agent {
 					if ( true === ( $result->get_error_data()['not_started'] ?? false ) ) {
 						self::forget( $key, $receipt );
 					}
-					return new WP_Error( 'agent_unavailable', __( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ), array( 'status' => 503, 'reason' => 'access_denied' ) );
+					return new WP_Error(
+						'agent_unavailable',
+						__( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
+						array(
+							'status' => 503,
+							'reason' => 'access_denied',
+						)
+					);
 				}
 				return in_array( $result->get_error_code(), array( 'agent_forbidden', 'managed_agent_offline', 'managed_agent_session' ), true ) ? $unavailable : $pending;
 			}
@@ -153,7 +176,11 @@ final class Smart_Ask_Managed_Agent {
 				if ( 'failed' === $result['status'] ) {
 					return $unavailable;
 				}
-				return array( 'action' => 'managed', 'message' => $result['answer'], 'run_id' => '' );
+				return array(
+					'action'  => 'managed',
+					'message' => $result['answer'],
+					'run_id'  => '',
+				);
 			}
 			$next = $poll;
 			if ( $i < 4 && 'running' === $result['status'] ) {

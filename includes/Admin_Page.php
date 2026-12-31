@@ -219,8 +219,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					'site'   => $this->get_site_content_context_suggestion(),
 				),
 				'labels'                        => array(
-					'running' => __( 'Running...', 'npcink-workflow-toolbox' ),
-					'error'   => __( 'Request failed.', 'npcink-workflow-toolbox' ),
+					'running'     => __( 'Running...', 'npcink-workflow-toolbox' ),
+					'error'       => __( 'Request failed.', 'npcink-workflow-toolbox' ),
 					'agentDenied' => __( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
 				),
 			)
