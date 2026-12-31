@@ -303,7 +303,7 @@ final class Rest_Content_Structure_Insight_Bridges {
 			'posts_missing_tag'             => $signals['posts_missing_tag'] ?? 0,
 			'word_count_buckets'            => $signals['word_count_buckets'] ?? array(),
 			'age_buckets'                   => $signals['age_buckets'] ?? array(),
-			'title_samples'                 => array_slice( is_array( $signals['title_samples'] ?? null ) ? $signals['title_samples'] : array(), 0, 8 ),
+			'title_samples'                 => Insight_Pack_Answer_Guidance::public_titles( $signals['title_samples'] ?? array() ),
 		);
 
 		$sampling       = is_array( $pack['sampling'] ?? null ) ? $pack['sampling'] : array();
@@ -351,8 +351,7 @@ final class Rest_Content_Structure_Insight_Bridges {
 			'generated_at'           => (string) ( $pack['generated_at'] ?? '' ),
 			'write_posture'          => (string) ( $pack['write_posture'] ?? '' ),
 			'direct_wordpress_write' => (bool) ( $pack['direct_wordpress_write'] ?? false ),
-			'summary'                => is_array( $pack['summary'] ?? null ) ? $pack['summary'] : array(),
-			'post_counts'            => is_array( $pack['post_counts'] ?? null ) ? $pack['post_counts'] : array(),
+			'summary'                => Insight_Pack_Answer_Guidance::public_summary( $pack['summary'] ),
 			'taxonomies'             => $taxonomies,
 			'structure_signals'      => $compact_signals,
 			'sampling'               => $compact_sampling,

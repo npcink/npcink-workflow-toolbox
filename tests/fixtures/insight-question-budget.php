@@ -14,7 +14,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client_Factory' ) ) {
 			return array(
 				'run_id' => 'run_insight_question_fixture',
 				'status' => 'succeeded',
-				'result' => array( 'output_text' => 'Fixture answer' ),
+				'result' => array( 'output_text' => $GLOBALS['fixture_answer'] ?? 'Fixture answer' ),
 			);
 		}
 	}
@@ -59,5 +59,10 @@ function assert_insight_scope_note( callable $handle, callable $assert ): void {
 	$response = $handle( $request );
 	$assert( $response instanceof WP_REST_Response && 'WordPress 统计：已发布 4 篇文章、1 个页面。本次从抽样范围的 2 条内容中抽查 1 条；抽样指标仅供参考。' . "\n\nFixture answer" === $response->get_data()['answer'], 'Bridge supplies the correct scope even when the model returns none.' );
 	$messages = Npcink_Cloud_Runtime_Client_Factory::$requests[0]['input']['messages'];
+	$json = explode( "(JSON):\n", $messages[1]['content'], 2 )[1];
+	$pack = json_decode( $json, true, 512, JSON_THROW_ON_ERROR );
+	$signals = $pack['structure_signals'] ?? $pack['page_quality_signals'];
+	$assert( ! str_contains( $json, '"post_counts"' ) && ! str_contains( $json, '"draft_posts"' ) && ! str_contains( $json, '"object_id"' ), 'No status table, draft count or local title IDs in QA.' );
+	$assert( 4 === $pack['summary']['published_posts'] && 1 === $pack['summary']['published_pages'] && ! empty( $signals['title_samples'][0]['title'] ), 'Published counts and a public title remain available.' );
 	$assert( ! str_contains( $messages[1]['content'], '第一行要写的话' ) && str_contains( $messages[0]['content'], '分类计数来自独立汇总' ), 'Cloud is not asked to reproduce authoritative numeric scope or treat taxonomy counts as sample counts.' );
 }

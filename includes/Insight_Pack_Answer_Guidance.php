@@ -84,21 +84,41 @@ final class Insight_Pack_Answer_Guidance {
 		);
 	}
 
-	/**
-	 * Chinese caveat when the sample is small relative to published total.
-	 */
-	public static function sample_note( int $sample_size, int $published_total ): string {
-		if ( $sample_size <= 0 ) {
-			return '';
-		}
-		if ( $published_total > $sample_size ) {
-			return sprintf( '只抽查了 %1$d 篇（本次范围内已发布 %2$d 篇），结论仅供参考。', $sample_size, $published_total );
-		}
-		if ( $sample_size < 10 ) {
-			return sprintf( '只看到 %d 篇已发布内容，样本较少，结论仅供参考。', $sample_size );
-		}
+	/** Site Check uses a bounded window, not a census of eligible content. */
+	public static function site_scope( array $pack, array $counts ): string {
+		$size = (int) $pack['summary']['scanned_posts'];
+		$note = sprintf( 'WordPress 统计：已发布 %1$d 篇文章、%2$d 个页面。', $counts['post']['publish'], $counts['page']['publish'] );
+		return $note . ( $size > 0
+			? sprintf( '本次优先检查修改时间最早的公开内容，共检查 %d 条。内容结论仅适用于这些样本。', $size )
+			: '本次没有可用的公开内容样本，无法判断文章或页面质量。' );
+	}
 
-		return '';
+	/** Only the fields used for public structure and quality advice leave the site. */
+	public static function public_summary( array $summary ): array {
+		return array_intersect_key(
+			$summary,
+			array_flip(
+				array(
+					'published_posts',
+					'published_pages',
+					'sample_size',
+					'category_terms',
+					'tag_terms',
+					'missing_meta_description_rate',
+					'thin_content_rate',
+					'stale_180d_rate',
+					'sampling_method',
+					'top_finding_count',
+					'high_priority_findings',
+				)
+			)
+		);
+	}
+
+	/** Keep local identifiers out of the model's title examples. */
+	public static function public_titles( array $samples ): array {
+		$fields = array_flip( array( 'object_type', 'title', 'word_count', 'title_length', 'missing_alt_count' ) );
+		return array_map( static fn( array $row ): array => array_intersect_key( $row, $fields ), array_slice( $samples, 0, 8 ) );
 	}
 
 	/**

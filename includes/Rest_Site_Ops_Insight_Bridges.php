@@ -217,7 +217,8 @@ final class Rest_Site_Ops_Insight_Bridges {
 		}
 
 		$pack_run_id     = (string) ( $pack['run_id'] ?? '' );
-		$runtime_payload = $this->qa_payload( $pack, $question, $counts );
+		$scope           = Insight_Pack_Answer_Guidance::site_scope( $pack, $counts );
+		$runtime_payload = $this->qa_payload( $pack, $question, $scope );
 		if ( $runtime_payload instanceof WP_Error ) {
 			return $runtime_payload;
 		}
@@ -307,7 +308,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 				'idempotency_key' => $idempotency_key,
 				'elapsed_ms'      => $elapsed_ms,
 				'question'        => $question,
-				'answer'          => $answer,
+				'answer'          => '' === $answer ? '' : $scope . "\n\n" . $answer,
 			)
 		);
 	}
@@ -360,7 +361,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 	}
 
 	/** Shared outbound fields; callers must still verify the inventory immediately before dispatch. */
-	public function qa_payload( array $pack, string $question, array $counts ): array|WP_Error {
+	public function qa_payload( array $pack, string $question, string $scope ): array|WP_Error {
 		$compact   = $this->compact_insight_pack_for_qa( $pack );
 		$pack_json = wp_json_encode( $compact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( ! is_string( $pack_json ) || '' === $pack_json ) {
@@ -371,9 +372,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 			);
 		}
 
-		$sample_size  = (int) ( $compact['summary']['scanned_posts'] ?? 0 );
-		$sample_note  = Insight_Pack_Answer_Guidance::sample_note( $sample_size, $counts['post']['publish'] + $counts['page']['publish'] );
-		$user_content = Insight_Pack_Answer_Guidance::user_message( $question, 'site_ops insight pack', $pack_json, $sample_note );
+		$user_content = Insight_Pack_Answer_Guidance::user_message( $question, 'site_ops insight pack', $pack_json, '' );
 
 		// Cloud RuntimePayload: extra=forbid. Do NOT forward Addon-local-only
 		// timeout or prompt-mode extras (see docs/insight-pack-cloud-qa-cli.md).
@@ -387,7 +386,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 				'messages' => array(
 					array(
 						'role'    => 'system',
-						'content' => Insight_Pack_Answer_Guidance::system_prompt( Insight_Pack_Answer_Guidance::PACK_SITE_OPS ),
+						'content' => Insight_Pack_Answer_Guidance::system_prompt( Insight_Pack_Answer_Guidance::PACK_SITE_OPS ) . "\n" . $scope . '界面会另列检查范围，不必重复。',
 					),
 					array(
 						'role'    => 'user',

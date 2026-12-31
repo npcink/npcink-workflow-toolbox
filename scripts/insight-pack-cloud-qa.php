@@ -101,7 +101,8 @@ try {
 	$bridges   = new \Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( new \Npcink_Toolbox\Settings() );
 	$counts    = $inventory->counts();
 	$pack      = $bridges->assemble_insight_pack( $inventory );
-	$runtime_payload = $bridges->qa_payload( $pack, $question, $counts );
+	$scope = \Npcink_Toolbox\Insight_Pack_Answer_Guidance::site_scope( $pack, $counts );
+	$runtime_payload = $bridges->qa_payload( $pack, $question, $scope );
 } catch ( \Throwable $e ) {
 	$fail( 'pack_failed', 'Unable to build the public inventory.' );
 }
@@ -190,6 +191,9 @@ $extract_text = static function ( array $response ): string {
 $data   = is_array( $response['data'] ?? null ) ? $response['data'] : $response;
 $run_id = (string) ( $data['run_id'] ?? '' );
 $answer = $extract_text( $response );
+if ( '' !== $answer ) {
+	$answer = $scope . "\n\n" . $answer;
+}
 $status = (string) ( $data['status'] ?? ( $response['status'] ?? '' ) );
 
 $result = array(

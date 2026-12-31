@@ -115,7 +115,7 @@ WordPress 本地按明确单位比较（MB 与 MiB 不混用）；文件大小�
 | 用户可见名 | 状态 | 意图 | 优先复用（投影既有真相，不新造） |
 | --- | --- | --- | --- |
 | **巡检摘要** | **MVP 已接线**（`#289`） | 当前本地巡检结论与优先处理队列 | `site_ops_insight_pack.v1`；本地确定性扫描；**不**默认触发已暂停的 Cloud inspection |
-| **内容结构摘要**（第二包） | **已接线** | 内容形态与结构量级 / SEO·内容健康类脱密摘要 | `content_structure_insight_pack.v1`（`post_counts` / taxonomy shape / 公开标题样本；非正文）；仍 `suggestion_only` |
+| **内容结构摘要**（第二包） | **已接线** | 内容形态与结构量级 / SEO·内容健康类脱密摘要 | `content_structure_insight_pack.v1`（发布计数 / taxonomy shape / 公开标题样本；非正文）；仍 `suggestion_only` |
 | **页面质量摘要**（第三包） | **已接线（本 PR）** | 页面基础完备度（简介/封面/过短/标题层级/文内缺 alt 等抽样） | `page_quality_insight_pack.v1`；分层抽样；`suggestion_only`；**非** Lighthouse/测速 |
 | **环境与性能清单**（第四包） | **已接线（本 PR）** | WP/PHP/插件主题版本与粗信号清单 | `environment_performance_insight_pack.v1`；`measurement_kind=config_and_inventory_only`；**非**测速 |
 | 站点概况 | 延后 | 站点身份与就绪度一览 | insight pack 内站点/上下文摘要；Site Context / Cloud readiness 投影 |
@@ -300,3 +300,11 @@ WordPress 本地按明确单位比较（MB 与 MiB 不混用）；文件大小�
 ### 2026-12-21 四类问答共用结果读取
 
 从 `c9e53dec` 起的本次整理，将四个 REST bridge 字节相同的私有答案读取移至 `Insight_Pack_Answer_Guidance::extract_hosted_ai_answer_text`。仍依次读取 output_text、assistant 消息、嵌套输出、message，缺失返回空串。四个入口仍各自授权、取数、脱敏和处理错误；不合并包或扩大请求。四组 REST 行为测试及六个优先级/空值样例验证。回退对照 `c9e53dec`；仅在有真实响应合同分歧时考虑分开解析。
+
+### 公开报告 QA 范围修正（变更前归档，基线 949911e2）
+
+- `Rest_Site_Ops_Insight_Bridges::qa_payload`（后台和 `scripts/insight-pack-cloud-qa.php`）把 WordPress 发布合计当作筛选总体并要求模型复述。合成发布 4 篇文章、1 个页面，仅取得 1 条时误称范围内 5 篇；零条缺提示。拟改为明确按修改最早优先的内容窗口，发布合计独立列示，非空答复由宿主附范围，保留空答失败。
+- `Rest_Content_Structure_Insight_Bridges`、`Rest_Page_Quality_Insight_Bridges` 的 `compact_pack_for_qa`（CLI 也调用 REST 处理器）原样转发状态表、摘要草稿数和标题样本对象 ID。模拟请求确认包含这些字段。两包仅做公开结构和质量建议，不回写、不按 ID 追读；拟只保留发布统计、样本与质量依据。参照 [WordPress REST 字段选择](https://developer.wordpress.org/rest-api/using-the-rest-api/global-parameters/#_fields)，由发送端限定字段，不用问题关键词决定权限。
+- 本地完整报告、Toolkit 读取、原授权与发送前复核、在途回执、计费及暂停边界不变，不新增查询或重发。验证单条、零条、查询失败、撤权、空回答与实际模拟消息。仅有明确消费者确需被撤字段且通过用途与授权审查才重开；异常时回退对应实现提交，不能自动切回宽投影或重投。
+
+实施记录（归档 `f7d2b028` 后的本地候选）：三包已按上述范围修正。独立和配对 Toolkit `0cb2374` 的离线夹具通过；单篇成功一次最终版本复核、一次模拟发送，查询错误、旧版本、换站、换用户和发送前撤权均零发送。巡检空窗口仍允许分析其他信号，一次模拟发送，明确内容不足；空答仍失败。CLI 成功含本地范围，无效或繁忙回执各一次，不重投。结构与质量请求保留发布数和公开标题，不带状态表、草稿数或样本 ID。本地 `composer test:all`、PHPStan、PHPCS、WordPress.org 检查通过。没有新增写入或后台任务；未验真实模型、费用、正式回执、客户端自主选择或现场全量。
