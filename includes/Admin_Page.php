@@ -221,6 +221,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 				'labels'                        => array(
 					'running' => __( 'Running...', 'npcink-workflow-toolbox' ),
 					'error'   => __( 'Request failed.', 'npcink-workflow-toolbox' ),
+					'agentDenied' => __( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
 				),
 			)
 		);
@@ -704,6 +705,15 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 							<button type="button" class="button" data-toolbox-smart-ask-continue hidden><?php esc_html_e( 'Continue with more detail', 'npcink-workflow-toolbox' ); ?></button>
 						</div>
 					</div>
+					<?php if ( Smart_Ask_Managed_Agent::enabled() ) : ?>
+						<p class="description">
+							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
+								<?php esc_html_e( 'Zhipu receives your question and relevant public article data. Agent: 5 credits on successful delivery. Tools are billed separately per use.', 'npcink-workflow-toolbox' ); ?>
+							<?php else : ?>
+								<?php esc_html_e( 'Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees.', 'npcink-workflow-toolbox' ); ?>
+							<?php endif; ?>
+						</p>
+					<?php endif; ?>
 					<div class="npcink-toolbox__ask-wait" data-toolbox-smart-ask-wait hidden>
 						<div class="npcink-toolbox__ask-wait-copy">
 							<span class="npcink-toolbox__ask-wait-label" aria-hidden="true"><?php esc_html_e( 'Processing your question…', 'npcink-workflow-toolbox' ); ?></span>

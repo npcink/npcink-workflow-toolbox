@@ -5995,6 +5995,7 @@
 
 			const formatAskError = (error) => {
 				const data = (error && error.data) || {};
+				if (error && error.code === 'agent_unavailable' && data.reason === 'access_denied' && config.labels?.agentDenied) return config.labels.agentDenied;
 				// This surface has a support-copy button instead of a details disclosure.
 				if (data.plain_family === 'runtime_failed') return t('Request failed.');
 				if (data.plain_message) {
@@ -6346,6 +6347,11 @@
 			};
 			const renderAnswer = (element, body, autoRead = true) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
+				if (body.answer_basis === 'managed') {
+					element.style.whiteSpace = 'pre-wrap';
+					element.textContent = body.answer;
+					return;
+				}
 				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
 				if (body.answer_basis === 'evidence') {
 					setMarkdownContent(element, body.answer);
