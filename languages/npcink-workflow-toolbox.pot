@@ -11178,8 +11178,8 @@ msgstr ""
 msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
 msgstr ""
 
-#: includes/Public_Article_Grants.php:104
-msgid "Each tool also requires its own access. Reconnect MCP after changes. Use keyword mode for local search."
+#: includes/Public_Article_Grants.php:79
+msgid "Manage MCP search separately in Npcink Abilities Toolkit. Saving here clears any legacy Toolbox MCP grant."
 msgstr ""
 
 #: includes/Public_Article_Grants.php:105
@@ -11340,4 +11340,8 @@ msgstr ""
 
 #: includes/Public_Site_Info.php
 msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
+msgstr ""
+
+#: includes/Provider_Client_Support.php:30
+msgid "No eligible posts in this sample. No request was sent."
 msgstr ""

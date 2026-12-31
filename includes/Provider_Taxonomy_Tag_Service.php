@@ -31,38 +31,30 @@ final class Provider_Taxonomy_Tag_Service extends Provider_Client_Support {
 	 * Samples published posts with sparse taxonomy assignments.
 	 *
 	 * @param int $limit Maximum posts to sample (bounded by self::MAX_POSTS_PER_REQUEST).
-	 * @return array<int,array<string,mixed>> Bounded post sample.
+	 * @return array<int,array<string,mixed>>|\WP_Error Bounded post sample.
 	 */
-	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array {
+	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array|\WP_Error {
 		$limit = max( 1, min( self::MAX_POSTS_PER_REQUEST, $limit ) );
 
-		$query = new \WP_Query(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'posts_per_page' => $limit * 3,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				'no_found_rows'  => true,
-			)
-		);
-
-		if ( ! is_array( $query->posts ) ) {
-			return array();
+		$ids = $this->review_candidate_ids( $limit );
+		if ( is_wp_error( $ids ) ) {
+			return $ids;
 		}
 
 		$sparse = array();
-		foreach ( $query->posts as $post ) {
+		foreach ( $ids as $post_id ) {
 			if ( count( $sparse ) >= $limit ) {
 				break;
 			}
-			$post_id = is_int( $post ) ? $post : (int) $post->ID;
-			if ( 0 === $post_id ) {
-				continue;
-			}
 			$category_slugs = $this->bounded_term_slugs( $post_id, 'category' );
-			$tag_slugs      = $this->bounded_term_slugs( $post_id, 'post_tag' );
-			$is_sparse      = count( $category_slugs ) < 1 || count( $tag_slugs ) < 3;
+			if ( is_wp_error( $category_slugs ) ) {
+				return $category_slugs;
+			}
+			$tag_slugs = $this->bounded_term_slugs( $post_id, 'post_tag' );
+			if ( is_wp_error( $tag_slugs ) ) {
+				return $tag_slugs;
+			}
+			$is_sparse = count( $category_slugs ) < 1 || count( $tag_slugs ) < 3;
 			if ( ! $is_sparse ) {
 				continue;
 			}
@@ -124,6 +116,9 @@ final class Provider_Taxonomy_Tag_Service extends Provider_Client_Support {
 				: __( 'This review set needs the Cloud hosted AI runtime. Connect Cloud in the Cloud Addon settings, then retry.', 'npcink-workflow-toolbox' ),
 		);
 
+		if ( ! $sample && 'not_requested' === $cloud_status ) {
+			return $this->empty_review_set( $base );
+		}
 		if ( ! $cloud_ready ) {
 			foreach ( $sample as $post ) {
 				$base['blocked_items'][] = array(
@@ -228,12 +223,12 @@ final class Provider_Taxonomy_Tag_Service extends Provider_Client_Support {
 	 *
 	 * @param int    $post_id Post id.
 	 * @param string $taxonomy Taxonomy name.
-	 * @return array<int,string> Bounded slug list.
+	 * @return array<int,string>|\WP_Error Bounded slug list.
 	 */
-	private function bounded_term_slugs( int $post_id, string $taxonomy ): array {
+	private function bounded_term_slugs( int $post_id, string $taxonomy ): array|\WP_Error {
 		$terms = wp_get_post_terms( $post_id, $taxonomy, array( 'fields' => 'slugs' ) );
-		if ( ! is_array( $terms ) ) {
-			return array();
+		if ( is_wp_error( $terms ) ) {
+			return $terms;
 		}
 		$limit = 'category' === $taxonomy ? self::MAX_EXISTING_CATEGORIES : self::MAX_EXISTING_TAGS;
 		return array_slice( array_map( 'strval', $terms ), 0, $limit );

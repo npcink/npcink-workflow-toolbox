@@ -7,6 +7,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Media_Inventory_Cursor;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -695,45 +696,14 @@ final class Provider_Client extends Provider_Client_Support {
 
 	/** Reads one stable ID cursor, then delegates media row shaping to Toolkit. */
 	private function toolkit_media_inventory_after_id( int $after_id, int $per_page ) {
-		global $wpdb;
-		$limit = max( 1, min( 10, $per_page ) ) + 1;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A bounded ID-only cursor cannot use WP_Query without page drift.
-		$ids      = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_status = %s AND post_mime_type LIKE %s ORDER BY ID ASC LIMIT %d",
-				$after_id,
-				'attachment',
-				'inherit',
-				'image/%',
-				$limit
-			)
-		);
-		$ids      = array_values( array_filter( array_map( 'absint', is_array( $ids ) ? $ids : array() ) ) );
-		$has_more = count( $ids ) > $per_page;
-		$ids      = array_slice( $ids, 0, $per_page );
-		if ( empty( $ids ) ) {
-			return array(
-				'items'                 => array(),
-				'total'                 => 0,
-				'continuation_has_more' => false,
-				'continuation_after_id' => $after_id,
+		if ( ! class_exists( Media_Inventory_Cursor::class ) ) {
+			return new WP_Error(
+				'npcink_toolbox_site_media_toolkit_unavailable',
+				__( 'Npcink Abilities Toolkit is required to read and revalidate the local media library.', 'npcink-workflow-toolbox' ),
+				array( 'status' => 503 )
 			);
 		}
-
-		$inventory = $this->toolkit_media_inventory(
-			array(
-				'mime_type'      => 'image',
-				'attachment_ids' => $ids,
-				'page'           => 1,
-				'per_page'       => $per_page,
-			)
-		);
-		if ( is_wp_error( $inventory ) ) {
-			return $inventory;
-		}
-		$inventory['continuation_has_more'] = $has_more;
-		$inventory['continuation_after_id'] = (int) end( $ids );
-		return $inventory;
+		return Media_Inventory_Cursor::read( $after_id, $per_page, array( $this, 'toolkit_media_inventory' ) );
 	}
 
 
@@ -788,7 +758,7 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the taxonomy tag review set service.
 	 */
-	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array {
+	public function sample_sparse_taxonomy_posts( int $limit = 50 ): array|\WP_Error {
 		return $this->taxonomy_tag->sample_sparse_taxonomy_posts( $limit );
 	}
 
@@ -800,7 +770,7 @@ final class Provider_Client extends Provider_Client_Support {
 		return $this->taxonomy_tag->local_taxonomy_tag_review_response( $sample );
 	}
 
-	public function sample_sparse_internal_link_posts( int $limit = 50 ): array {
+	public function sample_sparse_internal_link_posts( int $limit = 50 ): array|\WP_Error {
 		return $this->internal_link_review->sample_sparse_internal_link_posts( $limit );
 	}
 

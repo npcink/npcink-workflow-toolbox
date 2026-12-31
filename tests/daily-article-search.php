@@ -8,6 +8,35 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 		}
 	}
 }
+namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
+	// Single-repo CI supplies fixed reader outcomes. Cross-repo checks load the actual reader instead.
+	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) && ! in_array( '--legacy', $argv, true ) ) {
+		class Public_Article_Search {
+			public static function reserve() { return $GLOBALS['wpdb']->slots-- > 0; }
+			public static function local_search_schema() { return array( 'type' => 'object' ); }
+			public function fragment( $id, $query, $grant ) {
+				return $grant() && ! get_post( $id )->post_password ? Smart_Ask_Projection::public_match( $id, $query ) : null;
+			}
+			public function search( $query, $grant ) {
+				if ( ! $grant() ) { throw new \RuntimeException( 'Read before authorization' ); }
+				if ( 'error' === $query ) { return new \WP_Error( 'keyword_unavailable', '' ); }
+				if ( in_array( $query, array( 'revoke', 'local-revoke', 'site-revoke' ), true ) ) {
+					get_posts( array( 's' => $query ) );
+					if ( $grant() ) { throw new \RuntimeException( 'Stale grant' ); }
+					return new \WP_Error( 'knowledge_denied', '' );
+				}
+				$ids = match ( $query ) {
+					'many' => array( 1, 3, 4, 5, 6 ),
+					'none', 'offline', 'Resources' => array(),
+					default => array( 1 ),
+				};
+				$rows = array();
+				foreach ( $ids as $id ) { $rows[ $id ] = array( 'id' => $id, 'match' => 'Public ' . $query ); }
+				return array( 'rows' => $rows, 'partial' => in_array( $query, array( 'offline', 'many' ), true ) );
+			}
+		}
+	}
+}
 namespace WordPress\AI\Experiments\AI_Workspace {
 	class AI_Workspace { public static function user_can_use() { return empty( $GLOBALS['denied'] ); } }
 	class Turn_Context { public static function is_active() { return $GLOBALS['turn']; } }
@@ -24,6 +53,10 @@ namespace Npcink_Toolbox {
 }
 namespace {
 	define( 'ABSPATH', __DIR__ );
+	if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		require getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) . '/includes/Autoloader.php';
+		Npcink_Abilities_Toolkit\Autoloader::register();
+	}
 	define( 'NPCINK_WORKSPACE_READONLY_PILOT', true );
 	define( 'NPCINK_WORKSPACE_PUBLIC_READS', true );
 	require dirname( __DIR__ ) . '/includes/Daily_Article_Access.php';
@@ -33,7 +66,8 @@ namespace {
 	class Npcink_Cloud_WordPress_AI_Connector { public static function in_workspace_turn() { return true; } public static function is_model_available( $id ) { return empty( $GLOBALS['offline'] ); } }
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
-	function get_option( $key ) { return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
+	function __( $text ) { return $text; }
+	function get_option( $key ) { if ( 'npcink_abilities_toolkit_article_mcp' === $key ) { return 2; } return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
 	function wp_cache_delete( ...$args ) {}
 	class WP_Ability {}
 	function wp_has_ability( $name ) { return isset( $GLOBALS['abilities'][ $name ] ); }
@@ -70,11 +104,37 @@ namespace {
 	register_shutdown_function( static function () use ( $dir ) { @unlink( $dir . '/npcink119-daily-rate' ); rmdir( $dir ); } );
 	$user = 1;
 	$reads = $calls = 0;
-	$wpdb = (object) array( 'last_error' => '' );
+	class ArticleDatabase {
+		public $posts = 'wp_posts';
+		public $last_error = '';
+		private $ids;
+		public function prepare( $sql, ...$args ) {
+			if ( str_contains( $sql, 'FROM wp_posts' ) ) { $this->ids = $args; }
+			return $sql . $args[0];
+		}
+		public function get_results( $sql ) {
+			verify_search( str_contains( $sql, 'FROM wp_posts' ) && count( $this->ids ) <= 5 );
+			return array_map( 'get_post', $this->ids );
+		}
+	}
+	$wpdb = new ArticleDatabase();
 	foreach ( range( 1, 7 ) as $id ) {
 		$posts[ $id ] = (object) array( 'ID' => $id, 'post_title' => 'Resources', 'post_status' => 'publish', 'post_password' => '', 'post_type' => 'post', 'post_modified_gmt' => 'now' );
 	}
+	if ( in_array( '--legacy', $argv, true ) ) {
+		require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
+		$grant = array( 'workspace' => 1, 'mcp' => 1 );
+		$env = 'production';
+		Access::register();
+		foreach ( $init as $register ) { $register(); }
+		verify_search( empty( $specs ) && isset( $hooks['admin_init'] ) && ! $reads && ! $calls );
+		echo "Older Toolkit: no local tools, revocation remains available.\n";
+		return;
+	}
 	$grant = array( 'mcp' => true, 'workspace' => true, 'user' => 1 );
+	if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		verify_search( ! Npcink_Abilities_Toolkit\Admin\Article_Search_Access::independent() );
+	}
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! wp_has_ability( Access::LOCAL_SEARCH ) );
@@ -170,26 +230,33 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
 	$env = 'production';
 	$abilities = $hooks = $specs = $init = array();
-	$wpdb = new class {
+	$wpdb = new class extends ArticleDatabase {
 		public $options = 'wp_options';
-		public $last_error = '';
-		public $slots = 6;
-		public function prepare( $sql, ...$args ) { return $sql; }
-		public function get_var( $sql ) { return json_encode( $GLOBALS['db_grant'] ); }
+		public $slots = 7;
+		public function get_var( $sql ) { if ( str_contains( $sql, 'npcink_abilities_toolkit_article_mcp' ) ) { return (string) $GLOBALS['db_grant']['mcp']; } return json_encode( $GLOBALS['db_grant'] ); }
 		public function query( $sql ) {
-			// All workers saw the same stale miss. The row now exists with six slots left.
+			// All workers saw the same stale miss. The row now exists with seven slots left.
 			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
 			if ( ! str_starts_with( $sql, 'UPDATE' ) ) { throw new RuntimeException( 'Unexpected counter write' ); }
 			return $this->slots-- > 0 ? 1 : 0;
 		}
 	};
 	$grant = $db_grant = Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1', 'mcp' => '2' ) );
-	verify_search( array( 'workspace' => 1, 'mcp' => 2 ) === $grant );
-	verify_search( array( 'workspace' => 0, 'mcp' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
+	verify_search( array( 'workspace' => 1 ) === $grant );
+	verify_search( array( 'workspace' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
 	Access::register();
 	foreach ( $init as $register ) { $register(); }
 	verify_search( ! isset( $hooks['http_request_args'], $hooks['rest_dispatch_request'] ) );
 	$local = $specs[ Access::LOCAL_SEARCH ];
+	verify_search( ! isset( $specs[ Access::ABILITY ] ) && $local['permission_callback']() );
+	verify_search( 'Public test' === $local['execute_callback']( array( 'query' => 'test' ) )['results'][0]['match'] );
+	verify_search( 6 === $wpdb->slots );
+	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		echo "Workspace and paired search passed; normal MCP belongs to Toolkit.\n";
+		return;
+	}
+	$db_grant['mcp'] = 2;
+	Npcink_Abilities_Toolkit\Integration\Article_Search_Mcp::register();
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];
 	$schema = $specs[ Access::ABILITY ]['output_schema'];
 	verify_search( $schema === $local['output_schema'] && 5 === $schema['properties']['results']['maxItems'] );
@@ -224,7 +291,7 @@ namespace {
 	$before = $reads;
 	verify_search( 'knowledge_denied' === $site_search( 'site-revoke' )->code && $before === $reads );
 	verify_search( ! $check( array( 'mode' => 'keyword' ) ) );
-	$db_grant = $grant;
+	$db_grant['mcp'] = 2;
 	verify_search( 'knowledge_limited' === $site_search( 'test' )->code && 7 === $calls );
 	echo "Public search modes and authorization passed\n";
 }

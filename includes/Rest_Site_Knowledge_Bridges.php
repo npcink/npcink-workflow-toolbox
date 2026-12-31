@@ -26,7 +26,11 @@ final class Rest_Site_Knowledge_Bridges extends Rest_Controller_Support {
 	}
 
 	public function site_knowledge_status( WP_REST_Request $request ) {
-		$public_post_ids = $this->public_site_knowledge_post_ids();
+		$manifest = $this->public_site_knowledge_post_ids();
+		if ( null === $manifest ) {
+			return new WP_Error( 'npcink_toolbox_coverage_unavailable', 'Local article coverage unavailable.', array( 'status' => 503 ) );
+		}
+		$public_post_ids = $manifest['post_ids'];
 		$status          = $this->client->get_site_knowledge_status(
 			array(
 				'include_coverage' => true,
@@ -35,10 +39,11 @@ final class Rest_Site_Knowledge_Bridges extends Rest_Controller_Support {
 		);
 
 		if ( is_array( $status ) ) {
-			$status['article_index_statuses'] = $this->site_knowledge_article_index_statuses( $status, $public_post_ids );
-			$change_bridge                    = Site_Knowledge_Auto_Sync::health_snapshot();
-			$status['change_bridge']          = $change_bridge;
-			$status['auto_sync']              = $change_bridge;
+			$status['article_manifest_has_more'] = $manifest['has_more'];
+			$status['article_index_statuses']    = $this->site_knowledge_article_index_statuses( $status, $public_post_ids );
+			$change_bridge                       = Site_Knowledge_Auto_Sync::health_snapshot();
+			$status['change_bridge']             = $change_bridge;
+			$status['auto_sync']                 = $change_bridge;
 			if ( ! is_array( $status['site_knowledge_cloud_boundary'] ?? null ) ) {
 				$boundary = Site_Knowledge_Auto_Sync::cloud_boundary_projection( $change_bridge );
 				if ( array() !== $boundary ) {
@@ -54,15 +59,23 @@ final class Rest_Site_Knowledge_Bridges extends Rest_Controller_Support {
 	 * Returns the bounded local manifest used to compare public WordPress posts
 	 * with the Cloud-owned indexed ID projection.
 	 *
-	 * @return int[]
+	 * @return array{post_ids:int[],has_more:bool}|null
 	 */
-	private function public_site_knowledge_post_ids(): array {
+	private function public_site_knowledge_post_ids(): ?array {
+		$reader = array( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge', 'local_public_post_ids' );
+		if ( is_callable( $reader ) ) {
+			return $reader();
+		}
+
+		// Custom runtime filters and older connectors do not supply a manifest.
+		global $wpdb;
 		$posts = get_posts(
 			array(
 				'post_type'           => array( 'post', 'page' ),
 				'post_status'         => 'publish',
 				'has_password'        => false,
-				'posts_per_page'      => 1000,
+				'posts_per_page'      => 1001,
+				'cache_results'       => false,
 				'fields'              => 'ids',
 				'no_found_rows'       => true,
 				'orderby'             => 'modified',
@@ -71,7 +84,14 @@ final class Rest_Site_Knowledge_Bridges extends Rest_Controller_Support {
 			)
 		);
 
-		return array_values( array_filter( array_map( 'absint', is_array( $posts ) ? $posts : array() ) ) );
+		if ( ! empty( $wpdb->last_error ) || ! is_array( $posts ) || count( $posts ) > 1001
+			|| array_filter( $posts, static fn( $id ) => ! is_int( $id ) || $id <= 0 ) || count( array_unique( $posts ) ) !== count( $posts ) ) {
+			return null;
+		}
+		return array(
+			'post_ids' => array_slice( $posts, 0, 1000 ),
+			'has_more' => count( $posts ) > 1000,
+		);
 	}
 
 	/**

@@ -2,6 +2,7 @@
 /** Local public search and separate, development-only Cloud hooks. */
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Article_Search;
 use WordPress\AI\Experiments\AI_Workspace\AI_Workspace;
 use WordPress\AI\Experiments\AI_Workspace\Turn_Context;
 use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
@@ -9,6 +10,7 @@ use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
 defined( 'ABSPATH' ) || exit;
 
 final class Daily_Article_Access {
+	public const TOOLKIT_MCP               = true;
 	public const OPTION                    = 'npcink119_daily';
 	public const ABILITY                   = 'npcink-toolbox/search-public-articles';
 	public const LOCAL_SEARCH              = 'npcink-toolbox/find-public-text';
@@ -19,7 +21,7 @@ final class Daily_Article_Access {
 	private int $round_limit               = 3;
 	private array $memo                    = array();
 	private ?array $pending                = null;
-	private array $fragments               = array();
+	private ?Public_Article_Search $reader = null;
 	private string $status                 = '';
 
 	private bool $site_grants = false;
@@ -36,7 +38,7 @@ final class Daily_Article_Access {
 		} else {
 			add_action( 'admin_init', array( Public_Article_Grants::class, 'register' ) );
 			$grants = get_option( Public_Article_Grants::OPTION );
-			if ( empty( $grants['workspace'] ) && empty( $grants['mcp'] ) ) {
+			if ( empty( $grants['workspace'] ) ) {
 				return;
 			}
 			$self->site_grants = true;
@@ -54,7 +56,9 @@ final class Daily_Article_Access {
 			}
 		);
 		add_action( 'wp_abilities_api_init', array( $self, 'register_workspace_search' ), 90 );
-		add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
+		if ( ! $self->site_grants ) {
+			add_action( 'wp_abilities_api_init', array( $self, 'register_mcp' ), 90 );
+		}
 	}
 
 	private function register_pilot(): void {
@@ -81,7 +85,13 @@ final class Daily_Article_Access {
 		add_filter(
 			'npcink_workspace_public_match',
 			static function ( $match, $id, $query ) use ( $self ) {
-				return $self->workspace() ? $self->fragment( $id, $query, fn() => $self->workspace() ) : $match;
+				if ( ! $self->workspace() ) {
+					return $match;
+				}
+				if ( ! class_exists( Public_Article_Search::class ) ) {
+					return null;
+				}
+				return ( $self->reader ??= new Public_Article_Search() )->fragment( $id, $query, fn() => $self->workspace() );
 			},
 			10,
 			3
@@ -113,10 +123,13 @@ final class Daily_Article_Access {
 		}
 		return $this->paired( $entry . '_public_results' )
 			&& true === ( get_option( self::OPTION )['local_article_read'] ?? false )
-			&& is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
+			&& class_exists( Public_Article_Search::class );
 	}
 
 	private function mcp_grant( string $mode ): bool {
+		if ( 'semantic' !== $mode && ! class_exists( Public_Article_Search::class ) ) {
+			return false;
+		}
 		if ( 'semantic' !== $mode && $this->independent( 'mcp' ) ) {
 			return $this->local_results( 'mcp' ) && ( 'keyword' === $mode || $this->allowed( 'mcp' ) );
 		}
@@ -146,7 +159,7 @@ final class Daily_Article_Access {
 	/** One fixed-size counter per site on the single 119 WP container; never stores queries. */
 	private function reserve(): bool {
 		if ( $this->site_grants ) {
-			return Public_Article_Grants::reserve();
+			return Public_Article_Search::reserve();
 		}
 		$path = sys_get_temp_dir() . '/npcink119-daily-rate';
 		if ( is_link( $path ) || ( file_exists( $path ) && ! is_file( $path ) ) ) {
@@ -367,25 +380,6 @@ final class Daily_Article_Access {
 		return $rows;
 	}
 
-	private function fragment( int $id, string $query, callable $grant ): ?string {
-		if ( ! self::still_authorized( $grant ) ) {
-			return null;
-		}
-		$post = get_post( $id );
-		if ( ( ! self::still_authorized( $grant ) ) || ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
-			|| ! is_post_publicly_viewable( $post ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
-			|| ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) {
-			return null;
-		}
-		$key = implode( ':', array( get_current_blog_id(), get_current_user_id(), $id, $post->post_modified_gmt, $query ) );
-		if ( ! array_key_exists( $key, $this->fragments ) ) {
-			if ( count( $this->fragments ) >= 5 ) {
-				return null; }
-			$this->fragments[ $key ] = Smart_Ask_Projection::public_match( $id, $query );
-		}
-		return self::still_authorized( $grant ) ? $this->fragments[ $key ] : null;
-	}
-
 	private function search( string $query, string $mode, string $entry = 'mcp' ) {
 		$independent = $this->independent( $entry );
 		$grant       = fn() => ( 'semantic' === $mode || $independent === $this->independent( $entry ) )
@@ -399,52 +393,13 @@ final class Daily_Article_Access {
 		if ( ! $this->reserve() ) {
 			return new \WP_Error( 'knowledge_limited', '查询次数已达上限。' );
 		}
-		global $wpdb;
-		$posts = get_posts(
-			array(
-				's'                      => $query,
-				'sentence'               => true,
-				'post_type'              => 'post',
-				'post_status'            => 'publish',
-				'has_password'           => false,
-				'numberposts'            => 6,
-				'orderby'                => 'relevance',
-				'suppress_filters'       => false,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-			)
-		);
-		if ( $wpdb->last_error || ! is_array( $posts ) ) {
-			return new \WP_Error( 'keyword_unavailable', '本地查询失败。' );
+		$local = ( $this->reader ??= new Public_Article_Search() )->search( $query, $grant );
+		if ( $local instanceof \WP_Error ) {
+			return $local;
 		}
-		if ( ! self::still_authorized( $grant ) ) {
-			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
-		}
-		$rows    = array();
-		$partial = count( $posts ) > 5;
-		foreach ( array_slice( $posts, 0, 5 ) as $post ) {
-			$id = $post->ID;
-			if ( 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
-				|| ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) || ! is_post_publicly_viewable( $post ) || ! get_permalink( $post ) ) {
-				continue;
-			}
-			$match   = $this->fragment( $id, $query, $grant );
-			$partial = $partial || null === $match;
-			$title   = wp_strip_all_tags( $post->post_title );
-			if ( ( null === $match || '' === $match ) && false === stripos( $title, $query ) ) {
-				continue; }
-			$rows[ $id ] = array(
-				'id'    => $id,
-				'title' => $title,
-				'link'  => get_permalink( $post ),
-			);
-			if ( null !== $match && '' !== $match ) {
-				$rows[ $id ]['match'] = $match; }
-		}
-		if ( ! self::still_authorized( $grant ) ) {
-			return new \WP_Error( 'knowledge_denied', '授权已撤销。' );
-		}
-		$cloud = 'hybrid' === $mode ? $this->lookup( $query, 'mcp', true ) : null;
+		$rows    = $local['rows'];
+		$partial = $local['partial'];
+		$cloud   = 'hybrid' === $mode ? $this->lookup( $query, 'mcp', true ) : null;
 		if ( $cloud ) {
 			// Reserve space for both sources. A duplicate keeps the literal evidence.
 			$ranked = array_slice( $rows, 0, 3, true );
@@ -475,58 +430,18 @@ final class Daily_Article_Access {
 		return $permitted
 			&& is_callable( array( AI_Workspace::class, 'user_can_use' ) ) && AI_Workspace::user_can_use()
 			&& is_callable( array( Turn_Context::class, 'is_active' ) )
-			&& is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
+			&& class_exists( Public_Article_Search::class );
 	}
 
 	private function local_turn(): bool {
 		return $this->local_grant() && Turn_Context::is_active();
 	}
 
-	/** Shared by local-only clients. The pilot's semantic results have a different shape. */
-	private static function local_search_schema(): array {
-		return array(
-			'type'       => 'object',
-			'required'   => array( 'results', 'partial', 'semantic', 'degraded' ),
-			'properties' => array(
-				'results'  => array(
-					'type'        => 'array',
-					'description' => '仅为当前授权范围内的候选。没有匹配不代表全站没有。',
-					'maxItems'    => 5,
-					'items'       => array(
-						'type'       => 'object',
-						'required'   => array( 'id', 'title', 'link' ),
-						'properties' => array(
-							'id'    => array( 'type' => 'integer' ),
-							'title' => array( 'type' => 'string' ),
-							'link'  => array( 'type' => 'string' ),
-							'match' => array(
-								'type'        => 'string',
-								'description' => '匿名访问可见的正文片段，不是全文。仅标题命中时可能没有此字段。',
-							),
-						),
-					),
-				),
-				'partial'  => array(
-					'type'        => 'boolean',
-					'description' => 'true 表示已知截断或片段读取不全，即使候选为空也不能判断为未命中。',
-				),
-				'semantic' => array(
-					'type' => 'string',
-					'enum' => array( 'not_requested' ),
-				),
-				'degraded' => array(
-					'type' => 'boolean',
-					'enum' => array( false ),
-				),
-			),
-		);
-	}
-
 	/** The MCP ability is open-world. Never offer its paid modes as a closed read. */
 	public function register_workspace_search(): void {
 		$enabled = $this->site_grants ? ! empty( get_option( Public_Article_Grants::OPTION )['workspace'] ) && Public_Article_Grants::ready()
 			: true === ( get_option( self::OPTION )['workspace_public_results'] ?? false );
-		if ( ! $enabled || wp_has_ability( self::LOCAL_SEARCH ) ) {
+		if ( ! $enabled || ! is_callable( array( Public_Article_Search::class, 'local_search_schema' ) ) || wp_has_ability( self::LOCAL_SEARCH ) ) {
 			return;
 		}
 		$ability = wp_register_ability(
@@ -547,7 +462,7 @@ final class Daily_Article_Access {
 						),
 					),
 				),
-				'output_schema'       => self::local_search_schema(),
+				'output_schema'       => Public_Article_Search::local_search_schema(),
 				'meta'                => array(
 					'show_in_rest' => false,
 					'mcp'          => array( 'public' => false ),
@@ -574,19 +489,13 @@ final class Daily_Article_Access {
 	}
 
 	public function register_mcp(): void {
-		if ( wp_has_ability( self::ABILITY ) ) {
+		if ( ! self::pilot() || wp_has_ability( self::ABILITY ) ) {
 			return;
 		}
-		if ( $this->site_grants ) {
-			if ( empty( get_option( Public_Article_Grants::OPTION )['mcp'] ) || ! Public_Article_Grants::ready() ) {
-				return;
-			}
-		} else {
-			$grant = get_option( self::OPTION );
-			if ( true !== ( $grant['mcp'] ?? false ) && ( true !== ( $grant['local_article_read'] ?? false )
-				|| true !== ( $grant['mcp_public_results'] ?? false ) || ! is_callable( array( Smart_Ask_Projection::class, 'public_match' ) ) ) ) {
-				return;
-			}
+		$grant = get_option( self::OPTION );
+		if ( true !== ( $grant['mcp'] ?? false ) && ( true !== ( $grant['local_article_read'] ?? false )
+			|| true !== ( $grant['mcp_public_results'] ?? false ) || ! class_exists( Public_Article_Search::class ) ) ) {
+			return;
 		}
 		add_action(
 			'wp_before_execute_ability',
@@ -606,12 +515,12 @@ final class Daily_Article_Access {
 						wp_set_current_user( 0 );
 						wp_set_current_user( $user );
 					}
-					$query           = $input['parameters']['query'] ?? null;
-					$mode            = $input['parameters']['mode'] ?? 'semantic';
-					$this->pending   = is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true )
+					$query         = $input['parameters']['query'] ?? null;
+					$mode          = $input['parameters']['mode'] ?? 'semantic';
+					$this->pending = is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true )
 						&& $this->mcp_grant( $mode ) ? array( $query, $mode, $this->independent( 'mcp' ) ) : null;
-					$this->fragments = array();
-					$this->memo      = array();
+					$this->reader  = null;
+					$this->memo    = array();
 				}
 			},
 			10,
@@ -630,10 +539,10 @@ final class Daily_Article_Access {
 			array(
 				'category'            => 'npcink-toolbox',
 				'label'               => '搜索公开文章',
-				'description'         => $this->site_grants ? '指定 mode=keyword，按连续短语查本站当前用户可编辑的公开文章，不调用 Cloud。最多五篇候选，match 是可选原文片段，不是全文。空结果不代表全站没有。' : '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条候选，空结果不证明全站没有。match 仅为匿名正文片段，partial 表示已知截断或读取不全，不保证查全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
+				'description'         => '只输入公开信息。仅有本地授权时必须显式指定 keyword。本地精确查词，semantic（默认）语义检索，hybrid 合并；后两者发送 Cloud，可能计费。最多五条候选，空结果不证明全站没有。match 仅为匿名正文片段，partial 表示已知截断或读取不全，不保证查全；semantic=unavailable 不是未命中，degraded 表示重排不可用。',
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'required'             => $this->site_grants ? array( 'query', 'mode' ) : array( 'query' ),
+					'required'             => array( 'query' ),
 					'additionalProperties' => false,
 					'properties'           => array(
 						'query' => array(
@@ -643,11 +552,11 @@ final class Daily_Article_Access {
 						),
 						'mode'  => array(
 							'type' => 'string',
-							'enum' => $this->site_grants ? array( 'keyword' ) : array( 'semantic', 'keyword', 'hybrid' ),
+							'enum' => array( 'semantic', 'keyword', 'hybrid' ),
 						),
 					),
 				),
-				'output_schema'       => $this->site_grants ? self::local_search_schema() : array( 'type' => 'object' ),
+				'output_schema'       => array( 'type' => 'object' ),
 				'meta'                => array(
 					'show_in_rest' => false,
 					'mcp'          => array( 'public' => true ),
@@ -672,7 +581,7 @@ final class Daily_Article_Access {
 					try {
 						return $this->search( trim( $query ), $mode );
 					} finally {
-						$this->fragments = array();
+						$this->reader    = null;
 					}
 				},
 			)
