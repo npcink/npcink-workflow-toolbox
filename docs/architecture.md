@@ -975,3 +975,7 @@ See [contract](site-content-answer-v1.md); this adds no runtime ownership.
 
 Single-image save-as-new uses read-only `/processed-image-preview` and the existing
 Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md).
+
+### 本地图片清单续读（迁移前记录）
+
+`e0239b3c` 的 `Media_Recognition_Continuation` 调用 `Provider_Client::refresh_site_media_index_batch()`，仅未指定附件的 `after_id` 路径在 Toolbox 自查 ID，再用 Toolkit `010e06b` 清单查询组装。离线复现数据库失败仍返回 `empty / has_more=false`。计划将候选读取交给 Toolkit，查询或依赖失败走已有错误处理，不推进游标。保留指定 ID、页码、任务锁、在途回执和重试，不改变外发或费用授权。先升级 Toolkit，验证空集、失败、撤权、续页与旧版组合；异常时暂停任务并核清在途回执，按上述版本先回退 Toolbox 再回退 Toolkit，不重建索引或盲重试。
