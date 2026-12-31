@@ -105,6 +105,9 @@ final class Provider_Internal_Link_Review_Service extends Provider_Client_Suppor
 				: __( 'This review set needs the Cloud hosted AI runtime. Connect Cloud in the Cloud Addon settings, then retry.', 'npcink-workflow-toolbox' ),
 		);
 
+		if ( ! $sample && 'not_requested' === $cloud_status ) {
+			return $this->empty_review_set( $base );
+		}
 		if ( ! $cloud_ready ) {
 			foreach ( $sample as $post ) {
 				$base['blocked_items'][] = array(

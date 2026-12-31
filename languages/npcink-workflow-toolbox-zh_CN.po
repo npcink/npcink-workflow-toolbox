@@ -11816,3 +11816,7 @@ msgstr "允许 WordPress AI Workspace 在管理员提问时，将现在和今后
 #: includes/Public_Site_Info.php
 msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
 msgstr "允许 WordPress AI Workspace 在管理员提问时，将公开内容类型的标识，以及文章和页面所用的公开分类体系标识发送给 Npcink Cloud 和模型。不含文章的分类归属或正文。"
+
+#: includes/Provider_Client_Support.php:30
+msgid "No eligible posts in this sample. No request was sent."
+msgstr "本次抽样中没有符合条件的文章，未发送请求。"

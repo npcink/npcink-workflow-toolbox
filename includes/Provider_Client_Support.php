@@ -26,6 +26,13 @@ abstract class Provider_Client_Support {
 		return Public_Article_Search::recent_ids( $limit * 3 );
 	}
 
+	protected function empty_review_set( array $review ): array {
+		$review['operator_next_action'] = __( 'No eligible posts in this sample. No request was sent.', 'npcink-workflow-toolbox' );
+		$review['retryable']            = false;
+		$review['retry_guidance']       = '';
+		return $review;
+	}
+
 	protected const PAYLOAD_MAX_DEPTH                  = 8;
 	protected const PAYLOAD_MAX_ITEMS                  = 80;
 	protected const PAYLOAD_MAX_STRING_CHARS           = 4000;

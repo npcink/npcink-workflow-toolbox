@@ -11341,3 +11341,7 @@ msgstr ""
 #: includes/Public_Site_Info.php
 msgid "Allow WordPress AI Workspace to send public content type identifiers and public taxonomy identifiers for posts and pages to Npcink Cloud and its models on administrator requests. This does not include post assignments or content."
 msgstr ""
+
+#: includes/Provider_Client_Support.php:30
+msgid "No eligible posts in this sample. No request was sent."
+msgstr ""

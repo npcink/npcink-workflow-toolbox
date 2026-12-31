@@ -552,7 +552,8 @@ class WP_Query {
 	}
 }
 
-function wp_get_post_terms( int $post_id, string $taxonomy, array $args ): array {
+function wp_get_post_terms( int $post_id, string $taxonomy, array $args ): array|WP_Error {
+	if ( $taxonomy === ( $GLOBALS['review_case'] ?? '' ) ) { return new WP_Error( 'terms_failed', 'Unavailable.' ); }
 	return array();
 }
 
@@ -919,10 +920,21 @@ try {
 		$GLOBALS['npcink_toolbox_site_helper_transport'] = $transport;
 		foreach ( array( 'taxonomy_tag_suggestions' => 'taxonomy_tag_review_set', 'internal_link_suggestions' => 'internal_link_review_set' ) as $intent => $field ) {
 			$before = $GLOBALS['review_dispatches'];
+			if ( 'taxonomy_tag_suggestions' === $intent ) {
+				foreach ( array( 'category', 'post_tag' ) as $case ) {
+					$GLOBALS['review_case'] = $case;
+					$out = $client->run_hosted_ai_site_helper( array( 'intent' => $intent ) );
+					npcink_toolbox_provider_services_assert( $before === $GLOBALS['review_dispatches'] && is_wp_error( $out ) && 'terms_failed' === $out->get_error_code(), "{$case} errors stop {$transport}." );
+				}
+			}
 			if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
 				foreach ( array( 'error', 'empty', 'password', 'denied', 'revoke' ) as $case ) {
 					$GLOBALS['review_case'] = $case;
 					$out = $client->run_hosted_ai_site_helper( array( 'intent' => $intent ) );
+					if ( 'empty' === $case ) {
+						$review = $out[ $field ];
+						npcink_toolbox_provider_services_assert( 'not_requested' === $review['cloud_status'] && false === $review['retryable'] && '' === $review['retry_guidance'] && 'No eligible posts in this sample. No request was sent.' === $review['operator_next_action'] && ! $review['direct_wordpress_write'], 'Empty sample is not a Cloud failure.' );
+					}
 					npcink_toolbox_provider_services_assert( $before === $GLOBALS['review_dispatches'] && ( 'empty' === $case ? 'not_requested' === $out['cloud_status'] : is_wp_error( $out ) ), "{$case} stops before {$transport} for {$intent}." );
 				}
 			}
