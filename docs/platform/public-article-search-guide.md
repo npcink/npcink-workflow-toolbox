@@ -112,3 +112,9 @@ Toolkit `f3e374b` 提供本地查询，Toolbox `1019365f` 的 `Daily_Article_Acc
 Toolkit 管理普通 MCP 授权、注册、本地结果结构与共享计数。Toolbox 不再注册普通 MCP，也不维护第二份计数。仍保留工作区当前回合校验、配对开发站的原搜索与限速、站点简介的实时许可检查。旧 Toolbox `1019365f` 配新 Toolkit 的离线测试保持原入口；新 Toolbox 缺新版 Toolkit 时关闭普通搜索，仍可撤销 Workspace。新版 Toolbox 卸载只清理自己的搜索授权，不删除 Toolkit 许可和计数。切换或停用任何宿主前先撤销其许可；Toolkit 卸载不会清理 Workspace 的选择。
 
 `tests/daily-article-search.php` 加载本地 Toolkit 候选，模拟剩余七次，Workspace 一次、MCP 六次，下一次被拒。验证账号隔离、未命中、片段不全、查询失败、查询中撤销后不取片段。普通路径没有增加 Cloud 调用、写文章或待重投回执；配对模式仅用替身。`tests/uninstall-cleanup.php` 验证保留共享状态。Toolkit 另以官方 Adapter 0.7.4 的发现与执行类通过离线测试。未实测 WordPress 安装、页面保存、长连接更新、并发数据库或真实客户端。
+
+### 119 独立预览验收（2026-12-31，未发布）
+
+Toolbox `4dfd8263`、Toolkit `011f002`，WordPress 7.2、官方 AI 1.6.0、MCP Adapter 0.7.4。PC 浏览器实测两个设置分别开关、保存。官方 Workspace 候选可发现，在真实 `Turn_Context` 外执行拒绝，测试主动进入合成回合后只返回与 MCP 相同的一篇公开无密码文章。Workspace 先查一次，随后三个并发 MCP 客户端共发十二次请求（每客户端四次），MCP 九次成功、三次限流，全站计数十。此为真实插件和数据库，不是模型对话或自主选择验收。
+
+撤销 Workspace 后工具不再注册，MCP 仍可用。停用 Toolbox 后和执行其卸载钩子后分别实查 MCP 成功；卸载前后计数保持不变、Workspace 选项移除。撤销 MCP 后重新启用 Toolbox 两工具均未注册。未删除只读挂载的插件文件。未调用模型或 Cloud，临时项目已回收。两入口都因容器无法访问客户端设备的预览端口而缺片段，正确标记 `partial=true`；仅在匿名回访可达时补验 `match`，不要放宽正文读取。独立安装与撤权证据见 Toolkit `docs/smart-ask-projection.md` 同日记录。
