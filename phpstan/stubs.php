@@ -93,7 +93,8 @@ if ( ! class_exists( 'Npcink_Cloud_Native_Media_Transport' ) ) {
 			return false;
 		}
 
-		public static function managed_list_ids( array $ids ): array {
+		public static function managed_list_ids( array $ids, bool &$failed = false ): array {
+			$failed = true;
 			return array();
 		}
 

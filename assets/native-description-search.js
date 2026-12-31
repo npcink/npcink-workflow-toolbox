@@ -380,11 +380,11 @@
 				paint(labels.error);
 			}, 25000);
 			try {
-				const hits = keywords(query, request);
+				const hits = labels.managed ? [] : keywords(query, request);
 				if (!verified) {
 					const response = await fetch(window.ajaxurl, {
 						method:'POST', signal:request.signal, credentials:'same-origin',
-						body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query})
+						body:new URLSearchParams({action:labels.action, nonce:labels.nonce, query, managed:labels.managed ? '1' : '0'})
 					});
 					if (active !== request) return;
 					if (response.status === 422) { stop(); paint(labels.blocked); return; }
