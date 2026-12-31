@@ -206,7 +206,8 @@ final class Rest_Site_Ops_Insight_Bridges {
 			return $inventory;
 		}
 		try {
-			$pack = $this->assemble_insight_pack( $inventory );
+			$counts = $inventory->counts();
+			$pack   = $this->assemble_insight_pack( $inventory );
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_site_ops_insight_pack_failed',
@@ -215,54 +216,11 @@ final class Rest_Site_Ops_Insight_Bridges {
 			);
 		}
 
-		$pack_run_id = (string) ( $pack['run_id'] ?? '' );
-		$compact     = $this->compact_insight_pack_for_qa( $pack );
-		$pack_json   = wp_json_encode( $compact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-		if ( ! is_string( $pack_json ) || '' === $pack_json ) {
-			return new WP_Error(
-				'npcink_toolbox_insight_pack_qa_encode_failed',
-				__( 'Could not encode the de-identified insight pack.', 'npcink-workflow-toolbox' ),
-				array( 'status' => 500 )
-			);
+		$pack_run_id     = (string) ( $pack['run_id'] ?? '' );
+		$runtime_payload = $this->qa_payload( $pack, $question, $counts );
+		if ( $runtime_payload instanceof WP_Error ) {
+			return $runtime_payload;
 		}
-
-		$sample_size  = (int) ( $compact['summary']['scanned_posts'] ?? 0 );
-		$sample_note  = Insight_Pack_Answer_Guidance::sample_note( $sample_size, Insight_Pack_Answer_Guidance::published_total() );
-		$user_content = Insight_Pack_Answer_Guidance::user_message( $question, 'site_ops insight pack', $pack_json, $sample_note );
-
-		// Cloud RuntimePayload: extra=forbid. Do NOT forward Addon-local-only
-		// timeout or prompt-mode extras (see docs/insight-pack-cloud-qa-cli.md).
-		$runtime_payload = array(
-			'ability_name'        => 'npcink-toolbox/ai-content-support',
-			'contract_version'    => 'hosted_ai_content_support.v1',
-			'profile_id'          => 'text.ai',
-			'execution_kind'      => 'text',
-			'execution_pattern'   => 'inline',
-			'input'               => array(
-				'messages' => array(
-					array(
-						'role'    => 'system',
-						'content' => Insight_Pack_Answer_Guidance::system_prompt( Insight_Pack_Answer_Guidance::PACK_SITE_OPS ),
-					),
-					array(
-						'role'    => 'user',
-						'content' => $user_content,
-					),
-				),
-				'params'   => array(
-					'temperature' => 0.2,
-					'max_tokens'  => 900,
-				),
-			),
-			'data_classification' => 'public_site_content',
-			'storage_mode'        => 'result_only',
-			'retention_ttl'       => 86400,
-			'timeout_seconds'     => 45,
-			'retry_max'           => 0,
-			'policy'              => array(
-				'allow_fallback' => false,
-			),
-		);
 
 		$trace_id        = 'insight_pack_qa_' . wp_generate_uuid4();
 		$idempotency_key = 'insight_pack_qa_' . wp_generate_uuid4();
@@ -398,6 +356,57 @@ final class Rest_Site_Ops_Insight_Bridges {
 			'top_findings'           => $findings,
 			'blocked_items'          => $blocked,
 			'safety'                 => is_array( $pack['safety'] ?? null ) ? $pack['safety'] : array(),
+		);
+	}
+
+	/** Shared outbound fields; callers must still verify the inventory immediately before dispatch. */
+	public function qa_payload( array $pack, string $question, array $counts ): array|WP_Error {
+		$compact   = $this->compact_insight_pack_for_qa( $pack );
+		$pack_json = wp_json_encode( $compact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( ! is_string( $pack_json ) || '' === $pack_json ) {
+			return new WP_Error(
+				'npcink_toolbox_insight_pack_qa_encode_failed',
+				__( 'Could not encode the de-identified insight pack.', 'npcink-workflow-toolbox' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		$sample_size  = (int) ( $compact['summary']['scanned_posts'] ?? 0 );
+		$sample_note  = Insight_Pack_Answer_Guidance::sample_note( $sample_size, $counts['post']['publish'] + $counts['page']['publish'] );
+		$user_content = Insight_Pack_Answer_Guidance::user_message( $question, 'site_ops insight pack', $pack_json, $sample_note );
+
+		// Cloud RuntimePayload: extra=forbid. Do NOT forward Addon-local-only
+		// timeout or prompt-mode extras (see docs/insight-pack-cloud-qa-cli.md).
+		return array(
+			'ability_name'        => 'npcink-toolbox/ai-content-support',
+			'contract_version'    => 'hosted_ai_content_support.v1',
+			'profile_id'          => 'text.ai',
+			'execution_kind'      => 'text',
+			'execution_pattern'   => 'inline',
+			'input'               => array(
+				'messages' => array(
+					array(
+						'role'    => 'system',
+						'content' => Insight_Pack_Answer_Guidance::system_prompt( Insight_Pack_Answer_Guidance::PACK_SITE_OPS ),
+					),
+					array(
+						'role'    => 'user',
+						'content' => $user_content,
+					),
+				),
+				'params'   => array(
+					'temperature' => 0.2,
+					'max_tokens'  => 900,
+				),
+			),
+			'data_classification' => 'public_site_content',
+			'storage_mode'        => 'result_only',
+			'retention_ttl'       => 86400,
+			'timeout_seconds'     => 45,
+			'retry_max'           => 0,
+			'policy'              => array(
+				'allow_fallback' => false,
+			),
 		);
 	}
 }

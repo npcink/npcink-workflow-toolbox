@@ -238,6 +238,7 @@ if ( ! function_exists( 'get_terms' ) ) {
 }
 if ( ! function_exists( 'wp_count_posts' ) ) {
 	function wp_count_posts( $type = 'post' ) {
+		if ( isset( $GLOBALS['count_override'] ) ) { return $GLOBALS['count_override']; }
 		return (object) array(
 			'publish' => 'post' === $type ? 4 : 1,
 			'draft'   => 1,

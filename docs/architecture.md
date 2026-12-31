@@ -1033,3 +1033,5 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 #### 站点运营 CLI 复审补充（移除前）
 
 `03e38143` 的 `scripts/insight-pack-cloud-qa.php` 经同名 shell 包装器执行，单独压缩时多带 `site_id`，并在并发拒绝或响应无法解析时等待 40/60/80 秒、换幂等键重试。后者不证明未执行，长驻 CLI 的用户权限也可能过期。`Insight_Pack_Answer_Guidance::published_total()` 另查状态并把异常当零，只有此脚本和同包 REST 在用。计划复用 REST 摘要与 Toolkit 状态计数；停止该循环，每次启动至多一次派发，保留 OUT 回执、原请求关联和失败码。确认未受理才可重新授权再执行；未知先查账，不自动补发。验并发拒绝、无效回执、撤权、错误计数与正常零值。回退时停止 CLI，不重放在途；只有能证明未执行、重新授权和幂等安全才重开重试。
+
+`cc477844` 后 CLI 使用 `Rest_Site_Ops_Insight_Bridges::qa_payload()` 和同一 Toolkit 计数，不再发送站点 ID，也不自动重试。`tests/insight-pack-cloud-qa-cli-behavior.sh` 用本地替身实际执行 PHP 脚本，并发拒绝和响应无效分别一次派发，保留 trace、幂等键与失败码；替代上文此脚本仅做语法检查的状态。三包配对 Toolkit `f1d6145` 补验：异常计数均零派发，合法零值可用。无跨请求自动重投，未连接真实 Cloud 或验证真实费用。

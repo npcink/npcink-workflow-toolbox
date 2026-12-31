@@ -44,8 +44,12 @@ namespace {
 		$GLOBALS['wpdb']->last_error = 'failed';
 		$assert( is_wp_error( $qa( $request ) ) && ! \Npcink_Cloud_Runtime_Client_Factory::$requests, 'Read failures are not empty inventories.' );
 		$GLOBALS['wpdb']->last_error = '';
+		$GLOBALS['count_override'] = new WP_Error( 'failed', 'Count failed' );
+		$assert( is_wp_error( $qa( $request ) ) && ! \Npcink_Cloud_Runtime_Client_Factory::$requests, 'Count errors never dispatch.' );
+		$GLOBALS['count_override'] = (object) array( 'publish' => '0' );
 		$GLOBALS['wpdb']->checks = 0;
 		$qa( $request );
+		unset( $GLOBALS['count_override'] );
 		$requests = \Npcink_Cloud_Runtime_Client_Factory::$requests;
 		$assert( 1 === count( $requests ) && 1 === $GLOBALS['wpdb']->checks && ! str_contains( json_encode( $requests ), 'PASSWORD_MARKER' ) && $site !== str_contains( json_encode( $requests ), 'Sample Public Title' ), 'One final verification and one correctly scoped QA request.' );
 	}

@@ -55,3 +55,15 @@ for pack in insight-pack content-structure-pack page-quality-pack environment-pe
 	grep -Fxq "pdo_mysql.default_socket=$tmp/db socket" "$QA_PHP_ARGS"
 done
 printf '%s\n' 'Four Cloud QA wrappers require an explicit WordPress root and honor explicit runtime settings.'
+
+for error in cloud_runtime_response_invalid cloud_commercial_concurrency_exceeded; do
+	status=0
+	php "$root/tests/site-ops-insight-pack-rest-behavior.php" "$error" > "$tmp/sent" 2> "$tmp/result" || status=$?
+	test "$status" = 1
+	test "$(grep -cx CLI_DISPATCH "$tmp/sent")" = 1
+	grep -Fq "\"error\": \"$error\"" "$tmp/result"
+	grep -Fq '"attempts": 1' "$tmp/result"
+	grep -Fq '"trace_id": "insight_pack_qa_' "$tmp/result"
+	grep -Fq '"idempotency_key": "insight_pack_qa_' "$tmp/result"
+done
+printf '%s\n' 'Single dispatch and correlation retained after invalid or busy receipt.'

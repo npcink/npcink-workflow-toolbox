@@ -216,6 +216,7 @@ if ( ! function_exists( 'get_terms' ) ) {
 }
 if ( ! function_exists( 'wp_count_posts' ) ) {
 	function wp_count_posts( $type = 'post' ) {
+		if ( isset( $GLOBALS['count_override'] ) ) { return $GLOBALS['count_override']; }
 		return (object) array( 'publish' => 0 );
 	}
 }
@@ -281,6 +282,22 @@ site_ops_rest_assert( false === strpos( $bridge_source, 'connect_timeout_seconds
 $missing = Npcink_Toolbox\Insight_Pack_Read::open( null );
 site_ops_rest_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code(), 'No local fallback without Toolkit.' );
 require_once __DIR__ . '/fixtures/insight-inventory.php';
+// Exercise the real CLI script with an isolated, single-use error transport.
+if ( in_array( $argv[1] ?? '', array( 'cloud_runtime_response_invalid', 'cloud_commercial_concurrency_exceeded' ), true ) ) {
+	class Npcink_Cloud_Runtime_Client_Factory {
+		public static function configured(): self { return new self(); }
+		public function execute_runtime( $payload, $trace, $key ) {
+			$message = $payload['input']['messages'][1]['content'];
+			if ( str_contains( $message, 'site_id' ) || str_contains( $message, 'PASSWORD_MARKER' ) ) { exit( 3 ); }
+			fwrite( STDOUT, "CLI_DISPATCH\n" );
+			return new WP_Error( $GLOBALS['argv'][1], 'Fixture failure' );
+		}
+	}
+	putenv( 'NPCINK_INSIGHT_QA_OUT' );
+	$args = array( '检查本站' );
+	require dirname( __DIR__ ) . '/scripts/insight-pack-cloud-qa.php';
+	exit( 4 );
+}
 $settings = new Npcink_Toolbox\Settings();
 $bridge   = new Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( $settings );
 $pack     = $bridge->assemble_insight_pack();

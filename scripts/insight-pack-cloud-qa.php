@@ -31,8 +31,7 @@
  * Prints: pack_run_id, cloud run_id, and answer text.
  *
  * Notes:
- *   - Retries a few times on commercial.concurrency_exceeded / invalid JSON
- *     (site often has max_active_runs=1; a hung tunnel call can occupy the slot).
+ *   - Dispatch once. Reconcile uncertain outcomes before a new invocation.
  *   - Avoids paused paths: analyze-site-ops / cloud_inspection.
 
  *
@@ -97,153 +96,28 @@ if ( ! $client ) {
 	$fail( 'cloud_unconfigured', 'Npcink Cloud Addon is not configured (site key / endpoint).' );
 }
 
-/**
- * Build the same pack Site Check / GET insight-pack uses.
- *
- * @return array<string,mixed>
- */
 try {
 	$inventory = new \Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory();
-	$bridges = new \Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( new \Npcink_Toolbox\Settings() );
-	$pack = $bridges->assemble_insight_pack( $inventory );
+	$bridges   = new \Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( new \Npcink_Toolbox\Settings() );
+	$counts    = $inventory->counts();
+	$pack      = $bridges->assemble_insight_pack( $inventory );
+	$runtime_payload = $bridges->qa_payload( $pack, $question, $counts );
 } catch ( \Throwable $e ) {
-	$fail( 'pack_failed', $e->getMessage() );
+	$fail( 'pack_failed', 'Unable to build the public inventory.' );
 }
-
-$pack_run_id = (string) ( $pack['run_id'] ?? '' );
-
-/**
- * Compact de-identified pack for the prompt (avoid shipping full snapshot).
- *
- * @param array<string,mixed> $pack Full pack.
- * @return array<string,mixed>
- */
-$compact_pack = static function ( array $pack ): array {
-	$findings = array();
-	foreach ( array_slice( is_array( $pack['top_findings'] ?? null ) ? $pack['top_findings'] : array(), 0, 8 ) as $finding ) {
-		if ( ! is_array( $finding ) ) {
-			continue;
-		}
-		$findings[] = array(
-			'id'                     => (string) ( $finding['id'] ?? '' ),
-			'title'                  => (string) ( $finding['title'] ?? '' ),
-			'issue_type'             => (string) ( $finding['issue_type'] ?? '' ),
-			'category'               => (string) ( $finding['category'] ?? '' ),
-			'severity'               => (string) ( $finding['severity'] ?? '' ),
-			'priority_score'         => $finding['priority_score'] ?? null,
-			'evidence_summary'       => (string) ( $finding['evidence_summary'] ?? '' ),
-			'recommended_action'     => (string) ( $finding['recommended_action'] ?? '' ),
-			'write_boundary'         => (string) ( $finding['write_boundary'] ?? '' ),
-			'direct_wordpress_write' => (bool) ( $finding['direct_wordpress_write'] ?? false ),
-		);
-	}
-
-	$blocked = array();
-	foreach ( array_slice( is_array( $pack['blocked_items'] ?? null ) ? $pack['blocked_items'] : array(), 0, 8 ) as $item ) {
-		if ( is_array( $item ) ) {
-			$blocked[] = $item;
-		}
-	}
-
-	return array(
-		'contract_version'       => (string) ( $pack['contract_version'] ?? '' ),
-		'artifact_type'          => (string) ( $pack['artifact_type'] ?? '' ),
-		'run_id'                 => (string) ( $pack['run_id'] ?? '' ),
-		'site_id'                => (string) ( $pack['site_id'] ?? '' ),
-		'generated_at'           => (string) ( $pack['generated_at'] ?? '' ),
-		'write_posture'          => (string) ( $pack['write_posture'] ?? '' ),
-		'direct_wordpress_write' => (bool) ( $pack['direct_wordpress_write'] ?? false ),
-		'summary'                => is_array( $pack['summary'] ?? null ) ? $pack['summary'] : array(),
-		'top_findings'           => $findings,
-		'blocked_items'          => $blocked,
-		'safety'                 => is_array( $pack['safety'] ?? null ) ? $pack['safety'] : array(),
-	);
-};
-
-$compact   = $compact_pack( $pack );
-$pack_json = wp_json_encode( $compact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-if ( ! is_string( $pack_json ) || '' === $pack_json ) {
-	$fail( 'pack_encode_failed', 'Could not JSON-encode compact insight pack.' );
+if ( is_wp_error( $runtime_payload ) ) {
+	$fail( $runtime_payload->get_error_code(), $runtime_payload->get_error_message() );
 }
-
-// Same plain-language guidance as the admin Ask (Insight_Pack_Answer_Guidance).
-$guidance_ready = class_exists( '\Npcink_Toolbox\Insight_Pack_Answer_Guidance' );
-$sample_note    = $guidance_ready ? \Npcink_Toolbox\Insight_Pack_Answer_Guidance::sample_note( (int) ( $compact['summary']['scanned_posts'] ?? 0 ), \Npcink_Toolbox\Insight_Pack_Answer_Guidance::published_total() ) : '';
-$user_content   = $guidance_ready
-	? \Npcink_Toolbox\Insight_Pack_Answer_Guidance::user_message( $question, 'site_ops insight pack', $pack_json, $sample_note )
-	: $question . "\n\n---\nDe-identified site_ops insight pack (JSON):\n" . $pack_json;
-$system_content = $guidance_ready
-	? \Npcink_Toolbox\Insight_Pack_Answer_Guidance::system_prompt( \Npcink_Toolbox\Insight_Pack_Answer_Guidance::PACK_SITE_OPS )
-	: 'You are Npcink Workflow Toolbox. Use only the provided de-identified Site Check insight pack. Return concise, reviewable suggestions in plain Chinese. Do not claim to write WordPress.';
-
-// Cloud RuntimePayload: extra=forbid. Do NOT send summary_prompt_mode /
-// http_timeout_seconds / connect_timeout_seconds (Addon-local only).
-$runtime_payload = array(
-	'ability_name'        => 'npcink-toolbox/ai-content-support',
-	'contract_version'    => 'hosted_ai_content_support.v1',
-	'profile_id'          => 'text.ai',
-	'execution_kind'      => 'text',
-	'execution_pattern'   => 'inline',
-	'input'               => array(
-		'messages' => array(
-			array(
-				'role'    => 'system',
-				'content' => $system_content,
-			),
-			array(
-				'role'    => 'user',
-				'content' => $user_content,
-			),
-		),
-		'params'   => array(
-			'temperature' => 0.2,
-			'max_tokens'  => 900,
-		),
-	),
-	'data_classification' => 'public_site_content',
-	'storage_mode'        => 'result_only',
-	'retention_ttl'       => 86400,
-	'timeout_seconds'     => 45,
-	'retry_max'           => 0,
-	'policy'              => array(
-		'allow_fallback' => false,
-	),
-);
-
+$pack_run_id     = (string) ( $pack['run_id'] ?? '' );
 $trace_id        = 'insight_pack_qa_' . wp_generate_uuid4();
 $idempotency_key = 'insight_pack_qa_' . wp_generate_uuid4();
-
-$started   = microtime( true );
-$response  = null;
-$attempts  = 0;
-$max_tries = 4;
-while ( $attempts < $max_tries ) {
-	++$attempts;
-	// Fresh idempotency on each attempt so a hung prior lease is not replayed wrongly.
-	if ( $attempts > 1 ) {
-		$idempotency_key = 'insight_pack_qa_' . wp_generate_uuid4();
-		// Back off long enough for an orphaned run to stop holding the slot.
-		// Cloud stops counting an inline run against max_active_runs after its
-		// admission lease (~180s), so a flat 20s retry only re-runs into the same
-		// rejection. Cumulative wait across 4 attempts: 40 + 60 + 80 = 180s.
-		$backoff = 20 * $attempts;
-		fwrite( STDERR, "retry {$attempts}/{$max_tries} after concurrency/transient failure; waiting {$backoff}s...\n" );
-		sleep( $backoff );
-	}
-	try {
-		$inventory->verify();
-	} catch ( \Throwable $e ) {
-		$fail( 'pack_changed', 'Unable to verify the current sample.' );
-	}
-	$response = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
-	if ( ! is_wp_error( $response ) ) {
-		break;
-	}
-	$code = (string) $response->get_error_code();
-	if ( 'cloud_commercial_concurrency_exceeded' !== $code && 'cloud_runtime_response_invalid' !== $code ) {
-		break;
-	}
+try {
+	$inventory->verify();
+} catch ( \Throwable $e ) {
+	$fail( 'pack_changed', 'Unable to verify the current sample.' );
 }
+$started  = microtime( true );
+$response = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
 $elapsed = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 if ( is_wp_error( $response ) ) {
@@ -255,17 +129,15 @@ if ( is_wp_error( $response ) ) {
 			'trace_id'        => $trace_id,
 			'idempotency_key' => $idempotency_key,
 			'elapsed_ms'      => $elapsed,
-			'attempts'        => $attempts,
+			'attempts'        => 1,
 			'error_data'      => $response->get_error_data(),
-			'hint'            => ( 'cloud_commercial_concurrency_exceeded' === (string) $response->get_error_code() )
-				? 'Cloud still holds the single run slot for this site: the previous run may not have finished cleanly, so waiting for it to "finish" can wait forever. Wait a few minutes and re-run; if it keeps failing, end that run in Cloud first.'
-				: '',
+			'hint'            => 'Reconcile this request before any new authorized invocation.',
 		)
 	);
 }
 
 if ( ! is_array( $response ) ) {
-	$fail( 'invalid_response', 'execute_runtime returned a non-array response.', array( 'pack_run_id' => $pack_run_id ) );
+	$fail( 'invalid_response', 'execute_runtime returned a non-array response.', array( 'pack_run_id' => $pack_run_id, 'trace_id' => $trace_id, 'idempotency_key' => $idempotency_key, 'attempts' => 1 ) );
 }
 
 /**
