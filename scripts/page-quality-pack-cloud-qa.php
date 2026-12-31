@@ -66,18 +66,9 @@ if ( ! class_exists( '\Npcink_Toolbox\Settings' ) ) {
 $settings = new \Npcink_Toolbox\Settings();
 $bridge   = new \Npcink_Toolbox\Rest_Page_Quality_Insight_Bridges( $settings );
 
-try {
-	$pack = $bridge->assemble_pack();
-} catch ( \Throwable $throwable ) {
-	$fail(
-		'pack_failed',
-		$throwable->getMessage(),
-		array( 'exception' => get_class( $throwable ) )
-	);
+if ( ! current_user_can( 'manage_options' ) ) {
+	$fail( 'forbidden', 'Administrator permission required.' );
 }
-
-$pack_run_id = (string) ( $pack['run_id'] ?? '' );
-fwrite( STDERR, "pack_run_id={$pack_run_id} contract=" . (string) ( $pack['contract_version'] ?? '' ) . "\n" );
 
 $request = new \WP_REST_Request( 'POST', '/npcink-toolbox/v1/page-quality/insight-pack-qa' );
 $request->set_param( 'question', $question );
@@ -88,7 +79,6 @@ if ( is_wp_error( $result ) ) {
 		(string) $result->get_error_code(),
 		(string) $result->get_error_message(),
 		array(
-			'pack_run_id' => $pack_run_id,
 			'error_data'  => $result->get_error_data(),
 		)
 	);
@@ -96,13 +86,12 @@ if ( is_wp_error( $result ) ) {
 
 $data = $result instanceof \WP_REST_Response ? $result->get_data() : $result;
 if ( ! is_array( $data ) ) {
-	$fail( 'invalid_response', 'Unexpected QA response shape.', array( 'pack_run_id' => $pack_run_id ) );
+	$fail( 'invalid_response', 'Unexpected QA response shape.' );
 }
 
 $payload = array_merge(
 	array(
 		'ok'          => ! empty( $data['ok'] ),
-		'pack_run_id' => $pack_run_id,
 		'question'    => $question,
 	),
 	$data

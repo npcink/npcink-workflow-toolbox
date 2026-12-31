@@ -185,10 +185,6 @@ final class Insight_Pack_Answer_Guidance {
 	}
 
 	/**
-	 * Published post+page total from wp_count_posts (0 when unavailable).
-	 */
-
-	/**
 	 * Chinese caveat when the active-plugin list was truncated for the Cloud payload.
 	 */
 	public static function plugin_list_sample_note( int $listed, int $active_total, bool $truncated ): string {
@@ -230,19 +226,6 @@ final class Insight_Pack_Answer_Guidance {
 		}
 
 		return false;
-	}
-
-	public static function published_total(): int {
-		if ( ! function_exists( 'wp_count_posts' ) ) {
-			return 0;
-		}
-		$total = 0;
-		foreach ( array( 'post', 'page' ) as $type ) {
-			$counts = wp_count_posts( $type );
-			$total += is_object( $counts ) ? max( 0, (int) ( $counts->publish ?? 0 ) ) : 0;
-		}
-
-		return $total;
 	}
 
 	/** @param array<string,mixed> $response Runtime response. */

@@ -7,31 +7,15 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory;
+
 defined( 'ABSPATH' ) || exit;
 
 trait Public_Insight_Sampling {
-	/**
-	 * @return array<string,array<string,int>>
-	 */
-	private function collect_post_counts(): array {
-		$types = array( 'post', 'page' );
-		$out   = array();
-		foreach ( $types as $type ) {
-			$counts = function_exists( 'wp_count_posts' ) ? wp_count_posts( $type ) : (object) array();
-			$row    = array(
-				'publish' => 0,
-				'draft'   => 0,
-				'pending' => 0,
-				'private' => 0,
-				'future'  => 0,
-			);
-			foreach ( array_keys( $row ) as $status ) {
-				$row[ $status ] = max( 0, (int) ( $counts->$status ?? 0 ) );
-			}
-			$out[ $type ] = $row;
-		}
+	private Public_Post_Inventory $inventory;
 
-		return $out;
+	public function __construct( Public_Post_Inventory $inventory ) {
+		$this->inventory = $inventory;
 	}
 
 	/** Bounded sample size; filterable, clamped to keep the Cloud payload small. */
@@ -42,42 +26,6 @@ trait Public_Insight_Sampling {
 		}
 
 		return max( self::SAMPLE_LIMIT_MIN, min( self::SAMPLE_LIMIT_MAX, $limit ) );
-	}
-
-	/**
-	 * Eligible published post/page IDs, oldest first; host query filters apply.
-	 *
-	 * @return array<int,int>
-	 */
-	private function collect_public_ids_by_date(): array {
-		if ( ! function_exists( 'get_posts' ) ) {
-			return array();
-		}
-		$rows = get_posts(
-			array(
-				'post_type'              => array( 'post', 'page' ),
-				'post_status'            => 'publish',
-				'posts_per_page'         => -1,
-				'fields'                 => 'ids',
-				'orderby'                => array(
-					'date' => 'ASC',
-					'ID'   => 'ASC',
-				),
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-				'suppress_filters'       => false,
-			)
-		);
-		$ids  = array();
-		foreach ( $rows as $row ) {
-			$id = $row instanceof \WP_Post ? (int) $row->ID : (int) $row;
-			if ( $id > 0 ) {
-				$ids[] = $id;
-			}
-		}
-
-		return array_values( array_unique( $ids ) );
 	}
 
 	/**
@@ -128,9 +76,6 @@ trait Public_Insight_Sampling {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function collect_public_sample( array $plan ): array {
-		if ( ! function_exists( 'get_posts' ) ) {
-			return array();
-		}
 		$stratum_of = array();
 		$lanes      = array();
 		foreach ( array_reverse( $plan, true ) as $key => $row ) {
@@ -152,29 +97,9 @@ trait Public_Insight_Sampling {
 			return array();
 		}
 
-		$posts = get_posts(
-			array(
-				'post_type'        => array( 'post', 'page' ),
-				'post_status'      => 'publish',
-				'post__in'         => $order,
-				'orderby'          => 'post__in',
-				'posts_per_page'   => count( $order ),
-				'no_found_rows'    => true,
-				'suppress_filters' => false,
-			)
-		);
-
 		$sample = array();
-		foreach ( $posts as $post ) {
-			if ( ! $post instanceof \WP_Post ) {
-				continue;
-			}
-			$post_id = (int) $post->ID;
-			// Query filters may replace results; keep only unique planned public objects.
-			if ( ! isset( $stratum_of[ $post_id ] ) || isset( $sample[ $post_id ] ) || 'publish' !== $post->post_status || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
-				continue;
-			}
-
+		foreach ( $this->inventory->selected( $order ) as $post ) {
+			$post_id            = (int) $post->ID;
 			$sample[ $post_id ] = array(
 				'object_type'              => (string) $post->post_type,
 				'object_id'                => $post_id,
@@ -202,7 +127,7 @@ trait Public_Insight_Sampling {
 	 * @param array<int,array<string,mixed>>    $sample Sample rows.
 	 * @return array<string,mixed>
 	 */
-	public static function sampling_summary( array $plan, array $sample ): array {
+	public static function sampling_summary( array $plan, array $sample, ?Public_Post_Inventory $inventory = null ): array {
 		$flags    = self::sample_flags();
 		$strata   = array();
 		$weighted = array_fill_keys( array_keys( $flags ), 0.0 );
@@ -229,8 +154,8 @@ trait Public_Insight_Sampling {
 			$strata[] = array(
 				'id'               => (string) $key,
 				'label'            => self::STRATA[ $key ] ?? (string) $key,
-				'published_from'   => self::year_of( (int) ( $row['first_id'] ?? 0 ) ),
-				'published_to'     => self::year_of( (int) ( $row['last_id'] ?? 0 ) ),
+				'published_from'   => $inventory?->publication_year( (int) ( $row['first_id'] ?? 0 ) ) ?? '',
+				'published_to'     => $inventory?->publication_year( (int) ( $row['last_id'] ?? 0 ) ) ?? '',
 				'population_count' => $population,
 				'sample_count'     => $n,
 				'sample_rates'     => $rates,
@@ -251,18 +176,6 @@ trait Public_Insight_Sampling {
 			'weighted_rates'    => $weighted,
 			'rate_basis'        => self::RATE_SOURCE . ' rates are raw sample rates; weighted_rates weight each stratum by its population',
 		);
-	}
-
-	private static function year_of( int $post_id ): string {
-		if ( $post_id <= 0 || ! function_exists( 'get_post_field' ) ) {
-			return '';
-		}
-		$date = (string) get_post_field( 'post_date', $post_id );
-		if ( 1 !== preg_match( '/^(\d{4})/', $date, $m ) || (int) $m[1] < 1990 ) {
-			return ''; // Placeholder or corrupt dates (e.g. 0000-00-00) are not reported.
-		}
-
-		return $m[1];
 	}
 
 	/**

@@ -2,6 +2,17 @@
 /** Analysis-only declarations for the optional Toolkit read projection. */
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions;
 
+final class Public_Post_Inventory {
+	public function publication_year( int $id ): string { return ''; }
+	public function date_ids(): array {}
+	public function counts(): array {}
+	/** @return list<\WP_Post> */
+	public function selected( array $ids ): array {}
+	/** @return list<\WP_Post> */
+	public function oldest_modified( int $limit ): array {}
+	public function verify(): void {}
+}
+
 final class Media_Inventory_Cursor {
 	public static function read( int $after, int $size, callable $inventory ): array|\WP_Error {}
 }

@@ -11,6 +11,8 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory;
+
 defined( 'ABSPATH' ) || exit;
 
 abstract class Admin_Page_Site_Ops_Panel {
@@ -86,7 +88,8 @@ abstract class Admin_Page_Site_Ops_Panel {
 		}
 
 		try {
-			$collector                  = new Site_Ops_Snapshot_Collector();
+			$inventory                  = new Public_Post_Inventory();
+			$collector                  = new Site_Ops_Snapshot_Collector( $inventory );
 			$builder                    = new Site_Ops_Insight_Builder();
 			$request_builder            = new Site_Ops_Cloud_Request_Builder();
 			$snapshot                   = $collector->collect();
@@ -111,11 +114,13 @@ abstract class Admin_Page_Site_Ops_Panel {
 				if ( Settings::cloud_feature_paused( 'cloud_inspection' ) || ! $cloud_ready ) {
 					$cloud_analysis = Settings::cloud_feature_pause_error( 'cloud_inspection' );
 				} else {
-					$client         = new Provider_Client( $this->settings );
+					$client = new Provider_Client( $this->settings );
+					$inventory->verify();
 					$cloud_analysis = $client->run_site_ops_cloud_analysis( $cloud_request );
 				}
 			}
 
+			$inventory->verify();
 			return array(
 				'snapshot'       => $snapshot,
 				'pack'           => $pack,

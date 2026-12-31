@@ -41,10 +41,10 @@ final class Content_Structure_Insight_Builder {
 	public function build(): array {
 		$timestamp    = time();
 		$generated_at = gmdate( 'c', $timestamp );
-		$plan         = self::plan_strata( $this->collect_public_ids_by_date(), self::sample_limit() );
+		$plan         = self::plan_strata( $this->inventory->date_ids(), self::sample_limit() );
 		$sample       = $this->collect_public_sample( $plan );
-		$post_counts  = $this->collect_post_counts();
-		$sampling     = self::sampling_summary( $plan, $sample );
+		$post_counts  = $this->inventory->counts();
+		$sampling     = self::sampling_summary( $plan, $sample, $this->inventory );
 		$taxonomies   = $this->collect_taxonomies();
 		$signals      = $this->structure_signals( $sample, $generated_at );
 		$findings     = $this->build_findings( $post_counts, $taxonomies, $signals, $sample );
