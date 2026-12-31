@@ -26,6 +26,8 @@ final class Public_Article_Search {
 }
 
 final class Smart_Ask_Projection {
+	public static function visible( int $id ): bool {}
+	public function listed_posts( array $items ): array {}
 	public static function visible_posts( array $ids ): bool {}
 	public static function public_article_text( int $id ): ?string {}
 	public static function public_match( int $id, string $query ): ?string {}

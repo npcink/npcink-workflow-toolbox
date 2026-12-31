@@ -41,7 +41,7 @@ namespace {
 		public function execute( $args ) { $GLOBALS['ability_calls'][] = array( $this->name, $args ); return ( $this->callback )( $args ); }
 	}
 	function __( $text, $domain = '' ) { return $text; }
-	function current_user_can( $cap, $id = 0 ) { return $GLOBALS['admin'] && ( 'manage_options' === $cap || ( 'read_post' === $cap && $GLOBALS['can_read_article'] ) || ( ! empty( $GLOBALS['read_abilities'] ) && ( 'edit_posts' === $cap || ( 'edit_post' === $cap && ! empty( $GLOBALS['posts'][ $id ] ) ) ) ) || ( $GLOBALS['allow_images'] && ( 'upload_files' === $cap || ( 'edit_post' === $cap && 42 === $id ) ) ) ); }
+	function current_user_can( $cap, $id = 0 ) { return $GLOBALS['admin'] && ( 'manage_options' === $cap || ( 'moderate_comments' === $cap && ! empty( $GLOBALS['fixture_moderate'] ) ) || ( 'read_post' === $cap && $GLOBALS['can_read_article'] ) || ( ! empty( $GLOBALS['read_abilities'] ) && ( 'edit_posts' === $cap || ( 'edit_post' === $cap && ! empty( $GLOBALS['posts'][ $id ] ) ) ) ) || ( $GLOBALS['allow_images'] && ( 'upload_files' === $cap || ( 'edit_post' === $cap && 42 === $id ) ) ) ); }
 	function current_datetime() { return new DateTimeImmutable( '2026-12-04 12:00:00', new DateTimeZone( 'Asia/Shanghai' ) ); }
 	function get_post( $id ) { $GLOBALS['post_reads'][] = $id; return $GLOBALS['posts'][ $id ] ?? null; }
 	function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
@@ -68,7 +68,10 @@ namespace {
 	function size_format( $bytes, $decimals = 0 ) { return ( $bytes / MB_IN_BYTES ) . ' MB'; }
 	function rest_ensure_response( $value ) { return $value instanceof WP_REST_Response || is_wp_error( $value ) ? $value : new WP_REST_Response( $value ); }
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['routes'][$route] = $args; }
-	function apply_filters( $filter, $value, ...$args ) { return $value; }
+	function apply_filters( $filter, $value, ...$args ) {
+		if ( 'npcink_toolbox_rest_permission' === $filter && isset( $GLOBALS['fixture_grant'] ) ) return $GLOBALS['fixture_grant']( $value, ...$args );
+		return $value;
+	}
 	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
 	function wp_get_ability( $name ) {
 		if ( isset( $GLOBALS['read_abilities'][ $name ] ) ) {
