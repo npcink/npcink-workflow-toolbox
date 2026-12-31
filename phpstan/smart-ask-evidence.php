@@ -36,6 +36,12 @@ final class Smart_Ask_Projection {
 	public function project( string $name, array $args, array $raw ): array {}
 }
 
+final class Public_Content_Sample {
+	public function window( string $order, int $limit ): array|\WP_Error {}
+	public function item( int $id ): array|\WP_Error {}
+	public function verify(): bool|\WP_Error {}
+}
+
 namespace WordPress\AI;
 
 function normalize_content( string $content ): string {}

@@ -545,7 +545,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 		return $this->forward_provider_request(
 			$request,
 			self::HOSTED_AI_SITE_HELPER_FIELDS,
-			fn( array $params ) => $this->client->run_hosted_ai_site_helper( $params ),
+			fn( array $params ) => $this->client->run_hosted_ai_site_helper( $params, fn() => $this->permission( $request ) ),
 			'hosted_ai_site_helper'
 		);
 	}

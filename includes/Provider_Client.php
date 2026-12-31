@@ -7,6 +7,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Content_Sample;
 use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Media_Inventory_Cursor;
 use WP_Error;
 
@@ -184,8 +185,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the hosted AI service.
 	 */
-	public function run_hosted_ai_site_helper( array $input ) {
-		return $this->hosted_ai->run_hosted_ai_site_helper( $input );
+	public function run_hosted_ai_site_helper( array $input, ?callable $authorize_sample = null ) {
+		return $this->hosted_ai->run_hosted_ai_site_helper( $input, $authorize_sample );
 	}
 
 	/**
@@ -223,8 +224,8 @@ final class Provider_Client extends Provider_Client_Support {
 	/**
 	 * Delegates to the content collector service.
 	 */
-	public function collect_hosted_ai_site_snapshot(): array {
-		return $this->collectors->collect_hosted_ai_site_snapshot();
+	public function collect_hosted_ai_site_snapshot( Public_Content_Sample $sample ): array|WP_Error {
+		return $this->collectors->collect_hosted_ai_site_snapshot( $sample );
 	}
 
 	/**

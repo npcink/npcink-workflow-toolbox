@@ -13,6 +13,9 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Content_Sample;
+use WP_Error;
+
 defined( 'ABSPATH' ) || exit;
 
 final class Provider_Content_Collector_Service extends Provider_Client_Support {
@@ -66,108 +69,47 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 	}
 
 
-	public function collect_hosted_ai_site_snapshot(): array {
-		$query_defaults = array(
-			'post_type'           => array( 'post', 'page' ),
-			'post_status'         => 'publish',
-			'posts_per_page'      => 6,
-			'ignore_sticky_posts' => true,
-			'no_found_rows'       => true,
-		);
-		$items_by_id    = array();
-		$append_posts   = function ( array $posts, string $sample_group, string $sample_reason ) use ( &$items_by_id ): void {
-			foreach ( $posts as $post ) {
-				if ( ! is_object( $post ) ) {
-					continue;
+	public function collect_hosted_ai_site_snapshot( Public_Content_Sample $sample ): array|WP_Error {
+		// One newest window covers both recent and missing-image selection.
+		$newest = $sample->window( 'DESC', 18 );
+		if ( is_wp_error( $newest ) ) {
+			return $newest;
+		}
+		if ( ! $newest ) {
+			return array();
+		}
+		$oldest = $sample->window( 'ASC', 6 );
+		if ( is_wp_error( $oldest ) ) {
+			return $oldest;
+		}
+		$missing = array();
+		foreach ( $newest as $id ) {
+			if ( ! has_post_thumbnail( $id ) ) {
+				$missing[] = $id;
+				if ( 6 === count( $missing ) ) {
+					break;
 				}
-				$post_id = absint( self::object_property( $post, 'ID', 0 ) );
-				if ( 0 >= $post_id ) {
-					continue;
-				}
-
-				if ( isset( $items_by_id[ $post_id ] ) ) {
-					$items_by_id[ $post_id ]['sample_groups'][]  = $sample_group;
-					$items_by_id[ $post_id ]['sample_reasons'][] = $sample_reason;
-					$items_by_id[ $post_id ]['sample_groups']    = array_values( array_unique( $items_by_id[ $post_id ]['sample_groups'] ) );
-					$items_by_id[ $post_id ]['sample_reasons']   = array_values( array_unique( $items_by_id[ $post_id ]['sample_reasons'] ) );
-					continue;
-				}
-
-				$content                 = wp_strip_all_tags( (string) ( self::object_property( $post, 'post_content', '' ) ) );
-				$excerpt                 = function_exists( 'get_the_excerpt' ) ? wp_strip_all_tags( (string) get_the_excerpt( $post ) ) : '';
-				$items_by_id[ $post_id ] = array(
-					'post_id'            => $post_id,
-					'post_type'          => function_exists( 'get_post_type' ) ? sanitize_key( (string) get_post_type( $post_id ) ) : sanitize_key( (string) ( self::object_property( $post, 'post_type', '' ) ) ),
-					'title'              => function_exists( 'get_the_title' ) ? sanitize_text_field( (string) get_the_title( $post_id ) ) : sanitize_text_field( (string) ( self::object_property( $post, 'post_title', '' ) ) ),
-					'url'                => function_exists( 'get_permalink' ) ? esc_url_raw( (string) get_permalink( $post_id ) ) : '',
-					'excerpt'            => sanitize_textarea_field( (string) $excerpt ),
-					'content_excerpt'    => sanitize_textarea_field( wp_trim_words( $content, 90, '' ) ),
-					'word_count_approx'  => str_word_count( wp_strip_all_tags( $content ) ),
-					'modified_gmt'       => sanitize_text_field( (string) ( self::object_property( $post, 'post_modified_gmt', '' ) ) ),
-					'published_gmt'      => sanitize_text_field( (string) ( self::object_property( $post, 'post_date_gmt', '' ) ) ),
-					'has_featured_image' => function_exists( 'has_post_thumbnail' ) ? (bool) has_post_thumbnail( $post_id ) : false,
-					'sample_groups'      => array( $sample_group ),
-					'sample_reasons'     => array( $sample_reason ),
-				);
 			}
-		};
-
-		if ( function_exists( 'get_posts' ) ) {
-			$append_posts(
-				get_posts(
-					array_merge(
-						$query_defaults,
-						array(
-							'orderby' => 'modified',
-							'order'   => 'DESC',
-						)
-					)
-				),
-				'recently_updated',
-				'recent public content that may need follow-up or internal links'
-			);
-			$append_posts(
-				get_posts(
-					array_merge(
-						$query_defaults,
-						array(
-							'orderby' => 'modified',
-							'order'   => 'ASC',
-						)
-					)
-				),
-				'older_content',
-				'older public content that may need refresh or consolidation'
-			);
-			$missing_featured_image_posts = function_exists( 'has_post_thumbnail' )
-				? array_slice(
-					array_values(
-						array_filter(
-							get_posts(
-								array_merge(
-									$query_defaults,
-									array(
-										'posts_per_page' => 18,
-										'orderby'        => 'modified',
-										'order'          => 'DESC',
-									)
-								)
-							),
-							static function ( $post ): bool {
-								$post_id = is_object( $post ) ? absint( self::object_property( $post, 'ID', 0 ) ) : 0;
-								return 0 < $post_id && ! has_post_thumbnail( $post_id );
-							}
-						)
-					),
-					0,
-					6
-				)
-				: array();
-			$append_posts(
-				$missing_featured_image_posts,
-				'missing_featured_image',
-				'public content without a featured image candidate'
-			);
+		}
+		$groups      = array(
+			'recently_updated'       => array( array_slice( $newest, 0, 6 ), 'recent public content that may need follow-up or internal links' ),
+			'older_content'          => array( $oldest, 'older public content that may need refresh or consolidation' ),
+			'missing_featured_image' => array( $missing, 'public content without a featured image candidate' ),
+		);
+		$items_by_id = array();
+		foreach ( $groups as $group => list( $ids, $reason ) ) {
+			foreach ( $ids as $id ) {
+				if ( ! isset( $items_by_id[ $id ] ) ) {
+					$row = $sample->item( $id );
+					if ( is_wp_error( $row ) ) {
+						return $row;
+					}
+					$row['has_featured_image'] = has_post_thumbnail( $id );
+					$items_by_id[ $id ]        = $row;
+				}
+				$items_by_id[ $id ]['sample_groups'][]  = $group;
+				$items_by_id[ $id ]['sample_reasons'][] = $reason;
+			}
 		}
 
 		$items          = array_values( $items_by_id );
@@ -205,7 +147,10 @@ final class Provider_Content_Collector_Service extends Provider_Client_Support {
 					'order'      => 'DESC',
 				)
 			);
-			if ( ! is_wp_error( $term_items ) && is_array( $term_items ) ) {
+			if ( is_wp_error( $term_items ) ) {
+				return $term_items;
+			}
+			if ( is_array( $term_items ) ) {
 				foreach ( $term_items as $term ) {
 					$terms[] = array(
 						'name'     => sanitize_text_field( (string) ( self::object_property( $term, 'name', '' ) ) ),
