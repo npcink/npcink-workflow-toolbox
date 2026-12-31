@@ -1007,3 +1007,9 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 本地候选：两项审阅移除各自的 WP_Query。新版 Toolkit `Public_Article_Search::recent_ids` 返回有界 ID，逐篇 `visible_posts`；Toolbox 在交付前复核。缺新版时明确报错，先升级 Toolkit。`NPCINK_TEST_TOOLKIT_ROOT=/path/to/toolkit php tests/provider-services-behavior.php` 加载真实读取器和投影，模拟 WordPress、过滤器和 Addon。两种任务 × 两种传输各一次候选查询、一次模拟交付，查错、有效空集、密码、权限不足和发送前撤权均未交付；空集标 `not_requested`。保留隐藏状态和只审阅回执。未验真实 SQL 总次数、实际模型、在途撤权、计费或部署。
 
 **修正上表的统计候选。** `get-post-stats` 需要单个 `post_id`，不能代替全站计数。两处站点统计已使用原生 `wp_count_posts`，不同状态字段只做裁剪。`Site_Ops_Snapshot_Collector` 的已批准和待审评论总数与 Toolkit 公开父文可见窗口不同；`Provider_Content_Collector_Service` 的 ALT 取样也不是有界治理清单的总数。不为这些差异新增能力或跨范围复用授权，待真实任务要求同口径再处理。
+
+### 内容机会建议：公开抽样迁移前记录
+
+基线 Toolbox `51f3626c`、Toolkit `58adce8`。REST `/ai/site-helpers` 的 `content_snapshot_suggestions` 经 `Provider_Hosted_AI_Service`、`Provider_Client` 到 `Provider_Content_Collector_Service::collect_hosted_ai_site_snapshot`，按更新正逆序和缺图筛选，直接使用已发布对象的正文、摘要。离线合成密码文章在无特色图函数的夹具中两次查询后进入一次模拟过滤器请求；未连接真实供应商。现有最近文章读取不含页面，公开检索不支持抽样。计划以 Toolkit 的公开更新窗口、匿名正文和交付前复核取代这条直接读取，不再使用存储摘要；保留三组各六条、按 ID 去重、分类和计数、原路由和宿主权限、费用及两种传输。站点运营、编辑器、分层洞察、异步回执不迁移。
+
+先验两种传输的调用次数、错误与正常空集、缺依赖、密码、私密及派发前撤权；不以空集请求付费建议。故障时停止该意图，确认无在途再回退消费者和 Toolkit，不允许恢复含受限正文的交付。只有新任务或真实失败才调整窗口或恢复字段来源。
