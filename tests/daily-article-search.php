@@ -104,7 +104,20 @@ namespace {
 	register_shutdown_function( static function () use ( $dir ) { @unlink( $dir . '/npcink119-daily-rate' ); rmdir( $dir ); } );
 	$user = 1;
 	$reads = $calls = 0;
-	$wpdb = (object) array( 'last_error' => '' );
+	class ArticleDatabase {
+		public $posts = 'wp_posts';
+		public $last_error = '';
+		private $ids;
+		public function prepare( $sql, ...$args ) {
+			if ( str_contains( $sql, 'FROM wp_posts' ) ) { $this->ids = $args; }
+			return $sql . $args[0];
+		}
+		public function get_results( $sql ) {
+			verify_search( str_contains( $sql, 'FROM wp_posts' ) && count( $this->ids ) <= 5 );
+			return array_map( 'get_post', $this->ids );
+		}
+	}
+	$wpdb = new ArticleDatabase();
 	foreach ( range( 1, 7 ) as $id ) {
 		$posts[ $id ] = (object) array( 'ID' => $id, 'post_title' => 'Resources', 'post_status' => 'publish', 'post_password' => '', 'post_type' => 'post', 'post_modified_gmt' => 'now' );
 	}
@@ -217,11 +230,9 @@ namespace {
 	require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
 	$env = 'production';
 	$abilities = $hooks = $specs = $init = array();
-	$wpdb = new class {
+	$wpdb = new class extends ArticleDatabase {
 		public $options = 'wp_options';
-		public $last_error = '';
 		public $slots = 7;
-		public function prepare( $sql, ...$args ) { return $sql . $args[0]; }
 		public function get_var( $sql ) { if ( str_contains( $sql, 'npcink_abilities_toolkit_article_mcp' ) ) { return (string) $GLOBALS['db_grant']['mcp']; } return json_encode( $GLOBALS['db_grant'] ); }
 		public function query( $sql ) {
 			// All workers saw the same stale miss. The row now exists with seven slots left.
