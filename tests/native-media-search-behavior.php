@@ -12,6 +12,8 @@ require_once __DIR__ . '/../includes/Toolbox_Asset_Paths.php';
 require_once __DIR__ . '/../includes/Article_Credential_Rules.php';
 require_once __DIR__ . '/../includes/Native_Media_Search.php';
 class Npcink_Cloud_Native_Media_Transport {
+	public static function managed() { return ! empty( $GLOBALS['managed'] ); }
+	public static function managed_list_ids( $ids, &$failed ) { $failed = ! empty( $GLOBALS['failed'] ); return $GLOBALS['eligible']; }
 	public static function available() { return $GLOBALS['ready']; }
 	public static function search( $query ) {
 		++$GLOBALS['calls'];
@@ -20,6 +22,7 @@ class Npcink_Cloud_Native_Media_Transport {
 		return $GLOBALS['ids'];
 	}
 }
+function add_action( $hook, $callback ) { $GLOBALS['notices'][] = $hook; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
 function current_user_can( $cap, $id = 0 ) { return array( $cap, $id ) !== $GLOBALS['deny']; }
 function wp_unslash( $s ) { return $s; }
@@ -90,6 +93,17 @@ $deny = array();
 $posts[15]->post_status = 'publish';
 $public = false;
 verify_media( 200, array() );
+$managed = true;
+verify_media( 503, null, 0 );
+$_POST['managed'] = '1';
+$posts[15]->post_status = 'private';
+verify_media( 200, array( 7 ) );
+$deny = array( 'edit_post', 7 );
+verify_media( 200, array() );
+$deny = array();
+$managed = false;
+unset( $_POST['managed'] );
+$posts[15]->post_status = 'publish';
 foreach ( array( new stdClass(), array( 7, 7 ), array( '7' ), range( 1, 11 ), array( -1 ) ) as $ids ) {
 	verify_media( 503 );
 }
@@ -129,9 +143,20 @@ verify_filter( '0', array( 0 ) );
 verify_filter( array( 7 ), array( 0 ) );
 $posts[15]->post_password = '0';
 verify_filter( '7', array( 0 ) );
+$managed = true;
+$eligible = array( 7, 8 );
+verify_filter( '7', array( 7 ) );
+$notices = $eligible = array();
+verify_filter( '7', array( 0 ) );
+if ( $notices ) { throw new LogicException( 'Empty is not failure.' ); }
+$failed = true;
+$eligible = array( 7 );
+verify_filter( '7', array( 0 ) );
+if ( array( 'admin_notices' ) !== $notices ) { throw new LogicException( 'Missing reload failure notice.' ); }
+$managed = false;
 $posts[15]->post_password = '';
 $ready = false;
 verify_filter( '7', array( 0 ) );
 if ( $before !== $calls ) { throw new LogicException( 'Unexpected model request on reload.' ); }
-echo "9 native list cases passed.\n";
+echo "12 native list cases passed.\n";
 }

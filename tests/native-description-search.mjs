@@ -136,6 +136,7 @@ for (const value of ['', 'unsent text']) {
 	}
 	const fetch = async (_, {body}) => {
 		const local = body.get('action') === 'query-attachments';
+		if (window.npcinkMediaSearch.managed) { assert.equal(local,false); assert.equal(body.get('managed'),'1'); }
 		if (!local) sent++;
 		if (local && offline === 'hang') return new Promise(()=>{});
 		if (local && offline) throw Error('offline');
@@ -177,6 +178,8 @@ for (const value of ['', 'unsent text']) {
 	offline='hang';type('timeout');button.click();await new Promise(resolve=>setImmediate(resolve));
 	timers[25000]();assert.equal(note.children[1].textContent,'Keywords · Failed');
 	offline=false;await button.click();assert.equal(sent,5);
+	window.npcinkMediaSearch.managed=true;result=[7];type('managed');await button.click();
+	assert.equal(sent,6);assert.deepEqual([...props.include],[7]);
 	field=button=null;runInNewContext(source,context);timers[15000]();assert.equal(disconnected,2);
 }
 

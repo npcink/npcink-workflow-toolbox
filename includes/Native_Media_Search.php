@@ -58,6 +58,7 @@ final class Native_Media_Search {
 			'npcinkMediaSearch',
 			array(
 				'action'             => self::ACTION,
+				'managed'            => $this->managed_search(),
 				'defaultDescription' => '1' === get_user_setting( 'npcinkMediaDesc', '0' ) ? '1' : '0',
 				'nonce'              => wp_create_nonce( self::ACTION ),
 				'label'              => __( 'Search', 'npcink-workflow-toolbox' ),
@@ -79,6 +80,10 @@ final class Native_Media_Search {
 	public function ajax(): void {
 		if ( ! $this->allowed() || ! check_ajax_referer( self::ACTION, 'nonce', false ) ) {
 			wp_send_json_error( null, 403 );
+		}
+		// A stale client could mix unverified keyword hits back into the managed result.
+		if ( $this->managed_search() !== ( '1' === ( $_POST['managed'] ?? '' ) ) ) {
+			wp_send_json_error( null, 503 );
 		}
 		$raw = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? wp_unslash( $_POST['query'] ) : '';
 		if ( strlen( $raw ) > 800 || ! preg_match( '/^.{1,200}$/uD', $raw ) ) {
@@ -109,13 +114,35 @@ final class Native_Media_Search {
 		wp_send_json_success( $rows );
 	}
 
+	private function managed_search(): bool {
+		return is_callable( array( Transport::class, 'managed_list_ids' ) )
+			&& is_callable( array( Transport::class, 'managed' ) ) && Transport::managed();
+	}
+
+	/** The URL is untrusted. Intersect once per list, preserving search order. */
+	private function permitted_list_ids( array $ids ): array {
+		if ( ! $this->managed_search() ) {
+			return $ids;
+		}
+		$failed  = false;
+		$visible = Transport::managed_list_ids( $ids, $failed );
+		if ( $failed ) {
+			add_action( 'admin_notices', static function () {
+				echo '<div class="notice notice-error"><p>' . esc_html__( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ) . '</p></div>';
+			} );
+			return array();
+		}
+		return array_intersect( $ids, $visible );
+	}
+
 	private function visible( int $id ): bool {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status || '' !== $post->post_password
 			|| ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) || ! wp_attachment_is_image( $id ) ) {
 			return false;
 		}
-		if ( $post->post_parent ) {
+		// Managed search already verified actual public use, not just the upload parent.
+		if ( $post->post_parent && ! $this->managed_search() ) {
 			$parent = get_post( $post->post_parent );
 			if ( ! $parent || '' !== $parent->post_password || ! current_user_can( 'read_post', $parent->ID ) ) {
 				return false;
