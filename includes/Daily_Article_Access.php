@@ -515,12 +515,12 @@ final class Daily_Article_Access {
 						wp_set_current_user( 0 );
 						wp_set_current_user( $user );
 					}
-					$query           = $input['parameters']['query'] ?? null;
-					$mode            = $input['parameters']['mode'] ?? 'semantic';
-					$this->pending   = is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true )
+					$query         = $input['parameters']['query'] ?? null;
+					$mode          = $input['parameters']['mode'] ?? 'semantic';
+					$this->pending = is_string( $query ) && '' !== trim( $query ) && in_array( $mode, array( 'keyword', 'semantic', 'hybrid' ), true )
 						&& $this->mcp_grant( $mode ) ? array( $query, $mode, $this->independent( 'mcp' ) ) : null;
-					$this->reader    = null;
-					$this->memo      = array();
+					$this->reader  = null;
+					$this->memo    = array();
 				}
 			},
 			10,

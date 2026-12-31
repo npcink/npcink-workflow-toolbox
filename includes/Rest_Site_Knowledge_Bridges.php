@@ -40,10 +40,10 @@ final class Rest_Site_Knowledge_Bridges extends Rest_Controller_Support {
 
 		if ( is_array( $status ) ) {
 			$status['article_manifest_has_more'] = $manifest['has_more'];
-			$status['article_index_statuses'] = $this->site_knowledge_article_index_statuses( $status, $public_post_ids );
-			$change_bridge                    = Site_Knowledge_Auto_Sync::health_snapshot();
-			$status['change_bridge']          = $change_bridge;
-			$status['auto_sync']              = $change_bridge;
+			$status['article_index_statuses']    = $this->site_knowledge_article_index_statuses( $status, $public_post_ids );
+			$change_bridge                       = Site_Knowledge_Auto_Sync::health_snapshot();
+			$status['change_bridge']             = $change_bridge;
+			$status['auto_sync']                 = $change_bridge;
 			if ( ! is_array( $status['site_knowledge_cloud_boundary'] ?? null ) ) {
 				$boundary = Site_Knowledge_Auto_Sync::cloud_boundary_projection( $change_bridge );
 				if ( array() !== $boundary ) {

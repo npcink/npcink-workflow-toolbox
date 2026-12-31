@@ -501,15 +501,19 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		if ( 0 >= $taxonomy_sample_limit ) {
 			$taxonomy_sample_limit = 20;
 		}
-		$taxonomy_sample_limit   = max( 1, min( 50, $taxonomy_sample_limit ) );
-		$taxonomy_tag_sample     = 'taxonomy_tag_suggestions' === $intent
+		$taxonomy_sample_limit = max( 1, min( 50, $taxonomy_sample_limit ) );
+		$taxonomy_tag_sample   = 'taxonomy_tag_suggestions' === $intent
 			? $this->client->sample_sparse_taxonomy_posts( $taxonomy_sample_limit )
 			: array();
 		if ( is_wp_error( $taxonomy_tag_sample ) ) {
 			return $taxonomy_tag_sample;
 		}
 		if ( 'taxonomy_tag_suggestions' === $intent && ! $taxonomy_tag_sample ) {
-			return array( 'intent' => $intent, 'cloud_status' => 'not_requested', 'taxonomy_tag_review_set' => $this->client->build_taxonomy_tag_review_set( array(), array(), 'not_requested' ) );
+			return array(
+				'intent'                  => $intent,
+				'cloud_status'            => 'not_requested',
+				'taxonomy_tag_review_set' => $this->client->build_taxonomy_tag_review_set( array(), array(), 'not_requested' ),
+			);
 		}
 		$taxonomy_tag_review_set = 'taxonomy_tag_suggestions' === $intent
 			? $this->client->build_taxonomy_tag_review_set( $taxonomy_tag_sample )
@@ -527,9 +531,13 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 			return $internal_link_sample;
 		}
 		if ( 'internal_link_suggestions' === $intent && ! $internal_link_sample ) {
-			return array( 'intent' => $intent, 'cloud_status' => 'not_requested', 'internal_link_review_set' => $this->client->build_internal_link_review_set( array(), array(), 'not_requested' ) );
+			return array(
+				'intent'                   => $intent,
+				'cloud_status'             => 'not_requested',
+				'internal_link_review_set' => $this->client->build_internal_link_review_set( array(), array(), 'not_requested' ),
+			);
 		}
-		$internal_link_review_set   = 'internal_link_suggestions' === $intent
+		$internal_link_review_set = 'internal_link_suggestions' === $intent
 			? $this->client->build_internal_link_review_set( $internal_link_sample )
 			: array();
 
@@ -628,7 +636,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		if ( $review_ids && ! Smart_Ask_Projection::visible_posts( $review_ids ) ) {
 			return new WP_Error( 'knowledge_denied', 'Access revoked.', array( 'status' => 403 ) );
 		}
-		$response        = npcink_cloud_addon_execute_toolbox_site_helper_runtime( $runtime_payload, $trace_id, $idempotency_key );
+		$response = npcink_cloud_addon_execute_toolbox_site_helper_runtime( $runtime_payload, $trace_id, $idempotency_key );
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
