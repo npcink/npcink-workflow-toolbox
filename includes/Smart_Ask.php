@@ -208,6 +208,14 @@ final class Smart_Ask {
 				'run_id'       => '',
 			);
 		}
+		// Replace the selector for plain questions only. Never hand off saved answers or files.
+		if ( '' === $editor && ! $attachments && ! $image_id && ! $image_context && '' === $hint && ! $recheck
+			&& class_exists( Smart_Ask_Managed_Agent::class ) && Smart_Ask_Managed_Agent::requested() ) {
+			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) || Article_Credential_Rules::categories( $answer_question ) ) {
+				return self::attachment_credential_error();
+			}
+			return array( 'action' => 'managed', 'question' => self::redact_pilot_prompt( $answer_question ), 'original' => $answer_question );
+		}
 		$prompt_input = array(
 			'question'    => $question,
 			'source_hint' => $hint,

@@ -421,6 +421,16 @@ final class Rest_Controller extends Rest_Controller_Support {
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}
+		if ( 'managed' === $decision['action'] ) {
+			if ( ! $this->is_present_admin_ui_request( $request ) || $request->get_file_params()
+				|| array_diff_key( $request->get_query_params(), array( 'rest_route' => true ) ) ) {
+				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+			}
+			$decision = Smart_Ask_Managed_Agent::answer( $decision['question'], $decision['original'] );
+			if ( is_wp_error( $decision ) ) {
+				return $decision;
+			}
+		}
 		if ( isset( $decision['media_preview_review'] ) && Smart_Ask_Media_Batch_Preview::requested() ) {
 			$decision['media_preview_review'] = Smart_Ask_Media_Batch_Preview::bind_review( $decision['media_preview_review'], $conversation );
 		}
@@ -432,6 +442,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 		}
 		if ( 'route' !== $decision['action'] ) {
 			$basis  = array(
+				'managed'                => 'managed',
 				'evidence'               => 'evidence',
 				'clarify'                => 'clarification',
 				'local_limit'            => 'upload_limit',

@@ -26,8 +26,9 @@ namespace {
 		public function get_param( $key ) { return $this->input[ $key ] ?? $this->query[ $key ] ?? null; }
 		public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
 		public function get_method() { return $this->method; }
+		public function get_file_params() { return array(); }
 		public function get_query_params() { return $this->query; }
-		public function get_header( $key ) { return 'X-WP-Nonce' === $key ? 'test' : ''; }
+		public function get_header( $key ) { return 'X-WP-Nonce' === $key ? 'test' : ( $GLOBALS['origin'] ?? '' ); }
 		public function set_header( ...$args ) {}
 		public function set_body( $body ) { $this->input = json_decode( $body, true ); }
 	}
@@ -70,6 +71,11 @@ namespace {
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['routes'][$route] = $args; }
 	function apply_filters( $filter, $value, ...$args ) {
 		if ( 'npcink_toolbox_rest_permission' === $filter && isset( $GLOBALS['fixture_grant'] ) ) return $GLOBALS['fixture_grant']( $value, ...$args );
+		if ( 'npcink_managed_agent_step' === $filter ) {
+			$GLOBALS['steps'][] = $args[0];
+			$reply = array_shift( $GLOBALS['replies'] );
+			return is_wp_error( $reply ) ? $reply : $reply + array( 'task_id' => $args[0]['task_id'] );
+		}
 		return $value;
 	}
 	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
@@ -183,6 +189,10 @@ namespace {
 	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
 	reset_case();
 	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
+	if ( '--agent' === ( $argv[1] ?? '' ) ) {
+		require __DIR__ . '/smart-ask-managed-agent.php';
+		exit;
+	}
 	$request->input = array( 'question' => '将时区改为 Europe/London' );
 	$timezone = $controller->smart_ask( $request )->get_data();
 	check( 'Asia/Shanghai' === $timezone['setting_review']['before'] && 'Europe/London' === $timezone['setting_review']['after'] && ! $timezone['proposal_created'] && ! $GLOBALS['calls'], 'Explicit time zone requests preview both values locally.' );
