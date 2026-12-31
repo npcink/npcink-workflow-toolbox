@@ -1025,3 +1025,7 @@ Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Li
 基线 `3df54fc2`、Toolkit `99d1faa`。`Public_Insight_Sampling` 的发布时间 ID 和分层明细、`Site_Ops_Snapshot_Collector::collect_posts` 的修改时间窗口只按发布态查询。合成密码文章标题进入内容结构和页面质量的本地报告与模拟 QA（最多八个标题）；站点运营本地引用也用标题，但其 QA 压缩包不传引用。REST、智能提问委派、后台预览及三个 CLI 均需检查；站点 CLI 的独立重试不能沿用失效样本或无核验的备用组装路径。
 
 计划用 Toolkit 的本地公开清单替换上述查询与状态计数。保留全站按状态聚合（不是无密码总体）、语言过滤、分层和交错、120/50 上限、结构信号和原权限、费用及建议型契约。原文只在本机计算，不为抽样逐篇请求匿名正文。不改媒体、评论、环境包、冻结入口或异步任务。检查空集、失败、缺依赖、改密、撤权及外发次数；不能核实则阻止交付。回退先停受影响入口，核对在途后先回退消费者再回退读取器，不恢复受限标题交付。仅实际任务失败或契约变化时重开。
+
+归档点 `2cc527ae` 后，三个报告使用 Toolkit `Public_Post_Inventory`，本站管理员仍须具备编辑权限；没有匹配的 Toolkit 时报告不可用，不依赖 Governance Core，也不回退旧查询。REST 和智能提问在读取和交付前检查原请求范围，站点 CLI 每次尝试前复核，另两个 CLI 直接用 QA 的实际 `pack_run_id`，不再预构一次报告。仅状态汇总仍可描述空总体，不把读取失败算成零。抽样总体是经筛选的候选 ID，实际样本再逐篇检查；端点年份单独核验。
+
+`tests/{content-structure,page-quality,site-ops}-insight-pack-rest-behavior.php` 指定 `NPCINK_TEST_TOOLKIT_ROOT` 的离线联测中，每个单篇正常问答一次数据库版本核验、一次模拟交付；两包含公开标题，站点运营不含该标题。合成密码标记未交付；读取失败、撤权、换站、换用户、版本失效均零交付。未写文章、未调模型或改变异步回执。CLI 仅语法和路径检查，未实测后台、满窗口耗时或正式环境。

@@ -7,12 +7,16 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory;
+
 defined( 'ABSPATH' ) || exit;
 
 final class Site_Ops_Snapshot_Collector {
 	private const DEFAULT_POST_LIMIT    = 24;
 	private const DEFAULT_MEDIA_LIMIT   = 24;
 	private const DEFAULT_COMMENT_LIMIT = 80;
+
+	public function __construct( private Public_Post_Inventory $inventory ) {}
 
 	/**
 	 * Builds a bounded public-site snapshot without storing state.
@@ -49,23 +53,8 @@ final class Site_Ops_Snapshot_Collector {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function collect_posts( int $limit ): array {
-		$posts = get_posts(
-			array(
-				'post_type'     => array( 'post', 'page' ),
-				'post_status'   => 'publish',
-				'numberposts'   => max( 1, min( 50, $limit ) ),
-				'orderby'       => 'modified',
-				'order'         => 'ASC',
-				'no_found_rows' => true,
-				'cache_results' => true,
-			)
-		);
-
 		$snapshot = array();
-		foreach ( $posts as $post ) {
-			if ( ! $post instanceof \WP_Post ) {
-				continue;
-			}
+		foreach ( $this->inventory->oldest_modified( $limit ) as $post ) {
 			$post_id    = (int) $post->ID;
 			$content    = (string) $post->post_content;
 			$snapshot[] = array(

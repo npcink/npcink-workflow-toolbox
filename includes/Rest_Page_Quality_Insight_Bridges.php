@@ -11,11 +11,15 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory;
+
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/Insight_Pack_Read.php';
 
 final class Rest_Page_Quality_Insight_Bridges {
 
@@ -28,11 +32,15 @@ final class Rest_Page_Quality_Insight_Bridges {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function page_quality_insight_pack( WP_REST_Request $request ) {
+	public function page_quality_insight_pack( WP_REST_Request $request, ?callable $grant = null ) {
 		unset( $request );
 
+		$inventory = Insight_Pack_Read::open( $grant );
+		if ( $inventory instanceof WP_Error ) {
+			return $inventory;
+		}
 		try {
-			$pack = $this->assemble_pack();
+			$pack = $this->assemble_pack( $inventory );
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_page_quality_insight_pack_failed',
@@ -41,16 +49,26 @@ final class Rest_Page_Quality_Insight_Bridges {
 			);
 		}
 
+		$error = Insight_Pack_Read::verify( $inventory, $grant );
+		if ( $error ) {
+			return $error;
+		}
 		return rest_ensure_response( $pack );
 	}
 
 	/**
 	 * @return array<string,mixed>
 	 */
-	public function assemble_pack(): array {
-		$builder = new Page_Quality_Insight_Builder();
+	public function assemble_pack( ?Public_Post_Inventory $inventory = null ): array {
+		$local       = null === $inventory;
+		$inventory ??= new Public_Post_Inventory();
+		$builder     = new Page_Quality_Insight_Builder( $inventory );
 
-		return $builder->build();
+		$pack = $builder->build();
+		if ( $local ) {
+			$inventory->verify();
+		}
+		return $pack;
 	}
 
 	/**
@@ -61,7 +79,7 @@ final class Rest_Page_Quality_Insight_Bridges {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function page_quality_insight_pack_qa( WP_REST_Request $request ) {
+	public function page_quality_insight_pack_qa( WP_REST_Request $request, ?callable $grant = null ) {
 		$question = trim( sanitize_textarea_field( (string) $request->get_param( 'question' ) ) );
 		if ( '' === $question ) {
 			return new WP_Error(
@@ -96,8 +114,12 @@ final class Rest_Page_Quality_Insight_Bridges {
 			);
 		}
 
+		$inventory = Insight_Pack_Read::open( $grant );
+		if ( $inventory instanceof WP_Error ) {
+			return $inventory;
+		}
 		try {
-			$pack = $this->assemble_pack();
+			$pack = $this->assemble_pack( $inventory );
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_page_quality_insight_pack_failed',
@@ -162,8 +184,12 @@ final class Rest_Page_Quality_Insight_Bridges {
 		$trace_id        = 'page_quality_qa_' . wp_generate_uuid4();
 		$idempotency_key = 'page_quality_qa_' . wp_generate_uuid4();
 		$started         = microtime( true );
-		$response        = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
-		$elapsed_ms      = (int) round( ( microtime( true ) - $started ) * 1000 );
+		$error           = Insight_Pack_Read::verify( $inventory, $grant );
+		if ( $error ) {
+			return $error;
+		}
+		$response   = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
+		$elapsed_ms = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {
 			$code         = (string) $response->get_error_code();

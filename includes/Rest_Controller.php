@@ -376,15 +376,15 @@ final class Rest_Controller extends Rest_Controller_Support {
 	}
 
 	public function site_ops_insight_pack( WP_REST_Request $request ) {
-		return $this->site_ops_insight_bridges->site_ops_insight_pack( $request );
+		return $this->site_ops_insight_bridges->site_ops_insight_pack( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function site_ops_insight_pack_qa( WP_REST_Request $request ) {
-		return $this->site_ops_insight_bridges->site_ops_insight_pack_qa( $request );
+		return $this->site_ops_insight_bridges->site_ops_insight_pack_qa( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function content_structure_insight_pack( WP_REST_Request $request ) {
-		return $this->content_structure_bridges->content_structure_insight_pack( $request );
+		return $this->content_structure_bridges->content_structure_insight_pack( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function site_content_answer( WP_REST_Request $request ) {
@@ -465,13 +465,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$delegate->set_body( (string) wp_json_encode( array( 'question' => $decision['question'] ) ) );
 			switch ( $decision['source'] ) {
 				case 'site_ops':
-					$response = $this->site_ops_insight_pack_qa( $delegate );
+					$response = $this->site_ops_insight_bridges->site_ops_insight_pack_qa( $delegate, fn() => $this->permission( $request ) );
 					break;
 				case 'content_structure':
-					$response = $this->content_structure_insight_pack_qa( $delegate );
+					$response = $this->content_structure_bridges->content_structure_insight_pack_qa( $delegate, fn() => $this->permission( $request ) );
 					break;
 				case 'page_quality':
-					$response = $this->page_quality_insight_pack_qa( $delegate );
+					$response = $this->page_quality_bridges->page_quality_insight_pack_qa( $delegate, fn() => $this->permission( $request ) );
 					break;
 				case 'environment_performance':
 					$response = $this->environment_performance_insight_pack_qa( $delegate );
@@ -495,15 +495,15 @@ final class Rest_Controller extends Rest_Controller_Support {
 	}
 
 	public function content_structure_insight_pack_qa( WP_REST_Request $request ) {
-		return $this->content_structure_bridges->content_structure_insight_pack_qa( $request );
+		return $this->content_structure_bridges->content_structure_insight_pack_qa( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function page_quality_insight_pack( WP_REST_Request $request ) {
-		return $this->page_quality_bridges->page_quality_insight_pack( $request );
+		return $this->page_quality_bridges->page_quality_insight_pack( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function page_quality_insight_pack_qa( WP_REST_Request $request ) {
-		return $this->page_quality_bridges->page_quality_insight_pack_qa( $request );
+		return $this->page_quality_bridges->page_quality_insight_pack_qa( $request, fn() => $this->permission( $request ) );
 	}
 
 	public function environment_performance_insight_pack( WP_REST_Request $request ) {

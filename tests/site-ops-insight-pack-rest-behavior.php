@@ -139,7 +139,7 @@ if ( ! function_exists( 'absint' ) ) {
 }
 if ( ! function_exists( 'current_user_can' ) ) {
 	function current_user_can( string $capability ): bool {
-		return 'manage_options' === $capability || 'edit_posts' === $capability;
+		return empty( $GLOBALS['inventory_denied'] ) && in_array( $capability, array( 'manage_options', 'edit_posts', 'read_post', 'edit_post' ), true );
 	}
 }
 if ( ! function_exists( 'get_option' ) ) {
@@ -177,9 +177,31 @@ if ( ! function_exists( 'wp_parse_url' ) ) {
 		return null === $key ? null : ( $parts[ $key ] ?? null );
 	}
 }
+class WP_Post extends stdClass {}
+function get_post_meta() { return ''; }
+function get_post_thumbnail_id() { return 0; }
+function get_comments_number() { return 0; }
+function wp_get_post_terms() { return array(); }
 if ( ! function_exists( 'get_posts' ) ) {
 	function get_posts( array $args = array() ): array {
-		return array();
+		if ( 'attachment' === $args['post_type'] ) { return array(); }
+		$post = new WP_Post();
+		$post->ID = 11;
+		$post->post_title = 'Sample Public Title';
+		$post->post_status = 'publish';
+		$post->post_date = '2020-01-01';
+		$post->post_type = 'post';
+		$post->post_content = $post->post_excerpt = $post->post_date_gmt = $post->post_modified_gmt = $post->post_password = '';
+		$GLOBALS['inventory_posts'][11] = $post;
+		if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+			$protected = clone $post;
+			$protected->ID = 12;
+			$protected->post_password = '0';
+			$protected->post_title = 'PASSWORD_MARKER';
+			$GLOBALS['inventory_posts'][12] = $protected;
+			return array( $protected, $post );
+		}
+		return array( $post );
 	}
 }
 if ( ! function_exists( 'get_comments' ) ) {
@@ -256,6 +278,9 @@ site_ops_rest_assert( false === strpos( $bridge_source, 'summary_prompt_mode' ),
 site_ops_rest_assert( false === strpos( $bridge_source, 'http_timeout_seconds' ), 'QA payload omits rejected http_timeout_seconds.' );
 site_ops_rest_assert( false === strpos( $bridge_source, 'connect_timeout_seconds' ), 'QA payload omits rejected connect_timeout_seconds.' );
 
+$missing = Npcink_Toolbox\Insight_Pack_Read::open( null );
+site_ops_rest_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code(), 'No local fallback without Toolkit.' );
+require_once __DIR__ . '/fixtures/insight-inventory.php';
 $settings = new Npcink_Toolbox\Settings();
 $bridge   = new Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( $settings );
 $pack     = $bridge->assemble_insight_pack();
@@ -284,14 +309,14 @@ site_ops_rest_assert( false !== strpos( $controller_source, "\$this->post( '/sit
 // would encode formatting instead of behaviour.
 site_ops_rest_assert( 1 === preg_match( "~'/site-ops/insight-pack'\s+=> 'cap\.toolbox\.admin'~", $controller_source ), 'Rest_Controller scopes insight-pack to cap.toolbox.admin (manage_options default).' );
 site_ops_rest_assert( 1 === preg_match( "~'/site-ops/insight-pack-qa'\s+=> 'cap\.toolbox\.admin'~", $controller_source ), 'Rest_Controller scopes insight-pack-qa to cap.toolbox.admin.' );
-site_ops_rest_assert( false !== strpos( $controller_source, 'return $this->site_ops_insight_bridges->site_ops_insight_pack( $request );' ), 'Rest_Controller delegates to the Site Ops insight bridge.' );
-site_ops_rest_assert( false !== strpos( $controller_source, 'return $this->site_ops_insight_bridges->site_ops_insight_pack_qa( $request );' ), 'Rest_Controller delegates insight-pack-qa to the Site Ops insight bridge.' );
+site_ops_rest_assert( false !== strpos( $controller_source, 'return $this->site_ops_insight_bridges->site_ops_insight_pack( $request, fn() => $this->permission( $request ) );' ), 'Rest_Controller delegates to the Site Ops insight bridge.' );
+site_ops_rest_assert( false !== strpos( $controller_source, 'return $this->site_ops_insight_bridges->site_ops_insight_pack_qa( $request, fn() => $this->permission( $request ) );' ), 'Rest_Controller delegates insight-pack-qa to the Site Ops insight bridge.' );
 
 $admin_source = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Admin_Page.php' );
 $js_source    = (string) file_get_contents( dirname( __DIR__ ) . '/assets/admin.js' );
 site_ops_rest_assert( false !== strpos( $admin_source, 'data-toolbox-smart-ask' ) && false !== strpos( $admin_source, "'site-and-ask' => true" ) && false !== strpos( $admin_source, 'data-toolbox-tab-target="site-and-ask"' ) && false !== strpos( $admin_source, 'render_smart_ask_panel' ) && false !== strpos( $admin_source, 'data-toolbox-site-check-fold' ), 'Site & Ask hosts the unified Smart Ask shell and folded Site Check.' );
 site_ops_rest_assert( false === strpos( $admin_source, 'data-toolbox-insight-pack-qa' ) && false !== strpos( $admin_source, 'data-toolbox-check-to-ask' ) && false !== strpos( $admin_source, 'Ask about this check' ) && false !== strpos( $admin_source, "smart_ask_url( 'site_ops'" ), 'Site Check Current check primary CTA deep-links to Smart Ask with site_ops instead of hosting its own Ask card.' );
-site_ops_rest_assert( false !== strpos( $js_source, "const endpoint = 'smart-ask'" ) && false !== strpos( $controller_source, 'public function smart_ask(' ) && false !== strpos( $controller_source, '$this->site_ops_insight_pack_qa( $delegate )' ), 'Unified Ask dispatches to the existing site-check answer path after evidence selection.' );
+site_ops_rest_assert( false !== strpos( $js_source, "const endpoint = 'smart-ask'" ) && false !== strpos( $controller_source, 'public function smart_ask(' ) && false !== strpos( $controller_source, '$this->site_ops_insight_bridges->site_ops_insight_pack_qa( $delegate, fn() => $this->permission( $request ) )' ), 'Unified Ask dispatches to the existing site-check answer path after evidence selection.' );
 site_ops_rest_assert( false === strpos( $admin_source, 'data-toolbox-smart-ask-notice' ) && false !== strpos( $js_source, 'This change is saved only after you confirm it.' ) && false === strpos( $admin_source, 'data-toolbox-smart-ask-pack' ) && false !== strpos( $admin_source, 'data-source-hint' ) && false !== strpos( $admin_source, "query_text_param( 'ask_pack' )" ), 'Smart Ask shows the confirmation note contextually, has no package selector, and retains the ask_pack entry hint.' );
 site_ops_rest_assert( false !== strpos( $js_source, 'renderSafeMarkdown' ) && false !== strpos( $js_source, 'setMarkdownContent' ) && false !== strpos( $js_source, 'escapeHtml' ), 'Ask UI renders Cloud answers through a sanitizing Markdown helper.' );
 site_ops_rest_assert( false !== strpos( $admin_source, 'npcink-toolbox__markdown' ) && false !== strpos( $admin_source, 'data-toolbox-smart-ask-answer' ) && false === strpos( $admin_source, 'data-toolbox-smart-ask-answer style=' ), 'Ask UI answer surface is a Markdown container, not a raw <pre> dump.' );
@@ -384,4 +409,5 @@ site_ops_rest_assert( false !== strpos( $bridge_source, 'Insight_Pack_Answer_Gui
 require_once __DIR__ . '/fixtures/insight-question-budget.php';
 assert_insight_question_budget( array( $bridge, 'site_ops_insight_pack_qa' ), 'site_ops_rest_assert' );
 
+check_inventory_delivery( array( $bridge, 'site_ops_insight_pack_qa' ), 'site_ops_rest_assert', true );
 echo "All Site Ops insight pack REST behavior checks passed.\n";

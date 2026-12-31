@@ -11,11 +11,15 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory;
+
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/Insight_Pack_Read.php';
 
 final class Rest_Site_Ops_Insight_Bridges {
 
@@ -30,11 +34,15 @@ final class Rest_Site_Ops_Insight_Bridges {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function site_ops_insight_pack( WP_REST_Request $request ) {
+	public function site_ops_insight_pack( WP_REST_Request $request, ?callable $grant = null ) {
 		unset( $request );
 
+		$inventory = Insight_Pack_Read::open( $grant );
+		if ( $inventory instanceof WP_Error ) {
+			return $inventory;
+		}
 		try {
-			$pack = $this->assemble_insight_pack();
+			$pack = $this->assemble_insight_pack( $inventory );
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_site_ops_insight_pack_failed',
@@ -43,6 +51,10 @@ final class Rest_Site_Ops_Insight_Bridges {
 			);
 		}
 
+		$error = Insight_Pack_Read::verify( $inventory, $grant );
+		if ( $error ) {
+			return $error;
+		}
 		return rest_ensure_response( $pack );
 	}
 
@@ -52,17 +64,23 @@ final class Rest_Site_Ops_Insight_Bridges {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function assemble_insight_pack(): array {
-		$collector = new Site_Ops_Snapshot_Collector();
-		$builder   = new Site_Ops_Insight_Builder();
-		$snapshot  = $collector->collect();
-		$context   = array(
+	public function assemble_insight_pack( ?Public_Post_Inventory $inventory = null ): array {
+		$local       = null === $inventory;
+		$inventory ??= new Public_Post_Inventory();
+		$collector   = new Site_Ops_Snapshot_Collector( $inventory );
+		$builder     = new Site_Ops_Insight_Builder();
+		$snapshot    = $collector->collect();
+		$context     = array(
 			'content_context_ready'      => $this->content_context_ready(),
 			'cloud_ready'                => $this->settings->cloud_runtime_available(),
 			'internal_link_graph_health' => $this->internal_link_graph_health(),
 		);
 
-		return $builder->build( $snapshot, $context );
+		$pack = $builder->build( $snapshot, $context );
+		if ( $local ) {
+			$inventory->verify();
+		}
+		return $pack;
 	}
 
 	private function content_context_ready(): bool {
@@ -148,7 +166,7 @@ final class Rest_Site_Ops_Insight_Bridges {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function site_ops_insight_pack_qa( WP_REST_Request $request ) {
+	public function site_ops_insight_pack_qa( WP_REST_Request $request, ?callable $grant = null ) {
 		$question = trim( sanitize_textarea_field( (string) $request->get_param( 'question' ) ) );
 		if ( '' === $question ) {
 			return new WP_Error(
@@ -183,8 +201,12 @@ final class Rest_Site_Ops_Insight_Bridges {
 			);
 		}
 
+		$inventory = Insight_Pack_Read::open( $grant );
+		if ( $inventory instanceof WP_Error ) {
+			return $inventory;
+		}
 		try {
-			$pack = $this->assemble_insight_pack();
+			$pack = $this->assemble_insight_pack( $inventory );
 		} catch ( \Throwable $throwable ) {
 			return new WP_Error(
 				'npcink_toolbox_site_ops_insight_pack_failed',
@@ -245,8 +267,12 @@ final class Rest_Site_Ops_Insight_Bridges {
 		$trace_id        = 'insight_pack_qa_' . wp_generate_uuid4();
 		$idempotency_key = 'insight_pack_qa_' . wp_generate_uuid4();
 		$started         = microtime( true );
-		$response        = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
-		$elapsed_ms      = (int) round( ( microtime( true ) - $started ) * 1000 );
+		$error           = Insight_Pack_Read::verify( $inventory, $grant );
+		if ( $error ) {
+			return $error;
+		}
+		$response   = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
+		$elapsed_ms = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {
 			$code         = (string) $response->get_error_code();

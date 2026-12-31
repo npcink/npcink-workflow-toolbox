@@ -84,6 +84,8 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 
 if ( ! class_exists( 'WP_Post' ) ) {
 	class WP_Post {
+		public string $post_date = '2024-01-01';
+		public string $post_password = '';
 		public int $ID                   = 0;
 		public string $post_type         = 'post';
 		public string $post_status       = 'publish';
@@ -137,7 +139,7 @@ if ( ! function_exists( 'absint' ) ) {
 }
 if ( ! function_exists( 'current_user_can' ) ) {
 	function current_user_can( string $capability ): bool {
-		return 'manage_options' === $capability || 'edit_posts' === $capability;
+		return empty( $GLOBALS['inventory_denied'] ) && in_array( $capability, array( 'manage_options', 'edit_posts', 'read_post', 'edit_post' ), true );
 	}
 }
 if ( ! function_exists( 'get_option' ) ) {
@@ -187,6 +189,7 @@ if ( ! function_exists( 'get_posts' ) ) {
 			return $GLOBALS['content_structure_query_ids'] ?? array( 11 );
 		}
 		if ( isset( $GLOBALS['content_structure_query_rows'] ) ) {
+			$GLOBALS['inventory_posts'][11] = $GLOBALS['content_structure_query_rows'][0];
 			return $GLOBALS['content_structure_query_rows'];
 		}
 		$post                    = new WP_Post();
@@ -197,6 +200,15 @@ if ( ! function_exists( 'get_posts' ) ) {
 		$post->post_excerpt      = '';
 		$post->post_date_gmt     = '2024-01-01 00:00:00';
 		$post->post_modified_gmt = '2024-01-01 00:00:00';
+		$GLOBALS['inventory_posts'][11] = $post;
+		if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+			$protected = clone $post;
+			$protected->ID = 12;
+			$protected->post_password = '0';
+			$protected->post_title = 'PASSWORD_MARKER';
+			$GLOBALS['inventory_posts'][12] = $protected;
+			return array( $protected, $post );
+		}
 		return array( $post );
 	}
 }
@@ -275,6 +287,9 @@ $builder_source = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Co
 content_structure_rest_assert( false !== strpos( $builder_source, 'word_count' ), 'Builder derives word_count locally (body never shipped).' );
 content_structure_rest_assert( false !== strpos( $builder_source, "'post_body_returned'            => false" ), 'Pack safety marks post_body_returned false.' );
 
+$missing = Npcink_Toolbox\Insight_Pack_Read::open( null );
+content_structure_rest_assert( is_wp_error( $missing ) && 'npcink_toolbox_review_reader_unavailable' === $missing->get_error_code(), 'No local fallback without Toolkit.' );
+require_once __DIR__ . '/fixtures/insight-inventory.php';
 $settings = new Npcink_Toolbox\Settings();
 $bridge   = new Npcink_Toolbox\Rest_Content_Structure_Insight_Bridges( $settings );
 $pack     = $bridge->assemble_pack();
@@ -318,7 +333,7 @@ content_structure_rest_assert( false !== strpos( $controller_source, "'/content-
 $admin_source = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Admin_Page.php' );
 $js_source    = (string) file_get_contents( dirname( __DIR__ ) . '/assets/admin.js' );
 content_structure_rest_assert( false === strpos( $admin_source, 'data-toolbox-content-structure-qa' ) && false === strpos( $admin_source, 'render_smart_ask_link' ) && false === strpos( $admin_source, 'data-toolbox-smart-ask-pack' ) && false !== strpos( $admin_source, 'data-toolbox-smart-ask-question' ), 'Site Profile omits duplicate Ask UI while the shared natural-language question remains available.' );
-content_structure_rest_assert( false !== strpos( $controller_source, '$this->content_structure_insight_pack_qa( $delegate )' ) && false === strpos( $admin_source, 'data-toolbox-smart-ask-pack' ), 'Unified Ask retains the existing content_structure_insight_pack_qa path without an operator-facing package selector.' );
+content_structure_rest_assert( false !== strpos( $controller_source, '$this->content_structure_bridges->content_structure_insight_pack_qa( $delegate, fn() => $this->permission( $request ) )' ) && false === strpos( $admin_source, 'data-toolbox-smart-ask-pack' ), 'Unified Ask retains the existing content_structure_insight_pack_qa path without an operator-facing package selector.' );
 content_structure_rest_assert( false !== strpos( $js_source, 'initSmartAsk' ) && false !== strpos( $js_source, "const endpoint = 'smart-ask'" ), 'admin.js submits a free-form question to the bounded single-entry endpoint.' );
 content_structure_rest_assert( false !== strpos( $js_source, 'is-ask-busy' ) && false !== strpos( $bridge_source, 'busy_slot' ), 'Ask UI / bridge share busy-slot handling.' );
 
@@ -381,43 +396,45 @@ content_structure_rest_assert( '“甲”和“乙”' === $guidance_cls::strip_
 content_structure_rest_assert( '' === $guidance_cls::strip_first_line_quotes( '' ) && '「」' === $guidance_cls::strip_first_line_quotes( '「」' ), 'Empty input and empty pair are left alone.' );
 content_structure_rest_assert( false !== strpos( $bridge_source, 'Insight_Pack_Answer_Guidance::system_prompt' ), 'Bridge uses the shared plain-language guidance.' );
 
-// A result filter may inject non-public, unrelated or duplicate objects.
-$query_fixture = static function ( int $id, string $status, string $type ): WP_Post {
-	$post = new WP_Post();
-	$post->ID = $id;
-	$post->post_status = $status;
-	$post->post_type = $type;
-	return $post;
-};
-$GLOBALS['content_structure_query_ids'] = array( 11, 12, 13, 14 );
-$GLOBALS['content_structure_query_rows'] = array(
-	$query_fixture( 11, 'publish', 'post' ),
-	$query_fixture( 11, 'publish', 'post' ),
-	$query_fixture( 12, 'private', 'post' ),
-	$query_fixture( 13, 'draft', 'page' ),
-	$query_fixture( 14, 'publish', 'attachment' ),
-	$query_fixture( 15, 'publish', 'page' ),
-	(object) array( 'ID' => 16 ),
-);
-$GLOBALS['content_structure_query_calls'] = array();
-$query_builder = new $builder_cls();
-$query_ids = new ReflectionMethod( $builder_cls, 'collect_public_ids_by_date' );
-$query_sample = new ReflectionMethod( $builder_cls, 'collect_public_sample' );
-// PHP 8.0 requires explicit private access; later versions grant it automatically.
-if ( PHP_VERSION_ID < 80100 ) {
-	$query_ids->setAccessible( true );
-	$query_sample->setAccessible( true );
+if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+	// A result filter may inject non-public, unrelated or duplicate objects.
+	$query_fixture = static function ( int $id, string $status, string $type ): WP_Post {
+		$post = new WP_Post();
+		$post->ID = $id;
+		$post->post_status = $status;
+		$post->post_type = $type;
+		return $post;
+	};
+	$GLOBALS['content_structure_query_ids'] = array( 11, 12, 13, 14 );
+	$GLOBALS['content_structure_query_rows'] = array(
+		$query_fixture( 11, 'publish', 'post' ),
+		$query_fixture( 11, 'publish', 'post' ),
+		$query_fixture( 12, 'private', 'post' ),
+		$query_fixture( 13, 'draft', 'page' ),
+		$query_fixture( 14, 'publish', 'attachment' ),
+		$query_fixture( 15, 'publish', 'page' ),
+		(object) array( 'ID' => 16 ),
+	);
+	$GLOBALS['content_structure_query_calls'] = array();
+	$inventory = new \Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory();
+	$query_builder = new $builder_cls( $inventory );
+
+	$query_sample = new ReflectionMethod( $builder_cls, 'collect_public_sample' );
+	// PHP 8.0 requires explicit private access; later versions grant it automatically.
+	if ( PHP_VERSION_ID < 80100 ) {
+		$query_sample->setAccessible( true );
+	}
+	$query_rows = $query_sample->invoke( $query_builder, $builder_cls::plan_strata( $inventory->date_ids(), 60 ) );
+	content_structure_rest_assert( array( 11 ) === array_column( $query_rows, 'object_id' ), 'Filtered samples retain only unique planned published post/page objects.' );
+	foreach ( $GLOBALS['content_structure_query_calls'] as $query_args ) {
+		content_structure_rest_assert( false === $query_args['has_password'] && false === $query_args['suppress_filters'] && 'publish' === $query_args['post_status'] && array( 'post', 'page' ) === $query_args['post_type'], 'Both population and sample queries respect host filters within the public post/page scope.' );
+	}
+	content_structure_rest_assert( 2 === count( $GLOBALS['content_structure_query_calls'] ) && 'ids' === $GLOBALS['content_structure_query_calls'][0]['fields'] && 4 === $GLOBALS['content_structure_query_calls'][1]['posts_per_page'], 'Population stays IDs-only and sample fetch stays bounded to the planned count.' );
+	$GLOBALS['content_structure_query_ids'] = array();
+	$GLOBALS['content_structure_query_calls'] = array();
+	content_structure_rest_assert( array() === $query_sample->invoke( $query_builder, $builder_cls::plan_strata( $inventory->date_ids(), 60 ) ) && 1 === count( $GLOBALS['content_structure_query_calls'] ), 'An empty filtered population never falls back to an unrestricted sample query.' );
+	unset( $GLOBALS['content_structure_query_ids'], $GLOBALS['content_structure_query_rows'] );
 }
-$query_rows = $query_sample->invoke( $query_builder, $builder_cls::plan_strata( $query_ids->invoke( $query_builder ), 60 ) );
-content_structure_rest_assert( array( 11 ) === array_column( $query_rows, 'object_id' ), 'Filtered samples retain only unique planned published post/page objects.' );
-foreach ( $GLOBALS['content_structure_query_calls'] as $query_args ) {
-	content_structure_rest_assert( false === $query_args['suppress_filters'] && 'publish' === $query_args['post_status'] && array( 'post', 'page' ) === $query_args['post_type'], 'Both population and sample queries respect host filters within the public post/page scope.' );
-}
-content_structure_rest_assert( 2 === count( $GLOBALS['content_structure_query_calls'] ) && 'ids' === $GLOBALS['content_structure_query_calls'][0]['fields'] && 4 === $GLOBALS['content_structure_query_calls'][1]['posts_per_page'], 'Population stays IDs-only and sample fetch stays bounded to the planned count.' );
-$GLOBALS['content_structure_query_ids'] = array();
-$GLOBALS['content_structure_query_calls'] = array();
-content_structure_rest_assert( array() === $query_sample->invoke( $query_builder, $builder_cls::plan_strata( $query_ids->invoke( $query_builder ), 60 ) ) && 1 === count( $GLOBALS['content_structure_query_calls'] ), 'An empty filtered population never falls back to an unrestricted sample query.' );
-unset( $GLOBALS['content_structure_query_ids'], $GLOBALS['content_structure_query_rows'] );
 $GLOBALS['content_structure_filters'][ $builder_cls::SAMPLE_LIMIT_FILTER ] = 9999;
 content_structure_rest_assert( 120 === $builder_cls::sample_limit(), 'The existing public filter name still applies and is upper-clamped.' );
 $GLOBALS['content_structure_filters'][ $builder_cls::SAMPLE_LIMIT_FILTER ] = -9;
@@ -429,4 +446,5 @@ assert_insight_question_budget( array( $bridge, 'content_structure_insight_pack_
 $GLOBALS['content_structure_query_ids'] = array( 11, 12 );
 assert_insight_scope_note( array( $bridge, 'content_structure_insight_pack_qa' ), 'content_structure_rest_assert' );
 
+check_inventory_delivery( array( $bridge, 'content_structure_insight_pack_qa' ), 'content_structure_rest_assert', false );
 echo "All content-structure insight pack REST behavior checks passed.\n";

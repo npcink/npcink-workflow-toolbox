@@ -102,37 +102,10 @@ if ( ! $client ) {
  *
  * @return array<string,mixed>
  */
-$load_pack = static function (): array {
-	if ( class_exists( '\Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges' ) && class_exists( '\Npcink_Toolbox\Settings' ) ) {
-		$bridges = new \Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( new \Npcink_Toolbox\Settings() );
-		$pack    = $bridges->assemble_insight_pack();
-		if ( is_array( $pack ) && ! empty( $pack ) ) {
-			return $pack;
-		}
-	}
-
-	if ( function_exists( 'rest_do_request' ) && class_exists( 'WP_REST_Request' ) ) {
-		$request  = new \WP_REST_Request( 'GET', '/npcink-toolbox/v1/site-ops/insight-pack' );
-		$response = rest_do_request( $request );
-		if ( ! is_wp_error( $response ) ) {
-			$data = $response->get_data();
-			if ( is_array( $data ) && ! empty( $data ) ) {
-				return $data;
-			}
-		}
-	}
-
-	if ( class_exists( '\Npcink_Toolbox\Site_Ops_Snapshot_Collector' ) && class_exists( '\Npcink_Toolbox\Site_Ops_Insight_Builder' ) ) {
-		$collector = new \Npcink_Toolbox\Site_Ops_Snapshot_Collector();
-		$builder   = new \Npcink_Toolbox\Site_Ops_Insight_Builder();
-		return $builder->build( $collector->collect(), array() );
-	}
-
-	throw new \RuntimeException( 'No insight-pack builder or REST route available (is Toolbox active on this branch?).' );
-};
-
 try {
-	$pack = $load_pack();
+	$inventory = new \Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Post_Inventory();
+	$bridges = new \Npcink_Toolbox\Rest_Site_Ops_Insight_Bridges( new \Npcink_Toolbox\Settings() );
+	$pack = $bridges->assemble_insight_pack( $inventory );
 } catch ( \Throwable $e ) {
 	$fail( 'pack_failed', $e->getMessage() );
 }
@@ -256,6 +229,11 @@ while ( $attempts < $max_tries ) {
 		$backoff = 20 * $attempts;
 		fwrite( STDERR, "retry {$attempts}/{$max_tries} after concurrency/transient failure; waiting {$backoff}s...\n" );
 		sleep( $backoff );
+	}
+	try {
+		$inventory->verify();
+	} catch ( \Throwable $e ) {
+		$fail( 'pack_changed', 'Unable to verify the current sample.' );
 	}
 	$response = $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key );
 	if ( ! is_wp_error( $response ) ) {
