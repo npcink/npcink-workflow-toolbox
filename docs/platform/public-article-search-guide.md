@@ -100,3 +100,9 @@ Toolbox 整合基线 `0773509`。`Daily_Article_Access::allowed()` 将管理员�
 先装包含 `Public_Article_Search` 的 Toolkit（本地 `010e06b`），再装本次 Toolbox。Toolbox 已移除本地候选查询、片段缓存和结果筛选实现，保留两个入口、实时授权、共享计数和混合排序。未迁移授权选项、注册或卸载逻辑，仍按页首安装；不要卸载 Toolbox 来验证独立使用。缺少新读取类时普通站点不注册这两个搜索工具，保留设置撤销；开发环境不把关键词或混合请求改成语义请求。回退先恢复 Toolbox `f980162b`，再按需恢复 Toolkit `a66114f`。
 
 离线：`NPCINK_TEST_TOOLKIT_ROOT=/path/to/toolkit php tests/daily-article-search.php` 加载真实读取类，匿名片段和 Cloud 为替身。`--legacy` 验证旧提供方不注册工具。另以真实两仓读取与投影、模拟 WP 和匿名响应对照：旧消费者配新提供方、新消费者配新提供方均与原基线一致，各 8 次候选查询、8 次模拟匿名请求、0 Cloud。站点简介联合检查通过。未验证新版真实站点、官方客户端、独立授权及停用/卸载。不用新运行时读取旧版卸载会删除的许可作为独立授权；独立入口须由可独立安装的宿主提供授权和撤销，不把配额或网关策略搬进 Toolkit 查询类。
+
+### 独立 MCP 读取迁移前记录
+
+Toolkit `f3e374b` 提供本地查询，Toolbox `1019365f` 的 `Daily_Article_Access` 同时负责普通 MCP、Workspace 和配对试点，`Public_Article_Grants` 提供两个选择器和一个原子计数器。仅使用官方 MCP Adapter 也得安装工作流界面。用户批准将本地读取资源保护交给 Toolkit，商业配额、传输和审批不迁移。
+
+计划保持 `npcink-toolbox/search-public-articles` 与显式 `mode=keyword`，在 Toolkit 现有设置页单独授权，默认关闭，不导入旧 MCP 账号。旧 Toolbox 运行时保留旧宿主；新版只保留 Workspace 账号与开发配对，旧 MCP 授权须先撤销。沿用原计数键 `npcink_toolbox_public_article_rate`（每站每分钟十次），移交卸载责任。旧版卸载脚本仍可能删除共享键，升级前停用相关调用并撤销旧 MCP 授权，避免混用卸载程序。验证独立、新旧组合、空集、失败、撤权、计数和卸载。异常先撤销并断开连接，核实在途后先回退 Toolbox 再回退 Toolkit；不恢复旧许可，不回退语义检索或重复请求。
