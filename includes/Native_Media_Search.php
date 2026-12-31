@@ -127,9 +127,12 @@ final class Native_Media_Search {
 		$failed  = false;
 		$visible = Transport::managed_list_ids( $ids, $failed );
 		if ( $failed ) {
-			add_action( 'admin_notices', static function () {
-				echo '<div class="notice notice-error"><p>' . esc_html__( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ) . '</p></div>';
-			} );
+			add_action(
+				'admin_notices',
+				static function () {
+					echo '<div class="notice notice-error"><p>' . esc_html__( 'Description search is unavailable. Try again later or use keyword search.', 'npcink-workflow-toolbox' ) . '</p></div>';
+				}
+			);
 			return array();
 		}
 		return array_intersect( $ids, $visible );
