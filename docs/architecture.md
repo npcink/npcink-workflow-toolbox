@@ -997,3 +997,5 @@ Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md
 ### 覆盖清单迁移前记录
 
 上表 `c098701c` 的状态路由供已授权客户端使用，独立管理页已退出。拟优先复用 Addon `caa1736` 的 `local_public_post_ids` 修订版，移除组合安装时的重复选取逻辑，不复用会写缓存和解析投递许可的 `refresh_status_summary`。无 Addon 的宿主过滤器仍是受支持契约，保留 WordPress 原生选择。失败不能再次选取或发送，空集正常，1001 条只送 1000 条并标明截断。保留路由授权、回执数量校验和既有缓存。核对两种安装、请求次数、密码、失败、空集及截断；异常先停刷新，核清在途，再按上述版本先回退 Toolbox 后回退 Addon。
+
+本地候选：新版 Addon 读取器可调用时只调用它，返回失败时停止，不再回退。无 Addon 或旧版私有方法时沿用宿主查询。状态响应增加 `article_manifest_has_more`，不是索引总数。`tests/coverage-manifest.php` 分别以无插件、新 Addon、旧 Addon `29dfb92`（`--legacy`）验证，每组七次查询，四次异常零转发，空集、1000 和 1001 各一次模拟状态请求；不完整回执未生成未索引断言。未验真实 WP、在途任务、正式 Cloud 和 CLI 客户端。

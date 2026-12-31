@@ -148,6 +148,7 @@
             "@php tests/daily-article-search.php",
             "@php tests/daily-article-search.php --legacy",
             "@php tests/media-inventory-cursor.php",
+            "@php tests/coverage-manifest.php",
             "@php tests/daily-editor.php",
             "@php tests/native-media-search-behavior.php",
             "node tests/native-description-search.mjs",
