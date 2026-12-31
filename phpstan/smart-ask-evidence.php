@@ -2,6 +2,11 @@
 /** Analysis-only declarations for the optional Toolkit read projection. */
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions;
 
+final class Public_Article_Search {
+	public function search( string $query, callable $grant ): array|\WP_Error {}
+	public function fragment( int $id, string $query, callable $grant ): ?string {}
+}
+
 final class Smart_Ask_Projection {
 	public static function public_article_text( int $id ): ?string {}
 	public static function public_match( int $id, string $query ): ?string {}

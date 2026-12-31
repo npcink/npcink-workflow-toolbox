@@ -8,6 +8,33 @@ namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 		}
 	}
 }
+namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
+	// Single-repo CI supplies fixed reader outcomes. Cross-repo checks load the actual reader instead.
+	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) && ! in_array( '--legacy', $argv, true ) ) {
+		class Public_Article_Search {
+			public function fragment( $id, $query, $grant ) {
+				return $grant() && ! get_post( $id )->post_password ? Smart_Ask_Projection::public_match( $id, $query ) : null;
+			}
+			public function search( $query, $grant ) {
+				if ( ! $grant() ) { throw new \RuntimeException( 'Read before authorization' ); }
+				if ( 'error' === $query ) { return new \WP_Error( 'keyword_unavailable', '' ); }
+				if ( in_array( $query, array( 'revoke', 'local-revoke', 'site-revoke' ), true ) ) {
+					get_posts( array( 's' => $query ) );
+					if ( $grant() ) { throw new \RuntimeException( 'Stale grant' ); }
+					return new \WP_Error( 'knowledge_denied', '' );
+				}
+				$ids = match ( $query ) {
+					'many' => array( 1, 3, 4, 5, 6 ),
+					'none', 'offline', 'Resources' => array(),
+					default => array( 1 ),
+				};
+				$rows = array();
+				foreach ( $ids as $id ) { $rows[ $id ] = array( 'id' => $id, 'match' => 'Public ' . $query ); }
+				return array( 'rows' => $rows, 'partial' => in_array( $query, array( 'offline', 'many' ), true ) );
+			}
+		}
+	}
+}
 namespace WordPress\AI\Experiments\AI_Workspace {
 	class AI_Workspace { public static function user_can_use() { return empty( $GLOBALS['denied'] ); } }
 	class Turn_Context { public static function is_active() { return $GLOBALS['turn']; } }
@@ -24,6 +51,10 @@ namespace Npcink_Toolbox {
 }
 namespace {
 	define( 'ABSPATH', __DIR__ );
+	if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		require getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) . '/includes/Autoloader.php';
+		Npcink_Abilities_Toolkit\Autoloader::register();
+	}
 	define( 'NPCINK_WORKSPACE_READONLY_PILOT', true );
 	define( 'NPCINK_WORKSPACE_PUBLIC_READS', true );
 	require dirname( __DIR__ ) . '/includes/Daily_Article_Access.php';
@@ -73,6 +104,16 @@ namespace {
 	$wpdb = (object) array( 'last_error' => '' );
 	foreach ( range( 1, 7 ) as $id ) {
 		$posts[ $id ] = (object) array( 'ID' => $id, 'post_title' => 'Resources', 'post_status' => 'publish', 'post_password' => '', 'post_type' => 'post', 'post_modified_gmt' => 'now' );
+	}
+	if ( in_array( '--legacy', $argv, true ) ) {
+		require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
+		$grant = array( 'workspace' => 1, 'mcp' => 1 );
+		$env = 'production';
+		Access::register();
+		foreach ( $init as $register ) { $register(); }
+		verify_search( empty( $specs ) && isset( $hooks['admin_init'] ) && ! $reads && ! $calls );
+		echo "Older Toolkit: no local tools, revocation remains available.\n";
+		return;
 	}
 	$grant = array( 'mcp' => true, 'workspace' => true, 'user' => 1 );
 	Access::register();

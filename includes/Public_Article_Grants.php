@@ -2,7 +2,7 @@
 /** Site grants for returning public article fragments to external tools. */
 namespace Npcink_Toolbox;
 
-use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
+use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Article_Search;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,7 +34,7 @@ final class Public_Article_Grants {
 	}
 
 	public static function ready(): bool {
-		return is_callable( array( Smart_Ask_Projection::class, 'public_match' ) );
+		return class_exists( Public_Article_Search::class );
 	}
 
 	/** Bypass per-request option caches so long-running clients see revocations. */
