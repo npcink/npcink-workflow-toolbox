@@ -485,7 +485,8 @@ namespace {
 	$context = $body['evidence_context'];
 	$row = $body['evidence'][0];
 	check( 'partial' === $row['coverage'] && 'exact_for_filter' === $row['meaning']['total'] && 'not_observed' === $row['meaning']['history'], 'Page, total and history have distinct meanings' );
-	check( $context && ! str_contains( $context, 'Unmentioned' ), 'Carry only subjects mentioned in the answer' );
+	check( str_contains( $context, 'scope_unavailable' ) && ! preg_match( '/Second|First|Unmentioned/', $context ), 'Result names never enter the signed handoff' );
+	$named_context = $context;
 	foreach ( array( '对象opaque_1。' => 'invalid_answer', 'opaque_12' => 'complete' ) as $text => $stop ) {
 		reset_case();
 		$GLOBALS['runtime'] = static function () use ( $args, $text ) {
@@ -498,14 +499,22 @@ namespace {
 		check( $stop === $body['evidence_stop'] && ( 'complete' === $stop ) === ( $body['answer'] === $text ), 'Reject issued handles, not longer unrelated names' );
 		check( 'invalid_answer' === $stop ? ( 'run_2' === $body['run_id'] && 'invalid_answer_reference' === $body['diagnostic_code'] ) : ! isset( $body['diagnostic_code'] ), 'Reference rejection is diagnosable without echoing the rejected answer' );
 	}
-	foreach ( array( 'valid', 'altered', 'different_question', 'different_user', 'different_blog', 'expired' ) as $scenario ) {
+	$context = $body['evidence_context']; // Completed answer without a result name.
+	$before = $lists->executions;
+	foreach ( array( 'valid', 'altered', 'different_question', 'different_user', 'different_blog', 'expired', 'named', 'revoked', 'private', 'term', 'search', 'body_contains' ) as $scenario ) {
 		reset_case();
 		$GLOBALS['fixture_blog'] = 'different_blog' === $scenario ? 2 : 1;
 		$GLOBALS['fixture_user'] = 'different_user' === $scenario ? 11 : 10;
 		$request->input = array( 'question' => 'different_question' === $scenario ? 'What language?' : 'Which pages?', 'details' => array( 'The second one?' ), 'evidence_context' => 'altered' === $scenario ? $context . 'x' : $context );
-		if ( 'expired' === $scenario ) {
+		$lists->allow = 'revoked' !== $scenario;
+		if ( 'private' === $scenario ) $GLOBALS['probe_post'] = false;
+		if ( 'named' === $scenario ) $request->input['evidence_context'] = $named_context;
+		if ( in_array( $scenario, array( 'expired', 'revoked', 'private', 'term', 'search', 'body_contains' ), true ) ) {
 			$state = json_decode( substr( $context, 64 ), true );
-			$state['expires'] = time() - 1;
+			if ( 'expired' === $scenario ) $state['expires'] = time() - 1;
+			if ( in_array( $scenario, array( 'revoked', 'private' ), true ) ) $state['selection'][0]['mentioned_in_order'] = array( 'Second', 'First' );
+			if ( 'term' === $scenario ) $state['selection'][0]['term_filter'] = array( 'taxonomy' => 'post_tag', 'name' => 'Night sky' );
+			if ( in_array( $scenario, array( 'search', 'body_contains' ), true ) ) $state['selection'][0]['filters'][ $scenario ] = 'Second';
 			$payload = json_encode( $state );
 			$sign = new ReflectionMethod( Smart_Ask_Evidence::class, 'signature' );
 			$sign->setAccessible( true );
@@ -514,10 +523,13 @@ namespace {
 		$GLOBALS['runtime'] = static function ( $payload ) use ( $scenario ) {
 			$user = json_decode( $payload['input']['messages'][1]['content'], true );
 			check( ( 'valid' === $scenario ? 'answered' : 'scope_unavailable' ) === $user['prior_turn']['outcome'], 'Prior outcome requires current signature: ' . $scenario );
-			check( 'valid' === $scenario ? array( 'Second', 'First' ) === $user['prior_selection'][0]['mentioned_in_order'] : array() === $user['prior_selection'], 'Bound order and user context: ' . $scenario );
+			check( 'valid' === $scenario ? array( 'post_type' => 'page' ) === $user['prior_selection'][0]['filters'] : array() === $user['prior_selection'], 'Only reusable structured scope survives: ' . $scenario );
+			check( ! preg_match( '/Second|First|Night sky/', $payload['input']['messages'][1]['content'] ), 'No prior result labels on the wire: ' . $scenario );
 			return evidence_reply( array(), 'Clarify' );
 		};
 		check( ! is_wp_error( $controller->smart_ask( $request ) ), 'Invalid hint ignored without granting authority' );
+		check( 1 === count( $GLOBALS['calls'] ) && $before === $lists->executions, 'No automatic requery: ' . $scenario );
+		unset( $GLOBALS['probe_post'] );
 	}
 	reset_case();
 	$GLOBALS['registered'] = array( new EvidenceRead( 'npcink-abilities-toolkit/list-taxonomy-terms' ), new EvidenceRead( 'npcink-abilities-toolkit/list-posts' ) );
@@ -535,9 +547,7 @@ namespace {
 		};
 		$handoff = $controller->smart_ask( $request )->get_data()['evidence_context'];
 		$state = json_decode( substr( $handoff, 64 ), true );
-		$filter = $state['selection'][0];
-		$expected = '[redacted]' === $term ? array( 'unresolved' => true ) : array( 'taxonomy' => 'post_tag', 'name' => $term );
-		check( $expected === $filter['term_filter'] && '2022-03-01' === $filter['filters']['date_after'] && ! str_contains( $handoff, 'temporary_term' ) && ! str_contains( $handoff, 'total' ), 'Carry term identity or uncertainty, never a handle or count' );
+		check( 'scope_unavailable' === $state['outcome'] && array() === $state['selection'] && ! preg_match( '/Night sky|temporary_term|total/', $handoff ), 'Never widen a term-filtered query or sign its labels' );
 	}
 	reset_case();
 	define( 'NPCINK_TOOLBOX_SMART_ASK_DISCOVERY_PILOT', true );
