@@ -118,3 +118,5 @@ Toolkit 管理普通 MCP 授权、注册、本地结果结构与共享计数。T
 Toolbox `4dfd8263`、Toolkit `011f002`，WordPress 7.2、官方 AI 1.6.0、MCP Adapter 0.7.4。PC 浏览器实测两个设置分别开关、保存。官方 Workspace 候选可发现，在真实 `Turn_Context` 外执行拒绝，测试主动进入合成回合后只返回与 MCP 相同的一篇公开无密码文章。Workspace 先查一次，随后三个并发 MCP 客户端共发十二次请求（每客户端四次），MCP 九次成功、三次限流，全站计数十。此为真实插件和数据库，不是模型对话或自主选择验收。
 
 撤销 Workspace 后工具不再注册，MCP 仍可用。停用 Toolbox 后和执行其卸载钩子后分别实查 MCP 成功；卸载前后计数保持不变、Workspace 选项移除。撤销 MCP 后重新启用 Toolbox 两工具均未注册。未删除只读挂载的插件文件。未调用模型或 Cloud，临时项目已回收。两入口都因容器无法访问客户端设备的预览端口而缺片段，正确标记 `partial=true`；仅在匿名回访可达时补验 `match`，不要放宽正文读取。独立安装与撤权证据见 Toolkit `docs/smart-ask-projection.md` 同日记录。
+
+**同日补验，取代上述片段待验结论。** 使用 Toolbox `ac0e939d`、Toolkit `37bf1ee`，仅切换合成站的 home 与 siteurl，使容器可直接匿名访问自身 HTTP 原点。未改 HTTP 保护。仅正文含词的四篇合成文章中，独立 MCP 客户端与官方 Workspace 合成回合分别返回同一篇无密码公开文章（ID 5）和相同的准确 `match`，均为 `partial=false`；回合外拒绝。未开放外部端口，容器内部链接不供浏览器使用。仍未调用模型。临时项目已回收。
