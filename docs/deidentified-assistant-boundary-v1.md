@@ -300,3 +300,9 @@ WordPress 本地按明确单位比较（MB 与 MiB 不混用）；文件大小�
 ### 2026-12-21 四类问答共用结果读取
 
 从 `c9e53dec` 起的本次整理，将四个 REST bridge 字节相同的私有答案读取移至 `Insight_Pack_Answer_Guidance::extract_hosted_ai_answer_text`。仍依次读取 output_text、assistant 消息、嵌套输出、message，缺失返回空串。四个入口仍各自授权、取数、脱敏和处理错误；不合并包或扩大请求。四组 REST 行为测试及六个优先级/空值样例验证。回退对照 `c9e53dec`；仅在有真实响应合同分歧时考虑分开解析。
+
+### 公开报告 QA 范围修正（变更前归档，基线 949911e2）
+
+- `Rest_Site_Ops_Insight_Bridges::qa_payload`（后台和 `scripts/insight-pack-cloud-qa.php`）把 WordPress 发布合计当作筛选总体并要求模型复述。合成发布 4 篇文章、1 个页面，仅取得 1 条时误称范围内 5 篇；零条缺提示。拟改为明确按修改最早优先的内容窗口，发布合计独立列示，非空答复由宿主附范围，保留空答失败。
+- `Rest_Content_Structure_Insight_Bridges`、`Rest_Page_Quality_Insight_Bridges` 的 `compact_pack_for_qa`（CLI 也调用 REST 处理器）原样转发状态表、摘要草稿数和标题样本对象 ID。模拟请求确认包含这些字段。两包仅做公开结构和质量建议，不回写、不按 ID 追读；拟只保留发布统计、样本与质量依据。参照 [WordPress REST 字段选择](https://developer.wordpress.org/rest-api/using-the-rest-api/global-parameters/#_fields)，由发送端限定字段，不用问题关键词决定权限。
+- 本地完整报告、Toolkit 读取、原授权与发送前复核、在途回执、计费及暂停边界不变，不新增查询或重发。验证单条、零条、查询失败、撤权、空回答与实际模拟消息。仅有明确消费者确需被撤字段且通过用途与授权审查才重开；异常时回退对应实现提交，不能自动切回宽投影或重投。
