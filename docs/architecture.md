@@ -999,3 +999,7 @@ Adapter/Core proposal path; see [the contract](processed-image-save-as-new-v1.md
 上表 `c098701c` 的状态路由供已授权客户端使用，独立管理页已退出。拟优先复用 Addon `caa1736` 的 `local_public_post_ids` 修订版，移除组合安装时的重复选取逻辑，不复用会写缓存和解析投递许可的 `refresh_status_summary`。无 Addon 的宿主过滤器仍是受支持契约，保留 WordPress 原生选择。失败不能再次选取或发送，空集正常，1001 条只送 1000 条并标明截断。保留路由授权、回执数量校验和既有缓存。核对两种安装、请求次数、密码、失败、空集及截断；异常先停刷新，核清在途，再按上述版本先回退 Toolbox 后回退 Addon。
 
 本地候选：新版 Addon 读取器可调用时只调用它，返回失败时停止，不再回退。无 Addon 或旧版私有方法时沿用宿主查询。状态响应增加 `article_manifest_has_more`，不是索引总数。`tests/coverage-manifest.php` 分别以无插件、新 Addon、旧 Addon `29dfb92`（`--legacy`）验证，每组七次查询，四次异常零转发，空集、1000 和 1001 各一次模拟状态请求；不完整回执未生成未索引断言。未验真实 WP、在途任务、正式 Cloud 和 CLI 客户端。
+
+### 最近文章审阅样本（迁移前）
+
+Toolbox `b4fb9f86` 的 `Provider_Taxonomy_Tag_Service` 和 `Provider_Internal_Link_Review_Service` 各自查询最近发布的文章，未排除密码，可能在 `run_hosted_ai_site_helper` 中使用其标题或摘录。查询错误也可能按空样本继续。Toolkit `dc505e2` 的 `list-posts` 每页最多 50 条，不能等价替换一次最多 150 条的审阅窗口；500 条统计窗用途不同。计划由 Toolkit 在 PHP 内复用原可见性检查和一次原生查询，Toolbox 保留稀疏判定、预览、外发授权与回执。无新公开工具、不恢复隐藏入口。先升级 Toolkit；缺依赖、查错或撤权不交付。验证密码、权限、空集、失败及两种传输次数。发生范围漂移时停用相关审阅，先核实在途再回退消费者和提供方，不重投旧请求。
