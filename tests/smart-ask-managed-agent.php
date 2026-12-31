@@ -8,8 +8,12 @@ function wp_verify_nonce( $nonce, $action ) { return 'wp_rest' === $action ? 'te
 function get_current_blog_id() { return 1; }
 function get_current_user_id() { return 2; }
 function wp_get_session_token() { return 'fixture'; }
-function add_option( $key, ...$args ) { return ! ( $GLOBALS['locked'] ?? false ); }
-function delete_option( $key ) {}
+function add_option( $key, $value, ...$args ) {
+	if ( ! empty( $GLOBALS['locked'] ) || isset( $GLOBALS['agent_options'][ $key ] ) ) return false;
+	$GLOBALS['agent_options'][ $key ] = $value;
+	return true;
+}
+function delete_option( $key ) { unset( $GLOBALS['agent_options'][ $key ] ); return true; }
 function wp_salt() { return 'fixture'; }
 function has_filter( $hook ) { return 'npcink_managed_agent_step' === $hook && $GLOBALS['addon']; }
 function get_transient( $key ) { return $GLOBALS['pending'][ $key ] ?? false; }
@@ -18,7 +22,7 @@ function delete_transient( $key ) { unset( $GLOBALS['pending'][ $key ] ); }
 define( 'LOGGED_IN_COOKIE', 'fixture' );
 $_COOKIE[ LOGGED_IN_COOKIE ] = 'yes';
 define( 'NPCINK_MANAGED_AGENT_PILOT', true );
-$steps = $pending = array();
+$steps = $pending = $agent_options = array();
 $addon = true;
 $origin = 'https://example.test';
 check( ! isset( $GLOBALS['routes']['/smart-ask/managed-agent'] ), 'No second endpoint.' );
@@ -47,14 +51,20 @@ $response = $ask();
 check( class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST uses the reader without enabling the Posts UI.' );
 $data = $response->get_data();
 check( $data['ok'] && '没有匹配文章' === $data['answer'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['setting_review'] ) && 'no-store' === $response->headers['Cache-Control'], 'Answer only.' );
-check( array( 'start', 'poll' ) === array_column( $steps, 'action' ) && 1 === count( array_unique( array_column( $steps, 'task_id' ) ) ) && ! $pending, 'One start.' );
+check( array( 'start', 'poll' ) === array_column( $steps, 'action' ) && 1 === count( array_unique( array_column( $steps, 'task_id' ) ) ) && ! $agent_options, 'One start.' );
 $request->input += array( 'details' => array( '还有吗' ), 'previous_answer' => 'PRIVATE' );
 $replies = array( array( 'task_id' => 'wrong' ) + $done, $done );
-check( 'agent_pending' === $ask()->get_error_code() && $pending && ! str_contains( json_encode( $steps ), 'PRIVATE' ), 'Unknown receipt, not a miss.' );
+check( 'agent_pending' === $ask()->get_error_code() && $agent_options && ! str_contains( json_encode( $steps ), 'PRIVATE' ), 'Unknown receipt, not a miss.' );
+$pending = array(); // Evict the entire transient cache between attempts.
 check( $ask()->get_data()['ok'] && 'poll' === $steps[3]['action'] && $steps[3]['task_id'] === $steps[2]['task_id'] && ! isset( $steps[3]['task'] ), 'Only poll after ambiguity.' );
 $replies = array( array( 'status' => 'failed' ) );
 check( is_wp_error( $ask() ) && ! $calls && ! $dispatch, 'Never fall back to another model.' );
 $replies = array( new WP_Error( 'managed_agent_denied', 'PRIVATE' ) );
 $denied = $ask();
 check( 'agent_unavailable' === $denied->get_error_code() && 503 === $denied->get_error_data()['status'] && str_contains( $denied->get_error_message(), 'Cloud Addon' ) && ! str_contains( $denied->get_error_message(), 'PRIVATE' ) && ! $calls && ! $dispatch, 'Access denial explains setup without exposing details or falling back.' );
+$replies = array( $done );
+check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'], 'Uncertain revocation never clears the pointer.' );
+$replies = array( new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) ), $done );
+check( is_wp_error( $ask() ) && ! $agent_options, 'Proven pre-dispatch refusal releases the pointer.' );
+check( $ask()->get_data()['ok'] && 'start' === end( $steps )['action'], 'Consent restoration starts rather than polling a nonexistent run.' );
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";

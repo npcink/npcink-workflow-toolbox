@@ -57,7 +57,7 @@ namespace {
 	function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
 	function wp_generate_uuid4() { return $GLOBALS['batch_uuid'] ?? 'uuid_' . ++$GLOBALS['uuid']; }
 	function wp_max_upload_size() { ++$GLOBALS['limit_reads']; return $GLOBALS['upload_limit']; }
-	function get_option( $key, $default = false ) { return $default; }
+	function get_option( $key, $default = false ) { return $GLOBALS['agent_options'][ $key ] ?? $default; }
 	function wp_get_environment_type() { return $GLOBALS['environment_type'] ?? 'production'; }
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 	function wp_get_upload_dir() { return array( 'basedir' => $GLOBALS['batch_dir'] ?? '', 'baseurl' => $GLOBALS['uploads_baseurl'] ?? 'https://example.test/wp-content/uploads' ); }

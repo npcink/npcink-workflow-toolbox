@@ -49,7 +49,8 @@ final class Smart_Ask_Managed_Agent {
 		if ( $result instanceof WP_Error ) {
 			$code = $result->get_error_code();
 			if ( is_string( $code ) && preg_match( '/^managed_agent_[a-z_]{1,48}$/D', $code ) ) {
-				return new WP_Error( $code, 'Task status unavailable.', array( 'status' => 502 ) );
+				$not_started = $start && 'managed_agent_denied' === $code && true === ( $result->get_error_data()['not_started'] ?? false );
+				return new WP_Error( $code, 'Task status unavailable.', array( 'status' => 502, 'not_started' => $not_started ) );
 			}
 			return $unknown;
 		}
@@ -67,6 +68,20 @@ final class Smart_Ask_Managed_Agent {
 		return $data;
 	}
 
+	private static function forget( string $key, array $receipt ): void {
+		$lock = $key . '_lock';
+		if ( ! add_option( $lock, 1, '', false ) ) {
+			return;
+		}
+		try {
+			if ( get_option( $key ) === $receipt ) {
+				delete_option( $key );
+			}
+		} finally {
+			delete_option( $lock );
+		}
+	}
+
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
 	public static function answer( string $question, string $original ): WP_Error|array {
 		$unavailable = new WP_Error( 'agent_unavailable', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
@@ -79,19 +94,34 @@ final class Smart_Ask_Managed_Agent {
 		$pending = new WP_Error( 'agent_pending', __( 'No confirmed answer yet. Send the same question again within 15 minutes to check the existing task.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		// Only a receipt pointer, never prompt text, answer or a second task record.
 		$scope = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $original );
-		$key   = 'npcink_ask_' . hash_hmac( 'sha256', (string) wp_json_encode( $scope ), wp_salt() );
+		$key   = 'npcink_ask_' . get_current_user_id();
+		$digest = hash_hmac( 'sha256', (string) wp_json_encode( $scope ), wp_salt() );
 		// Serialize receipt creation only; Addon locks each step independently.
 		$lock = $key . '_lock';
 		if ( ! add_option( $lock, 1, '', false ) ) {
 			return $unavailable;
 		}
 		try {
-			$receipt = get_transient( $key );
+			// One non-autoloaded pointer per user: cache eviction must never restart an uncertain task.
+			$receipt = get_option( $key, false );
+			if ( false !== $receipt ) {
+				if ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) ) {
+					return $unavailable;
+				}
+				if ( time() >= $receipt[3] ) {
+					if ( ! delete_option( $key ) ) {
+						return $unavailable;
+					}
+					$receipt = false;
+				} elseif ( ( $receipt[2] ?? null ) !== $digest ) {
+					return $pending;
+				}
+			}
 			$start   = false === $receipt;
 			if ( $start ) {
 				$id      = bin2hex( random_bytes( 16 ) );
-				$receipt = array( $id, wp_create_nonce( self::nonce_action( $id ) ) );
-				if ( ! set_transient( $key, $receipt, 900 ) ) {
+				$receipt = array( $id, wp_create_nonce( self::nonce_action( $id ) ), $digest, time() + 900 );
+				if ( ! add_option( $key, $receipt, '', false ) ) {
 					return $unavailable;
 				}
 			}
@@ -108,6 +138,9 @@ final class Smart_Ask_Managed_Agent {
 			$result = self::step( $next, $ticket );
 			if ( is_wp_error( $result ) ) {
 				if ( 'managed_agent_denied' === $result->get_error_code() ) {
+					if ( true === ( $result->get_error_data()['not_started'] ?? false ) ) {
+						self::forget( $key, $receipt );
+					}
 					return new WP_Error( 'agent_unavailable', __( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ), array( 'status' => 503, 'reason' => 'access_denied' ) );
 				}
 				return in_array( $result->get_error_code(), array( 'agent_forbidden', 'managed_agent_offline', 'managed_agent_session' ), true ) ? $unavailable : $pending;
@@ -116,9 +149,7 @@ final class Smart_Ask_Managed_Agent {
 				if ( 'succeeded' === $result['status'] && '' === trim( $result['answer'] ?? '' ) ) {
 					return $pending;
 				}
-				if ( get_transient( $key ) === $receipt ) {
-					delete_transient( $key );
-				}
+				self::forget( $key, $receipt );
 				if ( 'failed' === $result['status'] ) {
 					return $unavailable;
 				}
