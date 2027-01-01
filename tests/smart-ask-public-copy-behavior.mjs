@@ -217,9 +217,11 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
   sent.push(body);
   return sent.length < 3 ? receipt : {ok:true};
  }, async () => {}, {}, s => s);
- const progress = {};
- assert.deepEqual(await wait('smart-ask', question, {}, progress), {ok:true});
+ const progress = {}, waitLabel = {};
+ const setProgress = new Function('progress', 'waitLabel', `${code('setProgress', '};')}}; return setProgress;`)(progress, waitLabel);
+ assert.deepEqual(await wait('smart-ask', question, {}, setProgress), {ok:true});
  assert.match(progress.textContent, /analysis is running/);
+ assert.equal(waitLabel.textContent, progress.textContent);
  assert.deepEqual(sent, [question, receipt, receipt]);
  for (const mode of ['abort', 'unknown', 'timeout']) {
   const signal = {aborted:false};
