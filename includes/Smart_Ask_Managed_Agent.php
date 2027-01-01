@@ -19,11 +19,15 @@ final class Smart_Ask_Managed_Agent {
 
 	/** Bind the displayed fee terms to this login and the existing server grant, not a browser-selected task. */
 	public static function fee_action(): string {
+		return self::daily_fee_action();
+	}
+
+	public static function daily_fee_action(): string {
 		$grant = defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ? constant( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) : null;
 		if ( ! self::enabled() || ! is_string( $grant ) || ! preg_match( '/^[a-f0-9]{64}$/D', $grant ) || '' === wp_get_session_token() ) {
 			return '';
 		}
-		return 'npcink_agent:delivery5:search1:token1k:' . get_current_blog_id() . ':' . $grant;
+		return 'npcink_agent:delivery5:usage-v4:' . get_current_blog_id() . ':' . $grant;
 	}
 
 	private static function nonce_action( string $id ): string {

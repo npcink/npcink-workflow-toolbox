@@ -6816,8 +6816,12 @@
 					const selection = messages.at(-1)?.body?.evidence_context;
 					if (selection && nextDetails.length && !recheck && !imageId && !attachments.length) payload.evidence_context = selection;
 					if (recheck) payload.recheck = true;
-					const fee = root.querySelector('[data-toolbox-agent-fee]')?.dataset.toolboxAgentFee;
-					if (fee && !shortcut && !recheck && !localOnly && !imageId && !attachments.length && !draftActive() && !nextHint && !payload.evidence_context) payload.agent_fee = fee;
+					const agent = root.querySelector('[data-toolbox-daily-fee]:checked');
+					if (agent) {
+						if (!agent.dataset.toolboxDailyFee || shortcut || recheck || localOnly || imageId || attachments.length || draftActive() || nextHint || payload.evidence_context) throw new Error(t('Request failed.'));
+						payload.agent_fee = agent.dataset.toolboxDailyFee;
+						agent.checked = false;
+					}
 					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
