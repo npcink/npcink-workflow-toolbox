@@ -367,7 +367,8 @@ FACT;
 		}
 		// The Addon signs this identifier together with the exact request. Never take it from input.
 		$direct = $notice_verified && $managed && $ordinary && ! $has_details && ! $has_previous && ! $local_only;
-		if ( $direct && ( ! $grant || ! $grant() || ! Smart_Ask_Managed_Agent::enabled() ) ) {
+		if ( $direct && ( ! $grant || ! $grant() || ! Smart_Ask_Managed_Agent::enabled()
+			|| ! is_callable( array( '\\Npcink_Cloud_Managed_Agent', 'can_classify' ) ) || ! \Npcink_Cloud_Managed_Agent::can_classify() ) ) {
 			return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
 		$response = $client->execute_runtime(

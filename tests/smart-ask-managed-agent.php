@@ -96,6 +96,10 @@ check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Expired poll cannot res
 // No browser-supplied fee marker can enable a paid transport. Old tabs cannot inherit a new grant.
 $request->input = $plain + array( 'ask_notice' => 'fake' );
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
+final class Npcink_Cloud_Managed_Agent {
+	public static bool $sharing = true;
+	public static function can_classify(): bool { return self::$sharing; }
+}
 define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
 $action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action();
 $proof = array( 'ask_notice' => wp_create_nonce( $action ) );
@@ -107,6 +111,9 @@ $request->input = $plain + $proof;
 $admin = false;
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Revoked notice.' );
 reset_case( 'route', 'site_ops' );
+Npcink_Cloud_Managed_Agent::$sharing = false;
+check( is_wp_error( $ask() ) && ! $calls && count( $steps ) === 11, 'Sharing revoked: no classification, start or fallback.' );
+Npcink_Cloud_Managed_Agent::$sharing = true;
 check( ! is_wp_error( $ask() ) && count( $steps ) === 11 && count( $calls ) === 1, 'Ordinary question keeps its own route.' );
 reset_case( 'route', 'site_content' );
 $replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
