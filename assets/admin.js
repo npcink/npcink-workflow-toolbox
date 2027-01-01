@@ -5610,7 +5610,7 @@
 			const waitBar = root.querySelector('[data-toolbox-smart-ask-wait]');
 			const inputRow = root.querySelector('[data-toolbox-smart-ask-input]');
 			const progress = root.querySelector('[data-toolbox-smart-ask-progress]');
-			const waitLabel = waitBar?.querySelector('.npcink-toolbox__ask-wait-label');
+			const waitLabel = root.querySelector('.npcink-toolbox__ask-wait-label');
 			const setProgress = (message) => {
 				if (progress) progress.textContent = message;
 				if (waitLabel) waitLabel.textContent = message;

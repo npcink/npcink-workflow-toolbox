@@ -71,13 +71,13 @@ check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'], 'Uncertai
 $replies = array( new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) ), $done );
 check( is_wp_error( $ask() ) && ! $agent_options, 'Proven pre-dispatch refusal releases the pointer.' );
 check( $ask()->get_data()['ok'] && 'start' === end( $steps )['action'], 'Consent restoration starts rather than polling a nonexistent run.' );
-foreach ( array( 'budget', 'quota' ) as $reason ) {
+foreach ( array( 'budget', 'quota', 'concurrency' ) as $reason ) {
 	$replies = array( new WP_Error( 'managed_agent_' . $reason, 'PRIVATE', array( 'not_started' => true ) ) );
 	$failure = $ask();
 	check( 'agent_' . $reason . '_exceeded' === $failure->get_error_code() && ! $agent_options && ! str_contains( $failure->get_error_message(), 'PRIVATE' ), 'Confirmed refusal releases only the start: ' . $reason );
 }
 $replies = array( new WP_Error( 'managed_agent_service_unavailable' ), new WP_Error( 'managed_agent_budget', '', array( 'not_started' => true ) ), $done );
-check( 'agent_unavailable' === $ask()->get_error_code() && $agent_options, 'Service error keeps uncertain receipt.' );
+check( 'agent_unavailable' === $ask()->get_error_code() && $agent_options && 'start' === end( $steps )['action'], 'Fresh start after capacity refusal; service error keeps uncertain receipt.' );
 check( 'agent_pending' === $ask()->get_error_code() && $agent_options && 'poll' === end( $steps )['action'], 'Poll cannot pretend to be a start refusal.' );
 check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && ! $agent_options, 'Recover by polling only.' );
 // A browser may follow only its own live receipt; no prompt, task ID or action on the wire.

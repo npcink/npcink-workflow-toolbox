@@ -58,7 +58,7 @@ final class Smart_Ask_Managed_Agent {
 		if ( $result instanceof WP_Error ) {
 			$code = $result->get_error_code();
 			if ( is_string( $code ) && preg_match( '/^managed_agent_[a-z_]{1,48}$/D', $code ) ) {
-				$not_started = $start && in_array( $code, array( 'managed_agent_denied', 'managed_agent_budget', 'managed_agent_quota' ), true ) && true === ( $result->get_error_data()['not_started'] ?? false );
+				$not_started = $start && in_array( $code, array( 'managed_agent_denied', 'managed_agent_budget', 'managed_agent_quota', 'managed_agent_concurrency' ), true ) && true === ( $result->get_error_data()['not_started'] ?? false );
 				return new WP_Error(
 					$code,
 					'Task status unavailable.',
@@ -215,6 +215,9 @@ final class Smart_Ask_Managed_Agent {
 					self::forget( $key, $receipt );
 					if ( 'managed_agent_budget' === $code ) {
 						return new WP_Error( 'agent_budget_exceeded', __( 'The service budget has been reached. Article analysis did not start. No delivery fee was charged.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+					}
+					if ( 'managed_agent_concurrency' === $code ) {
+						return new WP_Error( 'agent_concurrency_exceeded', __( 'The previous AI task on this site has not finished yet. Wait about 3 minutes, then try again.', 'npcink-workflow-toolbox' ), array( 'status' => 429 ) );
 					}
 					if ( 'managed_agent_quota' === $code ) {
 						return new WP_Error( 'agent_quota_exceeded', __( 'Your account has insufficient quota. Article analysis did not start. Check your AI credits.', 'npcink-workflow-toolbox' ), array( 'status' => 429 ) );
