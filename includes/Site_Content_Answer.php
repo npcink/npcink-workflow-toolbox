@@ -150,7 +150,7 @@ final class Site_Content_Answer {
 			$references[] = array(
 				'id'                  => $source['id'],
 				'title'               => $source['title'],
-				'url'                 => $source['url'],
+				'url'                 => '' !== $source['url'] ? $source['url'] : self::local_source_url( $source ),
 				'source_completeness' => $source['source_completeness'],
 			);
 		}
@@ -179,6 +179,22 @@ final class Site_Content_Answer {
 			'sources'          => $references,
 		);
 		return $value;
+	}
+
+	/** Resolve only verified Cloud source metadata, never a model-supplied locator. */
+	private static function local_source_url( array $source ): string {
+		$id   = $source['post_id'] ?? null;
+		$type = $source['source_type'] ?? null;
+		if ( ! is_int( $id ) || $id < 1 || ! in_array( $type, array( 'post', 'page' ), true ) ) {
+			return '';
+		}
+		$post = get_post( $id );
+		if ( ! $post || $type !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password
+			|| ! is_post_publicly_viewable( $post ) || ! current_user_can( 'read_post', $id )
+			|| self::normalize_source_title( $post->post_title ) !== self::normalize_source_title( $source['title'] ) ) {
+			return '';
+		}
+		return esc_url_raw( (string) get_permalink( $post ), array( 'http', 'https' ) );
 	}
 
 	private static function unverified( string $run_id ): WP_Error {

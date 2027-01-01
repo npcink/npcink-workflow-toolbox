@@ -8,7 +8,11 @@ class WP_Error {
 	public function add_data( $data ) { $this->data = $data; }
 }
 function __( $text, $domain = '' ) { return $text; }
-function current_user_can( $cap ) { return $GLOBALS['admin']; }
+function current_user_can( $cap, $id = null ) { return 'read_post' === $cap ? $GLOBALS['readable'] && 42 === $id : $GLOBALS['admin']; }
+function get_post( $id ) { return 42 === $id ? $GLOBALS['source_post'] : null; }
+function is_post_publicly_viewable( $post ) { return $GLOBALS['viewable']; }
+function get_permalink( $post ) { return 'https://site.test/' . $post->ID; }
+function esc_url_raw( $url, $protocols ) { return $url; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function sanitize_textarea_field( $value ) { return trim( strip_tags( $value ) ); }
 function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
@@ -58,6 +62,31 @@ check( $call[2] !== $call[3], 'Trace and idempotency are independent.' );
 $GLOBALS['reply']['data']['result']['output']['grounded_evidence']['status'] = 'partial';
 $GLOBALS['reply']['data']['result']['output']['grounded_evidence']['sources'][0]['source_completeness'] = 'partial_or_unknown';
 check( answer()['grounded_evidence']['status'] === 'partial', 'Partial evidence is not promoted to complete.' );
+$GLOBALS['readable'] = $GLOBALS['viewable'] = true;
+$GLOBALS['source_post'] = (object) array( 'ID' => 42, 'post_type' => 'post', 'post_title' => 'Launch', 'post_status' => 'publish', 'post_password' => '' );
+$source = &$GLOBALS['reply']['data']['result']['output']['grounded_evidence']['sources'][0];
+$source = array_merge( $source, array( 'title' => 'Launch', 'url' => '', 'post_id' => 42, 'source_type' => 'post' ) );
+$before = count( $GLOBALS['calls'] );
+$r = answer( '根据《Launch》回答' );
+check( ! is_wp_error( $r ) && 'https://site.test/42' === $r['grounded_evidence']['sources'][0]['url'] && 'partial' === $r['grounded_evidence']['status'] && $before + 1 === count( $GLOBALS['calls'] ), 'Resolve the verified article locally, without another Cloud call or completeness upgrade.' );
+foreach ( array( 'post_status' => 'private', 'post_password' => 'protected', 'post_type' => 'attachment', 'post_title' => 'Different' ) as $key => $bad ) {
+	$old = $GLOBALS['source_post']->$key;
+	$GLOBALS['source_post']->$key = $bad;
+	check( '' === answer()['grounded_evidence']['sources'][0]['url'], 'No local link for ' . $key );
+	$GLOBALS['source_post']->$key = $old;
+}
+foreach ( array( 'readable', 'viewable' ) as $key ) {
+	$GLOBALS[ $key ] = false;
+	rejected( answer( '根据《Launch》回答' ), 'npcink_toolbox_site_answer_source_mismatch' );
+	$GLOBALS[ $key ] = true;
+}
+$source['source_type'] = $GLOBALS['source_post']->post_type = 'page';
+check( 'https://site.test/42' === answer()['grounded_evidence']['sources'][0]['url'], 'Published pages resolve too.' );
+foreach ( array( 0, '42', 99 ) as $id ) {
+	$source['post_id'] = $id;
+	check( '' === answer()['grounded_evidence']['sources'][0]['url'], 'No link for missing or invalid IDs.' );
+}
+unset( $source );
 $named = '请只根据《intro.js - 网站引导页插件》回答，文中有哪些步骤？';
 $output = &$GLOBALS['reply']['data']['result']['output'];
 $output['grounded_evidence']['sources'] = array(

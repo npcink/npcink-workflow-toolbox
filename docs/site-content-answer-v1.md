@@ -41,6 +41,14 @@ schema, contract, verification status and reference membership; its bounded
 projection returns at most six source identities, titles, URLs and completeness
 values, without the whole retrieved passages.
 
+If Cloud supplies an empty URL, Toolbox uses the verified source’s integer
+`post_id` and `source_type` to resolve the current WordPress permalink. Only
+published, publicly viewable, password-free posts/pages readable by the caller
+with matching type and normalized title qualify. No lookup by title, model URL,
+second Cloud request or reindexing. Missing links remain empty if checks fail.
+A current link does not certify that the entire indexed text is current or
+complete. Existing origin checks and partial-evidence warnings still apply.
+
 When a question names one article with a single `《…》` title, every citation
 must match the normalized title and the same nonempty source URL. Multiple
 fragments from that article are allowed. If the article only supports part of
@@ -65,6 +73,12 @@ Toolbox stores no question/answer history. Cloud runtime follows the existing
 result-only retention contract (up to 86,400 seconds), not a new no-store policy.
 
 ## Verification and rollback
+
+2027-01-01: on 119 the two verified intro.js sources had empty URLs. An isolated
+candidate replay using their IDs and quotes, live WordPress permalink resolution
+and an intercepted Smart Ask response displayed two same-origin links and the
+partial warning. No model calls, deployment or end-to-end acceptance. Revert
+the local projection to leave missing links empty; no index changes required.
 
 Deterministic gates: `composer test:all`, `composer lint:standards`,
 `composer analyse:php`, `composer validate --no-check-publish`,
