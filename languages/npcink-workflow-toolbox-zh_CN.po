@@ -11826,8 +11826,8 @@ msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful t
 msgstr "Agent 离线试用不收费。正式价格暂定为成功交付每次 5 积分，工具按次另计。"
 
 #: includes/Admin_Page.php
-msgid "Zhipu receives your question and relevant public article data. Agent: 5 credits on delivery. Article search is separate, even if the task fails: 1 credit per run plus 1 per 1,000 tokens, rounded up. Typically 7 credits with one search."
-msgstr "问题和相关公开文章资料将发送给智谱。Agent 成功交付收 5 积分；文章检索另收 1 分/次，另按每千 Token 1 分向上取整，任务失败也可能产生检索费。含一次检索通常共 7 分。"
+msgid "Use Zhipu Agent for this question. Your question and relevant public article data will be shared. Successful delivery: 5 credits. Article search is billed separately by usage, even if the task fails."
+msgstr "本次使用智谱 Agent，发送问题和相关公开文章资料。成功交付收 5 积分；文章检索按用量另计，任务失败也可能产生检索费。"
 
 #: includes/Smart_Ask_Managed_Agent.php:75
 msgid "Keep the Agent question and details within 1000 characters."

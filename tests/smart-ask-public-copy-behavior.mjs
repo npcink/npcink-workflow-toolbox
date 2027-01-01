@@ -222,3 +222,30 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
   assert.equal(count, mode === 'timeout' ? 31 : 1);
  }
 }
+
+// A fresh or historical conversation must not inherit a pending paid choice.
+{
+	const box = { checked: false, dataset: { toolboxDailyFee: 'notice' } };
+	const root = { querySelector: selector => selector.endsWith(':checked') && !box.checked ? null : box };
+	const open = new Function('root', `const inFlight = false; ${code('openConversation', 'if (draftActive())')} }; return openConversation;`)(root);
+	const start = source.indexOf("const agent = root.querySelector('[data-toolbox-daily-fee]:checked')");
+	assert.ok(start > 0);
+	const send = new Function('root', `const payload = {}, shortcut = false, recheck = false, localOnly = false, imageId = 0, attachments = [], draftActive = () => false, nextHint = '';
+		${source.slice(start, source.indexOf('const body = await waitForSmartAsk', start))} return payload;`);
+	for (const record of [null, { id: 'history' }]) {
+		box.checked = true;
+		open(record);
+		assert.deepEqual(send(root), {});
+		box.checked = true;
+		assert.deepEqual(send(root), { agent_fee: 'notice' });
+		assert.deepEqual(send(root), {});
+	}
+	const posts = [], receipt = 'a'.repeat(64);
+	const wait = new Function('postJson', `const config = {}, sleep = async () => {};
+		${source.slice(source.indexOf('async function waitForSmartAsk('), source.indexOf('function initSmartAsk()'))} return waitForSmartAsk;`)(async (_, route, body) => {
+		posts.push(body);
+		return posts.length === 1 ? { agent_receipt: receipt } : { ok: true };
+	});
+	await wait('smart-ask', { agent_fee: 'notice' }, {});
+	assert.deepEqual(posts, [{ agent_fee: 'notice' }, { agent_receipt: receipt }]);
+}
