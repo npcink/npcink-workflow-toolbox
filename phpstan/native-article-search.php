@@ -11,3 +11,7 @@ class Npcink_Cloud_WordPress_AI_Connector {
 	public static function using_workspace_model(): bool {}
 	public static function in_workspace_turn(): bool {}
 }
+
+final class Npcink_Cloud_Managed_Agent {
+	public static function can_classify(): bool {}
+}
