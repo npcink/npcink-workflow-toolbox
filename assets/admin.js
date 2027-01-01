@@ -6675,6 +6675,8 @@
 			}
 			const openConversation = (record, focus, focusId = '') => {
 				if (inFlight) return;
+				const paidChoice = root.querySelector('[data-toolbox-daily-fee]');
+				if (paidChoice) paidChoice.checked = false;
 				if (draftActive()) {
 					draftMedia.hidden = true;
 					updateToolboxUrl({ ask_draft: null });
