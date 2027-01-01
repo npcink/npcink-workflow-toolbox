@@ -5583,10 +5583,11 @@
 		return true;
 	}
 
-	async function waitForSmartAsk(endpoint, payload, signal) {
+	async function waitForSmartAsk(endpoint, payload, signal, setProgress) {
 		let result = await postJson(config.restUrl, endpoint, payload, signal);
 		const receipt = result?.agent_receipt;
 		if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt)) return result;
+		if (!signal.aborted) setProgress?.(t('Article analysis is running. Waiting for the answer…'));
 		for (let i = 0; i < 30 && result?.agent_receipt === receipt; i++) {
 			if (signal.aborted) throw new Error('aborted');
 			await sleep(900);
@@ -5609,6 +5610,11 @@
 			const waitBar = root.querySelector('[data-toolbox-smart-ask-wait]');
 			const inputRow = root.querySelector('[data-toolbox-smart-ask-input]');
 			const progress = root.querySelector('[data-toolbox-smart-ask-progress]');
+			const waitLabel = root.querySelector('.npcink-toolbox__ask-wait-label');
+			const setProgress = (message) => {
+				if (progress) progress.textContent = message;
+				if (waitLabel) waitLabel.textContent = message;
+			};
 			const questionField = root.querySelector('[data-toolbox-smart-ask-question]');
 			const statusEl = root.querySelector('[data-toolbox-smart-ask-status]');
 			const errorActions = root.querySelector('[data-toolbox-smart-ask-error-actions]');
@@ -5980,7 +5986,7 @@
 				if (waitBar) waitBar.hidden = !showWait;
 				if (inputRow) inputRow.hidden = showWait;
 				if (!showWait) resizeComposer();
-				if (progress) progress.textContent = showWait ? t('Processing your question…') : '';
+				setProgress(showWait ? t('Processing your question…') : '');
 				if (moveFocus) stopButton?.focus({ preventScroll: true });
 				if (restoreFocus) (questionField.hidden ? newAfterLimit : questionField)?.focus({ preventScroll: true });
 			};
@@ -5991,6 +5997,7 @@
 			}
 
 			const isBusySlotError = (error) => {
+				if (error?.code === 'agent_quota_exceeded') return false;
 				const data = (error && error.data) || {};
 				const status = Number((error && error.status) || data.status || 0);
 				const code = String((error && error.code) || data.code || '').toLowerCase();
@@ -6830,7 +6837,7 @@
 						if (!notice.dataset.toolboxAskNotice) throw new Error(t('Request failed.'));
 						payload.ask_notice = notice.dataset.toolboxAskNotice;
 					}
-					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal);
+					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal, setProgress);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');

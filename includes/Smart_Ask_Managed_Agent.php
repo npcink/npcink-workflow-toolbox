@@ -58,7 +58,7 @@ final class Smart_Ask_Managed_Agent {
 		if ( $result instanceof WP_Error ) {
 			$code = $result->get_error_code();
 			if ( is_string( $code ) && preg_match( '/^managed_agent_[a-z_]{1,48}$/D', $code ) ) {
-				$not_started = $start && 'managed_agent_denied' === $code && true === ( $result->get_error_data()['not_started'] ?? false );
+				$not_started = $start && in_array( $code, array( 'managed_agent_denied', 'managed_agent_budget', 'managed_agent_quota', 'managed_agent_concurrency' ), true ) && true === ( $result->get_error_data()['not_started'] ?? false );
 				return new WP_Error(
 					$code,
 					'Task status unavailable.',
@@ -137,7 +137,7 @@ final class Smart_Ask_Managed_Agent {
 
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
 	public static function answer( string $question, string $original, ?string $continuation = null, bool $resume_only = false, ?callable $allowed = null ): WP_Error|array {
-		$unavailable = new WP_Error( 'agent_unavailable', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+		$unavailable = new WP_Error( 'agent_unavailable', __( 'Article analysis is temporarily unavailable. Please try again later.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		if ( ! self::enabled() ) {
 			return $unavailable;
 		}
@@ -210,10 +210,20 @@ final class Smart_Ask_Managed_Agent {
 			}
 			$result = self::step( $next, $ticket );
 			if ( is_wp_error( $result ) ) {
-				if ( 'managed_agent_denied' === $result->get_error_code() ) {
-					if ( true === ( $result->get_error_data()['not_started'] ?? false ) ) {
-						self::forget( $key, $receipt );
+				$code = $result->get_error_code();
+				if ( true === ( $result->get_error_data()['not_started'] ?? false ) ) {
+					self::forget( $key, $receipt );
+					if ( 'managed_agent_budget' === $code ) {
+						return new WP_Error( 'agent_budget_exceeded', __( 'The service budget has been reached. Article analysis did not start. No delivery fee was charged.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 					}
+					if ( 'managed_agent_concurrency' === $code ) {
+						return new WP_Error( 'agent_concurrency_exceeded', __( 'The previous AI task on this site has not finished yet. Wait about 3 minutes, then try again.', 'npcink-workflow-toolbox' ), array( 'status' => 429 ) );
+					}
+					if ( 'managed_agent_quota' === $code ) {
+						return new WP_Error( 'agent_quota_exceeded', __( 'Your account has insufficient quota. Article analysis did not start. Check your AI credits.', 'npcink-workflow-toolbox' ), array( 'status' => 429 ) );
+					}
+				}
+				if ( 'managed_agent_denied' === $code ) {
 					return new WP_Error(
 						'agent_unavailable',
 						__( 'Article analysis is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
@@ -223,7 +233,7 @@ final class Smart_Ask_Managed_Agent {
 						)
 					);
 				}
-				return in_array( $result->get_error_code(), array( 'agent_forbidden', 'managed_agent_offline', 'managed_agent_session' ), true ) ? $unavailable : $pending;
+				return in_array( $code, array( 'agent_forbidden', 'managed_agent_offline', 'managed_agent_session', 'managed_agent_service_unavailable', 'managed_agent_tool_unavailable' ), true ) ? $unavailable : $pending;
 			}
 			if ( 'failed' === $result['status'] || 'succeeded' === $result['status'] ) {
 				if ( 'succeeded' === $result['status'] && '' === trim( $result['answer'] ?? '' ) ) {
