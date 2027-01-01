@@ -706,14 +706,14 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						</div>
 					</div>
 					<?php if ( Smart_Ask_Managed_Agent::enabled() ) : ?>
-						<?php $fee_action = Smart_Ask_Managed_Agent::fee_action(); ?>
-						<p class="description"><label><input type="checkbox" autocomplete="off" data-toolbox-daily-fee="<?php echo esc_attr( '' !== $fee_action ? wp_create_nonce( $fee_action ) : '' ); ?>">
+						<?php $notice_action = Smart_Ask_Managed_Agent::notice_action(); ?>
+						<p class="description" data-toolbox-ask-notice="<?php echo esc_attr( '' !== $notice_action ? wp_create_nonce( $notice_action ) : '' ); ?>">
 							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
-								<?php esc_html_e( 'Use Zhipu Agent for this question. Your question and relevant public article data will be shared. Successful delivery: 5 credits. Article search is billed separately by usage, even if the task fails.', 'npcink-workflow-toolbox' ); ?>
+								<?php esc_html_e( 'Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits.', 'npcink-workflow-toolbox' ); ?>
 							<?php else : ?>
 								<?php esc_html_e( 'Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees.', 'npcink-workflow-toolbox' ); ?>
 							<?php endif; ?>
-						</label></p>
+						</p>
 					<?php endif; ?>
 					<div class="npcink-toolbox__ask-wait" data-toolbox-smart-ask-wait hidden>
 						<div class="npcink-toolbox__ask-wait-copy">

@@ -208,17 +208,25 @@ final class Smart_Ask {
 				'run_id'       => '',
 			);
 		}
-		// Replace the selector for plain questions only. Never hand off saved answers or files.
+		// Only the existing site-content decision can start a browser task.
+		$managed = null;
 		if ( '' === $editor && ! $attachments && ! $image_id && ! $image_context && '' === $hint && ! $recheck
 			&& class_exists( Smart_Ask_Managed_Agent::class ) && Smart_Ask_Managed_Agent::requested() ) {
 			if ( Article_Credential_Rules::categories( implode( "\n", $raw_parts ) ) || Article_Credential_Rules::categories( $answer_question ) ) {
 				return self::attachment_credential_error();
 			}
-			return array(
+			$managed = array(
 				'action'   => 'managed',
 				'question' => self::redact_pilot_prompt( $answer_question ),
 				'original' => $answer_question,
 			);
+			if ( ! defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) {
+				return $managed; // Offline harness.
+			}
+			$receipt = get_option( 'npcink_ask_' . get_current_user_id(), false );
+			if ( false !== $receipt && ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) || time() < $receipt[3] ) ) {
+				return $managed + array( 'resume_only' => true );
+			}
 		}
 		$prompt_input = array(
 			'question'    => $question,
@@ -246,7 +254,7 @@ final class Smart_Ask {
 		}
 		$article_ids  = array();
 		$read_preview = ! $attachments && ! $image_id && ! $recheck && ! $pilot && Smart_Ask_Read_Preview::enabled();
-		if ( $upload_pilot || $article_pilot || $read_preview ) {
+		if ( $managed || $upload_pilot || $article_pilot || $read_preview ) {
 			if ( Article_Credential_Rules::categories( $answer_question ) ) {
 				return new WP_Error( 'npcink_toolbox_ask_private_question', __( 'The question appears to contain a credential. Remove it and try again.', 'npcink-workflow-toolbox' ), array( 'status' => 422 ) );
 			}
@@ -396,6 +404,9 @@ FACT;
 					'run_id' => $run_id,
 				)
 			);
+		}
+		if ( $managed && 'route' === $value['action'] && 'site_content' === $value['source'] ) {
+			return $managed;
 		}
 		if ( 'fact' === $value['action'] ) {
 			return self::read_environment_fact( self::FACT_SECTIONS[ $value['source'] ], $run_id );

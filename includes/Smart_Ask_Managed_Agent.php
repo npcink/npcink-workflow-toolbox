@@ -18,16 +18,12 @@ final class Smart_Ask_Managed_Agent {
 	}
 
 	/** Bind the displayed fee terms to this login and the existing server grant, not a browser-selected task. */
-	public static function fee_action(): string {
-		return self::daily_fee_action();
-	}
-
-	public static function daily_fee_action(): string {
+	public static function notice_action(): string {
 		$grant = defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ? constant( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) : null;
 		if ( ! self::enabled() || ! is_string( $grant ) || ! preg_match( '/^[a-f0-9]{64}$/D', $grant ) || '' === wp_get_session_token() ) {
 			return '';
 		}
-		return 'npcink_agent:delivery5:usage-v4:' . get_current_blog_id() . ':' . $grant;
+		return 'npcink_ask:direct:delivery5:usage-v4:' . get_current_blog_id() . ':' . $grant;
 	}
 
 	private static function nonce_action( string $id ): string {
@@ -111,13 +107,13 @@ final class Smart_Ask_Managed_Agent {
 	}
 
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
-	public static function answer( string $question, string $original, ?string $continuation = null ): WP_Error|array {
+	public static function answer( string $question, string $original, ?string $continuation = null, bool $resume_only = false ): WP_Error|array {
 		$unavailable = new WP_Error( 'agent_unavailable', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		if ( ! self::enabled() ) {
 			return $unavailable;
 		}
 		if ( null === $continuation && ! preg_match( '/^.{1,1000}$/usD', $question ) ) {
-			return new WP_Error( 'agent_length', __( 'Keep the Agent question and details within 1000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
+			return new WP_Error( 'agent_length', __( 'Keep the question and details within 1000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
 		$pending = new WP_Error( 'agent_pending', __( 'No confirmed answer yet. Send the same question again within 15 minutes to check the existing task.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		// Only a receipt pointer, never prompt text, answer or a second task record.
@@ -152,6 +148,9 @@ final class Smart_Ask_Managed_Agent {
 				}
 			}
 			$start = false === $receipt;
+			if ( $start && $resume_only ) {
+				return $unavailable;
+			}
 			if ( $start ) {
 				$id      = bin2hex( random_bytes( 16 ) );
 				$receipt = array( $id, wp_create_nonce( self::nonce_action( $id ) ), $digest, time() + 900 );
@@ -183,7 +182,7 @@ final class Smart_Ask_Managed_Agent {
 					}
 					return new WP_Error(
 						'agent_unavailable',
-						__( 'Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
+						__( 'Article analysis is unavailable. Check the Cloud Addon connection and site data sharing permission.', 'npcink-workflow-toolbox' ),
 						array(
 							'status' => 503,
 							'reason' => 'access_denied',

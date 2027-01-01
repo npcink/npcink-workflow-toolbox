@@ -11826,17 +11826,17 @@ msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful t
 msgstr "Agent 离线试用不收费。正式价格暂定为成功交付每次 5 积分，工具按次另计。"
 
 #: includes/Admin_Page.php
-msgid "Use Zhipu Agent for this question. Your question and relevant public article data will be shared. Successful delivery: 5 credits. Article search is billed separately by usage, even if the task fails."
-msgstr "本次使用智谱 Agent，发送问题和相关公开文章资料。成功交付收 5 积分；文章检索按用量另计，任务失败也可能产生检索费。"
+msgid "Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits."
+msgstr "云端处理按用量计费，任务失败也可能产生费用。分析本站文章时，问题和相关公开文章会发送给智谱，成功交付另收 5 积分。"
 
 #: includes/Smart_Ask_Managed_Agent.php:75
-msgid "Keep the Agent question and details within 1000 characters."
-msgstr "Agent 的问题和补充内容合计不能超过 1000 个字符。"
+msgid "Keep the question and details within 1000 characters."
+msgstr "问题和补充内容合计不能超过 1000 个字符。"
 
 #: includes/Smart_Ask_Managed_Agent.php:77
 msgid "No confirmed answer yet. Send the same question again within 15 minutes to check the existing task."
 msgstr "暂未确认回答。请在首次提问后 15 分钟内再次发送相同问题，查询原任务。"
 
 #: includes/Smart_Ask_Managed_Agent.php:111
-msgid "Agent access is unavailable. Check the Cloud Addon connection and site data sharing permission."
-msgstr "暂时无法使用 Agent。请检查云端扩展的连接状态和站点资料外发授权。"
+msgid "Article analysis is unavailable. Check the Cloud Addon connection and site data sharing permission."
+msgstr "暂时无法分析本站文章。请检查云端扩展的连接状态和站点资料外发授权。"

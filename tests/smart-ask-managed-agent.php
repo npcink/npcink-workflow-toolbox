@@ -94,22 +94,31 @@ $request->input = $new;
 $agent_options['npcink_ask_2'][3] = time() - 1;
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Expired poll cannot restart.' );
 // No browser-supplied fee marker can enable a paid transport. Old tabs cannot inherit a new grant.
-$request->input = $plain + array( 'agent_fee' => 'fake' );
+$request->input = $plain + array( 'ask_notice' => 'fake' );
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
 define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
-$action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::fee_action();
-$proof = array( 'agent_fee' => wp_create_nonce( $action ) );
-foreach ( array( $plain, $plain + array( 'agent_fee' => null ), $plain + array( 'agent_fee' => wp_create_nonce( $action . 'old' ) ), $new + $proof, $plain + $proof + array( 'image_context_id' => 42 ), array( 'source_hint' => 'site_content' ) + $plain + $proof ) as $bad ) {
+$action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action();
+$proof = array( 'ask_notice' => wp_create_nonce( $action ) );
+foreach ( array( $plain, $plain + array( 'agent_fee' => 'legacy' ), $plain + array( 'ask_notice' => null ), $plain + array( 'ask_notice' => wp_create_nonce( $action . 'old' ) ), $new + $proof, $plain + $proof + array( 'image_context_id' => 42 ), array( 'source_hint' => 'site_content' ) + $plain + $proof ) as $bad ) {
 	$request->input = $bad;
 	check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Unpriced, invalid or mixed request denied.' );
 }
 $request->input = $plain + $proof;
 $admin = false;
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Revoked notice.' );
-$admin = true;
+reset_case( 'route', 'site_ops' );
+check( ! is_wp_error( $ask() ) && count( $steps ) === 11 && count( $calls ) === 1, 'Ordinary question keeps its own route.' );
+reset_case( 'route', 'site_content' );
 $replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
 $request->input = $ask()->get_data();
-check( array_keys( $request->input ) === array( 'agent_receipt' ) && ! isset( $steps[11]['agent_fee'] ), 'Notice proof stays in WordPress.' );
+check( count( $calls ) === 1 && ! $dispatch && ! str_contains( json_encode( $calls ), 'ask_notice' ), 'One selector and no traditional answer.' );
+check( array_keys( $request->input ) === array( 'agent_receipt' ) && ! isset( $steps[11]['ask_notice'] ), 'Notice proof stays in WordPress.' );
 $replies = array( $done );
 check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $steps ) === 17, 'Receipt only after priced start.' );
+$request->input = $plain + $proof;
+$replies = array( array( 'status' => 'failed' ) );
+check( is_wp_error( $ask() ) && count( $calls ) === 2 && ! $dispatch, 'Failed delivery never invokes a second answer.' );
+$replies = array( array( 'task_id' => 'wrong' ) + $done, $done );
+check( is_wp_error( $ask() ) && count( $calls ) === 3, 'Ambiguous task kept.' );
+check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $calls ) === 3, 'No second classification on recovery.' );
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";

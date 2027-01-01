@@ -202,7 +202,7 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
  const helper = source.slice(source.indexOf('\tasync function waitForSmartAsk('), source.indexOf('\tfunction initSmartAsk('));
  const make = new Function('postJson', 'sleep', 'config', 't', `${helper}\nreturn waitForSmartAsk;`);
  const receipt = {agent_receipt: 'a'.repeat(64)};
- const question = {question: 'test', agent_fee: 'notice'};
+ const question = {question: 'test', ask_notice: 'notice'};
  const sent = [];
  const wait = make(async (_, path, body) => {
   sent.push(body);
@@ -223,29 +223,22 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
  }
 }
 
-// A fresh or historical conversation must not inherit a pending paid choice.
+// Plain sends include the displayed terms, never an execution choice.
 {
-	const box = { checked: false, dataset: { toolboxDailyFee: 'notice' } };
-	const root = { querySelector: selector => selector.endsWith(':checked') && !box.checked ? null : box };
-	const open = new Function('root', `const inFlight = false; ${code('openConversation', 'if (draftActive())')} }; return openConversation;`)(root);
-	const start = source.indexOf("const agent = root.querySelector('[data-toolbox-daily-fee]:checked')");
+	const root = { querySelector: () => ({ dataset: { toolboxAskNotice: 'notice' } }) };
+	const start = source.indexOf("const notice = root.querySelector('[data-toolbox-ask-notice]')");
 	assert.ok(start > 0);
-	const send = new Function('root', `const payload = {}, shortcut = false, recheck = false, localOnly = false, imageId = 0, attachments = [], draftActive = () => false, nextHint = '';
+	const send = new Function('root', 'shortcut', `const payload = {}, recheck = false, localOnly = false, imageId = 0, attachments = [], draftActive = () => false, nextHint = '';
 		${source.slice(start, source.indexOf('const body = await waitForSmartAsk', start))} return payload;`);
-	for (const record of [null, { id: 'history' }]) {
-		box.checked = true;
-		open(record);
-		assert.deepEqual(send(root), {});
-		box.checked = true;
-		assert.deepEqual(send(root), { agent_fee: 'notice' });
-		assert.deepEqual(send(root), {});
-	}
+	assert.deepEqual(send(root, false), { ask_notice: 'notice' });
+	assert.deepEqual(send(root, true), {});
+	assert.deepEqual(send({ querySelector: () => null }, false), {});
 	const posts = [], receipt = 'a'.repeat(64);
 	const wait = new Function('postJson', `const config = {}, sleep = async () => {};
 		${source.slice(source.indexOf('async function waitForSmartAsk('), source.indexOf('function initSmartAsk()'))} return waitForSmartAsk;`)(async (_, route, body) => {
 		posts.push(body);
 		return posts.length === 1 ? { agent_receipt: receipt } : { ok: true };
 	});
-	await wait('smart-ask', { agent_fee: 'notice' }, {});
-	assert.deepEqual(posts, [{ agent_fee: 'notice' }, { agent_receipt: receipt }]);
+	await wait('smart-ask', { ask_notice: 'notice' }, {});
+	assert.deepEqual(posts, [{ ask_notice: 'notice' }, { agent_receipt: receipt }]);
 }
