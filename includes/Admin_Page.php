@@ -708,7 +708,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<?php if ( Smart_Ask_Managed_Agent::enabled() ) : ?>
 						<p class="description">
 							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
-								<?php esc_html_e( 'Zhipu receives your question and relevant public article data. Agent: 5 credits on successful delivery. Tools are billed separately per use.', 'npcink-workflow-toolbox' ); ?>
+								<?php esc_html_e( 'Zhipu receives your question and relevant public article data. Agent: 5 credits on delivery. Article search is separate, even if the task fails: 1 credit per run plus 1 per 1,000 tokens, rounded up. Typically 7 credits with one search.', 'npcink-workflow-toolbox' ); ?>
 							<?php else : ?>
 								<?php esc_html_e( 'Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees.', 'npcink-workflow-toolbox' ); ?>
 							<?php endif; ?>
