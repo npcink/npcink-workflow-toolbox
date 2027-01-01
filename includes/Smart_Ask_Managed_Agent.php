@@ -106,8 +106,25 @@ final class Smart_Ask_Managed_Agent {
 		return hash_hmac( 'sha256', 'poll:' . wp_json_encode( $scope ), wp_salt() );
 	}
 
+	private static function question_digest( string $original ): string {
+		$scope = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $original );
+		return hash_hmac( 'sha256', (string) wp_json_encode( $scope ), wp_salt() );
+	}
+
+	/** Hint only. Revalidate under the receipt lock before polling; never start on a stale hint. */
+	public static function should_resume( string $original ): bool {
+		$receipt = get_option( 'npcink_ask_' . get_current_user_id(), false );
+		if ( false === $receipt ) {
+			return false;
+		}
+		if ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) || ! is_string( $receipt[2] ?? null ) ) {
+			return true;
+		}
+		return time() < $receipt[3] && hash_equals( $receipt[2], self::question_digest( $original ) );
+	}
+
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
-	public static function answer( string $question, string $original, ?string $continuation = null, bool $resume_only = false ): WP_Error|array {
+	public static function answer( string $question, string $original, ?string $continuation = null, bool $resume_only = false, ?callable $allowed = null ): WP_Error|array {
 		$unavailable = new WP_Error( 'agent_unavailable', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		if ( ! self::enabled() ) {
 			return $unavailable;
@@ -117,9 +134,8 @@ final class Smart_Ask_Managed_Agent {
 		}
 		$pending = new WP_Error( 'agent_pending', __( 'No confirmed answer yet. Send the same question again within 15 minutes to check the existing task.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		// Only a receipt pointer, never prompt text, answer or a second task record.
-		$scope  = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $original );
 		$key    = 'npcink_ask_' . get_current_user_id();
-		$digest = hash_hmac( 'sha256', (string) wp_json_encode( $scope ), wp_salt() );
+		$digest = self::question_digest( $original );
 		// Serialize receipt creation only; Addon locks each step independently.
 		$lock = $key . '_lock';
 		if ( ! add_option( $lock, 1, '', false ) ) {
@@ -174,6 +190,12 @@ final class Smart_Ask_Managed_Agent {
 			'task'   => $question,
 		) + $poll : $poll;
 		for ( $i = 0; $i < 5; ++$i ) {
+			if ( $allowed && ! $allowed() ) {
+				if ( $start && 0 === $i ) {
+					self::forget( $key, $receipt );
+				}
+				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+			}
 			$result = self::step( $next, $ticket );
 			if ( is_wp_error( $result ) ) {
 				if ( 'managed_agent_denied' === $result->get_error_code() ) {

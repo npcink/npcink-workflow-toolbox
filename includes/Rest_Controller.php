@@ -446,12 +446,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 			return $decision;
 		}
 		if ( 'managed' === $decision['action'] ) {
-			if ( ! $this->is_present_admin_ui_request( $request ) || $request->get_file_params()
+			$allowed = fn() => $this->permission( $request );
+			if ( ! $allowed() || ! $this->is_present_admin_ui_request( $request ) || $request->get_file_params()
 				|| array_diff_key( $request->get_query_params(), array( 'rest_route' => true ) ) ) {
 				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 			}
-			$decision = $poll ? Smart_Ask_Managed_Agent::answer( '', '', $input['agent_receipt'] )
-				: Smart_Ask_Managed_Agent::answer( $decision['question'], $decision['original'], null, $decision['resume_only'] ?? false );
+			$decision = $poll ? Smart_Ask_Managed_Agent::answer( '', '', $input['agent_receipt'], false, $allowed )
+				: Smart_Ask_Managed_Agent::answer( $decision['question'], $decision['original'], null, $decision['resume_only'] ?? false, $allowed );
 			if ( is_wp_error( $decision ) && 'agent_pending' === $decision->get_error_code() && isset( $decision->get_error_data()['continuation'] ) ) {
 				$response = rest_ensure_response( array( 'agent_receipt' => $decision->get_error_data()['continuation'] ) );
 				$response->header( 'Cache-Control', 'no-store' );

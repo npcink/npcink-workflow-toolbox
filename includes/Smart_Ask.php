@@ -223,8 +223,7 @@ final class Smart_Ask {
 			if ( ! defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) {
 				return $managed; // Offline harness.
 			}
-			$receipt = get_option( 'npcink_ask_' . get_current_user_id(), false );
-			if ( false !== $receipt && ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) || time() < $receipt[3] ) ) {
+			if ( Smart_Ask_Managed_Agent::should_resume( $answer_question ) ) {
 				return $managed + array( 'resume_only' => true );
 			}
 		}

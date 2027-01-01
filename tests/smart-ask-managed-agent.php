@@ -121,4 +121,18 @@ check( is_wp_error( $ask() ) && count( $calls ) === 2 && ! $dispatch, 'Failed de
 $replies = array( array( 'task_id' => 'wrong' ) + $done, $done );
 check( is_wp_error( $ask() ) && count( $calls ) === 3, 'Ambiguous task kept.' );
 check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $calls ) === 3, 'No second classification on recovery.' );
+reset_case( 'route', 'site_content' );
+$before = count( $steps );
+$fixture_grant = static fn( $allowed ) => $allowed && ! $GLOBALS['calls'];
+check( is_wp_error( $ask() ) && count( $calls ) === 1 && count( $steps ) === $before && ! $agent_options && ! $dispatch, 'Revoked during selection: no start, pointer or fallback.' );
+unset( $fixture_grant );
+$replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
+$waiting = $ask()->get_data();
+$pointer = $agent_options;
+reset_case( 'route', 'site_ops' );
+$request->input = array( 'question' => '检查站点健康情况' ) + $proof;
+check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && $pointer === $agent_options, 'Unrelated question does not consume a pending article task.' );
+$request->input = $waiting;
+$replies = array( $done );
+check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $calls ) === 1 && ! $agent_options, 'Original task continues without another classification.' );
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";
