@@ -67,4 +67,30 @@ check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'], 'Uncertai
 $replies = array( new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) ), $done );
 check( is_wp_error( $ask() ) && ! $agent_options, 'Proven pre-dispatch refusal releases the pointer.' );
 check( $ask()->get_data()['ok'] && 'start' === end( $steps )['action'], 'Consent restoration starts rather than polling a nonexistent run.' );
+// A browser may follow only its own live receipt; no prompt, task ID or action on the wire.
+$request->input = $plain;
+$steps = array();
+$replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
+$response = $ask();
+$poll = $response->get_data();
+check( array_keys( $poll ) === array( 'agent_receipt' ) && strlen( $poll['agent_receipt'] ) === 64 && 'no-store' === $response->headers['Cache-Control'], 'Only opaque continuation.' );
+foreach ( array( $poll + $plain, array( 'agent_receipt' => null ), array( 'agent_receipt' => str_repeat( 'a', 64 ) ) ) as $bad ) {
+	$request->input = $bad;
+	check( is_wp_error( $ask() ) && count( $steps ) === 5, 'Forged or mixed poll rejected.' );
+}
+$request->input = $poll;
+$admin = false;
+check( is_wp_error( $ask() ) && count( $steps ) === 5, 'Revoked poll rejected.' );
+$admin = true;
+$replies = array( $done );
+check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && ! $agent_options, 'Poll completes the same task.' );
+check( is_wp_error( $ask() ) && count( $steps ) === 6 && ! $agent_options, 'Late poll cannot restart.' );
+$request->input = $plain;
+$replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
+$new = $ask()->get_data();
+$request->input = $poll;
+check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Old tab cannot poll new task.' );
+$request->input = $new;
+$agent_options['npcink_ask_2'][3] = time() - 1;
+check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Expired poll cannot restart.' );
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";

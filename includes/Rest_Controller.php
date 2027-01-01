@@ -417,7 +417,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$conversation = $input['conversation_id'] ?? null;
 			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
 		}
-		$decision = Smart_Ask::resolve( $input, $conversation, fn() => $this->permission( $request ) );
+		$poll = is_array( $input ) && array_key_exists( 'agent_receipt', $input );
+		if ( $poll && ( array_keys( $request->get_json_params() ) !== array( 'agent_receipt' )
+			|| ! is_string( $input['agent_receipt'] ) || ! preg_match( '/^[a-f0-9]{64}$/D', $input['agent_receipt'] )
+			|| ! class_exists( Smart_Ask_Managed_Agent::class ) || ! $this->permission( $request ) ) ) {
+			return new WP_Error( 'agent_forbidden', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+		}
+		$decision = $poll ? array( 'action' => 'managed' ) : Smart_Ask::resolve( $input, $conversation, fn() => $this->permission( $request ) );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}
@@ -426,7 +432,13 @@ final class Rest_Controller extends Rest_Controller_Support {
 				|| array_diff_key( $request->get_query_params(), array( 'rest_route' => true ) ) ) {
 				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 			}
-			$decision = Smart_Ask_Managed_Agent::answer( $decision['question'], $decision['original'] );
+			$decision = $poll ? Smart_Ask_Managed_Agent::answer( '', '', $input['agent_receipt'] )
+				: Smart_Ask_Managed_Agent::answer( $decision['question'], $decision['original'] );
+			if ( is_wp_error( $decision ) && 'agent_pending' === $decision->get_error_code() && isset( $decision->get_error_data()['continuation'] ) ) {
+				$response = rest_ensure_response( array( 'agent_receipt' => $decision->get_error_data()['continuation'] ) );
+				$response->header( 'Cache-Control', 'no-store' );
+				return $response;
+			}
 			if ( is_wp_error( $decision ) ) {
 				return $decision;
 			}

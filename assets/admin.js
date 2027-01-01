@@ -5583,6 +5583,20 @@
 		return true;
 	}
 
+	async function waitForSmartAsk(endpoint, payload, signal) {
+		let result = await postJson(config.restUrl, endpoint, payload, signal);
+		const receipt = result?.agent_receipt;
+		if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt)) return result;
+		for (let i = 0; i < 30 && result?.agent_receipt === receipt; i++) {
+			if (signal.aborted) throw new Error('aborted');
+			await sleep(900);
+			if (signal.aborted) throw new Error('aborted');
+			result = await postJson(config.restUrl, endpoint, { agent_receipt: receipt }, signal);
+		}
+		if (result?.agent_receipt) throw new Error(t('The request took too long. Cloud may still be processing; wait before asking again.'));
+		return result;
+	}
+
 	function initSmartAsk() {
 		document.querySelectorAll('[data-toolbox-smart-ask]').forEach((root) => {
 			const button = root.querySelector('[data-toolbox-smart-ask-submit]');
@@ -6802,7 +6816,7 @@
 					const selection = messages.at(-1)?.body?.evidence_context;
 					if (selection && nextDetails.length && !recheck && !imageId && !attachments.length) payload.evidence_context = selection;
 					if (recheck) payload.recheck = true;
-					const body = await postJson(config.restUrl, endpoint, payload, request.controller.signal);
+					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');

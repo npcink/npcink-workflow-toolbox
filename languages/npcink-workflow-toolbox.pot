@@ -11351,7 +11351,7 @@ msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful t
 msgstr ""
 
 #: includes/Admin_Page.php
-msgid "Zhipu receives your question and relevant public article data. Agent: 5 credits on successful delivery. Tools are billed separately per use."
+msgid "Zhipu receives your question and relevant public article data. Agent: 5 credits on delivery. Article search is separate, even if the task fails: 1 credit per run plus 1 per 1,000 tokens, rounded up. Typically 7 credits with one search."
 msgstr ""
 
 #: includes/Smart_Ask_Managed_Agent.php:75

@@ -92,13 +92,18 @@ final class Smart_Ask_Managed_Agent {
 		}
 	}
 
+	private static function continuation( array $receipt ): string {
+		$scope = array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $receipt );
+		return hash_hmac( 'sha256', 'poll:' . wp_json_encode( $scope ), wp_salt() );
+	}
+
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
-	public static function answer( string $question, string $original ): WP_Error|array {
+	public static function answer( string $question, string $original, ?string $continuation = null ): WP_Error|array {
 		$unavailable = new WP_Error( 'agent_unavailable', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
 		if ( ! self::enabled() ) {
 			return $unavailable;
 		}
-		if ( ! preg_match( '/^.{1,1000}$/usD', $question ) ) {
+		if ( null === $continuation && ! preg_match( '/^.{1,1000}$/usD', $question ) ) {
 			return new WP_Error( 'agent_length', __( 'Keep the Agent question and details within 1000 characters.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
 		}
 		$pending = new WP_Error( 'agent_pending', __( 'No confirmed answer yet. Send the same question again within 15 minutes to check the existing task.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
@@ -114,7 +119,13 @@ final class Smart_Ask_Managed_Agent {
 		try {
 			// One non-autoloaded pointer per user: cache eviction must never restart an uncertain task.
 			$receipt = get_option( $key, false );
-			if ( false !== $receipt ) {
+			if ( null !== $continuation ) {
+				// A delayed browser poll can never start a task, even after expiry or another tab finishing.
+				if ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) || time() >= $receipt[3]
+					|| ! hash_equals( self::continuation( $receipt ), $continuation ) ) {
+					return $unavailable;
+				}
+			} elseif ( false !== $receipt ) {
 				if ( ! is_array( $receipt ) || ! is_int( $receipt[3] ?? null ) ) {
 					return $unavailable;
 				}
@@ -187,6 +198,13 @@ final class Smart_Ask_Managed_Agent {
 				usleep( 500000 );
 			}
 		}
+		// Only confirmed progress may prompt another automatic poll. Unknown receipts stay manual.
+		$pending->add_data(
+			array(
+				'status'       => 503,
+				'continuation' => self::continuation( $receipt ),
+			)
+		);
 		return $pending;
 	}
 }

@@ -196,3 +196,29 @@ await buttonNodes.find(node => node.label === 'Refresh conversion progress').cli
 assert.deepEqual(reads, ['adapter', 'rest']);
 renderTask(fixtureNode('div'), prior, true);
 assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
+
+// Exercise the actual composer continuation without an HTTP service.
+{
+ const helper = source.slice(source.indexOf('\tasync function waitForSmartAsk('), source.indexOf('\tfunction initSmartAsk('));
+ const make = new Function('postJson', 'sleep', 'config', 't', `${helper}\nreturn waitForSmartAsk;`);
+ const receipt = {agent_receipt: 'a'.repeat(64)};
+ const question = {question: 'test'};
+ const sent = [];
+ const wait = make(async (_, path, body) => {
+  sent.push(body);
+  return sent.length < 3 ? receipt : {ok:true};
+ }, async () => {}, {}, s => s);
+ assert.deepEqual(await wait('smart-ask', question, {}), {ok:true});
+ assert.deepEqual(sent, [question, receipt, receipt]);
+ for (const mode of ['abort', 'unknown', 'timeout']) {
+  const signal = {aborted:false};
+  let count = 0;
+  const run = make(async () => {
+   count++;
+   if (mode === 'unknown') throw new Error('unknown');
+   return receipt;
+  }, async () => {signal.aborted = mode === 'abort';}, {}, s => s);
+  await assert.rejects(run('smart-ask', question, signal));
+  assert.equal(count, mode === 'timeout' ? 31 : 1);
+ }
+}
