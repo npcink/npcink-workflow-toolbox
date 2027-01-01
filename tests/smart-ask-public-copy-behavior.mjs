@@ -32,7 +32,7 @@ const window = { location: new URL(origin + '/cms/wp-admin/admin.php'), navigato
 } } } };
 const { snapshot, renderAnswer, buildAnswerActions } = make({
 	window, el, text: value => value, t: value => value, reportSnapshot: value => value,
-	reportText: report => report.text, mediaTask: () => null, setMarkdownContent: () => {}, iconAction: label => el('button', '', label), retryKind: '',
+	reportText: report => report.text, mediaTask: () => null, setMarkdownContent: (node, value) => { node.markdown = value; }, iconAction: label => el('button', '', label), retryKind: '',
 });
 
 const post = origin + '/?p=42', page = origin + '/cms/?page_id=12';
@@ -242,3 +242,21 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
 	await wait('smart-ask', { ask_notice: 'notice' }, {});
 	assert.deepEqual(posts, [{ ask_notice: 'notice' }, { agent_receipt: receipt }]);
 }
+
+const managed = snapshot({ answer_basis: 'managed', answer: '## 观点比较\n\n- **TinyPNG**', article_links: [
+	{ title: '#42 合成原文', url: post }, { url: page }, { url: 'https://outside.invalid/?p=9' },
+] }, undefined, true);
+assert.deepEqual(visibleLinks(managed), [post]);
+await getActions(managed)[0].click();
+assert.equal(sent.pop(), managed.answer + '\n\n' + post);
+const managedHistory = snapshot(managed);
+assert.equal(managedHistory.article_links, undefined);
+for (const value of [managed, managedHistory]) {
+	const node = el('div');
+	let removed = false;
+	node.querySelectorAll = () => [{ textContent: 'label', replaceWith(text) { removed = text === 'label'; } }];
+	renderAnswer(node, value);
+	assert.equal(node.markdown, managed.answer);
+	assert.ok(removed);
+}
+assert.deepEqual(visibleLinks(managedHistory), []);

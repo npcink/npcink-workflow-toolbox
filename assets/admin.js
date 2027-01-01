@@ -5755,6 +5755,7 @@
 				}
 				if (live) {
 					result.grounded_evidence = body.grounded_evidence;
+					if (body.answer_basis === 'managed') result.article_links = body.article_links;
 					if (body.answer_basis === 'evidence') {
 						result.evidence = Array.isArray(body.evidence) ? body.evidence : [];
 						result.evidence_stop = body.evidence_stop;
@@ -6340,12 +6341,16 @@
 				if (started && autoRead) window.setTimeout(() => refresh(), 0);
 			};
 			const evidencePublicLinks = (body) => {
-				if (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop)
-					|| typeof body.answer !== 'string' || !body.answer.trim()) return [];
+				if (typeof body.answer !== 'string' || !body.answer.trim()) return [];
+				const managed = body.answer_basis === 'managed';
+				if (!managed && (body.answer_basis !== 'evidence' || body.evidence_incomplete || !['complete', 'budget'].includes(body.evidence_stop))) return [];
+				const sources = managed ? body.article_links : body.evidence;
 				const links = new Map();
-				for (const row of Array.isArray(body.evidence) ? body.evidence : []) {
-					if (row?.source !== 'npcink-abilities-toolkit/get-post' || row.status !== 'ok' || row.data?.link !== true) continue;
-					const raw = row.public_link?.url;
+				for (const row of Array.isArray(sources) ? sources : []) {
+					if (!managed && (row?.source !== 'npcink-abilities-toolkit/get-post' || row.status !== 'ok' || row.data?.link !== true)) continue;
+					const source = managed ? row : row.public_link;
+					const raw = source?.url;
+					if (managed && (sources.length > 3 || typeof raw !== 'string' || !raw.includes('?p='))) continue;
 					// WP supplies an absolute home_url, optionally with a subdirectory, and one canonical ID parameter.
 					const match = typeof raw === 'string' && /^https?:\/\/[^/?#@\\\s]+(\/[^?#\\\s]*)\?(?:p|page_id)=[1-9]\d*$/.exec(raw);
 					if (!match || match[0] !== raw || !match[1].endsWith('/') || /%2f|%5c/i.test(match[1])) continue;
@@ -6354,16 +6359,26 @@
 						if (/[\s?#%\\\u0000-\u001f\u007f]/u.test(pathname) || /\/(?:wp-admin|wp-login\.php|wp-json|\.{1,2})(?:\/|$)/i.test(pathname)) continue;
 						const url = new URL(raw);
 						if (url.origin !== window.location.origin || url.username || url.password || url.hash || links.has(url.href)) continue;
-						links.set(url.href, { href: url.href, title: typeof row.public_link.title === 'string' ? row.public_link.title : '' });
+						links.set(url.href, { href: url.href, title: typeof source.title === 'string' ? source.title : '' });
 					} catch (_) { /* Malformed server-provided targets are not displayed or copied. */ }
 				}
 				return Array.from(links.values());
 			};
+			const appendPublicLinks = (element, body) => {
+				for (const { href, title } of evidencePublicLinks(body)) {
+					const link = el('a', '', title || href);
+					link.href = href;
+					link.target = '_blank';
+					link.rel = 'noopener noreferrer';
+					element.append(el('br'), link);
+				}
+			};
 			const renderAnswer = (element, body, autoRead = true) => {
 				element.classList.remove('npcink-toolbox__md-formatted');
 				if (body.answer_basis === 'managed') {
-					element.style.whiteSpace = 'pre-wrap';
-					element.textContent = body.answer;
+					setMarkdownContent(element, body.answer);
+					for (const link of element.querySelectorAll('a')) link.replaceWith(link.textContent);
+					appendPublicLinks(element, body);
 					return;
 				}
 				element.style.whiteSpace = body.grounded_evidence || body.answer_basis === 'evidence' ? 'pre-wrap' : '';
@@ -6394,13 +6409,7 @@
 						data.style.overflowWrap = 'anywhere';
 						details.append(data);
 					}
-					for (const { href, title } of evidencePublicLinks(body)) {
-						const link = el('a', '', title || href);
-						link.href = href;
-						link.target = '_blank';
-						link.rel = 'noopener noreferrer';
-						element.append(el('br'), link);
-					}
+					appendPublicLinks(element, body);
 					if (body.evidence_stop && body.evidence_stop !== 'complete') {
 						details.append(el('p', 'description', t('Evidence collection stopped:') + ' ' + body.evidence_stop));
 					}

@@ -45,11 +45,15 @@ $request->input = array( 'question' => '将时区改为 Europe/London' );
 check( isset( $ask()->get_data()['setting_review'] ) && ! $steps && ! $calls, 'Local review stays local.' );
 $request->input = $plain;
 $done = array( 'status' => 'succeeded', 'answer' => '没有匹配文章', 'setting_review' => 'unsafe' );
-$replies = array( array( 'status' => 'waiting' ), $done );
+$replies = array( array( 'status' => 'waiting' ), $done + array( 'read_posts' => array(
+	array( 'id' => 42, 'title' => 'Example', 'url' => 'https://outside.invalid' ),
+	array( 'id' => '43', 'title' => 'invalid' ),
+) ) );
 check( ! class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Local answers do not load article search.' );
 $response = $ask();
 check( class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST uses the reader without enabling the Posts UI.' );
 $data = $response->get_data();
+check( array( array( 'title' => '#42 Example', 'url' => 'https://example.test/?p=42' ) ) === $data['article_links'], 'Only a local post URL, no supplied URL.' );
 check( $data['ok'] && '没有匹配文章' === $data['answer'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['setting_review'] ) && 'no-store' === $response->headers['Cache-Control'], 'Answer only.' );
 check( array( 'start', 'poll' ) === array_column( $steps, 'action' ) && 1 === count( array_unique( array_column( $steps, 'task_id' ) ) ) && ! $agent_options, 'One start.' );
 $request->input += array( 'details' => array( '还有吗' ), 'previous_answer' => 'PRIVATE' );
