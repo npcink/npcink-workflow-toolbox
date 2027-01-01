@@ -80,6 +80,18 @@ final class Smart_Ask_Managed_Agent {
 		);
 		if ( 'succeeded' === $result['status'] && is_string( $result['answer'] ?? null ) ) {
 			$data['answer'] = $result['answer'];
+			// Only local Addon read receipts. Never use a URL from a tool or the answer.
+			if ( is_array( $result['read_posts'] ?? null ) && count( $result['read_posts'] ) <= 3 ) {
+				foreach ( $result['read_posts'] as $post ) {
+					$id = $post['id'] ?? null;
+					if ( is_int( $id ) && $id > 0 && is_string( $post['title'] ?? null ) ) {
+						$data['article_links'][] = array(
+							'title' => '#' . $id . ' ' . $post['title'],
+							'url'   => home_url( '/?p=' . $id ),
+						);
+					}
+				}
+			}
 		}
 		if ( is_string( $result['code'] ?? null ) && preg_match( '/^[a-zA-Z0-9_.-]{1,80}$/D', $result['code'] ) ) {
 			$data['code'] = $result['code'];
@@ -222,9 +234,10 @@ final class Smart_Ask_Managed_Agent {
 					return $unavailable;
 				}
 				return array(
-					'action'  => 'managed',
-					'message' => $result['answer'],
-					'run_id'  => '',
+					'action'        => 'managed',
+					'message'       => $result['answer'],
+					'run_id'        => '',
+					'article_links' => $result['article_links'] ?? null,
 				);
 			}
 			$next = $poll;
