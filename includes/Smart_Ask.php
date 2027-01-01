@@ -34,7 +34,7 @@ final class Smart_Ask {
 	 * @param mixed $input JSON request body.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public static function resolve( $input, $conversation = null, ?\Closure $grant = null ) {
+	public static function resolve( $input, $conversation = null, ?\Closure $grant = null, bool $notice_verified = false ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'npcink_toolbox_ask_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
@@ -365,10 +365,16 @@ FACT;
 		if ( $has_previous && strlen( (string) wp_json_encode( $payload ) ) > 32768 ) {
 			return self::invalid_context();
 		}
+		// The Addon signs this identifier together with the exact request. Never take it from input.
+		$direct = $notice_verified && $managed && $ordinary && ! $has_details && ! $has_previous && ! $local_only;
+		if ( $direct && ( ! $grant || ! $grant() || ! Smart_Ask_Managed_Agent::enabled()
+			|| ! is_callable( array( '\\Npcink_Cloud_Managed_Agent', 'can_classify' ) ) || ! \Npcink_Cloud_Managed_Agent::can_classify() ) ) {
+			return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+		}
 		$response = $client->execute_runtime(
 			$payload,
 			'smart_ask_' . wp_generate_uuid4(),
-			( $attachments ? 'smart_ask_attachment_answer_' : 'smart_ask_' ) . wp_generate_uuid4()
+			( $attachments ? 'smart_ask_attachment_answer_' : ( $direct ? 'smart_ask_direct_' : 'smart_ask_' ) ) . wp_generate_uuid4()
 		);
 		if ( is_wp_error( $response ) ) {
 			return self::failure( $response );
