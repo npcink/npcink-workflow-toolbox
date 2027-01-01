@@ -706,7 +706,8 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						</div>
 					</div>
 					<?php if ( Smart_Ask_Managed_Agent::enabled() ) : ?>
-						<p class="description">
+						<?php $fee_action = Smart_Ask_Managed_Agent::fee_action(); ?>
+						<p class="description" data-toolbox-agent-fee="<?php echo esc_attr( '' !== $fee_action ? wp_create_nonce( $fee_action ) : '' ); ?>">
 							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
 								<?php esc_html_e( 'Zhipu receives your question and relevant public article data. Agent: 5 credits on delivery. Article search is separate, even if the task fails: 1 credit per run plus 1 per 1,000 tokens, rounded up. Typically 7 credits with one search.', 'npcink-workflow-toolbox' ); ?>
 							<?php else : ?>

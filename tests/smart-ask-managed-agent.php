@@ -93,4 +93,23 @@ check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Old tab cannot poll new
 $request->input = $new;
 $agent_options['npcink_ask_2'][3] = time() - 1;
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Expired poll cannot restart.' );
+// No browser-supplied fee marker can enable a paid transport. Old tabs cannot inherit a new grant.
+$request->input = $plain + array( 'agent_fee' => 'fake' );
+check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
+define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
+$action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::fee_action();
+$proof = array( 'agent_fee' => wp_create_nonce( $action ) );
+foreach ( array( $plain, $plain + array( 'agent_fee' => null ), $plain + array( 'agent_fee' => wp_create_nonce( $action . 'old' ) ), $new + $proof, $plain + $proof + array( 'image_context_id' => 42 ), array( 'source_hint' => 'site_content' ) + $plain + $proof ) as $bad ) {
+	$request->input = $bad;
+	check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Unpriced, invalid or mixed request denied.' );
+}
+$request->input = $plain + $proof;
+$admin = false;
+check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Revoked notice.' );
+$admin = true;
+$replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
+$request->input = $ask()->get_data();
+check( array_keys( $request->input ) === array( 'agent_receipt' ) && ! isset( $steps[11]['agent_fee'] ), 'Notice proof stays in WordPress.' );
+$replies = array( $done );
+check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $steps ) === 17, 'Receipt only after priced start.' );
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";

@@ -417,6 +417,18 @@ final class Rest_Controller extends Rest_Controller_Support {
 			$conversation = $input['conversation_id'] ?? null;
 			unset( $input['conversation_id'] ); // Local scope only; never a selector input.
 		}
+		// Fee notice proof is local to this composer. Never forward it to a selector or provider.
+		$fee = is_array( $input ) && array_key_exists( 'agent_fee', $input );
+		if ( $fee ) {
+			$action = class_exists( Smart_Ask_Managed_Agent::class ) ? Smart_Ask_Managed_Agent::fee_action() : '';
+			if ( '' === $action || ! is_string( $input['agent_fee'] ) || ! wp_verify_nonce( $input['agent_fee'], $action )
+				|| array_diff( array_keys( $input ), array( 'question', 'source_hint', 'details', 'previous_answer', 'agent_fee' ) )
+				|| '' !== ( $input['source_hint'] ?? '' ) || ! $this->permission( $request ) || ! $this->is_present_admin_ui_request( $request )
+				|| $request->get_file_params() || array_diff_key( $request->get_query_params(), array( 'rest_route' => true ) ) ) {
+				return new WP_Error( 'agent_forbidden', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
+			}
+			unset( $input['agent_fee'] );
+		}
 		$poll = is_array( $input ) && array_key_exists( 'agent_receipt', $input );
 		if ( $poll && ( array_keys( $request->get_json_params() ) !== array( 'agent_receipt' )
 			|| ! is_string( $input['agent_receipt'] ) || ! preg_match( '/^[a-f0-9]{64}$/D', $input['agent_receipt'] )
@@ -428,7 +440,8 @@ final class Rest_Controller extends Rest_Controller_Support {
 			return $decision;
 		}
 		if ( 'managed' === $decision['action'] ) {
-			if ( ! $this->is_present_admin_ui_request( $request ) || $request->get_file_params()
+			if ( ( ! $poll && defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) && ! $fee )
+				|| ! $this->is_present_admin_ui_request( $request ) || $request->get_file_params()
 				|| array_diff_key( $request->get_query_params(), array( 'rest_route' => true ) ) ) {
 				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 			}

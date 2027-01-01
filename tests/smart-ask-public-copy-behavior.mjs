@@ -202,7 +202,7 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
  const helper = source.slice(source.indexOf('\tasync function waitForSmartAsk('), source.indexOf('\tfunction initSmartAsk('));
  const make = new Function('postJson', 'sleep', 'config', 't', `${helper}\nreturn waitForSmartAsk;`);
  const receipt = {agent_receipt: 'a'.repeat(64)};
- const question = {question: 'test'};
+ const question = {question: 'test', agent_fee: 'notice'};
  const sent = [];
  const wait = make(async (_, path, body) => {
   sent.push(body);
