@@ -5583,10 +5583,11 @@
 		return true;
 	}
 
-	async function waitForSmartAsk(endpoint, payload, signal) {
+	async function waitForSmartAsk(endpoint, payload, signal, progress) {
 		let result = await postJson(config.restUrl, endpoint, payload, signal);
 		const receipt = result?.agent_receipt;
 		if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt)) return result;
+		if (progress && !signal.aborted) progress.textContent = t('Article analysis is running. Waiting for the answer…');
 		for (let i = 0; i < 30 && result?.agent_receipt === receipt; i++) {
 			if (signal.aborted) throw new Error('aborted');
 			await sleep(900);
@@ -5991,6 +5992,7 @@
 			}
 
 			const isBusySlotError = (error) => {
+				if (error?.code === 'agent_quota_exceeded') return false;
 				const data = (error && error.data) || {};
 				const status = Number((error && error.status) || data.status || 0);
 				const code = String((error && error.code) || data.code || '').toLowerCase();
@@ -6830,7 +6832,7 @@
 						if (!notice.dataset.toolboxAskNotice) throw new Error(t('Request failed.'));
 						payload.ask_notice = notice.dataset.toolboxAskNotice;
 					}
-					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal);
+					const body = await waitForSmartAsk(endpoint, payload, request.controller.signal, progress);
 					if (request.controller.signal.aborted) throw new Error('aborted');
 					const runId = String((body && body.run_id) || '');
 					const answer = String((body && body.answer) || '');
