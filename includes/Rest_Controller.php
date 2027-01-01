@@ -441,7 +441,7 @@ final class Rest_Controller extends Rest_Controller_Support {
 			|| ! class_exists( Smart_Ask_Managed_Agent::class ) || ! $this->permission( $request ) ) ) {
 			return new WP_Error( 'agent_forbidden', __( 'Request failed.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
-		$decision = $poll ? array( 'action' => 'managed' ) : Smart_Ask::resolve( $input, $conversation, fn() => $this->permission( $request ) );
+		$decision = $poll ? array( 'action' => 'managed' ) : Smart_Ask::resolve( $input, $conversation, fn() => $this->permission( $request ), $fee );
 		if ( is_wp_error( $decision ) ) {
 			return $decision;
 		}

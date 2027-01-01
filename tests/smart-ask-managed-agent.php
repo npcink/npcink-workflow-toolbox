@@ -111,6 +111,7 @@ check( ! is_wp_error( $ask() ) && count( $steps ) === 11 && count( $calls ) === 
 reset_case( 'route', 'site_content' );
 $replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
 $request->input = $ask()->get_data();
+check( str_starts_with( $calls[0][2], 'smart_ask_direct_' ) && 600 === $calls[0][0]['input']['params']['max_tokens'], 'Only a verified plain question uses direct classification.' );
 check( count( $calls ) === 1 && ! $dispatch && ! str_contains( json_encode( $calls ), 'ask_notice' ), 'One selector and no traditional answer.' );
 check( array_keys( $request->input ) === array( 'agent_receipt' ) && ! isset( $steps[11]['ask_notice'] ), 'Notice proof stays in WordPress.' );
 $replies = array( $done );
