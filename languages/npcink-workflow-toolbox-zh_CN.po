@@ -11788,8 +11788,8 @@ msgid "No eligible posts in this sample. No request was sent."
 msgstr "本次抽样中没有符合条件的文章，未发送请求。"
 
 #: includes/Admin_Page.php:707
-msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees."
-msgstr "Agent 离线试用不收费。正式价格暂定为成功交付每次 5 积分，工具按次另计。"
+msgid "Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges."
+msgstr "仅离线 Agent 任务免费。其他提问（包括从站点检查进入的提问）可能会将问题和相关站点信息发送至 Cloud，并产生费用。"
 
 #: includes/Admin_Page.php
 msgid "Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits."

@@ -241,11 +241,17 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
 	const root = { querySelector: () => ({ dataset: { toolboxAskNotice: 'notice' } }) };
 	const start = source.indexOf("const notice = root.querySelector('[data-toolbox-ask-notice]')");
 	assert.ok(start > 0);
-	const send = new Function('root', 'shortcut', `const payload = {}, recheck = false, localOnly = false, imageId = 0, attachments = [], draftActive = () => false, nextHint = '';
+	const send = new Function('root', 'shortcut', 'nextHint', `const payload = {}, recheck = false, localOnly = false, imageId = 0, attachments = [], draftActive = () => false;
 		${source.slice(start, source.indexOf('const body = await waitForSmartAsk', start))} return payload;`);
 	assert.deepEqual(send(root, false), { ask_notice: 'notice' });
 	assert.deepEqual(send(root, true), {});
 	assert.deepEqual(send({ querySelector: () => null }, false), {});
+	// Site Check bypasses offline task selection, not the Cloud cost warning.
+	const offline = { querySelector: () => ({ dataset: { toolboxAskNotice: '' } }) };
+	assert.deepEqual(send(offline, false, 'site_ops'), {});
+	const page = readFileSync(new URL('../includes/Admin_Page.php', import.meta.url), 'utf8');
+	const terms = page.slice(page.indexOf('data-toolbox-ask-notice='), page.indexOf('</p>', page.indexOf('data-toolbox-ask-notice=')));
+	assert.match(terms, /else :[^]*Only offline Agent tasks are free\.[^]*Site Check[^]*Cloud and incur charges/);
 	const posts = [], receipt = 'a'.repeat(64);
 	const wait = new Function('postJson', `const config = {}, sleep = async () => {};
 		${source.slice(source.indexOf('async function waitForSmartAsk('), source.indexOf('function initSmartAsk()'))} return waitForSmartAsk;`)(async (_, route, body) => {

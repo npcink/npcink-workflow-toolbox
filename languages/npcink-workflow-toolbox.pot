@@ -11313,7 +11313,7 @@ msgid "No eligible posts in this sample. No request was sent."
 msgstr ""
 
 #: includes/Admin_Page.php:707
-msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees."
+msgid "Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges."
 msgstr ""
 
 #: includes/Admin_Page.php
