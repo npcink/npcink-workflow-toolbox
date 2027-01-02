@@ -78,7 +78,12 @@ namespace {
 		}
 		return $value;
 	}
-	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
+	function rest_validate_value_from_schema( $value, $schema, $name ) {
+		if ( is_array( $schema ) && 'string' === ( $schema['type'] ?? null ) ) {
+			return is_string( $value ) && ( ! isset( $schema['enum'] ) || in_array( $value, $schema['enum'], true ) );
+		}
+		return $schema === $name && is_array( $value );
+	}
 	function wp_get_ability( $name ) {
 		if ( isset( $GLOBALS['read_abilities'][ $name ] ) ) {
 			return $GLOBALS['read_abilities'][ $name ];
@@ -189,6 +194,10 @@ namespace {
 	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
 	reset_case();
 	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
+	if ( '--toolkit' === ( $argv[1] ?? '' ) ) {
+		require __DIR__ . '/smart-ask-toolkit.php';
+		exit;
+	}
 	if ( '--agent' === ( $argv[1] ?? '' ) ) {
 		require __DIR__ . '/smart-ask-managed-agent.php';
 		exit;
@@ -255,58 +264,18 @@ namespace {
 	$payload = $GLOBALS['calls'][0][0];
 	check( strlen( wp_json_encode( $payload ) ) <= 32768 && 'selected' === json_decode( $payload['input']['messages'][1]['content'], true )['attachment_context'][0]['coverage'], 'Large multilingual input fits the full transport and downgrades coverage.' );
 	reset_case(); check( $controller->permission( $request ), 'Existing manage_options permission is retained.' );
-	$probe = new class {
-		public array $calls = array();
-		public bool $allow = true;
-		public bool $throws = false;
-		public bool $available = true;
-		public array $runtime = array( 'php_version' => '8.5.12' );
-		public function check_permissions( $args ) { return $this->allow; }
-		public function execute( $args ) {
-			$this->calls[] = $args;
-			if ( $this->throws ) {
-				throw new RuntimeException( 'Fixture internal error' );
-			}
-			return array(
-				'observed_at' => '2026-11-28T20:55:28+00:00',
-				'runtime' => $this->runtime,
-				'load' => array( 'available' => $this->available, '1m' => 3.768, '5m' => 2.2, '15m' => 1.3 ),
-				'opcache' => array( 'available' => $this->available, 'enabled' => false ),
-			);
+	foreach ( array( 'What is the current PHP version?', 'What is the current system load?', 'OPcache status', '当前 PHP 版本是多少？' ) as $question ) {
+		foreach ( array( false, true ) as $recheck ) {
+			$request->input = array( 'question' => $question, 'source_hint' => '', 'local_only' => true, 'recheck' => $recheck );
+			check( 'npcink_toolbox_ask_read_unavailable' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Retired shortcuts and local history never leave WordPress.' );
 		}
-	};
-	$GLOBALS['configured'] = false;
-	$GLOBALS['environment_ability'] = $probe;
-	foreach ( array(
-		array( '当前 PHP 的版本是多少？', 'runtime', '8.5.12' ),
-		array( '当前系统的平均负载是多少？', 'load', '1 minute **3.77**' ),
-		array( 'Is PHP OPcache enabled?', 'opcache', 'OPcache is disabled' ),
-	) as list( $question, $section, $expected ) ) {
-		$request->input = array( 'question' => $question );
-		$response = $controller->smart_ask( $request );
-		$data = $response->get_data();
-		check( 'local_environment' === $data['answer_basis'] && str_contains( $data['answer'], $expected ), 'Explicit fact queries use the matching Toolkit section.' );
-		check( array( 'sections' => array( $section ) ) === end( $probe->calls ) && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'Local facts read only the requested section and never use Cloud.' );
-		check( str_contains( $data['answer'], '2026-11-29 02:40 (UTC+05:45)' ), 'Sampling time reflects the WordPress timezone and local date rollover.' );
-		check( '' === $data['run_id'] && ! $data['direct_wordpress_write'] && 'no-store' === $response->headers['Cache-Control'], 'The local answer preserves no-store and read-only status.' );
 	}
-	$semantic_probe = clone $probe;
-	$semantic_probe->calls = array();
-	foreach ( array( 'runtime' => 'Which PHP release are we running?', 'load' => '机器现在忙不忙？给我负载值', 'opcache' => '有没有开着 OPcache 呀？' ) as $section => $natural ) {
-		reset_case( 'fact', array( 'runtime' => 'php_version', 'load' => 'system_load', 'opcache' => 'opcache_enabled' )[ $section ] );
-		$GLOBALS['environment_ability'] = $semantic_probe;
-		$request->input = array( 'question' => $natural );
-		$data = $controller->smart_ask( $request )->get_data();
-		check( ! isset( $data['decision_run_id'] ), 'A selected local fact must not carry the delegated summary marker used for answer references.' );
-		check( 'site_summary' === $data['answer_basis'] && 'run_decision' === $data['run_id'] && array( 'sections' => array( $section ) ) === end( $semantic_probe->calls ) && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'A semantic fact decision reads one authorized section without returning local data to the model.' );
-	}
-	$semantic_probe->allow = false;
-	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code() && 3 === count( $semantic_probe->calls ), 'Model-selected facts retain permission checks.' );
-	reset_case( 'fact', 'plugins' );
-	check( is_wp_error( $controller->smart_ask( $request ) ) && ! $GLOBALS['dispatch'], 'Other sections cannot be selected.' );
+	reset_case( 'fact', 'php_version' );
+	$request->input = array( 'question' => '当前 PHP 版本是多少？' );
+	check( 'npcink_toolbox_ask_decision' === $controller->smart_ask( $request )->get_error_code() && 1 === count( $GLOBALS['calls'] ) && ! $GLOBALS['dispatch'], 'Typed questions use normal AI; a retired fact decision cannot execute or retry.' );
+	check( ! str_contains( wp_json_encode( $GLOBALS['calls'][0][0] ), 'php_version' ), 'No environment fact selector examples.' );
 	reset_case();
 	$GLOBALS['configured'] = false;
-	$GLOBALS['environment_ability'] = $probe;
 	$diagnostic = new class {
 		public $allowed = true;
 		public $readonly = true;
@@ -347,24 +316,6 @@ namespace {
 	foreach ( array( 'details' => array( 'extra' ), 'image_context_id' => 42, 'attachment_context' => array(), 'local_only' => 'true' ) as $key => $value ) {
 		check( is_wp_error( Smart_Ask::resolve( array_merge( $request->input, array( $key => $value ) ) ) ), 'Local-only rejects mixed context and non-boolean inputs.' );
 	}
-	$probe->runtime['php_version'] = '8.5.13';
-	$request->input = array( 'question' => '当前 PHP 版本是多少？', 'recheck' => true );
-	check( str_contains( $controller->smart_ask( $request )->get_data()['answer'], '8.5.13' ), 'Recheck reads the new value.' );
-	$probe->allow = false;
-	check( 'npcink_toolbox_ask_forbidden' === $controller->smart_ask( $request )->get_error_code() && 4 === count( $probe->calls ), 'Toolkit permission denial precedes execution.' );
-	$probe->allow = true;
-	$probe->runtime = array();
-	check( 'npcink_toolbox_ask_environment_read' === $controller->smart_ask( $request )->get_error_code(), 'Incomplete Toolkit facts are not labeled as a successful local answer.' );
-	$probe->available = false;
-	foreach ( array( '当前系统负载是多少？', 'Is PHP OPcache enabled?' ) as $question ) {
-		$request->input = array( 'question' => $question );
-		check( 'npcink_toolbox_ask_environment_read' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'Explicitly unavailable sections return a local error instead of a value.' );
-	}
-	$probe->throws = true;
-	$failed = $controller->smart_ask( $request );
-	check( 'npcink_toolbox_ask_environment_read' === $failed->get_error_code() && ! str_contains( $failed->get_error_message(), 'Fixture internal error' ) && ! $GLOBALS['calls'], 'Toolkit exceptions return a sanitized error without a Cloud fallback.' );
-	$GLOBALS['environment_ability'] = null;
-	check( 'npcink_toolbox_ask_toolkit' === $controller->smart_ask( $request )->get_error_code() && ! $GLOBALS['calls'], 'Missing Toolkit does not send the question to Cloud.' );
 	reset_case();
 	$request->input = array( 'question' => 'Is OPcache enabled and why is my site slow?' );
 	check( ! is_wp_error( $controller->smart_ask( $request ) ) && 1 === count( $GLOBALS['calls'] ), 'Compound questions retain the existing Cloud decision.' );

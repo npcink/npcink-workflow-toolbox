@@ -549,7 +549,7 @@ await answerAction('Retry answer').handlers.click();
 assert.deepEqual(lastPayload, { question: secondSetting, source_hint: '', recheck: true }, 'A retry uses the latest independent question.');
 assert.equal(node('question').hidden, false, 'Settings stay open for a new independent question.');
 
-// A model-selected local fact has a selector run_id, but no delegated decision_run_id.
+// Legacy site summaries without a delegated decision ID must never become model context.
 for (const reading of ['PHP 8.5.12', 'Load 3.77', 'OPcache is disabled']) {
  newQuestion('Show the current value');
  reply = {ok:true, answer:reading, answer_basis:'site_summary', run_id:'run_decision'};

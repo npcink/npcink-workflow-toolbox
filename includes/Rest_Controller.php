@@ -484,7 +484,6 @@ final class Rest_Controller extends Rest_Controller_Support {
 				'local_preflight'        => 'article_preflight',
 				'local_article_images'   => 'article_image_inventory',
 				'local_environment'      => 'local_environment',
-				'selected_fact'          => 'site_summary',
 				'local_settings'         => 'local_settings',
 				'local_media_action'     => 'local_media_action',
 				'attachment_guidance'    => 'attachment_guidance',

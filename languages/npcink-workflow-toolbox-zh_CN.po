@@ -15,29 +15,15 @@ msgstr ""
 "X-Domain: npcink-workflow-toolbox\n"
 "X-Generator: Codex\n"
 
+#: includes/Admin_Page.php
+msgid "Sending a question may share it and relevant site information with Cloud and incur charges."
+msgstr "发送问题可能会将问题和相关站点信息提交至 Cloud，并产生费用。"
+
 msgid "Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit."
 msgstr "暂时无法读取站点环境信息。请安装、启用或更新 Npcink Abilities Toolkit。"
 
 msgid "Sampled at %s."
 msgstr "采样时间：%s。"
-
-msgid "This site is running PHP **%s**."
-msgstr "本站当前运行 PHP **%s**。"
-
-msgid "Average system load: 1 minute **%1$s**, 5 minutes **%2$s**, 15 minutes **%3$s**."
-msgstr "系统平均负载：1 分钟 **%1$s**，5 分钟 **%2$s**，15 分钟 **%3$s**。"
-
-msgid "These are system load averages visible to PHP. They do not measure this site’s CPU usage."
-msgstr "这些是 PHP 可见的系统平均负载，不代表本站的 CPU 使用率。"
-
-msgid "OPcache is enabled for this site’s PHP web requests."
-msgstr "本站处理网页请求的 PHP 已启用 OPcache。"
-
-msgid "OPcache is disabled for this site’s PHP web requests."
-msgstr "本站处理网页请求的 PHP 未启用 OPcache。"
-
-msgid "WordPress could not read this value from the current PHP environment."
-msgstr "WordPress 无法从当前 PHP 环境读取该值。"
 
 msgid "Read directly from this site. No AI was used."
 msgstr "直接读取本站数据，未使用 AI。"
@@ -11211,14 +11197,6 @@ msgid "Clear all conversation history in this browser?"
 msgstr "清空此浏览器中的全部对话历史？"
 
 #: includes/Admin_Page.php
-msgid "PHP version"
-msgstr "PHP 版本"
-
-#: includes/Admin_Page.php
-msgid "System load"
-msgstr "系统负载"
-
-#: includes/Admin_Page.php
 msgid "Site diagnostics"
 msgstr "站点诊断"
 
@@ -11289,18 +11267,6 @@ msgstr "时区"
 #: includes/Admin_Page.php
 msgid "Quick queries"
 msgstr "快捷查询"
-
-#: includes/Admin_Page.php
-msgid "What is the current PHP version?"
-msgstr "当前 PHP 版本是多少？"
-
-#: includes/Admin_Page.php
-msgid "What is the current system load?"
-msgstr "当前系统负载是多少？"
-
-#: includes/Admin_Page.php
-msgid "OPcache status"
-msgstr "OPcache 状态"
 
 #: includes/Admin_Page.php
 msgid "View full site diagnostics"
@@ -11822,8 +11788,8 @@ msgid "No eligible posts in this sample. No request was sent."
 msgstr "本次抽样中没有符合条件的文章，未发送请求。"
 
 #: includes/Admin_Page.php:707
-msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees."
-msgstr "Agent 离线试用不收费。正式价格暂定为成功交付每次 5 积分，工具按次另计。"
+msgid "Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges."
+msgstr "仅离线 Agent 任务免费。其他提问（包括从站点检查进入的提问）可能会将问题和相关站点信息发送至 Cloud，并产生费用。"
 
 #: includes/Admin_Page.php
 msgid "Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits."
