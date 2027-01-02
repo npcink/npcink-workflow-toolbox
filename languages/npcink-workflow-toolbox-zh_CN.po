@@ -7316,18 +7316,6 @@ msgstr "建议的 ALT 文本"
 msgid "Review the actual image and article context before using this ALT suggestion."
 msgstr "采用这条 ALT 建议前，请对照实际图片和文章上下文进行审阅。"
 
-#: includes/Provider_Client.php
-msgid "Site media semantic search is not ready. Configure the development embedding service, then refresh the media index."
-msgstr "站内媒体语义搜索尚未就绪。请配置开发环境向量服务，然后刷新媒体索引。"
-
-#: assets/editor-content-support.js
-msgid "Site media search is not ready."
-msgstr "站内媒体搜索尚未就绪。"
-
-#: assets/editor-content-support.js
-msgid "Configure the semantic embedding service, then refresh the media index before searching again."
-msgstr "请配置语义向量服务并刷新媒体索引，然后重新搜索。"
-
 #: assets/editor-content-support.js
 msgid "Flow and boundary"
 msgstr "流程与边界"
@@ -11710,3 +11698,21 @@ msgstr "账号可用额度不足，文章分析未启动。请检查 AI 积分�
 #: assets/admin.js:5590
 msgid "Article analysis is running. Waiting for the answer…"
 msgstr "文章分析任务执行中，正在等待回答…"
+
+#: assets/editor-content-support.js:9306
+msgid ""
+"Cloud searches indexed images and may charge. Do not enter private "
+"information."
+msgstr "Cloud 会搜索已索引的图片，可能产生费用。请勿输入隐私信息。"
+
+#: includes/Provider_Image_Source_Service.php:461
+msgid ""
+"Site image search is unavailable. Check Cloud Addon, media search access and"
+" Toolkit."
+msgstr "本站图片搜索不可用。请检查 Cloud Addon、媒体搜索权限和 Toolkit。"
+
+#: includes/Provider_Image_Source_Service.php:475
+msgid ""
+"Check the description for credentials or excessive length. Nothing was sent "
+"to Cloud."
+msgstr "请检查描述中是否含有凭据或文字过长。未向 Cloud 发送内容。"

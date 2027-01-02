@@ -38,6 +38,8 @@ authoritative host channel for tightening or broadening access.
 
 ## Decision
 
+The sidebar and stock image suggestions retain `edit_posts`. Hosted `site_media` search additionally requires `manage_options`, `upload_files`, Addon site authorization and current attachment access. This does not grant media writes or change the native WordPress picker.
+
 ### Scope-to-default-capability map
 
 `permission()` now maps the route scope to the default WordPress capability

@@ -92,8 +92,7 @@ $role_smoke_guard = static function () {
 };
 add_filter('npcink_toolbox_site_knowledge_cloud_request', static function ($handled, $payload) use ($role_smoke_guard) {
  if (!$role_smoke_guard()) { return $handled; }
- $media = 'media_library_search' === ($payload['input']['intent'] ?? '');
- return array('status'=>'ready','results'=>$media ? array(array('post_id'=>${site.image.id},'source_id'=>${site.image.id},'post_type'=>'attachment','source_type'=>'media','title'=>'Synthetic role acceptance candidate','url'=>wp_get_attachment_url(${site.image.id}),'score'=>0.9)) : array(),'media_evidence_items'=>array());
+ return array('status'=>'ready','results'=>array(),'media_evidence_items'=>array());
 }, 1, 2);
 add_filter('npcink_toolbox_image_source_cloud_request', static function ($handled) use ($role_smoke_guard) {
  if (!$role_smoke_guard()) { return $handled; }
@@ -170,15 +169,15 @@ add_action('set_transient', static function ($key) use ($role_smoke_guard) {
 		const inspector = page.locator('.npcink-toolbox-editor-support__image-inspector');
 		await inspector.waitFor();
 		await inspector.locator('input[type="search"]').fill(site.image.title);
-		const [imageResponse] = await Promise.all([
-			page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/image-candidates') && response.request().method() === 'POST', { timeout: 30000 }),
-			page.getByRole('button', { name: /Search site media|搜索站内媒体/ }).click(),
-		]);
-		assert.equal(imageResponse.status(), 200);
-		const imagePayload = await imageResponse.json();
-		assert.ok(Array.isArray(imagePayload.images));
-		assert.equal(imagePayload.images.length, role === 'author' ? 0 : 1, 'Actual object permissions filter another user’s attachment.');
-		roleResult.site_media_candidates = imagePayload.images.length;
+		const library = page.getByRole('button', { name: /Site media library|站内媒体库/ });
+		assert.equal(await library.count(), role === 'administrator' ? 1 : 0);
+		if (role !== 'administrator') {
+			const denied = await rest('image-candidates', {provider:'site_media',query:site.image.title});
+			assert.equal(denied.status,403);
+			roleResult.site_media_status=denied.status;
+		} else {
+			await page.getByRole('button', { name: /Search site media|搜索站内媒体/ }).waitFor();
+		}
 		await page.getByRole('button', { name: /External image library|外部图库/ }).click();
 		const [externalResponse] = await Promise.all([
 			page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/image-candidates') && response.request().method() === 'POST', { timeout: 30000 }),

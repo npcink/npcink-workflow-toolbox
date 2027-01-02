@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../assets/editor-content-support.js', import.meta.url), 'utf8');
+const canSearch = new Function('config', 'return ' + source.match(/const canSearchSiteMedia = (.+);/)[1]);
+for (const flag of [undefined, false, '', 'false', '0', true, '1']) assert.equal(canSearch({canSearchSiteMedia:flag}), flag === true || flag === '1');
 const flagExpression = source.match(/const canSubmitMetadataHandoff = (.+);/)[1];
 const canSubmit = new Function('config', 'return ' + flagExpression + ';');
 for (const value of [undefined, false, '', '0', 'false', 'true']) {
@@ -65,16 +67,32 @@ console.log('Metadata guidance: author fallback, fail-closed configuration and a
  assert.equal(selected,'unsplash');
 }
 
+// Render the actual picker controls for both permission states.
+{
+ const modes = source.slice(source.indexOf('const imageModeControl = createElement('),source.indexOf('const sourceSearchForm ='));
+ const render = new Function('createElement','__','imageSearchMode','imageRunning','activePicker','canSearchSiteMedia',modes+'return imageModeControl;');
+ for (const allowed of [false,true]) {
+  const buttons = render((tag,props,...children)=>tag==='div'?children.filter(Boolean):children[0],text=>text,'source',false,{libraryModeLabel:'library',sourceModeLabel:'source'},allowed);
+  assert.deepEqual(buttons,allowed?['library','source']:['source']);
+ }
+}
+
 // Opening a prefilled picker must not dispatch, even for legacy auto_search callers.
 {
  const open = source.slice(source.indexOf('function openImageSourcePicker('), source.indexOf('function openImageRecommendations('));
  const state = {};
  const setters = [...open.matchAll(/\b(set\w+)\(/g)].map(([,name])=>[name,value=>{state[name]=value;}]);
- const deps = {...Object.fromEntries(setters), normalizeImagePickerOptions:value=>value,
+ const deps = {...Object.fromEntries(setters), canSearchSiteMedia:false, normalizeImagePickerOptions:value=>value,
   imageSearchModeRef:{current:''},imageSourceRequestSeqRef:{current:0}};
  const picker = new Function(...Object.keys(deps),open+'return openImageSourcePicker;')(...Object.values(deps));
  picker({mode:'featured',initialQuery:'coffee',initialSearchMode:'source',autoSearch:true,auto_search:true});
  assert.equal(state.setImageQuery,'coffee');
+ picker({initialSearchMode:'library',initialQuery:'private'});
+ assert.equal(state.setImageQuery,'');
+ assert.equal(state.setImageSearchMode,'source');
+ deps.canSearchSiteMedia=true;
+ new Function(...Object.keys(deps),open+'return openImageSourcePicker;')(...Object.values(deps))({initialSearchMode:'library'});
+ assert.equal(state.setImageSearchMode,'library');
  assert.equal(state.setImageSourceResult,null);
  assert.equal(state.setImageRunning,'');
 }
@@ -120,7 +138,7 @@ for (const provider of ['pexels','pixabay','unsplash','site_media']) {
   const handler = new Function(...Object.keys(deps), source.slice(begin, finish) + `\nreturn ${name};`)(...Object.values(deps));
   await handler(null,null,scenario === 'refresh');
   if(scenario === 'refresh') assert.equal(deps.imageResultCache['synthetic-key'],undefined);
-  const dispatch = !['blank','cached'].includes(scenario);
+  const dispatch = scenario !== 'blank' && (scenario !== 'cached' || provider === 'site_media');
   assert.deepEqual(sent, dispatch ? [[provider,'fast_first',signal]] : []);
   assert.equal(shown.length, ['success','empty','cached','refresh'].includes(scenario) ? 1 : 0);
   assert.equal(starts, Number(dispatch), `${name}/${scenario}: one request starts.`);
@@ -207,6 +225,6 @@ for (const stale of [false,true]) {
  action.props.onClick();
 }
 assert.equal(located,1,'Only current and unique evidence can locate; no content write action exists.');
-const allFlows = new Function('__',source.match(/const flows = (\[[\s\S]*?\n\t\]);/)[0]+'\nreturn flows;')(text=>text);
+const allFlows = new Function('__', 'canSearchSiteMedia',source.match(/const flows = (\[[\s\S]*?\n\t\]);/)[0]+'\nreturn flows;')(text=>text);
 assert.deepEqual(allFlows.filter(flow=>flow.defaultVisible !== false).map(flow=>flow.intent),['format_content','publish_preflight','internal_links','image_candidates']);
 console.log('Article check: four defaults, honest completion/degradation, concise issues, exact collapsed paired evidence and stale navigation passed.');

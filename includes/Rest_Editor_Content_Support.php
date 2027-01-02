@@ -204,6 +204,10 @@ final class Rest_Editor_Content_Support extends Rest_Editor_Flow_Cache {
 
 		if ( 'image_candidates' === $intent ) {
 			$provider                               = sanitize_key( (string) $request->get_param( 'provider' ) );
+			// This route constructs its own query. Never forward a site-only request to a stock provider.
+			if ( 'site_media' === $provider ) {
+				return new WP_Error( 'npcink_toolbox_media_manual_only', __( 'Enter a natural-language description before searching the site media library.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
+			}
 			$result['sections']['image_candidates'] = $this->media_alt->editor_image_recommendation_section(
 				$this->editor_support_section(
 					$this->client->image_candidates(

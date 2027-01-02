@@ -298,6 +298,9 @@ function apply_filters( string $hook, $value, ...$args ) {
 		$site_knowledge_runtime = is_array( $args[0] ?? null ) ? $args[0] : array();
 		$npcink_toolbox_progressive_site_knowledge_inputs[] = is_array( $site_knowledge_runtime['input'] ?? null ) ? $site_knowledge_runtime['input'] : array();
 		if ( 'npcink-cloud/site-knowledge-status' === (string) ( $args[1] ?? '' ) ) {
+			if ( ! empty( $GLOBALS['revoke_during_evidence'] ) ) {
+				$GLOBALS['media_caps'] = array_diff( $GLOBALS['media_caps'], array( 'edit_post' ) );
+			}
 			if ( isset( $GLOBALS['npcink_toolbox_alt_cached_evidence'] ) ) {
 				return array( 'status' => 'ok', 'data' => array( 'result' => array( 'status' => 'ready', 'media_evidence_items' => $GLOBALS['npcink_toolbox_alt_cached_evidence'] ) ) );
 			}
@@ -321,7 +324,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 					'status'  => 'ready',
 					'intent'  => 'writing_support_plan',
 					'results' => array(
-						array( 'source_type' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 'media' : 'post', 'post_id' => 'media_library_search' === ( $site_knowledge_runtime['input']['intent'] ?? '' ) ? 88 : 991, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
+						array( 'source_type' => 'post', 'post_id' => 991, 'title' => 'Existing site article', 'url' => 'https://example.test/existing', 'score' => 0.82 ),
 					),
 				),
 			),
@@ -534,7 +537,7 @@ function npcink_toolbox_progressive_taxonomy_suggestions( array $input, bool $in
 
 function get_posts( array $args ): array {
 	return array(
-		(object) array( 'ID' => 31, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' ),
+		(object) array( 'ID' => 31, 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 0, 'post_password' => '', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' ),
 	);
 }
 
@@ -597,6 +600,7 @@ function npcink_cloud_addon_execute_toolbox_site_helper_runtime( array $payload,
 }
 
 function current_user_can( $capability, $post_id = 0 ): bool {
+	if ( isset( $GLOBALS['media_caps'] ) ) { return in_array( $capability, $GLOBALS['media_caps'], true ); }
 	if ( 'manage_options' === $capability && isset( $GLOBALS['sample_http'] ) ) { return 'admin_lost' !== $GLOBALS['review_case']; }
 	if ( isset( $GLOBALS['review_case'] ) && ( 'edit_posts' === $capability || 902 === $post_id ) ) { return 'denied' !== $GLOBALS['review_case']; }
 	if ( 'upload_files' === $capability ) { return ! empty( $GLOBALS['can_review_alt'] ); }
@@ -615,7 +619,7 @@ function get_post( int $post_id ) {
 		return $post;
 	}
 	if ( in_array( $post_id, array( 31, 88 ), true ) ) {
-		return (object) array( 'ID' => $post_id, 'post_type' => 'attachment', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
+		return (object) array( 'ID' => $post_id, 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 0, 'post_password' => '', 'post_title' => 'AI workflow diagram', 'post_excerpt' => 'Recommendation workflow', 'post_content' => 'Fast recommendation pipeline' );
 	}
 	return null;
 }
@@ -832,10 +836,15 @@ function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload, $ability,
 	return $GLOBALS['direct_knowledge_failure'];
 }
 $GLOBALS['direct_knowledge_failure'] = new WP_Error( 'concurrency', 'max active cloud runs' );
-foreach ( array( 'internal_links', 'writing_context', 'related_content', 'media_library_search' ) as $intent ) {
+foreach ( array( 'internal_links', 'writing_context', 'related_content' ) as $intent ) {
 	$response = $client->search_site_knowledge( array( 'query' => 'fixture', 'intent' => $intent ) );
 	$payload = $GLOBALS['direct_knowledge_payload'];
-	npcink_toolbox_provider_services_assert( $response === $GLOBALS['direct_knowledge_failure'] && ( 'media_library_search' === $intent ) === $payload['policy']['allow_fallback'], 'Preserve direct search errors and isolate text from fallback: ' . $intent );
+	npcink_toolbox_provider_services_assert( $response === $GLOBALS['direct_knowledge_failure'] && false === $payload['policy']['allow_fallback'], 'Preserve direct search errors and isolate text from fallback: ' . $intent );
+}
+unset( $GLOBALS['direct_knowledge_payload'] );
+foreach ( array( array( 'intent' => 'media_library_search' ), array( 'filters' => array( 'source_types' => array( 'media' ) ) ) ) as $legacy ) {
+	$retired = $client->search_site_knowledge( $legacy + array( 'query' => 'fixture' ) );
+	npcink_toolbox_provider_services_assert( is_wp_error( $retired ) && 410 === $retired->get_error_data()['status'] && ! isset( $GLOBALS['direct_knowledge_payload'] ), 'Retired media searches never dispatch text requests.' );
 }
 unset( $GLOBALS['direct_knowledge_failure'], $GLOBALS['direct_knowledge_payload'] );
 
@@ -1044,9 +1053,43 @@ npcink_toolbox_provider_services_assert( is_array( $quality ) && array() !== $qu
 $quality_json = wp_json_encode( $quality );
 npcink_toolbox_provider_services_assert( false === strpos( $quality_json, 'wp_insert_post' ) && false === strpos( $quality_json, 'update_post_meta' ), 'The quality contract never names WordPress write functions.' );
 
+// 8. Use the real Addon reader when available, only the transport is simulated.
+function wp_get_environment_type() { return 'production'; }
+class Npcink_Cloud_Native_Media_Transport {
+	public static function available() { return true; }
+	public static function search( $query ) {
+		$GLOBALS['media_queries'][] = $query;
+		return $GLOBALS['media_ids'];
+	}
+}
+$media_caps = array( 'manage_options', 'upload_files', 'read_post', 'edit_post' );
+$media_queries = array();
+$media_options = array( 'provider' => 'site_media' );
+$media_ids = array( 88 );
+$missing = $client->image_candidates( 'snow', $media_options );
+npcink_toolbox_provider_services_assert( is_wp_error( $missing ) && 503 === $missing->get_error_data()['status'] && ! $media_queries, 'An absent or old Addon cannot fall through to stock or generic search.' );
+if ( getenv( 'NPCINK_TEST_ADDON_ROOT' ) ) {
+	require getenv( 'NPCINK_TEST_ADDON_ROOT' ) . '/includes/Native_Media_Search.php';
+	$unsafe = $client->image_candidates( 'bearer abcdefghijklmnop', $media_options );
+	npcink_toolbox_provider_services_assert( is_wp_error( $unsafe ) && 422 === $unsafe->get_error_data()['status'] && ! $media_queries, 'Addon blocks sensitive text before transport.' );
+} else {
+	class FixtureMediaReader {
+		public function description_ids( $query ) { return Npcink_Cloud_Native_Media_Transport::search( $query ); }
+		public function can_return( $ids ) { return current_user_can( 'edit_post', 88 ); }
+	}
+	class_alias( FixtureMediaReader::class, 'Npcink_Cloud_Addon\Search\Native_Media_Search' );
+}
+$before_status = count( $npcink_toolbox_progressive_site_knowledge_inputs );
+$media_ids = array();
+$empty = $client->image_candidates( 'empty', $media_options );
+$media_ids = new WP_Error( 'media_search_unavailable' );
+$failed = $client->image_candidates( 'down', $media_options );
+npcink_toolbox_provider_services_assert( array() === $empty['images'] && is_wp_error( $failed ) && array( 'empty', 'down' ) === $media_queries && $before_status === count( $npcink_toolbox_progressive_site_knowledge_inputs ), 'No match and failure are distinct; neither loads evidence or retries.' );
+$media_ids = array( 88 );
 // 8. Site-media search keeps a sanitized string status even when the
 //    evidence status call answers with a full response payload or fails.
 $GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'ready';
+$media_queries = array();
 $site_media = $client->image_candidates( 'AI workflow diagram', array( 'provider' => 'site_media', 'per_page' => 5 ) );
 npcink_toolbox_provider_services_assert( is_array( $site_media ), 'Site-media search returns a candidate response.' );
 npcink_toolbox_provider_services_assert( 'ready' === (string) ( $site_media['status'] ?? '' ), 'Site-media search reports the sanitized Cloud readiness string, not the raw status payload (regression: shadowed status).' );
@@ -1057,8 +1100,17 @@ $site_media_error = $client->image_candidates( 'AI workflow diagram', array( 'pr
 npcink_toolbox_provider_services_assert( is_array( $site_media_error ), 'Site-media search survives a failing evidence status call without a fatal (regression: WP_Error status).' );
 npcink_toolbox_provider_services_assert( 'ready' === (string) ( $site_media_error['status'] ?? '' ), 'Site-media search keeps its Cloud search status when the evidence status call fails.' );
 
+npcink_toolbox_provider_services_assert( array( 'AI workflow diagram', 'AI workflow diagram' ) === $media_queries && count( $npcink_toolbox_progressive_site_knowledge_inputs ) === $before_status + 2 && array( 88 ) === end( $npcink_toolbox_progressive_site_knowledge_inputs )['media_attachment_ids'], 'One search and one bounded evidence read per hit.' );
+$GLOBALS['npcink_toolbox_site_knowledge_status_mode'] = 'ready';
+$GLOBALS['revoke_during_evidence'] = true;
+$revoked = $client->image_candidates( 'changed access', $media_options );
+unset( $GLOBALS['revoke_during_evidence'] );
+npcink_toolbox_provider_services_assert( is_wp_error( $revoked ) && 503 === $revoked->get_error_data()['status'] && 3 === count( $media_queries ), 'Revocation during evidence lookup suppresses results without a retry.' );
+$media_caps[] = 'edit_post';
 // REST image-source errors retain their status and safe diagnostics.
 $GLOBALS['npcink_toolbox_pause_options']['npcink_toolbox_settings'] = array( 'enable_image_source' => false );
+$disabled_site = $client->image_candidates( 'disabled', $media_options );
+npcink_toolbox_provider_services_assert( is_wp_error( $disabled_site ) && 403 === $disabled_site->get_error_data()['status'] && 3 === count( $media_queries ), 'Direct invocation respects the image source switch.' );
 $disabled_images = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'diagram' ) ) );
 npcink_toolbox_provider_services_assert( $disabled_images instanceof WP_Error && 'npcink_toolbox_disabled' === $disabled_images->get_error_code() && 403 === $disabled_images->get_error_data()['status'], 'Disabled image search returns a 403 error.' );
 unset( $GLOBALS['npcink_toolbox_pause_options']['npcink_toolbox_settings'] );
@@ -1078,6 +1130,15 @@ unset( $GLOBALS['stock_requests'] );
 $successful_images = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'AI workflow diagram', 'provider' => 'site_media' ) ) );
 npcink_toolbox_provider_services_assert( $successful_images instanceof WP_REST_Response && ! empty( $successful_images->get_data()['images'] ), 'Successful image search returns a REST response with candidates.' );
 
+$before = count( $media_queries );
+$request = new WP_REST_Request( array( 'query' => 'AI workflow diagram', 'provider' => 'site_media' ) );
+$controller->image_candidates( $request );
+npcink_toolbox_provider_services_assert( count( $media_queries ) === $before + 1, 'Repeat site query cannot consume a cached authorization.' );
+foreach ( array( array( 'edit_posts', 'upload_files' ), array( 'manage_options' ) ) as $media_caps ) {
+	$denied = $controller->image_candidates( $request );
+	npcink_toolbox_provider_services_assert( is_wp_error( $denied ) && 403 === $denied->get_error_data()['status'] && count( $media_queries ) === $before + 1, 'No cached IDs or dispatch after administrator or upload revocation.' );
+}
+unset( $GLOBALS['media_caps'] );
 echo "Provider services behavior checks passed.\n";
 
 // Pause rejects specialist work before any paid call, while preserving stored settings.
