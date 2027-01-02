@@ -78,7 +78,12 @@ namespace {
 		}
 		return $value;
 	}
-	function rest_validate_value_from_schema( $value, $schema, $name ) { return $schema === $name && is_array( $value ); }
+	function rest_validate_value_from_schema( $value, $schema, $name ) {
+		if ( is_array( $schema ) && 'string' === ( $schema['type'] ?? null ) ) {
+			return is_string( $value ) && ( ! isset( $schema['enum'] ) || in_array( $value, $schema['enum'], true ) );
+		}
+		return $schema === $name && is_array( $value );
+	}
 	function wp_get_ability( $name ) {
 		if ( isset( $GLOBALS['read_abilities'][ $name ] ) ) {
 			return $GLOBALS['read_abilities'][ $name ];
@@ -189,6 +194,10 @@ namespace {
 	check( 'POST' === $route['methods'] && 'string' === $route['args']['question']['type'] && 'object' === $route['args']['setting_preview']['type'], 'One authenticated POST accepts a question or a setting preview.' );
 	reset_case();
 	$GLOBALS['settings_available'] = $GLOBALS['allow_settings'] = true;
+	if ( '--toolkit' === ( $argv[1] ?? '' ) ) {
+		require __DIR__ . '/smart-ask-toolkit.php';
+		exit;
+	}
 	if ( '--agent' === ( $argv[1] ?? '' ) ) {
 		require __DIR__ . '/smart-ask-managed-agent.php';
 		exit;

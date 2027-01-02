@@ -21,6 +21,23 @@
 - Cloud `app/domain/runtime/managed_agent.py` 的 `Call`、`zhipu_managed.py` 的工具表与 Addon `9ca55fd` 的 `class-cloud-managed-agent.php` 仅接收 `search_articles`、`get_article`。Toolbox 的托管 HTTP 分派仍依赖 `site_content`；本地取证试点不是生产入口。不能改用范围更大的环境包、默认开启试点或放宽费用凭证来绕过此缺口。
 - 本地 `composer validate --no-check-publish`、`composer test:all`、`node tests/site-content-answer-ui-behavior.mjs` 与 Toolkit `php tests/smart-ask.php` 通过。未做付费、119、生产或人工验收。下一步先核定正式 Agent 接收现有最小投影的授权和费用边界，用同题验证读数、拒绝及追问，再决定退出；四包、知识库和选择器不提前删。
 
+### 环境信息接入选择（2027-01-02，离线跨仓）
+
+优先复用 `Smart_Ask_Evidence` 已有循环，让 WordPress 从已注册只读能力与 Toolkit 投影策略的交集中发现工具，Cloud 通过现有 `text.ai` 处理工具消息。不是给托管文章任务加环境权限，也不是在 Cloud 复制 WordPress 工具目录。旧选择器和 `local_only` 仍在，未更改运行入口。
+
+复现：`NPCINK_TEST_TOOLKIT_ROOT=/path/to/npcink-abilities-toolkit php tests/smart-ask-behavior.php --toolkit`。Toolbox `2955ff49` 上追加回归，Toolkit `0cb2374` 使用真实策略、参数准备、投影和语义；WordPress 注册、权限、读数、schema 校验及模型回复是本地替身。模型请求次数指模拟传输，不是费用记录。
+
+| 同一 REST 入口的输入 | 模拟模型请求 | 实际执行的模拟读取 | 结果 |
+|---|---:|---:|---|
+| PHP 是什么 | 1 | 0 | 不预取站点，不走分析包 |
+| 本站 PHP 版本 | 2 | 1 | 仅回传版本，不带内存限制 |
+| 负载与 OPcache，同时重复请求负载 | 2 | 2 | 保留零和关闭值，重复项不重读 |
+| OPcache 不可用 | 2 | 1 | `enabled` 未核实，不等于关闭 |
+| 越界字段或拒绝读取 | 各 2 | 0 | `invalid_arguments` 与 `denied` 分开 |
+| 第二轮返回前撤销读取权限 | 2 | 1 | 拒绝最终交付；不代表撤回先前已发的结果 |
+
+本地 `composer test:all` 通过，跨仓命令另跑通过。捕获最后一个 PHP 用例的两次合成请求，Cloud `7e15eb1e1` 的 `RuntimePayload` 和 `_resolve_runtime_fields` 均接受（`text.ai`、`pii`）。仅验证请求结构，不含 Addon 签名、供应商、正式站点或费用验收。无真实模型、内容写入或托管任务。下一关是已授权隔离环境中真实模型的选工具、答案、外发和计费；开发试点的敏感信息过滤、生产授权与费用提示未获正式验证，不应直接打开生产开关。若需回退本轮，仅撤回测试和这段证据，保留前置归档。
+
 ## 此前评审记录
 
 
