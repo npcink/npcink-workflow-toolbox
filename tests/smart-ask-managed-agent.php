@@ -151,7 +151,7 @@ $replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
 $waiting = $ask()->get_data();
 $pointer = $agent_options;
 // A pending article receipt cannot authorize a local-only environment lookup or a paid fallback.
-reset_case( 'fact', 'php_version' );
+reset_case();
 $before = count( $steps );
 $local = array( 'question' => 'What is the current PHP version?', 'source_hint' => '', 'local_only' => true );
 foreach ( array( $local, $local + $proof, $local + array( 'recheck' => true ) ) as $input ) {
