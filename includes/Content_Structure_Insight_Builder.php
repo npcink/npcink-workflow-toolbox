@@ -13,6 +13,7 @@ namespace Npcink_Toolbox;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/Public_Insight_Sampling.php';
+require_once __DIR__ . '/Insight_Pack_Read.php';
 
 final class Content_Structure_Insight_Builder {
 	use Public_Insight_Sampling;
@@ -34,6 +35,39 @@ final class Content_Structure_Insight_Builder {
 		'middle' => '中间的三分之一',
 		'newest' => '最新发布的三分之一',
 	);
+
+	/** Internal aggregate only. No REST registration, model dispatch or grant inheritance. */
+	public static function field_coverage( callable $grant ): array|\WP_Error {
+		$inventory = Insight_Pack_Read::open( $grant );
+		if ( $inventory instanceof \WP_Error ) {
+			return $inventory;
+		}
+		try {
+			$plan    = self::plan_strata( $inventory->date_ids(), self::sample_limit() );
+			$sample  = ( new self( $inventory ) )->collect_public_sample( $plan, true );
+			$flags   = array_intersect_key( self::sample_flags(), array_flip( array( 'missing_excerpt_rate', 'missing_featured_image_rate' ) ) );
+			$summary = self::summarize_sample( $plan, $sample, $flags, null );
+		} catch ( \Throwable $error ) {
+			return new \WP_Error( 'npcink_toolbox_inventory_unavailable', 'Public sample unavailable.', array( 'status' => 503 ) );
+		}
+		$error = Insight_Pack_Read::verify( $inventory, $grant );
+		if ( $error ) {
+			return $error;
+		}
+		$strata = array();
+		foreach ( $summary['strata'] as $row ) {
+			$strata[ $row['id'] ] = array(
+				'population_count' => $row['population_count'],
+				'sample_count'     => $row['sample_count'],
+				'sample_rates'     => $row['sample_count'] ? $row['sample_rates'] : null,
+			);
+		}
+		return array(
+			'scope'  => 'filtered_public_posts_and_pages',
+			'method' => $summary['method'],
+			'strata' => $strata,
+		);
+	}
 
 	/**
 	 * @return array<string,mixed>
