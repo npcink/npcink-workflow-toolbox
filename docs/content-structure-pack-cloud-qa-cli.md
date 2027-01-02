@@ -4,7 +4,7 @@
 
 产品边界：[deidentified-assistant-boundary-v1.md](deidentified-assistant-boundary-v1.md)。第一包（巡检摘要）手册：[insight-pack-cloud-qa-cli.md](insight-pack-cloud-qa-cli.md)。
 
-**不要**把本包当成第二套对话产品；薄 UI 挂在 **站点资料（Site Profile）**，与 Site Check Ask **双轨**。
+这是现有专项问答，不是独立对话产品。参见[四套专项分析的保留和退出条件](insight-pack-dev-notes-v1.md#2027-01-02四套专项分析保留事实逐步退出预设结论)。
 
 ---
 
@@ -26,9 +26,9 @@
 **可出站（有界）：**
 
 - `summary` 仅含发布统计与公开分析指标；完整 `post_counts`、草稿数和标题样本对象 ID 留在本地，不放进模型消息。
-- `taxonomies`：category / post_tag 总量、空项、低频项、`top_terms`（名称 + count）
+- `taxonomies`：category / post_tag 各按使用量降序最多取 100 项，返回所取数量、其中的空项、低频项、`top_terms`（名称 + count）
 - `structure_signals`：抽样公开篇的 excerpt / meta / featured / 字数桶 / 新鲜度桶；最多若干**公开标题**样本（比率为原始样本率）
-- `sampling`：按发布时间把已发布文章+页面分成最早/中间/最新三批，每批等间隔抽取（默认共 60 条内容，filter `npcink_toolbox_content_structure_sample_limit` 可调，范围 6–120）；给出每批的年份范围、总体数 vs 抽样数、每批样本率，以及按总体加权的 `weighted_rates`。只用 ID 查询总体，正文只在本地数字数，不外发。Toolbox 在答复上方分别列出 WordPress 的文章和页面发布总数，以及经过站点查询过滤后的抽样范围与实际抽查数。分类数量来自 WordPress 分类汇总，不是样本频数，也不假设分类互斥。
+- `sampling`：按发布时间把已发布文章+页面分成最早/中间/最新三批，每批等间隔抽取（默认共 60 条内容，filter `npcink_toolbox_content_structure_sample_limit` 可调，范围 6–120）；给出每批的年份范围、总体数 vs 抽样数、每批样本率，以及按总体加权的 `weighted_rates`。只用 ID 查询总体，正文只在本地数字数，不外发。Toolbox 在答复上方分别列出 WordPress 的文章和页面发布总数，以及经过站点查询过滤后的抽样范围与实际抽查数。分类数量不是文章抽样频数，分类可重叠。当前结果不能证明全部分类项总量，查询失败也可能显示为零。
 - `top_findings`：结构 / SEO 健康建议（suggestion_only）
 - 操作员问题文案
 
@@ -63,14 +63,6 @@ Cap：`manage_options`（`cap.toolbox.admin`）。实现：`includes/Rest_Conten
 ---
 
 ## 后台薄 UI（中文路径）
-
-1. 左侧：**Npcink AI** → **流程工具箱**
-2. 顶部页签：**站点资料**（Site Profile；**不是**「站点检查」，也不是「图片处理」）
-3. **智能提问** → 选择「内容结构」 → 改问题 → **提问**
-
-直达（magick-ai）：
-
-`https://magick-ai.local/wp-admin/admin.php?page=npcink-toolbox&toolbox_tab=context`
 
 在 **智能提问** 页直接描述内容结构问题；与巡检摘要共用 hosted AI 通道，不手选资料包。
 
