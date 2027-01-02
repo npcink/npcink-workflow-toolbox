@@ -298,6 +298,7 @@ function apply_filters( string $hook, $value, ...$args ) {
 		$site_knowledge_runtime = is_array( $args[0] ?? null ) ? $args[0] : array();
 		$npcink_toolbox_progressive_site_knowledge_inputs[] = is_array( $site_knowledge_runtime['input'] ?? null ) ? $site_knowledge_runtime['input'] : array();
 		if ( 'npcink-cloud/site-knowledge-status' === (string) ( $args[1] ?? '' ) ) {
+			if ( 'evidence' === ( $GLOBALS['withdraw_at'] ?? '' ) ) { $GLOBALS['managed_ids'] = array(); }
 			if ( ! empty( $GLOBALS['revoke_during_evidence'] ) ) {
 				$GLOBALS['media_caps'] = array_diff( $GLOBALS['media_caps'], array( 'edit_post' ) );
 			}
@@ -429,6 +430,7 @@ function get_terms( array $args ): array|WP_Error {
 }
 
 function npcink_toolbox_provider_services_media_inventory( array $input ): array {
+	if ( 'inventory' === ( $GLOBALS['withdraw_at'] ?? '' ) ) { $GLOBALS['managed_ids'] = array(); }
 	return array(
 		'success' => true,
 		'data'    => array(
@@ -842,10 +844,12 @@ foreach ( array( 'internal_links', 'writing_context', 'related_content' ) as $in
 	npcink_toolbox_provider_services_assert( $response === $GLOBALS['direct_knowledge_failure'] && false === $payload['policy']['allow_fallback'], 'Preserve direct search errors and isolate text from fallback: ' . $intent );
 }
 unset( $GLOBALS['direct_knowledge_payload'] );
-foreach ( array( array( 'intent' => 'media_library_search' ), array( 'filters' => array( 'source_types' => array( 'media' ) ) ) ) as $legacy ) {
+foreach ( array( array( 'intent' => 'media_library_search' ), array( 'filters' => array( 'source_types' => array( 'media' ) ) ), array( 'filters' => array( 'source_types' => array( ' media ' ) ) ), array( 'filters' => array( 'POST_TYPES' => array( 'attachment' ) ) ) ) as $legacy ) {
 	$retired = $client->search_site_knowledge( $legacy + array( 'query' => 'fixture' ) );
 	npcink_toolbox_provider_services_assert( is_wp_error( $retired ) && 410 === $retired->get_error_data()['status'] && ! isset( $GLOBALS['direct_knowledge_payload'] ), 'Retired media searches never dispatch text requests.' );
 }
+$client->search_site_knowledge( array( 'query' => 'fixture', 'filters' => array( 'post_types' => array( 'post' ) ) ) );
+npcink_toolbox_provider_services_assert( array( 'post' ) === $GLOBALS['direct_knowledge_payload']['input']['filters']['post_types'], 'Article filters still dispatch.' );
 unset( $GLOBALS['direct_knowledge_failure'], $GLOBALS['direct_knowledge_payload'] );
 
 // ---- Site Knowledge status round trip -----------------------------------
@@ -1056,6 +1060,11 @@ npcink_toolbox_provider_services_assert( false === strpos( $quality_json, 'wp_in
 // 8. Use the real Addon reader when available, only the transport is simulated.
 function wp_get_environment_type() { return 'production'; }
 class Npcink_Cloud_Native_Media_Transport {
+	public static function managed() { return true; }
+	public static function managed_list_ids( $ids, &$failed ) {
+		$failed = ! empty( $GLOBALS['managed_check_failed'] );
+		return $GLOBALS['managed_ids'] ?? $ids;
+	}
 	public static function available() { return true; }
 	public static function search( $query ) {
 		$GLOBALS['media_queries'][] = $query;
@@ -1130,6 +1139,17 @@ unset( $GLOBALS['stock_requests'] );
 $successful_images = $controller->image_candidates( new WP_REST_Request( array( 'query' => 'AI workflow diagram', 'provider' => 'site_media' ) ) );
 npcink_toolbox_provider_services_assert( $successful_images instanceof WP_REST_Response && ! empty( $successful_images->get_data()['images'] ), 'Successful image search returns a REST response with candidates.' );
 
+if ( getenv( 'NPCINK_TEST_ADDON_ROOT' ) ) {
+	foreach ( array( 'inventory', 'evidence', 'failure' ) as $withdraw_at ) {
+		$managed_check_failed = 'failure' === $withdraw_at;
+		$before = count( $media_queries );
+		$reads = count( $npcink_toolbox_progressive_site_knowledge_inputs );
+		$revoked = $client->image_candidates( 'managed visibility', $media_options );
+		npcink_toolbox_provider_services_assert( is_wp_error( $revoked ) && 503 === $revoked->get_error_data()['status'] && $before + 1 === count( $media_queries ) && $reads + ( 'evidence' === $withdraw_at ? 1 : 0 ) === count( $npcink_toolbox_progressive_site_knowledge_inputs ), 'Managed recheck blocks delivery without retry: ' . $withdraw_at );
+		unset( $managed_ids, $managed_check_failed );
+	}
+	unset( $withdraw_at );
+}
 $before = count( $media_queries );
 $request = new WP_REST_Request( array( 'query' => 'AI workflow diagram', 'provider' => 'site_media' ) );
 $controller->image_candidates( $request );
