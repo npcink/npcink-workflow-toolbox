@@ -122,7 +122,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$runtime_payload = array(
 			'ability_name'            => 'npcink-toolbox/ai-content-support',
 			'contract_version'        => 'hosted_ai_content_support.v1',
-			'profile_id'              => 'text.ai',
+			'profile_id'              => 'cloud.text-runtime',
 			'execution_kind'          => 'text',
 			'execution_pattern'       => 'inline',
 			'summary_prompt_mode'     => $is_fast_summary ? 'fast_summary_v2' : ( 'summary_suggestions' === $intent ? 'full_quality_contract' : '' ),
@@ -580,7 +580,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 		$runtime_payload     = array(
 			'ability_name'        => 'npcink-toolbox/ai-site-helper',
 			'contract_version'    => 'hosted_ai_site_helper.v1',
-			'profile_id'          => 'text.ai',
+			'profile_id'          => 'cloud.text-runtime',
 			'execution_kind'      => 'text',
 			'execution_pattern'   => 'inline',
 			'input'               => array(
@@ -729,7 +729,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 				'cloud_runtime'             => 'npcink_cloud_addon',
 				'cloud_ability'             => sanitize_text_field( (string) ( $runtime_payload['ability_name'] ?? 'npcink-toolbox/ai-content-support' ) ),
 				'contract_version'          => sanitize_text_field( (string) ( $runtime_payload['contract_version'] ?? 'hosted_ai_content_support.v1' ) ),
-				'hosted_profile'            => sanitize_text_field( (string) ( $runtime_payload['profile_id'] ?? 'text.ai' ) ),
+				'hosted_profile'            => sanitize_text_field( (string) ( $runtime_payload['profile_id'] ?? 'cloud.text-runtime' ) ),
 				'model_id'                  => sanitize_text_field( (string) ( $result['model_id'] ?? '' ) ),
 				'intent'                    => sanitize_key( $intent ),
 				'status'                    => sanitize_key( (string) ( $result['status'] ?? ( $response['status'] ?? 'ready' ) ) ),
@@ -839,7 +839,7 @@ final class Provider_Hosted_AI_Service extends Provider_Client_Support {
 				'cloud_runtime'                 => 'npcink_cloud_addon',
 				'cloud_ability'                 => sanitize_text_field( (string) ( $runtime_payload['ability_name'] ?? 'npcink-toolbox/ai-site-helper' ) ),
 				'contract_version'              => sanitize_text_field( (string) ( $runtime_payload['contract_version'] ?? 'hosted_ai_site_helper.v1' ) ),
-				'hosted_profile'                => sanitize_text_field( (string) ( $runtime_payload['profile_id'] ?? 'text.ai' ) ),
+				'hosted_profile'                => sanitize_text_field( (string) ( $runtime_payload['profile_id'] ?? 'cloud.text-runtime' ) ),
 				'model_id'                      => sanitize_text_field( (string) ( $result['model_id'] ?? '' ) ),
 				'intent'                        => sanitize_key( $intent ),
 				'status'                        => sanitize_key( (string) ( $result['status'] ?? ( $response['status'] ?? 'ready' ) ) ),

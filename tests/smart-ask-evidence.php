@@ -638,7 +638,7 @@ namespace {
 		array( '周日清箱 #10，记录号 #876543210，处理 876543219 本。#876543219', '周日清箱 #10，记录号 #876543210，处理 876543219 本。', '' ),
 		array( '周日清箱。&#35;876543219', '周日清箱。', '' ),
 		array( "周日清箱。\n[原文](https://example.invalid/article)", '周日清箱。', '' ),
-		array( 'WordPress.org、WordPress.com、text.ai 和数组 [0][1] 都是示例。', 'WordPress.org、WordPress.com、text.ai 和数组 [0][1] 都是示例。', '' ),
+		array( 'WordPress.org、WordPress.com、cloud.text-runtime 和数组 [0][1] 都是示例。', 'WordPress.org、WordPress.com、cloud.text-runtime 和数组 [0][1] 都是示例。', '' ),
 		array( "周日清箱。\n来源：[交接记录注明当班负责](https://example.invalid/article)", "周日清箱。\n交接记录注明当班负责", '' ),
 		array( "周日清箱。\n```\n原文：https://example.invalid/article\n```", '', 'link' ),
 		array( "周日清箱。\n" . str_repeat( "来源：https://example.invalid/article\n", 9 ), '周日清箱。', '' ),

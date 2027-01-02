@@ -60,7 +60,7 @@ final class Editor_Body_FAQ {
 			$payload = array(
 				'ability_name'        => 'npcink-toolbox/ai-content-support',
 				'contract_version'    => 'hosted_ai_content_support.v1',
-				'profile_id'          => 'text.ai',
+				'profile_id'          => 'cloud.text-runtime',
 				'execution_kind'      => 'text',
 				'execution_pattern'   => 'inline',
 				'input'               => array(
