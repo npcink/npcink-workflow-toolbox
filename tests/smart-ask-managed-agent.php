@@ -112,11 +112,14 @@ check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
 final class Npcink_Cloud_Managed_Agent {
 	public static bool $sharing = true;
 	public static bool $recent = false;
+	public static bool $content = false;
+	public static function can_query_public_content(): bool { return self::$content; }
 	public static function can_list_recent_posts(): bool { return self::$recent; }
 	public static function can_classify(): bool { return self::$sharing; }
 }
 define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
 $action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action();
+check( $action === \Npcink_Toolbox\Smart_Ask_Managed_Agent::content_notice_action() && str_contains( $action, ':usage-v6:' ), 'New notice binds the public content scope.' );
 $proof = array( 'ask_notice' => wp_create_nonce( $action ) );
 foreach ( array( $plain, $plain + array( 'agent_fee' => 'legacy' ), $plain + array( 'ask_notice' => null ), $plain + array( 'ask_notice' => wp_create_nonce( $action . 'old' ) ), $new + $proof, $plain + $proof + array( 'image_context_id' => 42 ), array( 'source_hint' => 'site_content' ) + $plain + $proof ) as $bad ) {
 	$request->input = $bad;
@@ -155,6 +158,10 @@ $pointer = $agent_options;
 // A pending article receipt cannot authorize a local-only environment lookup or a paid fallback.
 reset_case();
 $before = count( $steps );
+foreach ( array( 'usage-v4', 'usage-v5' ) as $legacy ) {
+	$request->input = $plain + array( 'ask_notice' => wp_create_nonce( str_replace( 'usage-v6', $legacy, $action ) ) );
+	check( is_wp_error( $ask() ) && ! $calls && ! $dispatch && count( $steps ) === $before && $pointer === $agent_options, 'Stale notice cannot start or consume a pending task.' );
+}
 $local = array( 'question' => 'What is the current PHP version?', 'source_hint' => '', 'local_only' => true );
 foreach ( array( $local, $local + $proof, $local + array( 'recheck' => true ) ) as $input ) {
 	$request->input = $input;
@@ -179,6 +186,18 @@ $replies = array( $done );
 check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && count( $steps ) === $before + 1 && ! $dispatch, 'One selected recent task without a second answer.' );
 $messages = $calls[0][0]['input']['messages'];
 check( $messages[1] === $original[1] && str_starts_with( $messages[0]['content'], $original[0]['content'] ) && str_contains( $messages[0]['content'], 'manual excerpt' ) && str_contains( $messages[0]['content'], 'Unknown is not missing' ), 'Only selector capabilities change; no site facts or question rewriting.' );
+Npcink_Cloud_Managed_Agent::$content = true;
+reset_case( 'guidance', '', 'A manual excerpt is a short description.' );
+$request->input = array( 'question' => '什么是手动摘要？' ) + $proof;
+$before = count( $steps );
+check( 'general_guidance' === $ask()->get_data()['answer_basis'] && count( $calls ) === 1 && ! $dispatch && count( $steps ) === $before, 'Guidance does not read site content.' );
+reset_case( 'route', 'site_content' );
+$question = '对比早期和近期文章，哪些需要补手动摘要或特色图？它们集中在哪些分类？';
+$request->input = array( 'question' => $question ) + $proof;
+$replies = array( $done );
+check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && ! $dispatch && count( $steps ) === $before + 1 && end( $steps )['task'] === $question, 'One unchanged task without a second answer or preselected evidence.' );
+$system = $calls[0][0]['input']['messages'][0]['content'];
+check( str_contains( $system, 'association count' ) && ! str_contains( $system, 'This listing cannot' ) && ! str_contains( $messages[0]['content'], 'association count' ) && ! str_contains( json_encode( array( $calls, $steps ) ), 'usage-v6' ), 'Only the available capability is described; proof stays local.' );
 foreach ( array( 'page_quality', 'content_structure' ) as $source ) {
 	reset_case( 'route', $source );
 	$request->input = array( 'question' => '全站抽样检查结果如何？' ) + $proof;

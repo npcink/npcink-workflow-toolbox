@@ -11792,8 +11792,8 @@ msgid "Only offline Agent tasks are free. Other questions, including those from 
 msgstr "仅离线 Agent 任务免费。其他提问（包括从站点检查进入的提问）可能会将问题和相关站点信息发送至 Cloud，并产生费用。"
 
 #: includes/Admin_Page.php
-msgid "Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits."
-msgstr "云端处理按用量计费，任务失败也可能产生费用。分析本站文章时，问题和相关公开文章会发送给智谱，成功交付另收 5 积分。"
+msgid "Cloud processing is billed by usage, even if a task fails. For site content questions, Zhipu may receive your question, relevant public articles, post IDs, titles, publication dates, field status, category and tag names, and post and association counts. Successful delivery costs 5 additional credits."
+msgstr "云端处理按用量计费，任务失败也可能产生费用。查询站点内容时，可能向智谱发送问题、相关公开文章、文章编号、标题、发布时间、字段设置情况、分类和标签名称，以及文章数量和关联计数。成功交付另收 5 积分。"
 
 #: includes/Smart_Ask_Managed_Agent.php:75
 msgid "Keep the question and details within 1000 characters."
