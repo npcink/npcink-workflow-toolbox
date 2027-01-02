@@ -11,6 +11,16 @@
 
 每步重放同一任务：通用解释不读站点；本站版本只报告实测值；追问升级建议不假装已经升级。核对调用、费用、等待、授权撤回、外发和副作用；失败不能变成空结果、猜测或第二次扣费。未证实覆盖就停在该边界。回退用独立提交的 Git 反向变更，先核对在途任务，不双跑。只有真实高频成本、延迟或任务失败证据才重开优化，优先修通用能力，不恢复逐题规则。
 
+### 第一步核对结果（2027-01-02，本地）
+
+恢复点 `f3433b00`。**未移除直答**：目前有可复用的读数，但默认入口没有已验收的 Agent 替代。下面的计数是离线测试，不是供应商账单。
+
+- 本地快捷请求：三个问题各执行一次对应区段、零模型、零资料包；撤权后重查零执行。单项缺失、读取异常、Toolkit 不可用均报错，不用零值代替。模型 `fact` 对照为每题一次模拟选择、一次授权读取，读数不回送模型。没有 WordPress 内容写入。
+- 托管开发入口：携带 `NPCINK_MANAGED_AGENT_HTTP_GRANT` 时，`Rest_Controller` 在解析前拒绝无费用凭证的快捷请求，混入 `ask_notice` 也不合法。已有文章任务等待时，三个拒绝场景均未追加模型调用、任务步骤或改变原回执，原任务仍可继续。`smart_ask_direct_` 是签名分类标识，不是零费用本地直答。
+- Toolkit `0cb2374` 的 `Smart_Ask_Projection` 离线合成数据：`get-environment-snapshot` 的 `runtime.php_version` 和 `load` 可选；该投影不接受 `opcache` 区段，已有 `wp-ops-diagnostics-detail` 能投影 `opcache.available,enabled`，关闭值 `false` 保留，无需新建工具。未验证真实模型选取、现场采样时间或实际延时。
+- Cloud `app/domain/runtime/managed_agent.py` 的 `Call`、`zhipu_managed.py` 的工具表与 Addon `9ca55fd` 的 `class-cloud-managed-agent.php` 仅接收 `search_articles`、`get_article`。Toolbox 的托管 HTTP 分派仍依赖 `site_content`；本地取证试点不是生产入口。不能改用范围更大的环境包、默认开启试点或放宽费用凭证来绕过此缺口。
+- 本地 `composer validate --no-check-publish`、`composer test:all`、`node tests/site-content-answer-ui-behavior.mjs` 与 Toolkit `php tests/smart-ask.php` 通过。未做付费、119、生产或人工验收。下一步先核定正式 Agent 接收现有最小投影的授权和费用边界，用同题验证读数、拒绝及追问，再决定退出；四包、知识库和选择器不提前删。
+
 ## 此前评审记录
 
 

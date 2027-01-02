@@ -150,6 +150,14 @@ unset( $fixture_grant );
 $replies = array_fill( 0, 5, array( 'status' => 'waiting' ) );
 $waiting = $ask()->get_data();
 $pointer = $agent_options;
+// A pending article receipt cannot authorize a local-only environment lookup or a paid fallback.
+reset_case( 'fact', 'php_version' );
+$before = count( $steps );
+$local = array( 'question' => 'What is the current PHP version?', 'source_hint' => '', 'local_only' => true );
+foreach ( array( $local, $local + $proof, $local + array( 'recheck' => true ) ) as $input ) {
+	$request->input = $input;
+	check( is_wp_error( $ask() ) && ! $calls && ! $dispatch && count( $steps ) === $before && $pointer === $agent_options, 'Local-only must fail closed under the HTTP grant without touching the article receipt.' );
+}
 reset_case( 'route', 'site_ops' );
 $request->input = array( 'question' => '检查站点健康情况' ) + $proof;
 check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && $pointer === $agent_options, 'Unrelated question does not consume a pending article task.' );

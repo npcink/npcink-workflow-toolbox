@@ -290,6 +290,21 @@ namespace {
 		check( str_contains( $data['answer'], '2026-11-29 02:40 (UTC+05:45)' ), 'Sampling time reflects the WordPress timezone and local date rollover.' );
 		check( '' === $data['run_id'] && ! $data['direct_wordpress_write'] && 'no-store' === $response->headers['Cache-Control'], 'The local answer preserves no-store and read-only status.' );
 	}
+	// Exercise actual shortcut payloads, including rechecks. Never infer consent from a configured client.
+	$GLOBALS['configured'] = true;
+	$shortcut_probe = clone $probe;
+	$GLOBALS['environment_ability'] = $shortcut_probe;
+	foreach ( array( 'runtime' => 'What is the current PHP version?', 'load' => 'What is the current system load?', 'opcache' => 'OPcache status' ) as $section => $question ) {
+		$request->input = array( 'question' => $question, 'source_hint' => '', 'local_only' => true );
+		foreach ( array( true, false ) as $allowed ) {
+			$shortcut_probe->allow = $allowed;
+			$shortcut_probe->calls = array();
+			if ( ! $allowed ) $request->input['recheck'] = true;
+			$result = $controller->smart_ask( $request );
+			check( $allowed ? ! is_wp_error( $result ) : is_wp_error( $result ), 'Recheck observes permission withdrawal.' );
+			check( ( $allowed ? array( array( 'sections' => array( $section ) ) ) : array() ) === $shortcut_probe->calls && ! $GLOBALS['calls'] && ! $GLOBALS['dispatch'], 'One scoped read or none; no model or pack fallback.' );
+		}
+	}
 	$semantic_probe = clone $probe;
 	$semantic_probe->calls = array();
 	foreach ( array( 'runtime' => 'Which PHP release are we running?', 'load' => '机器现在忙不忙？给我负载值', 'opcache' => '有没有开着 OPcache 呀？' ) as $section => $natural ) {
