@@ -56,7 +56,6 @@ final class Plugin {
 	public function register_hooks(): void {
 		require_once __DIR__ . '/Public_Site_Info.php';
 		Public_Site_Info::register();
-		require_once __DIR__ . '/Public_Article_Grants.php';
 		require_once __DIR__ . '/Daily_Article_Access.php';
 		Daily_Article_Access::register();
 		( new Article_Credential_Check() )->register_hooks();

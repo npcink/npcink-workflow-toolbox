@@ -1,13 +1,13 @@
 # 用 AI 查找本站公开文章
 
-以下适用于独立 MCP 搜索候选版本（未发布）。普通站点无需连接 Npcink Cloud。已配对的开发站仍沿用原许可。
+以下适用于独立 MCP 和 Workspace 搜索候选版本（未发布）。普通站点无需连接 Npcink Cloud。已配对的开发站仍沿用原许可。
 
 ## 站长开通与撤销
 
 1. **只用本地 Agent**：启用 Abilities Toolkit 和官方 MCP Adapter。在“AI 能力集”中找到“通过 MCP Adapter 搜索公开文章”，选择本站能编辑他人文章的账号并保存。用该账号连接 MCP 并刷新工具。无需 Toolbox、Governance Core 或 Cloud Addon。
-2. **用 WordPress 工作区**：启用同版配套 Toolkit、Workflow Toolbox 和官方 AI 工作区。在 Toolbox → 开始 → 支持详情 → 已保存的内容偏好 → 公开文章搜索中单独选择账号并保存。仍需工作区使用权和支持工具的模型。
+2. **用 WordPress 工作区**：启用 Abilities Toolkit 和官方 AI 工作区。在“AI 能力集”中找到“通过 WordPress AI 工作区搜索公开文章”，单独选择账号并保存。仍需工作区使用权和支持工具的模型。无需 Toolbox 或 Cloud Addon。
 3. 两个入口默认关闭，各选一个账号，不代建登录凭据或开通付费搜索。普通站点每分钟共享 10 次本地搜索。选择“关闭”并保存可分别撤销；已交付的内容不会从客户端、模型或历史记录中收回。停用不是撤销。
-4. **旧版升级**：先撤销旧 Toolbox MCP 授权、断开长连接，升级 Toolkit 再升级 Toolbox。确认 Workspace 账号并保存以清除旧 MCP 字段，最后在 Toolkit 重新授权。新版不导入旧许可；回退前也要清除旧字段，以免旧版重新识别。不要用旧版卸载脚本清理共享计数。
+4. **旧版升级**：先在旧 Toolbox 撤销 Workspace 和残留的旧 MCP 许可、断开长连接，再升级 Toolkit、Toolbox。在 Toolkit 单独授权 Workspace；已有 Toolkit MCP 许可不变。新入口不导入旧许可。若已先升级，旧许可只保留在旧选项中，降级前须核实并撤销，防止被旧版重新识别。不要用旧版卸载脚本清理共享计数。
 
 ## 查某个名称或短语
 
@@ -126,3 +126,8 @@ Toolbox `4dfd8263`、Toolkit `011f002`，WordPress 7.2、官方 AI 1.6.0、MCP A
 基线 Toolbox 2adfb4f7、Addon c5d901c、Toolkit 0dba66c。普通 Workspace 由 Daily_Article_Access 注册，Public_Article_Grants 在偏好页授权，实际检索已在 Toolkit。移交普通入口与独立授权，保留 119 配对试点与 Public_Site_Info 的实时授权读取；旧选项不导入、不删除。升级前撤销旧许可，升级 Toolkit、Addon 后再换 Toolbox 并单独重新授权。混装或未授权不得开启新工具。
 
 编辑器 library → site_media → Provider_Image_Source_Service → 通用 media_library_search 在远程文本后端可能失败；替换为 Addon 原生描述检索，取消此入口浏览器和 transient 命中绕过复核。保留 Toolkit 媒体清单、已有视觉证据、人工采纳和外部图库。不得重新识别、建索引、自动降级或重放在途请求。验证撤权、停用、未命中与失败、单次检索和旧入口退出。回退前停新请求、核对在途及费用、两边撤销授权，先恢复 Toolbox 再恢复依赖。只有真实兼容阻塞才重开旧路径。
+
+### 本地候选进度（归档 3d624a3d；取代上述历史安装说明）
+
+- 普通 Workspace 已移交 Toolkit `57161bc`。本仓退出工具注册和旧偏好表单，保留 119 已配对的开发试点。公开站点信息使用自身选项实时复核，未转移授权。普通站点的旧文章授权键只保留卸载清理；不自动迁移。Toolkit 单装测试覆盖当前回合、撤权、同名对象和限流；本仓加载真实 Toolkit 离线查询，剩余七次由 Workspace 一次、MCP 六次共用，下一次拒绝。公开原文片段、未命中、读取不全、失败、撤权和站点资料回归通过。无真实 Cloud、付费、文章写入或在途任务。尚未做新版 119、PC、正式客户或人工验收。
+- Addon `eab0ba7` 仅抽取读取接口。编辑器旧路径和缓存尚未切换：Rest_Controller 的 cap.toolbox.image_source 默认 edit_posts，tests/smoke-editor-real-roles-browser.mjs 预期编辑和作者也能检索、按对象过滤。原生托管搜索要求 manage_options 和 upload_files。切换前需确认是否收窄角色，不能直接放宽付费权限或把权限不足显示为未命中。未验证通用后端在现场是否失败。
