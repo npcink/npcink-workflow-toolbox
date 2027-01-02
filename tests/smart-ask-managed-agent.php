@@ -34,6 +34,17 @@ foreach ( array( 'admin' => false, 'origin' => 'https://other.invalid', 'addon' 
 	check( is_wp_error( $ask() ), $key );
 	$$key = $before;
 }
+check( is_wp_error( $ask() ) && ! $steps && ! $agent_options, 'Old Addon cannot start a new paid task without its reader.' );
+$existing = str_repeat( 'a', 32 );
+$pointer = array( $existing, wp_create_nonce( 'npcink_managed_agent:1:' . $existing ), 'digest', time() + 900 );
+$agent_options['npcink_ask_2'] = $pointer;
+$token = hash_hmac( 'sha256', 'poll:' . wp_json_encode( array( 1, 2, wp_get_session_token(), $pointer ) ), wp_salt() );
+$resume = static fn() => \Npcink_Toolbox\Smart_Ask_Managed_Agent::answer( '', '', $token, true );
+check( is_wp_error( $resume() ) && ! $steps && $agent_options['npcink_ask_2'] === $pointer, 'Old Addon cannot consume a pending search key.' );
+class_alias( WP_Error::class, \Npcink_Cloud_Addon\Search\Native_Article_Search::class );
+$replies = array( array( 'status' => 'succeeded', 'answer' => 'Restored' ) );
+check( ! is_wp_error( $resume() ) && ! $agent_options && array( 'poll' ) === array_column( $steps, 'action' ) && $existing === $steps[0]['task_id'], 'Restoring Addon only polls the original task.' );
+$steps = array();
 $locked = true;
 check( is_wp_error( $ask() ) && ! $steps, 'Concurrent start fails closed.' );
 $locked = false;
@@ -51,7 +62,7 @@ $replies = array( array( 'status' => 'waiting' ), $done + array( 'read_posts' =>
 ) ) );
 check( ! class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Local answers do not load article search.' );
 $response = $ask();
-check( class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST uses the reader without enabling the Posts UI.' );
+check( ! class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST leaves search to Addon.' );
 $data = $response->get_data();
 check( array( array( 'title' => '#42 Example', 'url' => 'https://example.test/?p=42' ) ) === $data['article_links'], 'Only a local post URL, no supplied URL.' );
 check( $data['ok'] && '没有匹配文章' === $data['answer'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['setting_review'] ) && 'no-store' === $response->headers['Cache-Control'], 'Answer only.' );

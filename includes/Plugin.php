@@ -54,16 +54,6 @@ final class Plugin {
 	}
 
 	public function register_hooks(): void {
-		if ( ( is_admin() && 'production' === wp_get_environment_type() )
-			|| ( defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) ) {
-			require_once __DIR__ . '/Native_Media_Search.php';
-			( new Native_Media_Search() )->register_hooks();
-		}
-		if ( ( is_admin() && 'production' === wp_get_environment_type() )
-			|| ( defined( 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) ) {
-			require_once __DIR__ . '/Native_Article_Search.php';
-			( new Native_Article_Search() )->register_hooks();
-		}
 		require_once __DIR__ . '/Public_Site_Info.php';
 		Public_Site_Info::register();
 		require_once __DIR__ . '/Public_Article_Grants.php';

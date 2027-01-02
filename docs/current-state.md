@@ -6,7 +6,7 @@ release ledger. Follow [AGENTS.md](../AGENTS.md) for startup, read
 [development freeze](development-freeze-2026-11-09.md) before selecting work.
 Use the owning contract below when summaries disagree.
 
-[Native search pilot: evidence, boundaries and stop conditions](native-search-enhancement-2026-12-17.md) — opt-in local/development Posts and Media Library description search; off by default. Start with the 2026-12-23 closeout for current boundaries, evidence and troubleshooting.
+[Native search handoff](native-search-enhancement-2026-12-17.md) — Cloud Addon owns Posts and Media Library description search. Toolbox only consumes the authorized reader; start with the 2027-01-02 cutover.
 
 ## Product Snapshot
 
