@@ -37,7 +37,7 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			);
 		}
 
-		$intent = sanitize_key( (string) ( $input['intent'] ?? 'site_search' ) );
+		$intent  = sanitize_key( (string) ( $input['intent'] ?? 'site_search' ) );
 		$filters = is_array( $input['filters'] ?? null ) ? $this->sanitize_payload( $input['filters'] ) : array();
 		// Never reinterpret a retired image request as a paid text query.
 		if ( 'media_library_search' === $intent || in_array( 'media', (array) ( $input['filters']['source_types'] ?? array() ), true )

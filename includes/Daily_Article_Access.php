@@ -11,7 +11,7 @@ use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
 defined( 'ABSPATH' ) || exit;
 
 final class Daily_Article_Access {
-	public const TOOLKIT_WORKSPACE = true;
+	public const TOOLKIT_WORKSPACE         = true;
 	public const TOOLKIT_MCP               = true;
 	public const OPTION                    = 'npcink119_daily';
 	public const ABILITY                   = 'npcink-toolbox/search-public-articles';

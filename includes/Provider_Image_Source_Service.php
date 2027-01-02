@@ -479,13 +479,13 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 				? new WP_Error( 'npcink_toolbox_invalid_description', __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ), array( 'status' => 422 ) )
 				: $unavailable;
 		}
-		$query = sanitize_text_field( $query );
-		$limit = max( 1, min( 10, absint( $options['per_page'] ?? 9 ) ) );
+		$query          = sanitize_text_field( $query );
+		$limit          = max( 1, min( 10, absint( $options['per_page'] ?? 9 ) ) );
 		$attachment_ids = array_slice( $ids, 0, $limit );
 		if ( ! $attachment_ids ) {
 			return $this->site_media_response( $query, array(), $limit );
 		}
-		$inventory      = $this->client->toolkit_media_inventory(
+		$inventory = $this->client->toolkit_media_inventory(
 			array(
 				'mime_type'      => 'image',
 				'attachment_ids' => $attachment_ids,
@@ -581,7 +581,12 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 
 	private function site_media_response( string $query, array $images, int $limit ): array {
 		return $this->normalize_image_source_candidates_response(
-			array( 'provider' => 'site_media', 'provider_mode' => 'site_media', 'images' => $images, 'status' => 'ready' ),
+			array(
+				'provider'      => 'site_media',
+				'provider_mode' => 'site_media',
+				'images'        => $images,
+				'status'        => 'ready',
+			),
 			$query,
 			'site_media',
 			array( 'input' => array( 'per_page' => $limit ) )
