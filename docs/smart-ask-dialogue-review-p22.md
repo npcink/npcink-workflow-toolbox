@@ -1,5 +1,19 @@
 # P22｜Smart Ask 对话架构审查：先减少重复，再决定是否改行为
 
+## 两条主线与退出顺序
+
+2027-01-02 · 实施前归档。Toolbox `6064444a`、Cloud `5eb9fdd97`。按[总纲第 8 条](development-workflow.md#ai-产品核心开发原则)，本决定取代下文长期保留精确问法和此前“三种完成方式”的建议，不改变当前开关或费用授权。以下是退出条件，不是完成清单。
+
+1. **先退环境直答。** `Admin_Page` 三个快捷按钮经 `assets/admin.js` 发送 `local_only`；手输完整问题也可能被 `Smart_Ask::local_environment_answer` 中英正则截获。另一条是选择器 `fact` → `FACT_SECTIONS`。两路都经 `read_environment_fact` → Toolkit `get-environment-snapshot` → 专用模板，REST 分别返回 `local_environment`、`selected_fact`（映射为 `site_summary`）。前者零模型调用，后者先调用选择器。重复维护同义句、事实枚举、模板和追问分流不划算。目标是 Agent 按需读实测值，或直接查看已有非 AI 信息。核实 PHP、负载、OPcache 的取数范围、采样时间和失败反馈后再删专用实现。`Smart_Ask_Diagnostics` 的报告和历史重查也使用 `local_environment`，不可一并删。旧本地请求不支持时在本地拒绝，不能送模型。
+2. **再退四包问答和旧选择器相应分支。** 运营、内容结构、页面质量、环境性能是真实需求。`Rest_Controller::smart_ask` 的 `site_ops`、`content_structure`、`page_quality`、`environment_performance` 分派到各 `insight_pack_qa`；还要核对独立 REST、CLI 脚本和报告消费者。由 Agent 组合 Toolkit 数据回答“最近有哪些运营问题、内容分布如何、哪些页面值得检查、后台为何慢”，分别区分样本、全量、事实与推断。只退被覆盖的问答，不删仍在用的数据包、站点检查或诊断。
+3. **再退传统知识库问答。** `site_content` → `site_content_answer`，还有 `/site-knowledge/answers` 与注册 Ability。Agent 要能搜索、读原文、综合多篇并核验来源，区分无结果、索引不可用、检索失败和生成失败。保留索引、版本、撤回、权限、计量；后台搜索许可不等于公开引用许可。Cloud 预算计划的保留条件在验证前仍有效。
+4. **最后收敛执行循环。** 比较 `Smart_Ask_Evidence`、`Smart_Ask_Read_Preview`、`Smart_Ask_Managed_Agent` 及图片试点的真实覆盖。附件、图片、设置、编辑器和 MCP 不是待删需求。复用现有工具，不新增平台；保留预览、确认、撤回、失败恢复、在途回执和最终写入权限。最后一个消费者退出后才删共享选择器。
+
+每步重放同一任务：通用解释不读站点；本站版本只报告实测值；追问升级建议不假装已经升级。核对调用、费用、等待、授权撤回、外发和副作用；失败不能变成空结果、猜测或第二次扣费。未证实覆盖就停在该边界。回退用独立提交的 Git 反向变更，先核对在途任务，不双跑。只有真实高频成本、延迟或任务失败证据才重开优化，优先修通用能力，不恢复逐题规则。
+
+## 此前评审记录
+
+
 基线 `afe617b3`（Toolbox #520）。这是审查记录，不是移除、扩大数据外发、启用试点或写入授权。按[任务验收原则](development-workflow.md#限制审查与对话验收)和 [ADR-021](decisions/ADR-021-agent-as-product-north-star-and-bounded-mvp.md)判断。结论：**共用请求处理，不合并授权；先解决用户能否看懂和继续当前任务，不建设第二套 Agent。**
 
 ## 先看一个用户请求
