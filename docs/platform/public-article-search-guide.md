@@ -131,3 +131,7 @@ Toolbox `4dfd8263`、Toolkit `011f002`，WordPress 7.2、官方 AI 1.6.0、MCP A
 
 - 普通 Workspace 已移交 Toolkit `57161bc`。本仓退出工具注册和旧偏好表单，保留 119 已配对的开发试点。公开站点信息使用自身选项实时复核，未转移授权。普通站点的旧文章授权键只保留卸载清理；不自动迁移。Toolkit 单装测试覆盖当前回合、撤权、同名对象和限流；本仓加载真实 Toolkit 离线查询，剩余七次由 Workspace 一次、MCP 六次共用，下一次拒绝。公开原文片段、未命中、读取不全、失败、撤权和站点资料回归通过。无真实 Cloud、付费、文章写入或在途任务。尚未做新版 119、PC、正式客户或人工验收。
 - Addon `eab0ba7` 仅抽取读取接口。编辑器旧路径和缓存尚未切换：Rest_Controller 的 cap.toolbox.image_source 默认 edit_posts，tests/smoke-editor-real-roles-browser.mjs 预期编辑和作者也能检索、按对象过滤。原生托管搜索要求 manage_options 和 upload_files。切换前需确认是否收窄角色，不能直接放宽付费权限或把权限不足显示为未命中。未验证通用后端在现场是否失败。
+
+### 编辑器本站找图角色决定（变更前，替代上述待定项）
+
+确认在 `9183f23a` 基线上退出编辑器旧通用检索及其缓存命中；接受编辑、作者失去此付费入口。仅沿用 Addon 的 manage_options + upload_files、媒体搜索许可和逐附件复核。Toolbox 仍保留原有入口权限和启用条件。无角色配置、申请入口、自动回退或双检索。非管理员仍可使用 WordPress 原生媒体选择及原有外部图库，不能因切换默认页自动提交。旧 media_library_search 请求明确拒绝，不能当作文章检索。测非管理员直调、缓存、撤权、单次检索、未命中、状态失败与旧 Addon。回退及在途核对同上，只有实际团队需求才重审角色。
