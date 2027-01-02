@@ -59,7 +59,7 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 				'cloud_runtime'                  => $cloud_runtime,
 				'hosted_ai'                      => array(
 					'entry_surface'           => 'toolbox_content_support',
-					'hosted_profile'          => 'text.ai',
+					'hosted_profile'          => 'cloud.text-runtime',
 					'registered'              => true,
 					'site_helpers_registered' => true,
 					'available'               => $cloud_ready,
