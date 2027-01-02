@@ -111,6 +111,8 @@ $request->input = $plain + array( 'ask_notice' => 'fake' );
 check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
 final class Npcink_Cloud_Managed_Agent {
 	public static bool $sharing = true;
+	public static bool $recent = false;
+	public static function can_list_recent_posts(): bool { return self::$recent; }
 	public static function can_classify(): bool { return self::$sharing; }
 }
 define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
@@ -164,4 +166,22 @@ check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && $pointer === $agent_o
 $request->input = $waiting;
 $replies = array( $done );
 check( $ask()->get_data()['ok'] && 'poll' === end( $steps )['action'] && count( $calls ) === 1 && ! $agent_options, 'Original task continues without another classification.' );
+$recent_question = array( 'question' => '最近三篇文章哪些缺手动摘要、特色图或分类？', 'source_hint' => '' );
+$request->input = $recent_question + $proof;
+reset_case( 'clarify', '', 'Which posts?' );
+$before = count( $steps );
+check( ! is_wp_error( $ask() ) && count( $steps ) === $before && ! $dispatch, 'Unsupported recent listing does not force a managed task.' );
+$original = $calls[0][0]['input']['messages'];
+check( ! str_contains( $original[0]['content'], 'manual excerpt' ), 'Unavailable capability is not advertised.' );
+Npcink_Cloud_Managed_Agent::$recent = true;
+reset_case( 'route', 'site_content' );
+$replies = array( $done );
+check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && count( $steps ) === $before + 1 && ! $dispatch, 'One selected recent task without a second answer.' );
+$messages = $calls[0][0]['input']['messages'];
+check( $messages[1] === $original[1] && str_starts_with( $messages[0]['content'], $original[0]['content'] ) && str_contains( $messages[0]['content'], 'manual excerpt' ) && str_contains( $messages[0]['content'], 'Unknown is not missing' ), 'Only selector capabilities change; no site facts or question rewriting.' );
+foreach ( array( 'page_quality', 'content_structure' ) as $source ) {
+	reset_case( 'route', $source );
+	$request->input = array( 'question' => '全站抽样检查结果如何？' ) + $proof;
+	check( ! is_wp_error( $ask() ) && $source === $dispatch[0][0] && count( $steps ) === $before + 1, 'Sampled checks retain their original route.' );
+}
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";
