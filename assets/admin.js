@@ -2121,7 +2121,7 @@
 		}
 
 		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'cloud.text-runtime');
 		appendMeta(meta, t('Model'), payload.model_id || '');
 		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
 		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
@@ -2244,7 +2244,7 @@
 		}
 
 		const meta = el('div', 'npcink-toolbox__result-meta');
-		appendMeta(meta, t('Profile'), payload.hosted_profile || 'text.ai');
+		appendMeta(meta, t('Profile'), payload.hosted_profile || 'cloud.text-runtime');
 		appendMeta(meta, t('Model'), payload.model_id || '');
 		appendMeta(meta, t('Intent'), payload.intent ? formatLabel(payload.intent) : '');
 		appendMeta(meta, t('Status'), payload.status ? formatLabel(payload.status) : '');
