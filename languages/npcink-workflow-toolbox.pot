@@ -15,6 +15,10 @@ msgstr ""
 "X-Domain: npcink-workflow-toolbox\n"
 
 
+#: includes/Admin_Page.php
+msgid "Sending a question may share it and relevant site information with Cloud and incur charges."
+msgstr ""
+
 msgid "Site environment information is unavailable. Install, activate or update Npcink Abilities Toolkit."
 msgstr ""
 
@@ -23,24 +27,6 @@ msgstr ""
 
 #: includes/Admin_Page.php
 msgid "Back to Toolbox"
-msgstr ""
-
-msgid "This site is running PHP **%s**."
-msgstr ""
-
-msgid "Average system load: 1 minute **%1$s**, 5 minutes **%2$s**, 15 minutes **%3$s**."
-msgstr ""
-
-msgid "These are system load averages visible to PHP. They do not measure this site’s CPU usage."
-msgstr ""
-
-msgid "OPcache is enabled for this site’s PHP web requests."
-msgstr ""
-
-msgid "OPcache is disabled for this site’s PHP web requests."
-msgstr ""
-
-msgid "WordPress could not read this value from the current PHP environment."
 msgstr ""
 
 msgid "Read directly from this site. No AI was used."
@@ -10804,14 +10790,6 @@ msgstr ""
 msgid "Clear all conversation history in this browser?"
 msgstr ""
 
-#: includes/Admin_Page.php:726
-msgid "PHP version"
-msgstr ""
-
-#: includes/Admin_Page.php:727
-msgid "System load"
-msgstr ""
-
 #: includes/Admin_Page.php:731
 msgid "Site diagnostics"
 msgstr ""
@@ -10882,18 +10860,6 @@ msgstr ""
 
 #: includes/Admin_Page.php
 msgid "Quick queries"
-msgstr ""
-
-#: includes/Admin_Page.php
-msgid "What is the current PHP version?"
-msgstr ""
-
-#: includes/Admin_Page.php
-msgid "What is the current system load?"
-msgstr ""
-
-#: includes/Admin_Page.php
-msgid "OPcache status"
 msgstr ""
 
 #: includes/Admin_Page.php
@@ -11347,7 +11313,7 @@ msgid "No eligible posts in this sample. No request was sent."
 msgstr ""
 
 #: includes/Admin_Page.php:707
-msgid "Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees."
+msgid "Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges."
 msgstr ""
 
 #: includes/Admin_Page.php

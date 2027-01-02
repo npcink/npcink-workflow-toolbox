@@ -711,9 +711,11 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
 								<?php esc_html_e( 'Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits.', 'npcink-workflow-toolbox' ); ?>
 							<?php else : ?>
-								<?php esc_html_e( 'Offline Agent trial: no charge. Planned price: 5 credits per successful task, plus separate tool fees.', 'npcink-workflow-toolbox' ); ?>
+								<?php esc_html_e( 'Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges.', 'npcink-workflow-toolbox' ); ?>
 							<?php endif; ?>
 						</p>
+					<?php else : ?>
+						<p class="description"><?php esc_html_e( 'Sending a question may share it and relevant site information with Cloud and incur charges.', 'npcink-workflow-toolbox' ); ?></p>
 					<?php endif; ?>
 					<div class="npcink-toolbox__ask-wait" data-toolbox-smart-ask-wait hidden>
 						<div class="npcink-toolbox__ask-wait-copy">
@@ -726,19 +728,9 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 					<ul class="npcink-toolbox__ask-files" data-toolbox-smart-ask-file-list hidden></ul>
 					<p class="description" data-toolbox-smart-ask-file-note role="status" hidden></p>
 					<div class="npcink-toolbox__ask-shortcuts" role="group" aria-label="<?php esc_attr_e( 'Quick queries', 'npcink-workflow-toolbox' ); ?>">
-						<?php
-						$shortcuts = array(
-							array( __( 'PHP version', 'npcink-workflow-toolbox' ), __( 'What is the current PHP version?', 'npcink-workflow-toolbox' ) ),
-							array( __( 'System load', 'npcink-workflow-toolbox' ), __( 'What is the current system load?', 'npcink-workflow-toolbox' ) ),
-							array( __( 'OPcache status', 'npcink-workflow-toolbox' ), __( 'OPcache status', 'npcink-workflow-toolbox' ) ),
-						);
-						if ( Smart_Ask_Diagnostics::available() ) {
-							$shortcuts[] = array( __( 'Site diagnostics', 'npcink-workflow-toolbox' ), __( 'View full site diagnostics', 'npcink-workflow-toolbox' ) );
-						}
-						foreach ( $shortcuts as list( $label, $question ) ) :
-							?>
-							<button type="button" class="button" data-toolbox-smart-ask-local-shortcut="<?php echo esc_attr( $question ); ?>" hidden><?php echo esc_html( $label ); ?></button>
-						<?php endforeach; ?>
+						<?php if ( Smart_Ask_Diagnostics::available() ) : ?>
+							<button type="button" class="button" data-toolbox-smart-ask-local-shortcut="<?php esc_attr_e( 'View full site diagnostics', 'npcink-workflow-toolbox' ); ?>" hidden><?php esc_html_e( 'Site diagnostics', 'npcink-workflow-toolbox' ); ?></button>
+						<?php endif; ?>
 						<?php if ( $settings_available ) : ?>
 							<button type="button" class="button" data-toolbox-smart-ask-settings-shortcut="<?php echo esc_attr( Smart_Ask_Settings::shortcut() ); ?>" hidden><?php esc_html_e( 'Editable site settings', 'npcink-workflow-toolbox' ); ?></button>
 						<?php endif; ?>

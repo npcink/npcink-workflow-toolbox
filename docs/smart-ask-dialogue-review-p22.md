@@ -1,5 +1,89 @@
 # P22｜Smart Ask 对话架构审查：先减少重复，再决定是否改行为
 
+## 两条主线与退出顺序
+
+### 智谱读取范围核查（2027-01-02，替代前）
+
+119 现有入口两次独立首问，各提交一次、检索一次、返回五个候选，无内容写入。图标教程读三篇，约 36 秒，能比较用途但未覆盖其他相关教程。intro.js 读一篇全文和一篇节选，约 43.6 秒；`#19025` 在节选后仍有正文，模型却将节选末尾当成文章缺失、将「详情」当成没有链接。核对存储内容只能确认后文和锚点存在，不能证明目标可达。供应商逐笔实付和积分流水未核实。第三题未发；这不是四项替代验收。
+
+核查基线：Toolkit `0cb2374` 的 `Smart_Ask_Projection::policy()` 为下列已有读取提供受限视图，并不授予托管外发权限。Toolbox `fddb945d` 的 `Smart_Ask_Evidence` 试点验证已签发位置；不是普通对话默认能力，也不是托管 Agent 的执行器。
+
+| 任务 | 优先复用 | 智谱现有范围及缺口 |
+|---|---|---|
+| 运营 | 公开列表、日期分组、评论统计 | 主题候选不代表站点总量；不能推断流量 |
+| 内容结构 | 分类、标签、文章列表、批量发布检查 | D 的最近文章检查仅离线候选，不授权正文 |
+| 页面质量 | 匿名正文、图片引用、SEO 就绪字段 | 现有搜索与批读仅公开文章，不含任意页面；链接未提供不等于不存在 |
+| 环境性能 | 环境快照、诊断分区 | 未接入；不恢复环境直答，不外发整份诊断 |
+
+**可复现反例**：在 Toolkit `tests/smart-ask.php` 匿名响应夹具中，将 `content.rendered` 设为 `'<a href="https://site.invalid/doc">详情</a>' . str_repeat('雨', 1998) . '仅在尾部'`。本地临时夹具验证 `public_article_text(1)` 保留「详情」及尾文、不附加 href；按 Addon `9ca55fd` 首 2000 字符截取后看不到尾文。对同一纯文本调用 `limit_body`，首段预算取上述前缀的 `strlen`，`next_offset` 是 6000 字节而非 2000，尾段为「仅在尾部」。这是数据边界复现，不是模型复测。
+
+**交接 D（Cloud、Addon、智谱）**：Cloud `ab31d18a1` 限一次批读、至多三篇、每篇 2000 字符。优先让现有 `get_article` 明确节选和未提供链接，按需有界续读。不要直接换成 `get-post`：该路径可附加绝对链接，且快照依赖同一投影实例。保留匿名纯文本来源，每次复核同任务、同文章、已签发位置、内容一致和当前授权；正文变化、撤权或读取失败不可拼接，未命中不等于失败。末段本身仍是节选，不能只看 `truncated` 判断是否还有后文。回执仅轮询，不重复启动。D 已确认分工，未切换工具。
+
+本地通过 Toolkit `php tests/smart-ask.php`，Toolbox `php tests/smart-ask-behavior.php` 默认、`--agent` 和设置 `NPCINK_TEST_TOOLKIT_ROOT` 的 `--toolkit`。未验证跨请求续读、模型纠错或正式环境。待 D 离线契约通过并另获同题实测授权后，再用原问比较误判、读取量、耗时和费用；旧四项保留。
+
+### 当前取舍（2027-01-02，移除前补充）
+
+基线 `c3df2e90`。以下决定优先于后文的旧退出条件。**取消的是三项免费自然语言环境直答服务，不是环境查询能力。** 不再要求 Agent 逐句复刻，也不为此开展付费专项。退役后不再展示三个快捷按钮；旧 `local_only` 及历史本地重查须在 WordPress 内停止，保留完整诊断和设置入口。手输问题按已有智能提问处理，发送前提示可能外发和计费；无模型连接不保证答复。拒绝旧 `fact` 响应，不重试或另派。保留 Toolkit 读取、上传检查、数据包和权限边界。回退仅反向撤销该实现提交，恢复前核实真实阻塞和费用影响。
+
+**四套专项分析是已确认的业务需求，计划由 Agent 重做，不是取消项。** 在现有数据和工具上分别验证运营、内容结构、页面质量、环境性能的真实任务，确认权限、结果范围、费用、旧消费者和在途回执后，才分项退役旧问答层。不做四个新 Agent，不提前撤销任何一项服务。知识库保留原文与引用保护，按实际任务验证；不启动通用平台或强制统一执行循环。
+
+### 本地实施结果（2027-01-02）
+
+移除前归档 `6431ff6c`，实现 `ae8c80fc`。`Admin_Page`、`Smart_Ask`、`Rest_Controller` 合计新增 8 行、删除 120 行。删除三个按钮、中英文匹配、`fact` 示例与校验、执行和专用文案及翻译。`local_environment` 仍供完整诊断和历史重查使用，不能删。`environment_performance` 和上传检查仍消费 Toolkit 能力。四包和公开内容问答未迁移，下面的旧读数与调用次数只代表原基线。
+
+本地回归：旧快捷和本地历史重查零模型、零问答包；普通手输问题收到已退役 `fact` 时一次模拟选择后拒绝，零后续分派，不用旧答案代替当前证据。完整诊断仍可本地重查并核对权限，文章在途回执不被消费。新手输内容可能按现有授权外发和收费，不保证免费或离线可用。无新增写入、调度、授权或模型调用路径。
+
+`composer test:all`、`composer validate --no-check-publish`、`composer check:wporg`、三个实现文件 PHPCS、`msgfmt --check`、下方 Toolkit 联测通过。Chromium 1024 / 1440 像素用实际面板模板、CSS、JS、中文目录及替身宿主验证，诊断可见，三个按钮消失，费用提示可见，无横向溢出。非真实 WordPress 登录。未进行独立审查、CI、119、付费、人工或生产验证。若需回退，反向撤销 `ae8c80fc`，核对本地历史与诊断并重新跑门禁。
+
+#### 独立审查与保留调用方（2027-01-02）
+
+首审 `6064444a..9b6dc7eb` 发现 F1：开发离线试点从站点检查携带 `site_ops` 时，非空来源绕过离线任务，模拟选择器和分析包各一次，离线步骤零次；未证明真实扣费。发送前现明确仅离线任务免费，其他提问可能外发和收费。保留站点检查入口与既有权限；修复后的提交须重新独立审查。
+
+- `Smart_Ask_Evidence` 是显式开发试点，在普通选择器前接管符合条件的请求，并非每次提问多跑一个 Agent。它与托管编排重叠最多，先不扩展。统计、正文续读、引用与追问范围，以及 `Public_Site_Info` 的启用依赖仍待替代。
+- `Smart_Ask_Read_Preview` 的文章定位和预检不能按主题相似度替代；编辑器图片、媒体预览和上传试点仍使用其方法。默认的 `image_upload_decision` 也能在本地比较上传大小，不属于已移除的三项。只评估识别逻辑，不撤限额检查。
+- 选择器同时回答普通建议、澄清问题和分派四包；托管浏览器新任务仍依赖 `site_content`。四包各有独立 REST，另有结构、页面和环境脚本。`previous_answer` 是不可信文字，`evidence_context` 仅延续选取范围，`recheck` 重新取证，`agent_receipt` 只查询原任务，不合并为通用重试。
+
+### 原方案与基线
+
+2027-01-02 · 实施前归档。Toolbox `6064444a`、Cloud `5eb9fdd97`。按[总纲第 8 条](development-workflow.md#ai-产品核心开发原则)，本决定取代下文长期保留精确问法和此前“三种完成方式”的建议，不改变当前开关或费用授权。以下是退出条件，不是完成清单。
+
+1. **先退环境直答。** `Admin_Page` 三个快捷按钮经 `assets/admin.js` 发送 `local_only`；手输完整问题也可能被 `Smart_Ask::local_environment_answer` 中英正则截获。另一条是选择器 `fact` → `FACT_SECTIONS`。两路都经 `read_environment_fact` → Toolkit `get-environment-snapshot` → 专用模板，REST 分别返回 `local_environment`、`selected_fact`（映射为 `site_summary`）。前者零模型调用，后者先调用选择器。重复维护同义句、事实枚举、模板和追问分流不划算。目标是 Agent 按需读实测值，或直接查看已有非 AI 信息。核实 PHP、负载、OPcache 的取数范围、采样时间和失败反馈后再删专用实现。`Smart_Ask_Diagnostics` 的报告和历史重查也使用 `local_environment`，不可一并删。旧本地请求不支持时在本地拒绝，不能送模型。
+2. **再退四包问答和旧选择器相应分支。** 运营、内容结构、页面质量、环境性能是真实需求。`Rest_Controller::smart_ask` 的 `site_ops`、`content_structure`、`page_quality`、`environment_performance` 分派到各 `insight_pack_qa`；还要核对独立 REST、CLI 脚本和报告消费者。由 Agent 组合 Toolkit 数据回答“最近有哪些运营问题、内容分布如何、哪些页面值得检查、后台为何慢”，分别区分样本、全量、事实与推断。只退被覆盖的问答，不删仍在用的数据包、站点检查或诊断。
+3. **再退传统知识库问答。** `site_content` → `site_content_answer`，还有 `/site-knowledge/answers` 与注册 Ability。Agent 要能搜索、读原文、综合多篇并核验来源，区分无结果、索引不可用、检索失败和生成失败。保留索引、版本、撤回、权限、计量；后台搜索许可不等于公开引用许可。Cloud 预算计划的保留条件在验证前仍有效。
+4. **最后收敛执行循环。** 比较 `Smart_Ask_Evidence`、`Smart_Ask_Read_Preview`、`Smart_Ask_Managed_Agent` 及图片试点的真实覆盖。附件、图片、设置、编辑器和 MCP 不是待删需求。复用现有工具，不新增平台；保留预览、确认、撤回、失败恢复、在途回执和最终写入权限。最后一个消费者退出后才删共享选择器。
+
+每步重放同一任务：通用解释不读站点；本站版本只报告实测值；追问升级建议不假装已经升级。核对调用、费用、等待、授权撤回、外发和副作用；失败不能变成空结果、猜测或第二次扣费。未证实覆盖就停在该边界。回退用独立提交的 Git 反向变更，先核对在途任务，不双跑。只有真实高频成本、延迟或任务失败证据才重开优化，优先修通用能力，不恢复逐题规则。
+
+### 第一步核对结果（2027-01-02，本地）
+
+恢复点 `f3433b00`。**未移除直答**：目前有可复用的读数，但默认入口没有已验收的 Agent 替代。下面的计数是离线测试，不是供应商账单。
+
+- 本地快捷请求：三个问题各执行一次对应区段、零模型、零资料包；撤权后重查零执行。单项缺失、读取异常、Toolkit 不可用均报错，不用零值代替。模型 `fact` 对照为每题一次模拟选择、一次授权读取，读数不回送模型。没有 WordPress 内容写入。
+- 托管开发入口：携带 `NPCINK_MANAGED_AGENT_HTTP_GRANT` 时，`Rest_Controller` 在解析前拒绝无费用凭证的快捷请求，混入 `ask_notice` 也不合法。已有文章任务等待时，三个拒绝场景均未追加模型调用、任务步骤或改变原回执，原任务仍可继续。`smart_ask_direct_` 是签名分类标识，不是零费用本地直答。
+- Toolkit `0cb2374` 的 `Smart_Ask_Projection` 离线合成数据：`get-environment-snapshot` 的 `runtime.php_version` 和 `load` 可选；该投影不接受 `opcache` 区段，已有 `wp-ops-diagnostics-detail` 能投影 `opcache.available,enabled`，关闭值 `false` 保留，无需新建工具。未验证真实模型选取、现场采样时间或实际延时。
+- Cloud `app/domain/runtime/managed_agent.py` 的 `Call`、`zhipu_managed.py` 的工具表与 Addon `9ca55fd` 的 `class-cloud-managed-agent.php` 仅接收 `search_articles`、`get_article`。Toolbox 的托管 HTTP 分派仍依赖 `site_content`；本地取证试点不是生产入口。不能改用范围更大的环境包、默认开启试点或放宽费用凭证来绕过此缺口。
+- 本地 `composer validate --no-check-publish`、`composer test:all`、`node tests/site-content-answer-ui-behavior.mjs` 与 Toolkit `php tests/smart-ask.php` 通过。未做付费、119、生产或人工验收。下一步先核定正式 Agent 接收现有最小投影的授权和费用边界，用同题验证读数、拒绝及追问，再决定退出；四包、知识库和选择器不提前删。
+
+### 环境信息接入选择（2027-01-02，离线跨仓）
+
+优先复用 `Smart_Ask_Evidence` 已有循环，让 WordPress 从已注册只读能力与 Toolkit 投影策略的交集中发现工具，Cloud 通过现有 `text.ai` 处理工具消息。不是给托管文章任务加环境权限，也不是在 Cloud 复制 WordPress 工具目录。旧选择器和 `local_only` 仍在，未更改运行入口。
+
+复现：`NPCINK_TEST_TOOLKIT_ROOT=/path/to/npcink-abilities-toolkit php tests/smart-ask-behavior.php --toolkit`。Toolbox `2955ff49` 上追加回归，Toolkit `0cb2374` 使用真实策略、参数准备、投影和语义；WordPress 注册、权限、读数、schema 校验及模型回复是本地替身。模型请求次数指模拟传输，不是费用记录。
+
+| 同一 REST 入口的输入 | 模拟模型请求 | 实际执行的模拟读取 | 结果 |
+|---|---:|---:|---|
+| PHP 是什么 | 1 | 0 | 不预取站点，不走分析包 |
+| 本站 PHP 版本 | 2 | 1 | 仅回传版本，不带内存限制 |
+| 负载与 OPcache，同时重复请求负载 | 2 | 2 | 保留零和关闭值，重复项不重读 |
+| OPcache 不可用 | 2 | 1 | `enabled` 未核实，不等于关闭 |
+| 越界字段或拒绝读取 | 各 2 | 0 | `invalid_arguments` 与 `denied` 分开 |
+| 第二轮返回前撤销读取权限 | 2 | 1 | 拒绝最终交付；不代表撤回先前已发的结果 |
+
+本地 `composer test:all` 通过，跨仓命令另跑通过。捕获最后一个 PHP 用例的两次合成请求，Cloud `7e15eb1e1` 的 `RuntimePayload` 和 `_resolve_runtime_fields` 均接受（`text.ai`、`pii`）。仅验证请求结构，不含 Addon 签名、供应商、正式站点或费用验收。无真实模型、内容写入或托管任务。下一关是已授权隔离环境中真实模型的选工具、答案、外发和计费；开发试点的敏感信息过滤、生产授权与费用提示未获正式验证，不应直接打开生产开关。若需回退本轮，仅撤回测试和这段证据，保留前置归档。
+
+## 此前评审记录
+
+
 基线 `afe617b3`（Toolbox #520）。这是审查记录，不是移除、扩大数据外发、启用试点或写入授权。按[任务验收原则](development-workflow.md#限制审查与对话验收)和 [ADR-021](decisions/ADR-021-agent-as-product-north-star-and-bounded-mvp.md)判断。结论：**共用请求处理，不合并授权；先解决用户能否看懂和继续当前任务，不建设第二套 Agent。**
 
 ## 先看一个用户请求
