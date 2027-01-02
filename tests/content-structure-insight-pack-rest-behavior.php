@@ -189,9 +189,7 @@ if ( ! function_exists( 'get_posts' ) ) {
 			return $GLOBALS['content_structure_query_ids'] ?? array( 11 );
 		}
 		if ( isset( $GLOBALS['content_structure_query_rows'] ) ) {
-			foreach ( $GLOBALS['content_structure_query_rows'] as $row ) {
-				if ( $row instanceof WP_Post ) { $GLOBALS['inventory_posts'][ $row->ID ] = $row; }
-			}
+			$GLOBALS['inventory_posts'][11] = $GLOBALS['content_structure_query_rows'][0];
 			return $GLOBALS['content_structure_query_rows'];
 		}
 		$post                    = new WP_Post();
@@ -221,7 +219,7 @@ if ( ! function_exists( 'get_post_meta' ) ) {
 }
 if ( ! function_exists( 'get_post_thumbnail_id' ) ) {
 	function get_post_thumbnail_id( $post_id ) {
-		return $GLOBALS['coverage_images'][ $post_id ] ?? 0;
+		return 0;
 	}
 }
 if ( ! function_exists( 'wp_get_post_terms' ) ) {
@@ -448,54 +446,4 @@ $GLOBALS['content_structure_query_ids'] = array( 11, 12 );
 assert_insight_scope_note( array( $bridge, 'content_structure_insight_pack_qa' ), 'content_structure_rest_assert' );
 
 check_inventory_delivery( array( $bridge, 'content_structure_insight_pack_qa' ), 'content_structure_rest_assert', false );
-// Same six public objects, opposing trends. Only the legacy pack may contain findings.
-$allow = static fn() => true;
-$GLOBALS['content_structure_query_ids'] = range( 11, 16 );
-$GLOBALS['content_structure_query_rows'] = array();
-foreach ( $GLOBALS['content_structure_query_ids'] as $id ) {
-	$post = new WP_Post();
-	$post->ID = $id;
-	$post->post_title = $post->post_content = 'NOT_FOR_EXPORT';
-	$post->post_excerpt = $id < 14 ? '' : 'NOT_FOR_EXPORT';
-	$GLOBALS['content_structure_query_rows'][] = $post;
-	$GLOBALS['coverage_images'][ $id ] = $id < 14 ? 99 : 0;
-}
-$legacy = $bridge->assemble_pack();
-$GLOBALS['content_structure_query_calls'] = array();
-$GLOBALS['wpdb']->checks = 0;
-Npcink_Cloud_Runtime_Client_Factory::$requests = array();
-$facts = $builder_cls::field_coverage( $allow );
-content_structure_rest_assert( 2 === count( $GLOBALS['content_structure_query_calls'] ) && ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) || 1 === $GLOBALS['wpdb']->checks ), 'One population query, one bounded sample query, one paired inventory verification.' );
-$expected = array();
-foreach ( array( 'oldest' => 1.0, 'middle' => 0.5, 'newest' => 0.0 ) as $key => $rate ) {
-	$expected[ $key ] = array(
-		'population_count' => 2,
-		'sample_count' => 2,
-		'sample_rates' => array( 'missing_excerpt_rate' => $rate, 'missing_featured_image_rate' => 1.0 - $rate ),
-	);
-}
-content_structure_rest_assert( array( 'scope' => 'filtered_public_posts_and_pages', 'method' => 'publish_date_thirds_systematic', 'strata' => $expected ) === $facts, 'Only denominators and measured rates, no text, titles, IDs, scores or recommendations.' );
-foreach ( $legacy['sampling']['strata'] as $row ) {
-	$rates = $facts['strata'][ $row['id'] ]['sample_rates'];
-	content_structure_rest_assert( $rates === array_intersect_key( $row['sample_rates'], $rates ), 'Legacy and fact-only rates agree for ' . $row['id'] );
-}
-$checks = 0;
-$revoked = $builder_cls::field_coverage( static function () use ( &$checks ) { return 1 === ++$checks; } );
-content_structure_rest_assert( is_wp_error( $revoked ) && 2 === $checks, 'Revocation withholds aggregates.' );
-$GLOBALS['coverage_images'][11] = false;
-content_structure_rest_assert( is_wp_error( $builder_cls::field_coverage( $allow ) ), 'Unavailable thumbnail is not a measured absence.' );
-$GLOBALS['coverage_images'][11] = 99;
-$GLOBALS['content_structure_query_rows'] = array_slice( $GLOBALS['content_structure_query_rows'], 2 );
-$partial = $builder_cls::field_coverage( $allow );
-content_structure_rest_assert( array( 'population_count' => 2, 'sample_count' => 0, 'sample_rates' => null ) === $partial['strata']['oldest'] && 0.0 === $partial['strata']['newest']['sample_rates']['missing_excerpt_rate'], 'An unobserved group is not confused with a measured zero.' );
-if ( getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
-	$GLOBALS['wpdb']->last_error = 'failed';
-	content_structure_rest_assert( is_wp_error( $builder_cls::field_coverage( $allow ) ), 'Failed inventory is not an empty sample.' );
-	$GLOBALS['wpdb']->last_error = '';
-}
-$GLOBALS['content_structure_query_ids'] = array();
-$GLOBALS['content_structure_query_calls'] = array();
-$empty = $builder_cls::field_coverage( $allow );
-content_structure_rest_assert( array( null, null, null ) === array_column( $empty['strata'], 'sample_rates' ) && 1 === count( $GLOBALS['content_structure_query_calls'] ), 'No sample means unknown rates and no unbounded fallback.' );
-content_structure_rest_assert( ! Npcink_Cloud_Runtime_Client_Factory::$requests, 'Local facts never start a second answer.' );
 echo "All content-structure insight pack REST behavior checks passed.\n";

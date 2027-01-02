@@ -23,7 +23,7 @@ final class Smart_Ask_Managed_Agent {
 		if ( ! self::enabled() || ! is_string( $grant ) || ! preg_match( '/^[a-f0-9]{64}$/D', $grant ) || '' === wp_get_session_token() ) {
 			return '';
 		}
-		return 'npcink_ask:direct:delivery5:usage-v5:' . get_current_blog_id() . ':' . $grant;
+		return 'npcink_ask:direct:delivery5:usage-v4:' . get_current_blog_id() . ':' . $grant;
 	}
 
 	private static function nonce_action( string $id ): string {

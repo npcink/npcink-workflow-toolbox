@@ -112,16 +112,12 @@ check( is_wp_error( $ask() ) && count( $steps ) === 11, 'No grant.' );
 final class Npcink_Cloud_Managed_Agent {
 	public static bool $sharing = true;
 	public static bool $recent = false;
-	public static bool $coverage = false;
-	public static function can_read_field_coverage(): bool { return self::$coverage; }
 	public static function can_list_recent_posts(): bool { return self::$recent; }
 	public static function can_classify(): bool { return self::$sharing; }
 }
 define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', str_repeat( 'd', 64 ) );
 $action = \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action();
 $proof = array( 'ask_notice' => wp_create_nonce( $action ) );
-$request->input = $plain + array( 'ask_notice' => wp_create_nonce( 'npcink_ask:direct:delivery5:usage-v4:1:' . NPCINK_MANAGED_AGENT_HTTP_GRANT ) );
-check( is_wp_error( $ask() ) && count( $steps ) === 11, 'An article-only notice cannot authorize aggregate sharing.' );
 foreach ( array( $plain, $plain + array( 'agent_fee' => 'legacy' ), $plain + array( 'ask_notice' => null ), $plain + array( 'ask_notice' => wp_create_nonce( $action . 'old' ) ), $new + $proof, $plain + $proof + array( 'image_context_id' => 42 ), array( 'source_hint' => 'site_content' ) + $plain + $proof ) as $bad ) {
 	$request->input = $bad;
 	check( is_wp_error( $ask() ) && count( $steps ) === 11, 'Unpriced, invalid or mixed request denied.' );
@@ -183,22 +179,9 @@ $replies = array( $done );
 check( ! is_wp_error( $ask() ) && count( $calls ) === 1 && count( $steps ) === $before + 1 && ! $dispatch, 'One selected recent task without a second answer.' );
 $messages = $calls[0][0]['input']['messages'];
 check( $messages[1] === $original[1] && str_starts_with( $messages[0]['content'], $original[0]['content'] ) && str_contains( $messages[0]['content'], 'manual excerpt' ) && str_contains( $messages[0]['content'], 'Unknown is not missing' ), 'Only selector capabilities change; no site facts or question rewriting.' );
-$coverage_question = '本站内容结构优先该处理什么？老文章和新文章，哪批更需要补手动摘要或特色图？';
-$request->input = array( 'question' => $coverage_question, 'source_hint' => '' ) + $proof;
-reset_case( 'route', 'content_structure' );
-check( ! is_wp_error( $ask() ) && 'content_structure' === $dispatch[0][0] && count( $steps ) === $before + 1, 'Without aggregate support the existing structure route is available.' );
-$without = $calls[0][0]['input']['messages'];
-check( $without[0] === $messages[0] && str_contains( $without[0]['content'], 'Keep site-wide distributions' ) && ! str_contains( $without[0]['content'], 'publication age' ), 'Recent list support does not advertise coverage.' );
-Npcink_Cloud_Managed_Agent::$coverage = true;
-reset_case( 'route', 'site_content' );
-$replies = array( $done );
-check( ! is_wp_error( $ask() ) && 1 === count( $calls ) && ! $dispatch && count( $steps ) === $before + 2 && end( $steps )['task'] === $coverage_question, 'Selected aggregate question starts one managed task, not a second answer.' );
-$with = $calls[0][0]['input']['messages'];
-check( $without[1] === $with[1] && str_contains( $with[0]['content'], 'public posts and pages' ) && str_contains( $with[0]['content'], 'publication age' ) && ! str_contains( $with[0]['content'], 'Keep site-wide distributions' ), 'Selector gets scope, not aggregate values or rewritten user input.' );
-$before = count( $steps );
 foreach ( array( 'page_quality', 'content_structure' ) as $source ) {
 	reset_case( 'route', $source );
 	$request->input = array( 'question' => '全站抽样检查结果如何？' ) + $proof;
-	check( ! is_wp_error( $ask() ) && $source === $dispatch[0][0] && count( $steps ) === $before, 'Sampled checks retain their original route.' );
+	check( ! is_wp_error( $ask() ) && $source === $dispatch[0][0] && count( $steps ) === $before + 1, 'Sampled checks retain their original route.' );
 }
 echo "Smart Ask single entry, authorization, privacy, poll-only recovery and no fallback passed.\n";

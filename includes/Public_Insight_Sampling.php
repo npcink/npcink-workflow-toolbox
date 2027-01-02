@@ -75,7 +75,7 @@ trait Public_Insight_Sampling {
 	 * @param array<string,array<string,mixed>> $plan Strata plan.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function collect_public_sample( array $plan, bool $coverage_only = false ): array {
+	private function collect_public_sample( array $plan ): array {
 		$stratum_of = array();
 		$lanes      = array();
 		foreach ( array_reverse( $plan, true ) as $key => $row ) {
@@ -99,27 +99,18 @@ trait Public_Insight_Sampling {
 
 		$sample = array();
 		foreach ( $this->inventory->selected( $order ) as $post ) {
-			$post_id   = (int) $post->ID;
-			$thumbnail = function_exists( 'get_post_thumbnail_id' ) ? get_post_thumbnail_id( $post_id ) : false;
-			if ( $coverage_only && false === $thumbnail ) {
-				throw new \RuntimeException( 'Featured image status unavailable.' );
-			}
+			$post_id            = (int) $post->ID;
 			$sample[ $post_id ] = array(
-				'stratum'                => $stratum_of[ $post_id ],
-				'excerpt_present'        => '' !== trim( (string) $post->post_excerpt ),
-				'featured_image_present' => (int) $thumbnail > 0,
-			);
-			if ( $coverage_only ) {
-				continue;
-			}
-			$sample[ $post_id ] += array(
 				'object_type'              => (string) $post->post_type,
 				'object_id'                => $post_id,
+				'stratum'                  => $stratum_of[ $post_id ],
 				'title'                    => wp_strip_all_tags( (string) $post->post_title ),
 				'published_at'             => $this->gmt_iso( (string) $post->post_date_gmt ),
 				'modified_at'              => $this->gmt_iso( (string) $post->post_modified_gmt ),
 				'word_count'               => $this->word_count( (string) $post->post_content ),
+				'excerpt_present'          => '' !== trim( (string) $post->post_excerpt ),
 				'meta_description_present' => '' !== $this->meta_description( $post_id ),
+				'featured_image_present'   => function_exists( 'get_post_thumbnail_id' ) && (int) get_post_thumbnail_id( $post_id ) > 0,
 				'category_count'           => count( $this->term_names( $post_id, 'category' ) ),
 				'tag_count'                => count( $this->term_names( $post_id, 'post_tag' ) ),
 			) + $this->sample_details( $post_id, (string) $post->post_content );
@@ -137,10 +128,7 @@ trait Public_Insight_Sampling {
 	 * @return array<string,mixed>
 	 */
 	public static function sampling_summary( array $plan, array $sample, ?Public_Post_Inventory $inventory = null ): array {
-		return self::summarize_sample( $plan, $sample, self::sample_flags(), $inventory );
-	}
-
-	private static function summarize_sample( array $plan, array $sample, array $flags, ?Public_Post_Inventory $inventory ): array {
+		$flags    = self::sample_flags();
 		$strata   = array();
 		$weighted = array_fill_keys( array_keys( $flags ), 0.0 );
 		$pop_used = 0;

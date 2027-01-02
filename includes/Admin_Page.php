@@ -709,7 +709,7 @@ final class Admin_Page extends Admin_Page_Site_Ops_Panel {
 						<?php $notice_action = Smart_Ask_Managed_Agent::notice_action(); ?>
 						<p class="description" data-toolbox-ask-notice="<?php echo esc_attr( '' !== $notice_action ? wp_create_nonce( $notice_action ) : '' ); ?>">
 							<?php if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) : ?>
-								<?php esc_html_e( 'Cloud processing is billed by usage, even if a task fails. For content analysis, Zhipu may receive your question and relevant public articles, article fields or summary statistics for public posts and pages. Successful delivery costs 5 additional credits.', 'npcink-workflow-toolbox' ); ?>
+								<?php esc_html_e( 'Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits.', 'npcink-workflow-toolbox' ); ?>
 							<?php else : ?>
 								<?php esc_html_e( 'Only offline Agent tasks are free. Other questions, including those from Site Check, may send your question and relevant site information to Cloud and incur charges.', 'npcink-workflow-toolbox' ); ?>
 							<?php endif; ?>
