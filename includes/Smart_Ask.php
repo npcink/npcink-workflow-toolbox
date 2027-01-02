@@ -353,6 +353,9 @@ FOLLOWUP;
 				|| ! is_callable( array( '\\Npcink_Cloud_Managed_Agent', 'can_classify' ) ) || ! \Npcink_Cloud_Managed_Agent::can_classify() ) {
 				return new WP_Error( 'agent_forbidden', __( 'Administrator permission required.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 			}
+			if ( is_callable( array( '\\Npcink_Cloud_Managed_Agent', 'can_list_recent_posts' ) ) && \Npcink_Cloud_Managed_Agent::can_list_recent_posts() ) {
+				$payload['input']['messages'][0]['content'] .= "\nFor the latest 1–5 public posts by publication date (newest first), use site_content for per-post IDs, titles and whether a manual excerpt, featured image or category is set. Unknown is not missing. This listing cannot filter by topic, read bodies or return category or tag names. Keep site-wide distributions and sampled quality checks on content_structure and page_quality respectively.";
+			}
 			$prefix = 'smart_ask_direct_';
 		}
 		$response = $client->execute_runtime(

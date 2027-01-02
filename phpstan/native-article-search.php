@@ -14,4 +14,5 @@ class Npcink_Cloud_WordPress_AI_Connector {
 
 final class Npcink_Cloud_Managed_Agent {
 	public static function can_classify(): bool {}
+	public static function can_list_recent_posts(): bool {}
 }
