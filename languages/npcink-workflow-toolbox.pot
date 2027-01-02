@@ -11317,7 +11317,7 @@ msgid "Only offline Agent tasks are free. Other questions, including those from 
 msgstr ""
 
 #: includes/Admin_Page.php
-msgid "Cloud processing is billed by usage, even if a task fails. For article analysis, your question and relevant public articles are shared with Zhipu. Successful delivery costs 5 additional credits."
+msgid "Cloud processing is billed by usage, even if a task fails. For site content questions, Zhipu may receive your question, relevant public articles, post IDs, titles, publication dates, field status, category and tag names, and post and association counts. Successful delivery costs 5 additional credits."
 msgstr ""
 
 #: includes/Smart_Ask_Managed_Agent.php:75

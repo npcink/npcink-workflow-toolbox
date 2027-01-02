@@ -19,11 +19,16 @@ final class Smart_Ask_Managed_Agent {
 
 	/** Bind the displayed fee terms to this login and the existing server grant, not a browser-selected task. */
 	public static function notice_action(): string {
+		return self::content_notice_action();
+	}
+
+	/** The Addon must verify this scope before offering post lists and taxonomy directories together. */
+	public static function content_notice_action(): string {
 		$grant = defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ? constant( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) : null;
 		if ( ! self::enabled() || ! is_string( $grant ) || ! preg_match( '/^[a-f0-9]{64}$/D', $grant ) || '' === wp_get_session_token() ) {
 			return '';
 		}
-		return 'npcink_ask:direct:delivery5:usage-v4:' . get_current_blog_id() . ':' . $grant;
+		return 'npcink_ask:direct:delivery5:usage-v6:' . get_current_blog_id() . ':' . $grant;
 	}
 
 	private static function nonce_action( string $id ): string {
