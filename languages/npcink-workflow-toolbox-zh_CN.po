@@ -11840,3 +11840,19 @@ msgstr "暂未确认回答。请在首次提问后 15 分钟内再次发送相�
 #: includes/Smart_Ask_Managed_Agent.php:111
 msgid "Article analysis is unavailable. Check the Cloud Addon connection and site data sharing permission."
 msgstr "暂时无法分析本站文章。请检查云端扩展的连接状态和站点资料外发授权。"
+
+#: includes/Smart_Ask_Managed_Agent.php:140
+msgid "Article analysis is temporarily unavailable. Please try again later."
+msgstr "文章分析服务暂时不可用，请稍后再试。"
+
+#: includes/Smart_Ask_Managed_Agent.php:217
+msgid "The service budget has been reached. Article analysis did not start. No delivery fee was charged."
+msgstr "平台服务预算已达上限，文章分析未启动，未扣除交付积分。"
+
+#: includes/Smart_Ask_Managed_Agent.php:220
+msgid "Your account has insufficient quota. Article analysis did not start. Check your AI credits."
+msgstr "账号可用额度不足，文章分析未启动。请检查 AI 积分余额。"
+
+#: assets/admin.js:5590
+msgid "Article analysis is running. Waiting for the answer…"
+msgstr "文章分析任务执行中，正在等待回答…"

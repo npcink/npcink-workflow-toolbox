@@ -197,6 +197,15 @@ assert.deepEqual(reads, ['adapter', 'rest']);
 renderTask(fixtureNode('div'), prior, true);
 assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
 
+// A confirmed quota refusal is not an active task, even though both use HTTP 429.
+{
+ const format = new Function('config', 't', `${code('isBusySlotError', 'questionField.addEventListener')} return formatAskError;`)({}, s => s);
+ for (const [code, status] of [['agent_quota_exceeded', 429], ['agent_budget_exceeded', 503], ['agent_unavailable', 503]]) {
+  assert.equal(format({code, status, message: 'reason: ' + code}), 'reason: ' + code);
+ }
+ assert.match(format({status: 429}), /previous AI task/);
+}
+
 // Exercise the actual composer continuation without an HTTP service.
 {
  const helper = source.slice(source.indexOf('\tasync function waitForSmartAsk('), source.indexOf('\tfunction initSmartAsk('));
@@ -208,7 +217,11 @@ assert.deepEqual(reads, ['adapter', 'rest', 'adapter', 'rest']);
   sent.push(body);
   return sent.length < 3 ? receipt : {ok:true};
  }, async () => {}, {}, s => s);
- assert.deepEqual(await wait('smart-ask', question, {}), {ok:true});
+ const progress = {}, waitLabel = {};
+ const setProgress = new Function('progress', 'waitLabel', `${code('setProgress', '};')}}; return setProgress;`)(progress, waitLabel);
+ assert.deepEqual(await wait('smart-ask', question, {}, setProgress), {ok:true});
+ assert.match(progress.textContent, /analysis is running/);
+ assert.equal(waitLabel.textContent, progress.textContent);
  assert.deepEqual(sent, [question, receipt, receipt]);
  for (const mode of ['abort', 'unknown', 'timeout']) {
   const signal = {aborted:false};

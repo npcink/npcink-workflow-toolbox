@@ -11365,3 +11365,19 @@ msgstr ""
 #: includes/Smart_Ask_Managed_Agent.php:111
 msgid "Article analysis is unavailable. Check the Cloud Addon connection and site data sharing permission."
 msgstr ""
+
+#: includes/Smart_Ask_Managed_Agent.php:140
+msgid "Article analysis is temporarily unavailable. Please try again later."
+msgstr ""
+
+#: includes/Smart_Ask_Managed_Agent.php:217
+msgid "The service budget has been reached. Article analysis did not start. No delivery fee was charged."
+msgstr ""
+
+#: includes/Smart_Ask_Managed_Agent.php:220
+msgid "Your account has insufficient quota. Article analysis did not start. Check your AI credits."
+msgstr ""
+
+#: assets/admin.js:5590
+msgid "Article analysis is running. Waiting for the answer…"
+msgstr ""
