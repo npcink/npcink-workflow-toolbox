@@ -720,7 +720,7 @@ final class Provider_Client extends Provider_Client_Support {
 			'timeout_seconds'     => 'whole_run_offload' === $execution_pattern ? 60 : 20,
 			'retry_max'           => 'whole_run_offload' === $execution_pattern ? 1 : 0,
 			'policy'              => array(
-				'allow_fallback' => 'npcink-cloud/site-knowledge-search' !== $ability_name || 'media_library_search' === ( $input['intent'] ?? '' ),
+				'allow_fallback' => 'npcink-cloud/site-knowledge-search' !== $ability_name,
 			),
 		);
 

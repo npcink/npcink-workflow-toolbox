@@ -7316,18 +7316,6 @@ msgstr "建议的 ALT 文本"
 msgid "Review the actual image and article context before using this ALT suggestion."
 msgstr "采用这条 ALT 建议前，请对照实际图片和文章上下文进行审阅。"
 
-#: includes/Provider_Client.php
-msgid "Site media semantic search is not ready. Configure the development embedding service, then refresh the media index."
-msgstr "站内媒体语义搜索尚未就绪。请配置开发环境向量服务，然后刷新媒体索引。"
-
-#: assets/editor-content-support.js
-msgid "Site media search is not ready."
-msgstr "站内媒体搜索尚未就绪。"
-
-#: assets/editor-content-support.js
-msgid "Configure the semantic embedding service, then refresh the media index before searching again."
-msgstr "请配置语义向量服务并刷新媒体索引，然后重新搜索。"
-
 #: assets/editor-content-support.js
 msgid "Flow and boundary"
 msgstr "流程与边界"
@@ -11515,30 +11503,6 @@ msgstr "还要保留之前的大小限制吗？请重述最小体积，或从已
 msgid "Install and verify Cloud Addon to enable automatic Site Knowledge public-change delivery."
 msgstr "安装并验证 Cloud Addon 后，即可自动同步公开内容的变更。"
 
-#: includes/Public_Article_Grants.php:76
-msgid "Public article search"
-msgstr "公开文章搜索"
-
-#: includes/Public_Article_Grants.php:77
-msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
-msgstr "每个工具可指定一名编辑或管理员。仅搜索该账号能编辑的公开文章。选择“关闭”并保存即可撤销。"
-
-#: includes/Public_Article_Grants.php:78
-msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
-msgstr "搜索在本站完成，无需连接 Npcink Cloud。标题、链接和正文片段可能发送给所选客户端及其模型，并保存在历史记录中。工作区还可能附带用户 ID 和角色。模型可能收费，撤销授权不会删除已有历史。"
-
-#: includes/Public_Article_Grants.php:80
-msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
-msgstr "请启用兼容的 Npcink Abilities Toolkit，才能使用搜索。"
-
-#: includes/Public_Article_Grants.php:79
-msgid "Manage MCP search separately in Npcink Abilities Toolkit. Saving here clears any legacy Toolbox MCP grant."
-msgstr "请在 Npcink Abilities Toolkit 中单独管理 MCP 搜索。在此保存将清除 Toolbox 旧版 MCP 授权。"
-
-#: includes/Public_Article_Grants.php:105
-msgid "Save search access"
-msgstr "保存搜索授权"
-
 msgid "Editor AI service"
 msgstr "编辑器 AI 服务"
 
@@ -11734,3 +11698,21 @@ msgstr "账号可用额度不足，文章分析未启动。请检查 AI 积分�
 #: assets/admin.js:5590
 msgid "Article analysis is running. Waiting for the answer…"
 msgstr "文章分析任务执行中，正在等待回答…"
+
+#: assets/editor-content-support.js:9306
+msgid ""
+"Cloud searches indexed images and may charge. Do not enter private "
+"information."
+msgstr "Cloud 会搜索已索引的图片，可能产生费用。请勿输入隐私信息。"
+
+#: includes/Provider_Image_Source_Service.php:461
+msgid ""
+"Site image search is unavailable. Check Cloud Addon, media search access and"
+" Toolkit."
+msgstr "本站图片搜索不可用。请检查 Cloud Addon、媒体搜索权限和 Toolkit。"
+
+#: includes/Provider_Image_Source_Service.php:475
+msgid ""
+"Check the description for credentials or excessive length. Nothing was sent "
+"to Cloud."
+msgstr "请检查描述中是否含有凭据或文字过长。未向 Cloud 发送内容。"

@@ -370,8 +370,9 @@ final class Abilities {
 
 	public function search_image_source( $input = array() ) {
 		$input = is_array( $input ) ? $input : array();
+		$query = is_string( $input['query'] ?? null ) ? $input['query'] : '';
 		return $this->client->image_candidates(
-			sanitize_textarea_field( (string) ( $input['query'] ?? '' ) ),
+			'site_media' === sanitize_key( (string) ( $input['provider'] ?? '' ) ) ? $query : sanitize_textarea_field( $query ),
 			array(
 				'orientation' => sanitize_key( (string) ( $input['orientation'] ?? '' ) ),
 				'color'       => sanitize_key( (string) ( $input['color'] ?? '' ) ),

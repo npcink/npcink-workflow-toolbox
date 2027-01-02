@@ -3,6 +3,7 @@
 
 	const config = window.NpcinkToolboxEditorSupport || {};
 	// wp_localize_script serializes top-level scalar capabilities as strings.
+	const canSearchSiteMedia = config.canSearchSiteMedia === true || config.canSearchSiteMedia === '1';
 	const sourceDraftingAvailable = config.sourceDraftingAvailable === true || config.sourceDraftingAvailable === '1';
 	const canSubmitMetadataHandoff = config.canSubmitMetadataHandoff === true || config.canSubmitMetadataHandoff === '1';
 	const { normalizeText, plainTextFromHtml, truncateText } = (typeof window !== 'undefined' && window.NpcinkToolboxTextHelpers) || {};
@@ -367,7 +368,7 @@
 		{
 			intent: 'image_candidates',
 			label: __('Article images', 'npcink-workflow-toolbox'),
-			description: __('Search site media, external sources, or generated candidates.', 'npcink-workflow-toolbox'),
+			description: canSearchSiteMedia ? __('Search site media, external sources, or generated candidates.', 'npcink-workflow-toolbox') : __('Search image sources', 'npcink-workflow-toolbox'),
 			group: 'review_handoff',
 			sourceLabel: __('Current draft visual brief and Cloud image-source candidates', 'npcink-workflow-toolbox'),
 			evidenceLabel: __('Provider/source refs, attribution, quality and risk tags', 'npcink-workflow-toolbox'),
@@ -2599,8 +2600,6 @@
 			const source = imageResultSource(payload || {});
 			const status = String(source.status || '').toLowerCase();
 			const message = String(source.message || '');
-			const isSiteMedia = String(source.provider_mode || source.resolved_provider || '').toLowerCase() === 'site_media';
-			const isSemanticSearchNotReady = isSiteMedia && status === 'not_ready';
 			const hasProviderErrors = Array.isArray(source.provider_errors) && source.provider_errors.length > 0;
 			const isCloudError = status === 'error' || hasProviderErrors || message.toLowerCase().indexOf('connect npcink cloud') >= 0 || message.toLowerCase().indexOf('cloud') >= 0;
 			const cloudSuggestions = extractImageSearchSuggestions(payload);
@@ -2608,13 +2607,9 @@
 			return createElement(
 				'div',
 				{ className: 'npcink-toolbox-editor-support__empty' },
-				createElement('strong', null, isSemanticSearchNotReady
-					? __('Site media search is not ready.', 'npcink-workflow-toolbox')
-					: (isCloudError ? __('Cloud image search is unavailable.', 'npcink-workflow-toolbox') : __('No image-source candidates found.', 'npcink-workflow-toolbox'))),
-				createElement('span', null, isSemanticSearchNotReady
-					? __('Configure the semantic embedding service, then refresh the media index before searching again.', 'npcink-workflow-toolbox')
-					: (isCloudError ? __('Connect or verify Npcink Cloud Addon, then run image-source search again.', 'npcink-workflow-toolbox') : __('Try one of these shorter visual searches, or enter another concrete scene.', 'npcink-workflow-toolbox'))),
-				isCloudError || isSemanticSearchNotReady ? null : renderImageSuggestionButtons(suggestions, onUseSuggestion)
+				createElement('strong', null, isCloudError ? __('Cloud image search is unavailable.', 'npcink-workflow-toolbox') : __('No image-source candidates found.', 'npcink-workflow-toolbox')),
+				createElement('span', null, isCloudError ? __('Connect or verify Npcink Cloud Addon, then run image-source search again.', 'npcink-workflow-toolbox') : __('Try one of these shorter visual searches, or enter another concrete scene.', 'npcink-workflow-toolbox')),
+				isCloudError ? null : renderImageSuggestionButtons(suggestions, onUseSuggestion)
 			);
 		}
 
@@ -8407,7 +8402,8 @@
 			const imageContext = imagePickerRequestContext(postContext, activePicker);
 			const provider = targetSearchMode === 'library' ? 'site_media' : stockProvider;
 			const cacheKey = imageSearchCacheKey(provider, activePicker, query, imageContext);
-			const cachedResult = forceRefresh ? null : readCachedImageResult(cacheKey);
+			const cachedResult = forceRefresh || provider === 'site_media' ? null : readCachedImageResult(cacheKey);
+			if (provider === 'site_media') setImageResultForSearchMode('library', null);
 			const requestSeq = ++imageSourceRequestSeqRef.current;
 			setImageQuery(query);
 			setImageError('');
@@ -8445,12 +8441,12 @@
 					latency_mode: 'fast_first',
 					image_mode: activePicker.imageUse,
 					refresh_variant: refreshVariant,
-					visual_context: buildImageVisualContext(postContext, activePicker.mode, query, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
+					visual_context: provider === 'site_media' ? {} : buildImageVisualContext(postContext, activePicker.mode, query, imagePickerContextOverride(activePicker), activePicker.imageUse, refreshVariant),
 				}, requestSignal);
 				if (imageSourceRequestSeqRef.current !== requestSeq) {
 					return;
 				}
-				writeCachedImageResult(cacheKey, result);
+				if (provider !== 'site_media') writeCachedImageResult(cacheKey, result);
 				showCandidates(result);
 			} catch (requestError) {
 				if (imageSourceRequestSeqRef.current !== requestSeq || (requestError && (requestError.code === 'npcink_toolbox_request_cancelled' || requestError.code === 'npcink_toolbox_request_superseded'))) {
@@ -8702,6 +8698,7 @@
 		}
 
 			function switchImageSearchMode(mode) {
+				if (mode === 'library' && !canSearchSiteMedia) return;
 				const nextMode = mode === 'generate' ? 'generate' : (mode === 'library' ? 'library' : 'source');
 				const currentMode = imageSearchMode === 'generate' ? 'generate' : (imageSearchMode === 'library' ? 'library' : 'source');
 				const activePicker = normalizeImagePickerOptions(imagePicker || { mode: imageMode });
@@ -8740,14 +8737,15 @@
 
 		function openImageSourcePicker(options) {
 			const activePicker = normalizeImagePickerOptions(options || { mode: 'featured' });
-			const initialSearchMode = activePicker.initialSearchMode || 'library';
+			const requestedMode = activePicker.initialSearchMode || 'library';
+			const initialSearchMode = requestedMode === 'library' && !canSearchSiteMedia ? 'source' : requestedMode;
 			imageSearchModeRef.current = initialSearchMode;
 			imageSourceRequestSeqRef.current += 1;
 			setImagePicker(activePicker);
 			setImageMode(activePicker.mode);
 			setImageSearchMode(initialSearchMode);
 			setImageModalOpen(true);
-			setImageQuery(activePicker.initialQuery || '');
+			setImageQuery(initialSearchMode === requestedMode ? activePicker.initialQuery || '' : '');
 			setAiImageProviderPrompt('');
 			setAiImageDisplayPromptBaseline('');
 			setImageGuidance('');
@@ -9240,7 +9238,7 @@
 			const imageModeControl = createElement(
 				'div',
 				{ className: 'npcink-toolbox-editor-support__image-mode', role: 'group', 'aria-label': __('Image candidate mode', 'npcink-workflow-toolbox') },
-				createElement(
+				canSearchSiteMedia ? createElement(
 					'button',
 					{
 						type: 'button',
@@ -9250,7 +9248,7 @@
 						onClick: () => switchImageSearchMode('library'),
 					},
 					activePicker.libraryModeLabel
-				),
+				) : null,
 				createElement(
 					'button',
 					{
@@ -9305,6 +9303,7 @@
 						},
 						sourceSubmitLabel
 					),
+					activeSearchMode === 'library' ? createElement('span', null, __('Cloud searches indexed images and may charge. Do not enter private information.', 'npcink-workflow-toolbox')) : null,
 					activeSearchMode === 'library' ? createElement(
 						'a',
 						{ className: 'button-link', href: (window.NpcinkToolboxEditorSupport && window.NpcinkToolboxEditorSupport.cloudAddonSiteKnowledgeUrl) || 'admin.php?page=npcink-cloud-addon&tab=site_knowledge', target: '_blank', rel: 'noopener noreferrer' },

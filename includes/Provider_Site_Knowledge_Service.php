@@ -38,6 +38,14 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 		}
 
 		$intent = sanitize_key( (string) ( $input['intent'] ?? 'site_search' ) );
+		$filters = is_array( $input['filters'] ?? null ) ? $this->sanitize_payload( $input['filters'] ) : array();
+		// Never reinterpret a retired image request as a paid text query.
+		if ( 'media_library_search' === $intent || in_array( 'media', (array) ( $input['filters']['source_types'] ?? array() ), true )
+			|| in_array( 'attachment', (array) ( $input['filters']['post_types'] ?? array() ), true )
+			|| in_array( 'media', (array) ( $filters['source_types'] ?? array() ), true )
+			|| in_array( 'attachment', (array) ( $filters['post_types'] ?? array() ), true ) ) {
+			return new WP_Error( 'npcink_toolbox_media_search_retired', __( 'Site image search is unavailable. Check Cloud Addon, media search access and Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 410 ) );
+		}
 		if (
 			! in_array(
 				$intent,
@@ -53,7 +61,6 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 					'duplicate_check',
 					'summary_context',
 					'writing_support_plan',
-					'media_library_search',
 				),
 				true
 			)
@@ -61,7 +68,6 @@ final class Provider_Site_Knowledge_Service extends Provider_Client_Support {
 			$intent = 'site_search';
 		}
 
-		$filters            = is_array( $input['filters'] ?? null ) ? $this->sanitize_payload( $input['filters'] ) : array();
 		$result_granularity = sanitize_key( (string) ( $input['result_granularity'] ?? '' ) );
 		$payload            = array(
 			'contract_version'       => 'site_knowledge_search.v1',

@@ -69,7 +69,7 @@ namespace {
 	function get_current_blog_id() { return 1; }
 	function get_current_user_id() { return $GLOBALS['user']; }
 	function __( $text ) { return $text; }
-	function get_option( $key ) { if ( 'npcink_abilities_toolkit_article_mcp' === $key ) { return 2; } return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
+	function get_option( $key ) { if ( 'npcink_abilities_toolkit_article_workspace' === $key ) { return 1; } if ( 'npcink_abilities_toolkit_article_mcp' === $key ) { return 2; } return 'npcink_toolbox_public_article_rate' === $key ? false : $GLOBALS['grant']; }
 	function wp_cache_delete( ...$args ) {}
 	class WP_Ability {}
 	function wp_has_ability( $name ) { return isset( $GLOBALS['abilities'][ $name ] ); }
@@ -124,13 +124,13 @@ namespace {
 		$posts[ $id ] = (object) array( 'ID' => $id, 'post_title' => 'Resources', 'post_status' => 'publish', 'post_password' => '', 'post_type' => 'post', 'post_modified_gmt' => 'now' );
 	}
 	if ( in_array( '--legacy', $argv, true ) ) {
-		require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
 		$grant = array( 'workspace' => 1, 'mcp' => 1 );
 		$env = 'production';
+		$init = array();
 		Access::register();
 		foreach ( $init as $register ) { $register(); }
-		verify_search( empty( $specs ) && isset( $hooks['admin_init'] ) && ! $reads && ! $calls );
-		echo "Older Toolkit: no local tools, revocation remains available.\n";
+		verify_search( empty( $specs ) && ! isset( $hooks['admin_init'] ) && ! $reads && ! $calls );
+		echo "Older Toolkit: no implicit authorization or duplicate registration.\n";
 		return;
 	}
 	$grant = array( 'mcp' => true, 'workspace' => true, 'user' => 1 );
@@ -229,13 +229,12 @@ namespace {
 	verify_search( ! $local['permission_callback']() && $search( 'test', 'keyword' ) instanceof WP_Error );
 	verify_search( $search( 'test', 'hybrid' ) instanceof WP_Error && 7 === $calls );
 	// A normal site never consumes a development grant, even with an available Cloud connector.
-	require dirname( __DIR__ ) . '/includes/Public_Article_Grants.php';
 	$env = 'production';
 	$abilities = $hooks = $specs = $init = array();
 	$wpdb = new class extends ArticleDatabase {
 		public $options = 'wp_options';
 		public $slots = 7;
-		public function get_var( $sql ) { if ( str_contains( $sql, 'npcink_abilities_toolkit_article_mcp' ) ) { return (string) $GLOBALS['db_grant']['mcp']; } return json_encode( $GLOBALS['db_grant'] ); }
+		public function get_var( $sql ) { if ( str_contains( $sql, 'npcink_abilities_toolkit_article_mcp' ) ) { return (string) $GLOBALS['db_grant']['mcp']; } return (string) $GLOBALS['db_grant']['workspace']; }
 		public function query( $sql ) {
 			// All workers saw the same stale miss. The row now exists with seven slots left.
 			if ( str_starts_with( $sql, 'INSERT IGNORE' ) ) { return 0; }
@@ -243,20 +242,21 @@ namespace {
 			return $this->slots-- > 0 ? 1 : 0;
 		}
 	};
-	$grant = $db_grant = Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1', 'mcp' => '2' ) );
-	verify_search( array( 'workspace' => 1 ) === $grant );
-	verify_search( array( 'workspace' => 0 ) === Npcink_Toolbox\Public_Article_Grants::sanitize( array( 'workspace' => '1x', 'mcp' => 3 ) ) );
+	$grant = $db_grant = array( 'workspace' => 1 );
 	Access::register();
+	verify_search( ! $init && ! $hooks && ! $specs );
+	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
+		echo "Workspace and paired search passed; ordinary local tools belong to Toolkit.\n";
+		return;
+	}
+	$workspace = new Npcink_Abilities_Toolkit\Integration\Article_Search_Workspace();
+	$workspace->boot();
 	foreach ( $init as $register ) { $register(); }
-	verify_search( ! isset( $hooks['http_request_args'], $hooks['rest_dispatch_request'] ) );
+	verify_search( array( Access::LOCAL_SEARCH => 'edit_others_posts' ) === $workspace->candidates( array() ) );
 	$local = $specs[ Access::LOCAL_SEARCH ];
 	verify_search( ! isset( $specs[ Access::ABILITY ] ) && $local['permission_callback']() );
 	verify_search( 'Public test' === $local['execute_callback']( array( 'query' => 'test' ) )['results'][0]['match'] );
 	verify_search( 6 === $wpdb->slots );
-	if ( ! getenv( 'NPCINK_TEST_TOOLKIT_ROOT' ) ) {
-		echo "Workspace and paired search passed; normal MCP belongs to Toolkit.\n";
-		return;
-	}
 	$db_grant['mcp'] = 2;
 	Npcink_Abilities_Toolkit\Integration\Article_Search_Mcp::register();
 	$execute = $specs[ Access::ABILITY ]['execute_callback'];

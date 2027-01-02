@@ -82,7 +82,9 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 			return $this->disabled_error( 'image source search' );
 		}
 
-		$query = $this->required_text( $request, 'query' );
+		$site_media = 'site_media' === sanitize_key( (string) $request->get_param( 'provider' ) );
+		$raw_query  = $request->get_param( 'query' );
+		$query      = $site_media ? ( is_string( $raw_query ) ? $raw_query : '' ) : $this->required_text( $request, 'query' );
 		if ( is_wp_error( $query ) ) {
 			return $query;
 		}
@@ -95,7 +97,7 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 			'latency_mode'    => sanitize_key( (string) $request->get_param( 'latency_mode' ) ),
 			'manual_query'    => $query,
 			'refresh_variant' => sanitize_text_field( (string) $request->get_param( 'refresh_variant' ) ),
-			'visual_context'  => $this->image_visual_context_from_request( $request, $query ),
+			'visual_context'  => $site_media ? array() : $this->image_visual_context_from_request( $request, $query ),
 		);
 
 		// Identical author/contributor searches coalesce behind a short
@@ -112,7 +114,8 @@ final class Rest_Surface_Bridges extends Rest_Controller_Support {
 			// refresh writes a one-time dead key instead of overwriting.
 			unset( $key_args['visual_context']['refresh_variant'] );
 		}
-		$encoded = wp_json_encode( $key_args );
+		// A cached attachment list would bypass current permissions and file checks.
+		$encoded = 'site_media' === $args['provider'] ? false : wp_json_encode( $key_args );
 		if ( is_string( $encoded ) ) {
 			$cache_key = 'npcink_toolbox_provider_image_source_' . md5( (string) get_current_user_id() . $encoded );
 			if ( ! $refresh ) {

@@ -10,7 +10,7 @@ define( 'NPCINK_WORKSPACE_READONLY_PILOT', true );
 require $argv[1] . '/includes/class-cloud-wordpress-ai-workspace-model.php';
 require $argv[2] . '/includes/Packages/Read_Definitions/Public_Static_Text.php';
 require $argv[2] . '/includes/Packages/Read_Definitions/Smart_Ask_Projection.php';
-foreach ( array( 'Article_Credential_Rules', 'Public_Article_Grants', 'Public_Site_Info', 'Smart_Ask_Evidence' ) as $file ) { require dirname( __DIR__ ) . '/includes/' . $file . '.php'; }
+foreach ( array( 'Article_Credential_Rules', 'Public_Site_Info', 'Smart_Ask_Evidence' ) as $file ) { require dirname( __DIR__ ) . '/includes/' . $file . '.php'; }
 function verify( $ok, $why ) { if ( ! $ok ) { throw new RuntimeException( $why ); } }
 function wp_get_environment_type() { return 'development'; }
 function current_user_can( $cap ) { return $GLOBALS['admin']; }

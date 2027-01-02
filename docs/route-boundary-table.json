@@ -26,7 +26,7 @@
       "owner": "toolbox_image_source_surface",
       "write_posture": "suggestion_only",
       "direct_wordpress_write": false,
-      "boundary_note": "Image-source candidate action only; no media import or featured-image write. Default capability edit_posts under ADR-018 for the editor image-source suggestion modal; adoption and other writes stay governed.",
+      "boundary_note": "Image-source candidate action only; no media import or featured-image write. Default capability edit_posts under ADR-018 for the editor image-source suggestion modal; site_media additionally requires manage_options, upload_files and Addon authorization; adoption and other writes stay governed.",
       "default_capability": "edit_posts"
     },
     {

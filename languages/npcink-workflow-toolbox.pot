@@ -4056,10 +4056,6 @@ msgstr ""
 msgid "Connect Npcink Cloud before searching managed image-source candidates. Reviewed image URLs can still be adopted from the editor image sidebar."
 msgstr ""
 
-#: includes/Provider_Image_Source_Service.php:493
-msgid "Site media semantic search is not ready. Configure the development embedding service, then refresh the media index."
-msgstr ""
-
 #: includes/Provider_Internal_Link_Review_Service.php:114
 msgid "Review each suggested internal link, then open the post in the WordPress editor to insert links."
 msgstr ""
@@ -6465,20 +6461,12 @@ msgstr ""
 msgid "Cloud details"
 msgstr ""
 
-#: assets/editor-content-support.js:2618
-msgid "Site media search is not ready."
-msgstr ""
-
 #: assets/editor-content-support.js:2619
 msgid "Cloud image search is unavailable."
 msgstr ""
 
 #: assets/editor-content-support.js:2619
 msgid "No image-source candidates found."
-msgstr ""
-
-#: assets/editor-content-support.js:2621
-msgid "Configure the semantic embedding service, then refresh the media index before searching again."
 msgstr ""
 
 #: assets/editor-content-support.js:2622
@@ -11040,30 +11028,6 @@ msgstr ""
 msgid "The earlier size filter is unclear. Repeat the minimum size, or reopen the saved draft to start without that filter."
 msgstr ""
 
-#: includes/Public_Article_Grants.php:76
-msgid "Public article search"
-msgstr ""
-
-#: includes/Public_Article_Grants.php:77
-msgid "Choose one editor or administrator per tool. Only public articles they can edit are searched. Select Off and save to revoke access."
-msgstr ""
-
-#: includes/Public_Article_Grants.php:78
-msgid "Search runs locally without Npcink Cloud. Titles, links and excerpts may reach the selected client, its models and history. Workspace may include user IDs and roles. Models may charge fees. Existing history is not erased when access is revoked."
-msgstr ""
-
-#: includes/Public_Article_Grants.php:80
-msgid "Search is unavailable until a compatible Npcink Abilities Toolkit is active."
-msgstr ""
-
-#: includes/Public_Article_Grants.php:79
-msgid "Manage MCP search separately in Npcink Abilities Toolkit. Saving here clears any legacy Toolbox MCP grant."
-msgstr ""
-
-#: includes/Public_Article_Grants.php:105
-msgid "Save search access"
-msgstr ""
-
 msgid "Editor AI service"
 msgstr ""
 
@@ -11258,4 +11222,22 @@ msgstr ""
 
 #: assets/admin.js:5590
 msgid "Article analysis is running. Waiting for the answer…"
+msgstr ""
+
+#: assets/editor-content-support.js:9306
+msgid ""
+"Cloud searches indexed images and may charge. Do not enter private "
+"information."
+msgstr ""
+
+#: includes/Provider_Image_Source_Service.php:461
+msgid ""
+"Site image search is unavailable. Check Cloud Addon, media search access and"
+" Toolkit."
+msgstr ""
+
+#: includes/Provider_Image_Source_Service.php:475
+msgid ""
+"Check the description for credentials or excessive length. Nothing was sent "
+"to Cloud."
 msgstr ""

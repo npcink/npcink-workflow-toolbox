@@ -19,6 +19,15 @@ final class Public_Site_Info {
 		'workspace_identifiers' => 'npcink_workspace_identifiers_allowed',
 	);
 
+	/** Read current-site storage without inheriting another entry's authorization. */
+	private static function current_grants(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- in-flight revocation.
+		$raw   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", self::OPTION ) );
+		$grant = empty( $wpdb->last_error ) && is_string( $raw ) ? maybe_unserialize( $raw ) : null;
+		return is_array( $grant ) ? $grant : array();
+	}
+
 	public static function register(): void {
 		add_action(
 			'admin_init',
@@ -126,7 +135,7 @@ final class Public_Site_Info {
 	private static function approved( string $entry, string $revision ): bool {
 		return self::active( $entry )
 			&& $revision === ( get_option( self::OPTION, array() )[ $entry ] ?? null )
-			&& $revision === ( Public_Article_Grants::current_grants( self::OPTION )[ $entry ] ?? null );
+			&& $revision === ( self::current_grants()[ $entry ] ?? null );
 	}
 
 	public static function smart_revision(): string {
@@ -164,7 +173,7 @@ final class Public_Site_Info {
 			return;
 		}
 		$entries = array_filter( self::ENTRIES, array( self::class, 'active' ), ARRAY_FILTER_USE_KEY );
-		$saved   = Public_Article_Grants::current_grants( self::OPTION );
+		$saved   = self::current_grants();
 		$facts   = $entries ? Profile::current() : array();
 		if ( ! $facts && ! $saved ) {
 			return;

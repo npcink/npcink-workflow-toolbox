@@ -4,6 +4,7 @@
   "domain": "messages",
   "locale_data": {
     "messages": {
+      "Cloud searches indexed images and may charge. Do not enter private information.": ["Cloud 会搜索已索引的图片，可能产生费用。请勿输入隐私信息。"],
       "Check article": ["检查"],
       "FAQ from article body": ["根据正文生成 FAQ"],
       "Generating sends only the current article body to Cloud, including unsaved edits.": ["生成时只向云端发送当前文章正文，包括尚未保存的修改。"],
@@ -1184,8 +1185,6 @@
       "Why this image matches": ["为什么匹配这张图片"],
       "Suggested ALT text": ["建议的 ALT 文本"],
       "Review the actual image and article context before using this ALT suggestion.": ["采用这条 ALT 建议前，请对照实际图片和文章上下文进行审阅。"],
-      "Site media search is not ready.": ["站内媒体搜索尚未就绪。"],
-      "Configure the semantic embedding service, then refresh the media index before searching again.": ["请配置语义向量服务并刷新媒体索引，然后重新搜索。"],
       "The reviewed image is now in the Media Library. Paragraph and inline actions also add it to the visible editor draft.": ["已审阅图片现已导入媒体库；段落和行内操作也会将它加入当前可见的编辑器草稿。"],
       "The reviewed image is now the featured image.": ["已审阅图片现已设为特色图片。"],
       "Import this one reviewed image into the Media Library and set it as the featured image of the current article?": ["将这张已审阅图片导入媒体库，并设为当前文章的特色图片？"],

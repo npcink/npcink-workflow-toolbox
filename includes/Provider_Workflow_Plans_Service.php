@@ -1626,6 +1626,9 @@ final class Provider_Workflow_Plans_Service extends Provider_Client_Support {
 			);
 		}
 
+		if ( empty( $candidate ) && $search_images && 'site_media' === $image_provider ) {
+			return new WP_Error( 'npcink_toolbox_media_manual_only', __( 'Enter a natural-language description before searching the site media library.', 'npcink-workflow-toolbox' ), array( 'status' => 400 ) );
+		}
 		if ( empty( $candidate ) && $search_images ) {
 			$query  = trim( sanitize_text_field( (string) ( $article['image_query'] ?? $title . ' ' . $topic ) ) );
 			$result = $this->client->image_candidates(

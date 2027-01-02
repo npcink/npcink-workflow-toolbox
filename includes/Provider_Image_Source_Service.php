@@ -7,6 +7,7 @@
 
 namespace Npcink_Toolbox;
 
+use Npcink_Cloud_Addon\Search\Native_Media_Search;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -455,47 +456,39 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 		return $out;
 	}
 
+	public static function can_search_site_media( Settings $settings ): bool {
+		return $settings->get( 'enable_image_source' ) && current_user_can( 'manage_options' ) && current_user_can( 'upload_files' );
+	}
+
 	private function search_site_media_library( string $query, array $options ) {
-		$knowledge = $this->client->search_site_knowledge(
-			array(
-				'query'              => $query,
-				'intent'             => 'media_library_search',
-				'max_results'        => max( 1, min( 10, absint( $options['per_page'] ?? 9 ) ) ),
-				'result_granularity' => 'document',
-				'filters'            => array(
-					'post_types'   => array( 'attachment' ),
-					'status'       => array( 'publish' ),
-					'source_types' => array( 'media' ),
-				),
-			)
-		);
-		if ( is_wp_error( $knowledge ) ) {
-			return $knowledge;
+		if ( ! self::can_search_site_media( $this->settings ) ) {
+			return new WP_Error( 'npcink_toolbox_media_denied', __( 'Site image search is unavailable. Check Cloud Addon, media search access and Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 403 ) );
 		}
-		$results             = is_array( $knowledge['results'] ?? null ) ? $knowledge['results'] : array();
-		$status              = sanitize_key( (string) ( $knowledge['status'] ?? 'ready' ) );
-		$retrieval_readiness = is_array( $knowledge['retrieval_readiness'] ?? null ) ? $knowledge['retrieval_readiness'] : array();
-		$message             = '';
-		if (
-			'not_ready' === $status
-			&& 'semantic_embedding_required' === sanitize_key( (string) ( $retrieval_readiness['status'] ?? '' ) )
-		) {
-			$message = __( 'Site media semantic search is not ready. Configure the development embedding service, then refresh the media index.', 'npcink-workflow-toolbox' );
+		$unavailable = new WP_Error( 'npcink_toolbox_media_unavailable', __( 'Site image search is unavailable. Check Cloud Addon, media search access and Toolkit.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
+		// Do not spend a search if local candidate hydration is unavailable.
+		$abilities = function_exists( 'npcink_abilities_toolkit_get_registered' ) ? npcink_abilities_toolkit_get_registered() : array();
+		if ( ! is_callable( $abilities['npcink-abilities-toolkit/get-media-inventory-health']['execute_callback'] ?? null )
+			|| ! class_exists( Native_Media_Search::class ) || ! in_array( 'description_ids', get_class_methods( Native_Media_Search::class ), true )
+			|| ! in_array( 'can_return', get_class_methods( Native_Media_Search::class ), true ) ) {
+			return $unavailable;
 		}
-		$attachment_ids = array_values(
-			array_unique(
-				array_filter(
-					array_map(
-						static fn( $result ): int => absint( is_array( $result ) ? ( $result['source_id'] ?? $result['post_id'] ?? 0 ) : 0 ),
-						$results
-					)
-				)
-			)
-		);
+		$reader = new Native_Media_Search();
+		$ids    = $reader->description_ids( $query );
+		if ( is_wp_error( $ids ) ) {
+			return 'invalid_description' === $ids->get_error_code()
+				? new WP_Error( 'npcink_toolbox_invalid_description', __( 'Check the description for credentials or excessive length. Nothing was sent to Cloud.', 'npcink-workflow-toolbox' ), array( 'status' => 422 ) )
+				: $unavailable;
+		}
+		$query = sanitize_text_field( $query );
+		$limit = max( 1, min( 10, absint( $options['per_page'] ?? 9 ) ) );
+		$attachment_ids = array_slice( $ids, 0, $limit );
+		if ( ! $attachment_ids ) {
+			return $this->site_media_response( $query, array(), $limit );
+		}
 		$inventory      = $this->client->toolkit_media_inventory(
 			array(
 				'mime_type'      => 'image',
-				'attachment_ids' => array_slice( $attachment_ids, 0, 20 ),
+				'attachment_ids' => $attachment_ids,
 				'page'           => 1,
 				'per_page'       => 20,
 			)
@@ -509,10 +502,13 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 				$rows[ absint( $item['attachment_id'] ?? 0 ) ] = $item;
 			}
 		}
+		if ( array_diff( $attachment_ids, array_keys( $rows ) ) || ! $reader->can_return( $attachment_ids ) ) {
+			return $unavailable;
+		}
 		$evidence_by_attachment_id = array();
 		$evidence_status           = $this->client->get_site_knowledge_status(
 			array(
-				'media_attachment_ids' => array_slice( $attachment_ids, 0, 20 ),
+				'media_attachment_ids' => $attachment_ids,
 			)
 		);
 		if ( is_array( $evidence_status ) ) {
@@ -535,11 +531,10 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 			}
 		}
 		$images = array();
-		foreach ( $results as $result ) {
-			$attachment_id = absint( is_array( $result ) ? ( $result['source_id'] ?? $result['post_id'] ?? 0 ) : 0 );
-			$item          = is_array( $rows[ $attachment_id ] ?? null ) ? $rows[ $attachment_id ] : array();
-			if ( $attachment_id <= 0 || empty( $item['url'] ) ) {
-				continue;
+		foreach ( $attachment_ids as $attachment_id ) {
+			$item = $rows[ $attachment_id ];
+			if ( empty( $item['url'] ) ) {
+				return $unavailable;
 			}
 			$format              = is_array( $item['format_inspection'] ?? null ) ? $item['format_inspection'] : array();
 			$media_fingerprint   = sanitize_text_field( (string) ( $item['media_fingerprint'] ?? '' ) );
@@ -561,7 +556,7 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 				'source_type'              => 'owned',
 				'provider_origin'          => 'wordpress_local',
 				'title'                    => sanitize_text_field( (string) ( $item['title'] ?? '' ) ),
-				'description'              => sanitize_textarea_field( (string) ( $result['chunk'] ?? $item['description'] ?? '' ) ),
+				'description'              => sanitize_textarea_field( (string) ( $item['description'] ?? '' ) ),
 				'alt_description'          => sanitize_text_field( (string) ( $item['alt'] ?? '' ) ),
 				'url'                      => esc_url_raw( (string) $item['url'] ),
 				'preview_url'              => esc_url_raw( (string) $item['url'] ),
@@ -569,8 +564,6 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 				'mime_type'                => sanitize_text_field( (string) ( $item['mime_type'] ?? '' ) ),
 				'width'                    => absint( $format['width'] ?? 0 ),
 				'height'                   => absint( $format['height'] ?? 0 ),
-				'match_score'              => (float) ( $result['score'] ?? 0 ),
-				'match_reason'             => sanitize_text_field( (string) ( $result['reason'] ?? '' ) ),
 				'media_fingerprint'        => $media_fingerprint,
 				'suggested_alt'            => $suggested_alt,
 				'visual_summary'           => sanitize_textarea_field( (string) ( $visual_evidence['visual_summary'] ?? '' ) ),
@@ -583,24 +576,15 @@ final class Provider_Image_Source_Service extends Provider_Client_Support {
 			);
 		}
 
+		return $reader->can_return( $attachment_ids ) ? $this->site_media_response( $query, $images, $limit ) : $unavailable;
+	}
+
+	private function site_media_response( string $query, array $images, int $limit ): array {
 		return $this->normalize_image_source_candidates_response(
-			array(
-				'provider'            => 'site_media',
-				'provider_mode'       => 'site_media',
-				'active_sources'      => array(
-					array(
-						'provider' => 'site_media',
-						'count'    => count( $images ),
-					),
-				),
-				'images'              => $images,
-				'status'              => $status,
-				'message'             => $message,
-				'retrieval_readiness' => $this->sanitize_payload( $retrieval_readiness ),
-			),
+			array( 'provider' => 'site_media', 'provider_mode' => 'site_media', 'images' => $images, 'status' => 'ready' ),
 			$query,
 			'site_media',
-			array( 'input' => array( 'per_page' => max( 1, min( 10, absint( $options['per_page'] ?? 9 ) ) ) ) )
+			array( 'input' => array( 'per_page' => $limit ) )
 		);
 	}
 }
