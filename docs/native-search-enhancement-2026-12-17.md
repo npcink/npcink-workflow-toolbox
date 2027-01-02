@@ -1,5 +1,13 @@
 # WordPress 原生搜索增强｜AI 接手说明 · 2026-12-17
 
+## 2027-01-02 原生描述搜索移交（变更前归档，取代旧归属，不是部署记录）
+
+基线 Addon `f706170`、Toolbox `c8b20236`。Toolbox #491、#501 的 Plugin 在文章列表和媒体库加载 Native_Article_Search、Native_Media_Search、Native_Search_List 和 native-description-search.js。文章组装请求交给 Addon runtime，媒体调用 Native_Media_Transport；Cloud 按原契约检索和计量。#538 后 Daily_Article_Access 复用 public_matches，Smart_Ask_Managed_Agent 在 REST 强制加载界面类，Addon managed-agent 又反向调用它。独立安装 Addon 因而不能完成本属 Cloud 的基础检索。
+
+本次批准把两个原生入口、筛查、结果和本地复核移到 Addon，Toolbox 只消费，不另建索引、调度、授权或计费。保留 WordPress 关键词、个人偏好、开发试点开关、独立文章/媒体同意、Agent 单次键与在途回执；不扩大公开读取、写入或模型范围。只迁移本功能，非通用工作台。内部配对升级，先 Addon 后 Toolbox；旧界面仍注册时不得重复接管。反向混装缺能力时停用相应入口，不回退付费。
+
+验证单装、共存、旧版混装、撤权、无匹配与故障、一次请求及回执。异常先停止新请求并核对回执，按上述版本先恢复 Toolbox 再恢复 Addon，不重放、不恢复撤销的许可。仅当独立安装或现有消费者有可复现阻塞时重审归属。
+
 ## 2026-12-23 收尾：后续维护先读（替代下文冲突的试点描述）
 
 范围是 **WordPress 后台**，不是前台搜索、生产发布或默认授权。以下记录 119 开发站阶段验收；旧节保留作决策历史。不要从旧节恢复 JSON 图片检索、固定 23/100 张总量、旧站授权或第二套调度。
