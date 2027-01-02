@@ -35,7 +35,16 @@ foreach ( array( 'admin' => false, 'origin' => 'https://other.invalid', 'addon' 
 	$$key = $before;
 }
 check( is_wp_error( $ask() ) && ! $steps && ! $agent_options, 'Old Addon cannot start a new paid task without its reader.' );
+$existing = str_repeat( 'a', 32 );
+$pointer = array( $existing, wp_create_nonce( 'npcink_managed_agent:1:' . $existing ), 'digest', time() + 900 );
+$agent_options['npcink_ask_2'] = $pointer;
+$token = hash_hmac( 'sha256', 'poll:' . wp_json_encode( array( 1, 2, wp_get_session_token(), $pointer ) ), wp_salt() );
+$resume = static fn() => \Npcink_Toolbox\Smart_Ask_Managed_Agent::answer( '', '', $token, true );
+check( is_wp_error( $resume() ) && ! $steps && $agent_options['npcink_ask_2'] === $pointer, 'Old Addon cannot consume a pending search key.' );
 class_alias( WP_Error::class, \Npcink_Cloud_Addon\Search\Native_Article_Search::class );
+$replies = array( array( 'status' => 'succeeded', 'answer' => 'Restored' ) );
+check( ! is_wp_error( $resume() ) && ! $agent_options && array( 'poll' ) === array_column( $steps, 'action' ) && $existing === $steps[0]['task_id'], 'Restoring Addon only polls the original task.' );
+$steps = array();
 $locked = true;
 check( is_wp_error( $ask() ) && ! $steps, 'Concurrent start fails closed.' );
 $locked = false;

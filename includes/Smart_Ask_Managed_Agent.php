@@ -141,7 +141,8 @@ final class Smart_Ask_Managed_Agent {
 	/** One request, bounded status reads. Repeating an unresolved question only checks its receipt. */
 	public static function answer( string $question, string $original, ?string $continuation = null, bool $resume_only = false, ?callable $allowed = null ): WP_Error|array {
 		$unavailable = new WP_Error( 'agent_unavailable', __( 'Article analysis is temporarily unavailable. Please try again later.', 'npcink-workflow-toolbox' ), array( 'status' => 503 ) );
-		if ( ! self::enabled() ) {
+		// An old Addon can consume a one-use search key even on poll. Leave its receipt untouched.
+		if ( ! self::enabled() || ! class_exists( \Npcink_Cloud_Addon\Search\Native_Article_Search::class ) ) {
 			return $unavailable;
 		}
 		if ( null === $continuation && ! preg_match( '/^.{1,1000}$/usD', $question ) ) {
@@ -179,8 +180,7 @@ final class Smart_Ask_Managed_Agent {
 				}
 			}
 			$start = false === $receipt;
-			// Never create a paid task or receipt against a pre-cutover Addon. Polls remain available.
-			if ( $start && ( $resume_only || ! class_exists( \Npcink_Cloud_Addon\Search\Native_Article_Search::class ) ) ) {
+			if ( $start && $resume_only ) {
 				return $unavailable;
 			}
 			if ( $start ) {
