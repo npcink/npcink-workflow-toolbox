@@ -55,8 +55,6 @@ final class Smart_Ask_Managed_Agent {
 			}
 		}
 
-		// REST requests need the shared reader, not the optional Posts screen hooks.
-		require_once __DIR__ . '/Native_Article_Search.php';
 		$result = apply_filters( 'npcink_managed_agent_step', null, $request );
 		// Never forward raw provider errors, tool frames or unrelated fields.
 		$unknown = new WP_Error( 'agent_status_unknown', 'Task status unavailable.', array( 'status' => 502 ) );
@@ -181,7 +179,8 @@ final class Smart_Ask_Managed_Agent {
 				}
 			}
 			$start = false === $receipt;
-			if ( $start && $resume_only ) {
+			// Never create a paid task or receipt against a pre-cutover Addon. Polls remain available.
+			if ( $start && ( $resume_only || ! class_exists( \Npcink_Cloud_Addon\Search\Native_Article_Search::class ) ) ) {
 				return $unavailable;
 			}
 			if ( $start ) {

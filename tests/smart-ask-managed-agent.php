@@ -34,6 +34,8 @@ foreach ( array( 'admin' => false, 'origin' => 'https://other.invalid', 'addon' 
 	check( is_wp_error( $ask() ), $key );
 	$$key = $before;
 }
+check( is_wp_error( $ask() ) && ! $steps && ! $agent_options, 'Old Addon cannot start a new paid task without its reader.' );
+class_alias( WP_Error::class, \Npcink_Cloud_Addon\Search\Native_Article_Search::class );
 $locked = true;
 check( is_wp_error( $ask() ) && ! $steps, 'Concurrent start fails closed.' );
 $locked = false;
@@ -51,7 +53,7 @@ $replies = array( array( 'status' => 'waiting' ), $done + array( 'read_posts' =>
 ) ) );
 check( ! class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Local answers do not load article search.' );
 $response = $ask();
-check( class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST uses the reader without enabling the Posts UI.' );
+check( ! class_exists( \Npcink_Toolbox\Native_Article_Search::class, false ), 'Managed REST leaves search to Addon.' );
 $data = $response->get_data();
 check( array( array( 'title' => '#42 Example', 'url' => 'https://example.test/?p=42' ) ) === $data['article_links'], 'Only a local post URL, no supplied URL.' );
 check( $data['ok'] && '没有匹配文章' === $data['answer'] && ! $data['direct_wordpress_write'] && ! $data['proposal_created'] && ! isset( $data['setting_review'] ) && 'no-store' === $response->headers['Cache-Control'], 'Answer only.' );

@@ -43,6 +43,8 @@ namespace WordPress\AI\Experiments\AI_Workspace {
 }
 namespace Npcink_Toolbox {
 	function sys_get_temp_dir() { return $GLOBALS['dir']; }
+}
+namespace Npcink_Cloud_Addon\Search {
 	class Native_Article_Search {
 		public function public_matches( $query ) {
 			++$GLOBALS['calls'];

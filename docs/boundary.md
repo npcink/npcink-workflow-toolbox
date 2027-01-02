@@ -797,3 +797,7 @@ Core admission, evidence checks, limits, authorization, audit and execution
 boundaries unchanged. Compare old review snapshots, provider tests and paired
 matrix before rollout. Install Toolbox first; revert Core before reverting this
 helper. Revisit only on an actual producer/consumer contract change.
+
+### Native description search (2027-01-02)
+
+Cloud Addon owns both native list integrations and the verified Cloud search reader. Toolbox consumes it for authorized workflows only; no registration, reverse dependency, or fallback. See [cutover](native-search-enhancement-2026-12-17.md).

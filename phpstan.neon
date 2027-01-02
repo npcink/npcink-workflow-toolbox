@@ -14,6 +14,7 @@ parameters:
 		- phpstan/site-settings.php
 		- phpstan/smart-ask-evidence.php
 		- phpstan/native-article-search.php
+		- phpstan/cloud-search.php
 	bootstrapFiles:
 		- phpstan/stubs.php
 		- vendor/php-stubs/wordpress-stubs/wordpress-stubs.php

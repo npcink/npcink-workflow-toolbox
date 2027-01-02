@@ -33,7 +33,6 @@ command -v node >/dev/null 2>&1 || {
 js_bundles=(
 	"assets/admin.js"
 	"assets/article-credential-admin.js"
-	"assets/native-description-search.js"
 	"assets/article-credential-editor.js"
 	"assets/editor-content-format.js"
 	"assets/editor-content-support.js"
@@ -48,7 +47,6 @@ css_bundles=(
 	"assets/admin.css"
 	"assets/editor-content-support.css"
 	"assets/article-audio-playback.css"
-	"assets/native-media-search.css"
 )
 
 total_before=0

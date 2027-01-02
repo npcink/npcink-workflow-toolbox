@@ -3,6 +3,7 @@
 namespace Npcink_Toolbox;
 
 use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Public_Article_Search;
+use Npcink_Cloud_Addon\Search\Native_Article_Search;
 use WordPress\AI\Experiments\AI_Workspace\AI_Workspace;
 use WordPress\AI\Experiments\AI_Workspace\Turn_Context;
 use Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection;
